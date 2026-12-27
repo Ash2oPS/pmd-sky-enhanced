@@ -25,10 +25,12 @@ fn verify_at(p: &mut Pacer, elapsed: u64, done: &mut u64) {
         assert_eq!(duplicate.steps, 0);
         assert_eq!(duplicate.pending, pulse.pending);
         for _ in 0..pulse.steps {
+            assert_eq!(p.reserved_ns(), Some(deadline(*done + 1)));
             assert!(p.commit());
             *done += 1;
         }
     }
+    assert_eq!(p.reserved_ns(), None);
     assert_eq!(*done, expected);
     assert!(!p.commit());
     let settled = p.poll(elapsed);
@@ -44,6 +46,31 @@ fn verify_at(p: &mut Pacer, elapsed: u64, done: &mut u64) {
     } else {
         assert_eq!(p.alpha_q16(), ONE);
     }
+}
+
+#[test]
+fn display_timestamps_follow_reserved_work_across_stalls_and_pause() {
+    let start = 123_456_789;
+    let mut guest = Pacer::new(start);
+    assert_eq!(guest.reserved_ns(), None);
+    let now = start + deadline(89) + 99;
+    let after_stall = guest.poll(now);
+    assert_eq!((after_stall.steps, after_stall.rephased), (2, 85));
+    assert_eq!(guest.reserved_ns(), Some(start + deadline(86)));
+    assert!(guest.commit());
+    guest.pause(now);
+    assert_eq!(guest.reserved_ns(), None);
+    guest.resume(now + HOUR);
+    for batch in [2, 1] {
+        let pulse = guest.poll(now + HOUR);
+        assert_eq!(pulse.steps, batch);
+        for i in 0..batch {
+            let n = 90 - u64::from(pulse.pending - i);
+            assert_eq!(guest.reserved_ns(), Some(start + HOUR + deadline(n)));
+            assert!(guest.commit());
+        }
+    }
+    assert_eq!(guest.reserved_ns(), None);
 }
 
 #[test]

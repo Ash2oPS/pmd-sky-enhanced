@@ -126,6 +126,17 @@ impl Pacer {
         }
     }
 
+    /// Nominal host deadline of the next reserved step, rounded toward the
+    /// first nanosecond with sufficient credit. Sample before executing it.
+    /// A display can use this timestamp without ever calling into the guest.
+    pub fn reserved_ns(&self) -> Option<u64> {
+        if self.offered == 0 {
+            return None;
+        }
+        let excess = self.phase.remainder + u64::from(self.pending - 1) * PERIOD;
+        Some(self.phase.last.saturating_sub(excess / BUS_HZ))
+    }
+
     /// Acknowledge one successful guest frame after sampling its input once.
     /// Fails without mutation outside a live reservation.
     #[must_use]
