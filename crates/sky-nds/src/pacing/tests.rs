@@ -395,7 +395,7 @@ fn presentation_only_pulses_cannot_consume_guest_input_or_resubmit_pcm() {
         }
         assert_eq!(max_batch, if jitter { 2 } else { 1 });
         assert_eq!((commands, m.frames(), m.cycles()), (59, 59, 59 * 560_190));
-        assert_eq!(samples, m.cycles() * 32_768 / 33_513_982);
+        assert_eq!(samples, m.cycles() * 48_000 / 33_513_982);
         println!(
             "pacing_machine hz={hz} delayed={jitter} commands={commands} pcm_pairs={samples} cycles={}",
             m.cycles()

@@ -8,7 +8,22 @@ mod channel;
 use channel::Channel;
 
 const BUS_HZ: u64 = 33_513_982;
-const RATE: u64 = 32_768;
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum AudioProfile {
+    Original,
+    #[default]
+    Enhanced,
+    EnhancedPlus,
+}
+
+impl AudioProfile {
+    pub fn rate(self) -> u64 {
+        match self {
+            Self::Original => 32_768,
+            Self::Enhanced | Self::EnhancedPlus => 48_000,
+        }
+    }
+}
 const CHANNELS: usize = 16;
 const BASE: usize = 0x400;
 const STRIDE: usize = 16;
@@ -16,6 +31,8 @@ const QUEUE_FRAMES: usize = 4096;
 
 /// The host can drain or discard audio without changing guest channel state.
 pub struct Sound {
+    profile: AudioProfile,
+    previous: [i32; 2],
     channels: [Channel; CHANNELS],
     active: u16,
     cycle: u64,
@@ -32,7 +49,13 @@ impl Default for Sound {
 
 impl Sound {
     pub fn new() -> Self {
+        Self::with_profile(AudioProfile::default())
+    }
+
+    pub fn with_profile(profile: AudioProfile) -> Self {
         Self {
+            profile,
+            previous: [0; 2],
             channels: std::array::from_fn(|_| Channel::default()),
             active: 0,
             cycle: 0,
@@ -69,7 +92,7 @@ impl Sound {
     #[inline]
     pub fn advance(&mut self, n: u32, regs: &mut [u8], mem: &Memory) {
         let end = self.cycle + u64::from(n);
-        let total = self.phase + u64::from(n) * RATE;
+        let total = self.phase + u64::from(n) * self.profile.rate();
         if total >= BUS_HZ {
             self.render(total / BUS_HZ, regs, mem);
             self.phase = total % BUS_HZ;
@@ -87,13 +110,16 @@ impl Sound {
         let bias = i64::from(read16(regs, 0x504) & 0x3ff);
         // No register writes occur within one call. Catch up across discarded
         // frames in one step and retain only the most recent bounded window.
-        let skip = frames.saturating_sub(QUEUE_FRAMES as u64);
+        // Prime the two-tap filter even when older output was discarded.
+        let warmup = u64::from(self.profile == AudioProfile::EnhancedPlus);
+        let skip = frames.saturating_sub(QUEUE_FRAMES as u64 + warmup);
         for frame in skip + 1..=frames {
-            let at = self.cycle + (frame * BUS_HZ - self.phase).div_ceil(RATE);
+            let at = self.cycle + (frame * BUS_HZ - self.phase).div_ceil(self.profile.rate());
             if at >= self.next_tick {
                 self.clock_to(at, regs, mem);
             }
-            self.output.push(self.mix(control, bias));
+            let pair = self.mix(control, bias, at);
+            self.output.push(pair);
         }
     }
 
@@ -119,9 +145,10 @@ impl Sound {
         self.next_tick = next;
     }
 
-    fn mix(&self, control: u16, bias: i64) -> [i16; 2] {
+    fn mix(&mut self, control: u16, bias: i64, at: u64) -> [i16; 2] {
         let master = factor(control as u8);
         if self.active == 0 || control & 0x8000 == 0 || master == 0 {
+            self.previous = [0; 2];
             return [0; 2];
         }
         // Direct outputs 1 and 3 remain selectable even when excluded from the mix.
@@ -132,7 +159,7 @@ impl Sound {
         while mask != 0 {
             let index = mask.trailing_zeros() as usize;
             mask &= mask - 1;
-            let pair = self.channels[index].stereo();
+            let pair = self.channels[index].stereo(at, self.profile != AudioProfile::Original);
             if index == 1 {
                 ch1 = pair;
                 if control & 0x1000 != 0 {
@@ -147,22 +174,40 @@ impl Sound {
             mixer[0] += pair[0];
             mixer[1] += pair[1];
         }
-        std::array::from_fn(|side| {
+        let pair: [i32; 2] = std::array::from_fn(|side| {
             let selected = match (control >> (8 + 2 * side)) & 3 {
                 0 => mixer[side],
                 1 => ch1[side],
                 2 => ch3[side],
                 _ => ch1[side] + ch3[side],
             };
-            // 20.8 accumulator, 7-bit master scale, then PCM16 to 10-bit DAC.
-            let level = (i64::from(selected) * master) >> 21;
+            let scaled = i64::from(selected) * master;
+            if self.profile != AudioProfile::Original {
+                // Keep all 16 output bits and headroom for the optional filter.
+                return ((scaled + (1 << 14)) >> 15) as i32;
+            }
+            let level = scaled >> 21;
             let dac = (level + bias).clamp(0, 1023);
             // Suppress the bias itself: the host expects signed, zero-centered PCM.
-            ((dac - bias) * 64).clamp(i16::MIN.into(), i16::MAX.into()) as i16
-        })
+            ((dac - bias) * 64).clamp(i16::MIN.into(), i16::MAX.into()) as i32
+        });
+        self.process(pair)
     }
 
-    /// Interleaved left/right signed PCM, 32,768 frames/s. Oldest frames expire first.
+    fn process(&mut self, pair: [i32; 2]) -> [i16; 2] {
+        let mut out = pair;
+        if self.profile == AudioProfile::EnhancedPlus {
+            // A mild treble roll-off (-1.16 dB at Nyquist) and 12.5% wider
+            // side signal. Keep the centre unchanged and saturate only once.
+            let previous = std::mem::replace(&mut self.previous, pair);
+            let [l, r] = std::array::from_fn(|i| (15 * pair[i] + previous[i]) / 16);
+            let side = (l - r) / 16;
+            out = [l + side, r - side];
+        }
+        out.map(|s| s.clamp(i16::MIN.into(), i16::MAX.into()) as i16)
+    }
+
+    /// Interleaved left/right signed PCM, at the selected profile rate. Oldest frames expire first.
     pub fn samples(&self) -> &[i16] {
         self.output.samples()
     }

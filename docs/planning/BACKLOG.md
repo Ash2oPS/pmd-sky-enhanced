@@ -9,16 +9,16 @@ Ce document est produit à partir de [backlog.json](backlog.json), source de vé
 | Priorité | BACKLOG | READY | IN_PROGRESS | BLOCKED | REVIEW | DONE | Total |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | P0 | 40 | 10 | 0 | 0 | 0 | 18 | 68 |
-| P1 | 45 | 3 | 0 | 2 | 0 | 9 | 59 |
+| P1 | 45 | 3 | 0 | 2 | 1 | 9 | 60 |
 | P2 | 17 | 0 | 0 | 0 | 0 | 0 | 17 |
 | P3 | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| Total | 103 | 13 | 0 | 2 | 0 | 27 | 145 |
+| Total | 103 | 13 | 0 | 2 | 1 | 27 | 146 |
 
 ## Progression
 
 | Jalon | Terminées | Prêtes | Bloquées explicitement | Total | Sortie attendue |
 |---|---:|---:|---:|---:|---|
-| M00 · Fondation vérifiable | 27 | 0 | 0 | 27 | L’audit, les expériences bornées, les outils et la reprise autonome sont vérifiés dans le dépôt. |
+| M00 · Fondation vérifiable | 27 | 0 | 0 | 28 | L’audit, les expériences bornées, les outils et la reprise autonome sont vérifiés dans le dépôt. |
 | M01 · Référence et bus européen | 0 | 13 | 0 | 17 | Les deux processeurs, les accès et les échéances ont un contrat testable avec première divergence localisée. |
 | M02 · Démarrage reproductible | 0 | 0 | 0 | 8 | Le démarrage local EU rejoint une boucle vidéo sans attente factice, avec trace comparable sur PC. |
 | M03 · Menu d’origine sur PC | 0 | 0 | 0 | 7 | Le menu répond en français, les deux images et les commandes concordent avec la référence. |
@@ -56,7 +56,7 @@ Les exigences sont détaillées dans [REQUIREMENTS](../REQUIREMENTS.md). Les lie
 | §14 | [ACH-001](#ach-001), [SKY-003](#sky-003), [SAVE-008](#save-008), [ACH-002](#ach-002), [ACH-003](#ach-003), [STATS-001](#stats-001), [ACH-004](#ach-004), [RULE-001](#rule-001), [RAND-001](#rand-001), [RULE-002](#rule-002), [QA-001](#qa-001) |
 | §15 | [ROM-001](#rom-001), [VFS-001](#vfs-001), [ROM-002](#rom-002), [MEM-003](#mem-003), [ROM-003](#rom-003), [MEM-005](#mem-005), [ROM-004](#rom-004), [ROM-005](#rom-005), [GAME-002](#game-002), [SAVE-007](#save-007), [GAME-008](#game-008), [VFS-002](#vfs-002), [SKY-001](#sky-001), [SKY-002](#sky-002), [SKY-003](#sky-003), [SKY-004](#sky-004), [MOD-001](#mod-001), [MOD-002](#mod-002), [SAVE-008](#save-008), [GFX-006](#gfx-006), [UI-001](#ui-001), [QOL-003](#qol-003), [ACH-003](#ach-003), [RAND-001](#rand-001), [QA-001](#qa-001), [TEST-007](#test-007), [QA-003](#qa-003) |
 | §16 | [VFS-001](#vfs-001), [VFS-002](#vfs-002), [SKY-001](#sky-001), [SKY-002](#sky-002), [SKY-003](#sky-003), [MOD-001](#mod-001), [MOD-002](#mod-002), [SAVE-008](#save-008), [GFX-008](#gfx-008), [GFX-009](#gfx-009), [GFX-010](#gfx-010), [GFX-011](#gfx-011), [MOD-003](#mod-003), [CONFIG-003](#config-003), [ACH-003](#ach-003), [RULE-001](#rule-001), [RAND-001](#rand-001), [RULE-002](#rule-002), [QA-001](#qa-001), [QA-003](#qa-003) |
-| §17 | [AUDIO-001](#audio-001), [AUDIO-002](#audio-002), [AUDIO-003](#audio-003), [GAME-003](#game-003), [AUDIO-004](#audio-004), [THOR-002](#thor-002), [AUDIO-005](#audio-005), [PERF-005](#perf-005), [PERF-008](#perf-008) |
+| §17 | [AUDIO-001](#audio-001), [AUDIO-006](#audio-006), [AUDIO-002](#audio-002), [AUDIO-003](#audio-003), [GAME-003](#game-003), [AUDIO-004](#audio-004), [THOR-002](#thor-002), [AUDIO-005](#audio-005), [PERF-005](#perf-005), [PERF-008](#perf-008) |
 | §18 | [DISPLAY-001](#display-001), [INPUT-001](#input-001), [INPUT-002](#input-002), [GAME-001](#game-001), [GAME-006](#game-006), [INPUT-003](#input-003), [THOR-002](#thor-002), [FF-002](#ff-002), [UI-001](#ui-001), [UI-002](#ui-002), [UI-003](#ui-003), [CONFIG-003](#config-003), [INPUT-004](#input-004), [QOL-001](#qol-001), [INV-001](#inv-001), [MAP-001](#map-001), [QA-001](#qa-001) |
 | §19 | [SIM-001](#sim-001), [CONFIG-001](#config-001), [ACH-001](#ach-001), [REPLAY-001](#replay-001), [TEST-004](#test-004), [REPLAY-002](#replay-002), [SLOT-003](#slot-003), [ANDROID-004](#android-004), [SLOT-004](#slot-004), [REPLAY-003](#replay-003), [FF-001](#ff-001), [FF-003](#ff-003), [GFX-008](#gfx-008), [GFX-011](#gfx-011), [DISPLAY-004](#display-004), [CONFIG-002](#config-002), [CONFIG-003](#config-003), [INPUT-004](#input-004), [ACH-002](#ach-002), [STATS-001](#stats-001), [PERF-006](#perf-006), [PERF-007](#perf-007), [TEST-006](#test-006), [PERF-008](#perf-008), [TEST-007](#test-007), [REL-001](#rel-001), [REL-002](#rel-002), [QA-003](#qa-003) |
 | §20 | [CONFIG-001](#config-001), [ACH-001](#ach-001), [SLOT-001](#slot-001), [INPUT-003](#input-003), [SLOT-002](#slot-002), [SLOT-004](#slot-004), [FF-001](#ff-001), [FF-002](#ff-002), [AUDIO-005](#audio-005), [MOD-001](#mod-001), [GFX-005](#gfx-005), [UI-003](#ui-003), [MOD-003](#mod-003), [CONFIG-002](#config-002), [CONFIG-003](#config-003), [INPUT-004](#input-004), [QOL-001](#qol-001), [QOL-002](#qol-002), [QOL-003](#qol-003), [ACH-002](#ach-002), [ACH-003](#ach-003), [STATS-001](#stats-001), [ACH-004](#ach-004), [RULE-001](#rule-001), [RAND-001](#rand-001), [RULE-002](#rule-002), [PERF-006](#perf-006), [QA-001](#qa-001), [REL-002](#rel-002) |
@@ -501,6 +501,25 @@ Comparer des politiques de file à l’aide de marqueurs synthétiques.
 - **Preuve attendue.** Compteurs de rappels et transitions, sans enregistrement sonore du joueur.
 - **Résultats disponibles.** [docs/experiments/EXP-0010-audio.md](../../docs/experiments/EXP-0010-audio.md)
 - **Documentation à tenir à jour.** [docs/architecture/AUDIO.md](../../docs/architecture/AUDIO.md), [docs/research/ANDROID.md](../../docs/research/ANDROID.md)
+
+### AUDIO-006
+
+**P1 · REVIEW · Sortie sonore** — Proposer trois profils de rendu sonore
+
+Conserver Original et activer Enhanced par défaut avec Enhanced+ en option.
+
+- **But.** Séparer la qualité sonore des horloges invitées.
+- **Dépendances.** [AUDIO-001](#audio-001)
+- **Prérequis.** Rejouer les vecteurs du mélangeur initial.
+- **Approche.** Interpoler les voix échantillonnées et préserver la précision avant la sortie stéréo.
+- **Fichiers connus.** [crates/sky-nds](../../crates/sky-nds), [apps/android-player](../../apps/android-player)
+- **Complexité M et incertitude moyenne.** Des fréquences différentes entre le moteur et Android changeraient la vitesse.
+- **Performance.** Comparer les trois profils sur une charge synthétique de seize canaux.
+- **Critère.** Original conserve les vecteurs initiaux. Les deux autres produisent 48 000 paires par seconde et respectent les registres et la taille des blocs.
+- **Contrôle.** Tester les phases, les boucles et la sélection au démarrage. Compiler pour ARM64.
+- **Preuve attendue.** Tests synthétiques et mesures PC. Écoute sur appareil à qualifier séparément.
+- **Résultats disponibles.** [docs/experiments/EXP-0076-audio.md](../../docs/experiments/EXP-0076-audio.md)
+- **Documentation à tenir à jour.** [docs/architecture/AUDIO.md](../../docs/architecture/AUDIO.md)
 
 ### SAVE-001
 

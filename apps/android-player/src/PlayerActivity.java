@@ -2,6 +2,7 @@ package org.skyfoundation.player;
 
 import android.app.Activity;
 import android.app.Presentation;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.hardware.display.DisplayManager;
 import android.hardware.input.InputManager;
@@ -26,7 +27,7 @@ import java.util.concurrent.locks.LockSupport;
 public final class PlayerActivity extends Activity implements DisplayManager.DisplayListener {
     static final String TAG = "SkyPlayer";
     private static final Object SESSION = new Object();
-    static native long open(String filesDir);
+    static native long open(String filesDir, int audioProfile);
     static native int poll(long handle, long elapsed);
     static native int frame(long handle, int keys, int touchX, int touchY,
             int width, int height, int flags, int[] pixels, short[] samples,
@@ -47,11 +48,13 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
     private Presentation presentation;
     private boolean resumed;
     private SharedPreferences displayOptions;
+    private int audioProfile;
     private boolean enhanced = true, smooth = true;
     private volatile boolean running;
 
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
+        audioProfile = selectAudioProfile(saved == null ? getIntent() : null);
         displayOptions = getSharedPreferences("display", MODE_PRIVATE);
         enhanced = displayOptions.getBoolean("adaptive", true);
         smooth = displayOptions.getBoolean("smooth", true);
@@ -66,6 +69,25 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
                     OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::finishAndRemoveTask);
         }
         engine.start();
+    }
+
+    private int selectAudioProfile(Intent intent) {
+        SharedPreferences options = getSharedPreferences("audio", MODE_PRIVATE);
+        String requested = intent == null ? null : intent.getStringExtra("audio_profile");
+        String selected = PlayerAudio.Profile.select(requested,
+                options.getString("profile", "enhanced"));
+        if (requested != null && requested.equals(selected)) {
+            options.edit().putString("profile", selected).apply();
+        }
+        return PlayerAudio.Profile.id(selected);
+    }
+
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        // A live session keeps the same mixer and AudioTrack rate across pauses.
+        if (intent.hasExtra("audio_profile") && selectAudioProfile(intent) != audioProfile) {
+            Log.i(TAG, "audio profile saved for next launch");
+        }
     }
 
     @SuppressWarnings("deprecation") // Root activities may otherwise remain in the background.
@@ -310,14 +332,14 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
                     }
                     if (handle == 0) {
                         System.loadLibrary("sky_player");
-                        handle = open(getFilesDir().getAbsolutePath());
+                        handle = open(getFilesDir().getAbsolutePath(), audioProfile);
                         if (handle == 0) {
                             fail("open failed");
                             return;
                         }
                     }
                     if (done || generation != epoch) continue;
-                    try (PlayerAudio audio = new PlayerAudio(PlayerActivity.this)) {
+                    try (PlayerAudio audio = new PlayerAudio(PlayerActivity.this, audioProfile)) {
                         output = audio;
                         play(handle, epoch, audio);
                     } finally {

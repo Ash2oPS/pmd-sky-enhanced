@@ -219,10 +219,13 @@ pub struct Machine {
 
 impl Machine {
     pub fn new(cart: Cartridge) -> Self {
+        Self::with_audio_profile(cart, Default::default())
+    }
+    pub fn with_audio_profile(cart: Cartridge, profile: crate::sound::AudioProfile) -> Self {
         Self {
             a: Core::new(cart.arm9.entry),
             b: Core::new(cart.arm7.entry),
-            hw: Hardware::new(cart),
+            hw: Hardware::new(cart, profile),
             failed: None,
         }
     }

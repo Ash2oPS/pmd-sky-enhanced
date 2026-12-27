@@ -869,6 +869,42 @@
       "features": []
     },
     {
+      "id": "AUDIO-006",
+      "title": "Proposer trois profils de rendu sonore",
+      "description": "Conserver Original et activer Enhanced par défaut avec Enhanced+ en option.",
+      "objective": "Séparer la qualité sonore des horloges invitées.",
+      "priority": "P1",
+      "status": "REVIEW",
+      "milestone": "M00",
+      "dependencies": [
+        "AUDIO-001"
+      ],
+      "domain": "Sortie sonore",
+      "prerequisites": "Rejouer les vecteurs du mélangeur initial.",
+      "approach": "Interpoler les voix échantillonnées et préserver la précision avant la sortie stéréo.",
+      "files": [
+        "crates/sky-nds",
+        "apps/android-player"
+      ],
+      "complexity": "M",
+      "uncertainty": "medium",
+      "risks": "Des fréquences différentes entre le moteur et Android changeraient la vitesse.",
+      "performance": "Comparer les trois profils sur une charge synthétique de seize canaux.",
+      "acceptance": "Original conserve les vecteurs initiaux. Les deux autres produisent 48 000 paires par seconde et respectent les registres et la taille des blocs.",
+      "validation": "Tester les phases, les boucles et la sélection au démarrage. Compiler pour ARM64.",
+      "evidence": "Tests synthétiques et mesures PC. Écoute sur appareil à qualifier séparément.",
+      "proofs": [
+        "docs/experiments/EXP-0076-audio.md"
+      ],
+      "docs": [
+        "docs/architecture/AUDIO.md"
+      ],
+      "sections": [
+        17
+      ],
+      "features": []
+    },
+    {
       "id": "SAVE-001",
       "title": "Préserver les enveloppes et les générations synthétiques",
       "description": "Tester les images brutes et DSV, verrous, sauvegardes, interruptions et restaurations.",

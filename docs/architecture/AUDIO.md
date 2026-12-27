@@ -4,6 +4,20 @@
 
 **État vérifié.** [EXP-0005](../experiments/EXP-0005-time.md) borne un nombre d’échantillons fictifs. Cette expérience ne lit pas de contenu sonore, ne crée aucun flux et ne mesure aucune latence audio. Les [lectures de CPAL, AAudio et Oboe](../research/ANDROID.md) et les [calculs de débit](../research/FAST_FORWARD.md) motivent le contrat suivant. La fidélité de la source, la stabilité de la sortie et les gains du mode basse latence restent à établir.
 
+## Choisir le rendu du lecteur
+
+Le [mélangeur](../../crates/sky-nds/src/sound.rs) propose Original (32 768 Hz), **Enhanced** par défaut (48 000 Hz) et Enhanced+ (48 000 Hz, stéréo élargie et aigus adoucis). Le choix reste fixe pendant une session. Voir les [mesures et limites](../experiments/EXP-0076-audio.md).
+
+Sur Android, une fois le lecteur installé, depuis l’accueil libre et éveillé, lancer une seule commande au choix. Android conserve le choix. Si une session existe déjà, elle garde son profil jusqu’au prochain lancement complet.
+
+```powershell
+adb shell am start -n org.skyfoundation.player/.PlayerActivity --es audio_profile original
+adb shell am start -n org.skyfoundation.player/.PlayerActivity --es audio_profile enhanced
+adb shell am start -n org.skyfoundation.player/.PlayerActivity --es audio_profile enhanced+
+```
+
+Sur Windows, définir par exemple `$env:SKY_AUDIO_PROFILE = 'enhanced+'` avant la commande habituelle de `sky-run`. Les trois noms sont identiques. Cet outil mesure les échantillons sans les envoyer au haut-parleur. Utiliser Original pour comparer les anciennes empreintes audio.
+
 ## Trois propriétaires et un seul sens de circulation
 
 `AudioBlockV1` désigne ici un contrat à expérimenter. Les noms de cette page ne présupposent pas de nouvelles crates.

@@ -258,7 +258,14 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     );
     if let Some(raw) = args.get(2) {
         let frames = raw.to_str().ok_or("frames")?.parse::<u64>()?;
-        let mut machine = Machine::new(game);
+        use sky_nds::sound::AudioProfile;
+        let profile = match env::var("SKY_AUDIO_PROFILE").as_deref() {
+            Ok("original") => AudioProfile::Original,
+            Ok("enhanced+") => AudioProfile::EnhancedPlus,
+            Ok("enhanced") | Err(env::VarError::NotPresent) => AudioProfile::Enhanced,
+            _ => return Err("SKY_AUDIO_PROFILE must be original, enhanced or enhanced+".into()),
+        };
+        let mut machine = Machine::with_audio_profile(game, profile);
         let mut storage = if let Some(path) = env::var_os("SKY_TRIAL") {
             if env::var_os("SKY_SLOT").is_some() || env::var_os("SKY_LOAD_PROBE").is_some() {
                 return Err("select only one source".into());

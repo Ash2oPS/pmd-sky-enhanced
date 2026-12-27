@@ -13,7 +13,27 @@ import android.util.Log;
 
 /** Optional output. Never make guest progress depend on a speaker or a full queue. */
 final class PlayerAudio implements AutoCloseable, AudioManager.OnAudioFocusChangeListener {
-    private static final int RATE = 32768;
+    static final class Profile {
+        private Profile() { }
+
+        static String select(String requested, String stored) {
+            if (valid(requested)) return requested;
+            return valid(stored) ? stored : "enhanced";
+        }
+
+        private static boolean valid(String name) {
+            return "original".equals(name) || "enhanced".equals(name) || "enhanced+".equals(name);
+        }
+
+        // Stable JNI identifiers, independent of display settings.
+        static int id(String name) {
+            if ("original".equals(name)) return 0;
+            return "enhanced+".equals(name) ? 2 : 1;
+        }
+
+        static int rate(int id) { return id == 0 ? 32768 : 48000; }
+    }
+
     private static final int CHANNELS = AudioFormat.CHANNEL_OUT_STEREO;
     private static final int PCM = AudioFormat.ENCODING_PCM_16BIT;
     private final AudioManager manager;
@@ -24,7 +44,9 @@ final class PlayerAudio implements AutoCloseable, AudioManager.OnAudioFocusChang
     private AudioTrack track;
     private boolean audible, suspended, ownsFocusRequest;
 
-    PlayerAudio(Context owner) {
+    PlayerAudio(Context owner, int profile) {
+        int rate = Profile.rate(profile);
+        Log.i(PlayerActivity.TAG, "audio profile=" + profile + " rate=" + rate);
         manager = owner.getSystemService(AudioManager.class);
         AudioAttributes attributes = new AudioAttributes.Builder()
                 .setUsage(AudioAttributes.USAGE_GAME)
@@ -34,13 +56,13 @@ final class PlayerAudio implements AutoCloseable, AudioManager.OnAudioFocusChang
                 .setWillPauseWhenDucked(true)
                 .setOnAudioFocusChangeListener(this, main).build();
         try {
-            int minimum = AudioTrack.getMinBufferSize(RATE, CHANNELS, PCM);
+            int minimum = AudioTrack.getMinBufferSize(rate, CHANNELS, PCM);
             if (minimum <= 0 || manager == null) {
                 Log.w(PlayerActivity.TAG, "audio unavailable");
                 return;
             }
             AudioFormat format = new AudioFormat.Builder().setEncoding(PCM)
-                    .setChannelMask(CHANNELS).setSampleRate(RATE).build();
+                    .setChannelMask(CHANNELS).setSampleRate(rate).build();
             track = new AudioTrack.Builder().setAudioAttributes(attributes).setAudioFormat(format)
                     .setTransferMode(AudioTrack.MODE_STREAM)
                     .setBufferSizeInBytes(Math.max(8192, minimum)).build();

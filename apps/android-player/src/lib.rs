@@ -38,7 +38,7 @@ thread_local! {
 }
 static NEXT: AtomicI64 = AtomicI64::new(1);
 
-fn open_at(root: &Path) -> Result<jlong, i32> {
+fn open_at(root: &Path, profile: jint) -> Result<jlong, i32> {
     if !root.is_absolute() || !root.is_dir() {
         return Err(BAD_ARGUMENT);
     }
@@ -54,7 +54,14 @@ fn open_at(root: &Path) -> Result<jlong, i32> {
         return Err(BAD_ARGUMENT);
     }
     let game = Cartridge::open(&root.join("game.nds"), digest.trim()).map_err(|_| ENGINE)?;
-    let mut machine = Machine::new(game);
+    use sky_nds::sound::AudioProfile;
+    let profile = match profile {
+        0 => AudioProfile::Original,
+        1 => AudioProfile::Enhanced,
+        2 => AudioProfile::EnhancedPlus,
+        _ => return Err(BAD_ARGUMENT),
+    };
+    let mut machine = Machine::with_audio_profile(game, profile);
     let store = NativeStore::selected(root, &mut machine).map_err(|_| STORAGE)?;
     let handle = NEXT
         .try_update(Ordering::Relaxed, Ordering::Relaxed, |v| v.checked_add(1))
@@ -92,13 +99,14 @@ fn guarded(f: impl FnOnce() -> Result<jint, i32> + std::panic::UnwindSafe) -> ji
     }
 }
 
-// SAFETY: Only PlayerActivity.open(String) calls this symbol. The VM lends
+// SAFETY: Only PlayerActivity.open(String, int) calls this symbol. The VM lends
 // env and this local reference to this thread for the duration of this call.
 #[unsafe(no_mangle)]
 unsafe extern "system" fn Java_org_skyfoundation_player_PlayerActivity_open(
     env: *mut JNIEnv,
     _: jclass,
     root: jstring,
+    profile: jint,
 ) -> jlong {
     let result = catch_unwind(|| {
         if root.is_null() || env.is_null() {
@@ -127,7 +135,7 @@ unsafe extern "system" fn Java_org_skyfoundation_player_PlayerActivity_open(
         unsafe { table.GetStringRegion.ok_or(BAD_ARGUMENT)?(env, root, 0, n, chars.as_mut_ptr()) };
         check()?;
         let path = String::from_utf16(&chars[..n as usize]).map_err(|_| BAD_ARGUMENT)?;
-        open_at(Path::new(&path))
+        open_at(Path::new(&path), profile)
     });
     result.ok().and_then(Result::ok).unwrap_or(0)
 }

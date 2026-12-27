@@ -1,6 +1,6 @@
 //! Synthetic register and RAM vectors. No encoded asset or host audio device.
 
-use super::{Memory, Sound, adpcm::Decoder};
+use super::{AudioProfile, Memory, Sound, adpcm::Decoder};
 use crate::boot::RAM;
 
 const START: u32 = 1 << 31;
@@ -25,7 +25,7 @@ fn time(frames: u32) -> u32 {
 impl Rig {
     fn new() -> Self {
         let mut rig = Self {
-            spu: Sound::new(),
+            spu: Sound::with_profile(AudioProfile::Original),
             io: [0; 0x2000],
             ram: Memory::new(vec![0; RAM].into_boxed_slice()),
         };
@@ -229,7 +229,7 @@ fn all_pulse_duties_and_noise_reset_are_deterministic() {
 
 #[test]
 fn erased_or_malformed_registers_cannot_reach_unmapped_memory() {
-    let mut sound = Sound::default();
+    let mut sound = Sound::with_profile(AudioProfile::Original);
     let mut rig = Rig::new();
     sound.on_write(usize::MAX, &[]);
     sound.on_write(0x403, &[0; 1]);
@@ -354,53 +354,123 @@ fn one_guest_second_has_exactly_32768_pairs_without_phase_loss() {
 fn sixty_frames_at_the_machine_quantum_preserve_the_output_count() {
     // Diagnostic timings only. Host scheduling is not a correctness assertion.
     const FRAMES: u64 = 60;
-    const EXPECTED: u64 = FRAMES * 560_190 * 32_768 / 33_513_982;
-    for (voices, staggered) in [(0, false), (16, false), (16, true)] {
-        let mut rig = Rig::new();
-        for ch in 0..voices {
-            let at = ch * 0x100;
-            for (i, b) in rig.ram.bytes[at + 4..at + 32].iter_mut().enumerate() {
-                *b = (i ^ (ch * 13)) as u8;
-            }
-            let format = match ch {
-                0..=3 => 0,
-                4..=7 => PCM16,
-                8..=11 => ADPCM,
-                _ => PSG,
-            };
-            let control = format | LOOP | (64 << 16) | 16;
-            rig.start(ch, control, 2, 6);
-            if staggered {
-                // Periods range from 992 to 1052 cycles, centered on 1022.
-                let base = 0x400 + 16 * ch;
-                let reload = 0xfe10 - 2 * ch as u32;
-                rig.reg(base, 0);
-                rig.reg(base + 8, (2 << 16) | reload);
-                rig.reg(base, START | control);
-            }
-        }
-        let mut pairs = 0;
-        let begin = std::time::Instant::now();
-        for _ in 0..FRAMES {
-            for _ in 0..263 {
-                for mut remaining in [1606, 7, 517] {
-                    while remaining != 0 {
-                        let n = remaining.min(32);
-                        rig.run(n);
-                        remaining -= n;
-                    }
+    for profile in [
+        AudioProfile::Original,
+        AudioProfile::Enhanced,
+        AudioProfile::EnhancedPlus,
+    ] {
+        let expected = FRAMES * 560_190 * profile.rate() / 33_513_982;
+        for (voices, staggered) in [(0, false), (16, false), (16, true)] {
+            let mut rig = Rig::new();
+            rig.spu.profile = profile;
+            for ch in 0..voices {
+                let at = ch * 0x100;
+                for (i, b) in rig.ram.bytes[at + 4..at + 32].iter_mut().enumerate() {
+                    *b = (i ^ (ch * 13)) as u8;
+                }
+                let format = match ch {
+                    0..=3 => 0,
+                    4..=7 => PCM16,
+                    8..=11 => ADPCM,
+                    _ => PSG,
+                };
+                let control = format | LOOP | (64 << 16) | 16;
+                rig.start(ch, control, 2, 6);
+                if staggered {
+                    // Periods range from 992 to 1052 cycles, centered on 1022.
+                    let base = 0x400 + 16 * ch;
+                    let reload = 0xfe10 - 2 * ch as u32;
+                    rig.reg(base, 0);
+                    rig.reg(base + 8, (2 << 16) | reload);
+                    rig.reg(base, START | control);
                 }
             }
-            pairs += std::hint::black_box(rig.spu.samples()).len() as u64 / 2;
-            rig.spu.clear_samples();
+            let mut pairs = 0;
+            let begin = std::time::Instant::now();
+            for _ in 0..FRAMES {
+                for _ in 0..263 {
+                    for mut remaining in [1606, 7, 517] {
+                        while remaining != 0 {
+                            let n = remaining.min(32);
+                            rig.run(n);
+                            remaining -= n;
+                        }
+                    }
+                }
+                pairs += std::hint::black_box(rig.spu.samples()).len() as u64 / 2;
+                rig.spu.clear_samples();
+            }
+            let elapsed = begin.elapsed();
+            assert_eq!(pairs, expected);
+            println!(
+                "profile={profile:?} voices={voices} staggered={staggered} frames={FRAMES} pairs={pairs} ns_per_frame={} state_bytes={} queue_bytes={}",
+                elapsed.as_nanos() / u128::from(FRAMES),
+                std::mem::size_of::<Sound>(),
+                std::mem::size_of_val(&*rig.spu.output.data)
+            );
         }
-        let elapsed = begin.elapsed();
-        assert_eq!(pairs, EXPECTED);
-        println!(
-            "voices={voices} staggered={staggered} frames={FRAMES} pairs={pairs} ns_per_frame={} state_bytes={} queue_bytes={}",
-            elapsed.as_nanos() / u128::from(FRAMES),
-            std::mem::size_of::<Sound>(),
-            std::mem::size_of_val(&*rig.spu.output.data)
-        );
     }
+}
+#[test]
+fn enhanced_profiles_keep_guest_state_and_phase_across_loops_and_overflow() {
+    for profile in [AudioProfile::Enhanced, AudioProfile::EnhancedPlus] {
+        let mut original = mixed();
+        let mut one = mixed();
+        let mut many = mixed();
+        one.spu.profile = profile;
+        many.spu.profile = profile;
+        let mut cycles = 7_234_121;
+        original.run(cycles);
+        one.run(cycles);
+        while cycles > 0 {
+            let n = cycles.min(537);
+            many.run(n);
+            cycles -= n;
+        }
+        assert_eq!(one.io, original.io);
+        assert_eq!(one.io, many.io);
+        assert_eq!(one.spu.samples(), many.spu.samples());
+        assert!(one.spu.samples().iter().any(|v| v % 64 != 0));
+        for (a, b) in one.spu.channels.iter().zip(&original.spu.channels) {
+            assert_eq!(a.next_tick(), b.next_tick());
+        }
+    }
+}
+
+#[test]
+fn enhanced_is_default_and_interpolates_before_quantization() {
+    let mut rig = Rig::new();
+    rig.spu = Sound::new();
+    assert_eq!(rig.spu.profile, AudioProfile::Enhanced);
+    for chunk in rig.ram.bytes[..16].as_chunks_mut::<2>().0 {
+        chunk.copy_from_slice(&12345_i16.to_le_bytes());
+    }
+    rig.start(0, PCM16 | LOOP | 127, 0, 4);
+    rig.run(560_190);
+    // The fifth output falls between the third and fourth timer edges.
+    assert_eq!(rig.frame(3), [0, 0]);
+    assert_eq!(rig.frame(4), [5146, 0]);
+    assert_eq!(rig.frame(5), [12345, 0]);
+    let mut pairs = rig.spu.samples().len() / 2;
+    let mut remaining = 33_513_982 - 560_190;
+    while remaining > 0 {
+        rig.spu.clear_samples();
+        let step = remaining.min(560_190);
+        rig.run(step);
+        assert!(rig.spu.samples().len() <= 2048);
+        pairs += rig.spu.samples().len() / 2;
+        remaining -= step;
+    }
+    assert_eq!(pairs, 48_000);
+}
+
+#[test]
+fn plus_softens_highs_preserves_steady_mono_and_limits_peaks() {
+    let mut plus = Sound::with_profile(AudioProfile::EnhancedPlus);
+    assert_eq!(plus.process([1600; 2]), [1500; 2]);
+    assert_eq!(plus.process([1600; 2]), [1600; 2]);
+    assert_eq!(plus.process([-1600; 2]), [-1400; 2]);
+    plus.process([1600, -1600]);
+    assert_eq!(plus.process([1600, -1600]), [1800, -1800]);
+    assert_eq!(plus.process([32767, -32768]), [32767, -32768]);
 }

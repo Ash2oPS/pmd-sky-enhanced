@@ -44,6 +44,8 @@ pub(super) struct Channel {
     loop_decoder: Decoder,
     noise: u16,
     sample: i16,
+    previous: i16,
+    interval: u64,
 }
 
 impl Channel {
@@ -72,6 +74,8 @@ impl Channel {
         if !self.hold || !matches!(self.state, State::Tail | State::Held) {
             self.sample = 0;
         }
+        self.previous = self.sample;
+        self.interval = 0;
         self.position = 0;
         self.decoder = None;
         self.tick = now + self.period;
@@ -142,6 +146,7 @@ impl Channel {
         let mut count = steps as u32;
         if self.delay != 0 {
             self.sample = 0;
+            self.previous = 0;
             let skipped = self.delay.min(count);
             self.delay -= skipped;
             count -= skipped;
@@ -176,10 +181,17 @@ impl Channel {
         } else {
             count.min(self.end - self.position)
         };
+        // Keep the last two decoded points, including across loop boundaries.
+        // The current interval is fixed even if the reload register changes.
+        self.interval = self.period;
         if self.format == Format::Adpcm {
             self.adpcm(played, mem);
         } else {
-            self.pcm(played, mem);
+            if played > 1 {
+                self.pcm(played - 1, mem);
+            }
+            self.previous = self.sample;
+            self.pcm(1, mem);
         }
         if self.position == self.end {
             // The final sample lives for one period after the busy bit falls.
@@ -234,9 +246,10 @@ impl Channel {
                 let width = self.end - self.loop_at;
                 // Repeated complete passes see the same RAM during this advance.
                 if count > width {
-                    count = (count - 1) % width + 1;
+                    count = (count - 2) % width + 2;
                 }
             }
+            self.previous = self.sample;
             let at = self.address + self.position / 2;
             if let Some(byte) = mem.peek::<false>(at, 1) {
                 let shift = (self.position & 1) * 4;
@@ -255,9 +268,13 @@ impl Channel {
     }
 
     /// Panned signed 16.8 values. Keep fractional bits through both gain stages.
-    pub(super) fn stereo(&self) -> [i32; 2] {
-        self.gain
-            .map(|gain| ((i64::from(self.sample) * gain) >> 10) as i32)
+    pub(super) fn stereo(&self, at: u64, interpolate: bool) -> [i32; 2] {
+        let mut sample = i64::from(self.sample);
+        if interpolate && self.interval != 0 && matches!(self.state, State::Running | State::Tail) {
+            let remaining = (self.tick - at) as i64;
+            sample += (i64::from(self.previous) - sample) * remaining / self.interval as i64;
+        }
+        self.gain.map(|gain| ((sample * gain) >> 10) as i32)
     }
 }
 

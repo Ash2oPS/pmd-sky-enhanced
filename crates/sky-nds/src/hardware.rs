@@ -109,7 +109,7 @@ pub(crate) struct Hardware {
 }
 
 impl Hardware {
-    pub fn new(cart: Cartridge) -> Self {
+    pub fn new(cart: Cartridge, profile: crate::sound::AudioProfile) -> Self {
         let spi = Spi::new();
         let mem = Memory::new(cart.start_ram(spi.user_settings()));
         let mut io = [Registers::new(), Registers::new()];
@@ -163,7 +163,7 @@ impl Hardware {
             wait_mask: [0; 2],
             delay: [0; 2],
             fault: None,
-            sound: crate::sound::Sound::new(),
+            sound: crate::sound::Sound::with_profile(profile),
             pc: [0; 2],
             diag: VecDeque::new(),
             diag_limit: 0,

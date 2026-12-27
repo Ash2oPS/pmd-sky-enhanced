@@ -4,6 +4,10 @@
 
 Les tâches sont classées par priorité, jalon puis ordre technique du [registre](docs/planning/backlog.json). `cargo xtask next ID` affiche la fiche. Après toute modification du registre, lancer `cargo xtask plan --write` puis `cargo xtask plan`.
 
+## À vérifier
+
+- **P1 · M00** [AUDIO-006](docs/planning/BACKLOG.md#audio-006) — Proposer trois profils de rendu sonore. Original conserve les vecteurs initiaux. Les deux autres produisent 48 000 paires par seconde et respectent les registres et la taille des blocs.
+
 ## Dix prochaines tâches disponibles
 
 - **P0 · M01** [EXEC-004](docs/planning/BACKLOG.md#exec-004) — Définir la trace commune de démarrage. Un doublon, une inversion, une instruction non terminée et une génération périmée sont distingués au bon indice, même à état final égal.
