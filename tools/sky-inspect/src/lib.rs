@@ -4,6 +4,9 @@ use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{self, Read, Seek, SeekFrom};
 
+mod scripts;
+pub use scripts::LanguageTables;
+
 type Counts = BTreeMap<String, usize>;
 const HEADER: usize = 0x160;
 const MAX_SIZE: u64 = 512 << 20;
@@ -22,6 +25,7 @@ pub struct Inventory {
     pub directories: usize,
     pub named_files: usize,
     pub extensions: Counts,
+    pub eu_tables: Option<LanguageTables>,
 }
 
 #[derive(Debug, Serialize)]
@@ -143,7 +147,13 @@ fn program(
     Ok(p)
 }
 
-fn names(fnt: &[u8], files: usize, taken: &mut BTreeSet<usize>) -> io::Result<(usize, Counts)> {
+struct DirectoryIndex {
+    count: usize,
+    extensions: Counts,
+    scripts: Vec<usize>,
+}
+
+fn names(fnt: &[u8], files: usize, taken: &mut BTreeSet<usize>) -> io::Result<DirectoryIndex> {
     check(fnt.len() >= 8, "missing FNT root")?;
     let count = half(fnt, 6);
     check(
@@ -154,6 +164,7 @@ fn names(fnt: &[u8], files: usize, taken: &mut BTreeSet<usize>) -> io::Result<(u
     visited[0] = true;
     let mut pending = vec![0usize];
     let mut extensions = Counts::new();
+    let mut scripts = Vec::new();
     // Bound work even if many directory records point to the same subtable.
     let mut budget = fnt.len();
     let mut starts = BTreeSet::new();
@@ -207,12 +218,19 @@ fn names(fnt: &[u8], files: usize, taken: &mut BTreeSet<usize>) -> io::Result<(u
                 } else {
                     "(other)".to_owned()
                 };
+                if key == "ssb" {
+                    scripts.push(file_id - 1);
+                }
                 *extensions.entry(key).or_default() += 1;
             }
         }
     }
     check(visited.into_iter().all(|v| v), "unreachable directory")?;
-    Ok((count, extensions))
+    Ok(DirectoryIndex {
+        count,
+        extensions,
+        scripts,
+    })
 }
 
 pub fn inspect(source: &mut (impl Read + Seek)) -> io::Result<Inventory> {
@@ -267,11 +285,16 @@ pub fn inspect(source: &mut (impl Read + Seek)) -> io::Result<Inventory> {
         &fat,
         &mut taken,
     )?;
-    let (directories, extensions) = names(
+    let index = names(
         &table(source, &h, 0x40, used, 1)?,
         fat.len() / 8,
         &mut taken,
     )?;
+    let eu_tables = if &h[12..16] == b"C2SP" {
+        Some(scripts::scan(source, &fat, &index.scripts, used, &arm9)?)
+    } else {
+        None
+    };
     source.rewind()?;
     let mut hash = Sha256::new();
     let n = io::copy(&mut source.take(bytes + 1), &mut hash)?;
@@ -285,9 +308,10 @@ pub fn inspect(source: &mut (impl Read + Seek)) -> io::Result<Inventory> {
         arm9,
         arm7,
         fat_entries: fat.len() / 8,
-        directories,
-        named_files: extensions.values().sum(),
-        extensions,
+        directories: index.count,
+        named_files: index.extensions.values().sum(),
+        extensions: index.extensions,
+        eu_tables,
     })
 }
 

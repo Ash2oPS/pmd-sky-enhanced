@@ -28,3 +28,11 @@
 **Limites.** Profil NTR strict pour le matériel fourni, tables bornées à 8 Mio chacune, image de 512 Mio au plus. Aucun déchiffrement, aucune extraction, aucun lancement. Le lecteur ne garantit ni l’absence de chevauchements arbitraires ni l’intégrité du contenu de chaque ressource. L’entrée ne doit pas changer pendant l’inspection. Le test de mutation parcourt les 1 024 positions d’une image synthétique et toutes ses troncatures. Le corpus de ROM modifiées reste à établir.
 
 **Sources de format.** [GBATEK, DS Cartridge Header et NitroROM](https://problemkaputt.de/gbatek.htm#dscartridgenitroromandnitroarcfilesystems), [structure de libnds](https://github.com/devkitPro/libnds/blob/master/include/nds/memory.h), [ndspy 4.2, identifiants non nommés](https://ndspy.readthedocs.io/en/latest/api/fnt.html), consultés le 27 décembre 2026. Implémentation locale en Rust sûr, sans dépendance d’exécution à ces projets.
+
+## Extension de l’essai aux textes européens
+
+**VERIFIED.** Après l’inventaire initial, une première lecture locale a confronté les champs des en-têtes SSB aux tailles fournies par la table d’allocation. L’outil Rust contrôle aussi la position des tables, la progression des pointeurs, le zéro terminal de chaque chaîne et les alignements. Référence de format consultée, [SkyTemple Files, en-tête européen](https://github.com/SkyTemple/skytemple-files/blob/6b5a243c9c68a9d4487e853b238e813a92bd927a/skytemple_files/script/ssb/header.py#L131-L158).
+
+Les 3 760 scripts concordent avec ce profil, dont 2 706 contiennent des entrées textuelles. Les cinq langues ont chacune 92 436 positions dans leurs tables. Le bloc français représente 5 458 540 octets cumulés, tables et alignements inclus. Cela ne mesure ni les phrases uniques, ni leur langue effective, ni leur affichage. Aucun texte n’est décodé ou écrit. Le marqueur ARM9 attendu est reconnu.
+
+La nouvelle mesure complète sur PC donne 266 ms en médiane sur sept passages, plage 251–287 ms. L’analyse supplémentaire reste réservée à l’outil d’inventaire. Une structure non reconnue incrémente le compteur d’incohérences sans supprimer un fichier ni attribuer une région à un mod. Le contrôle limite chaque script à 1 Mio et la lecture cumulée aux octets déclarés utilisés.
