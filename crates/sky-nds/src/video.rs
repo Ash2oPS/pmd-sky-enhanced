@@ -14,6 +14,7 @@ mod gx;
 mod memory;
 #[path = "video/objects.rs"]
 mod objects;
+pub mod presentation;
 #[cfg(test)]
 #[path = "video/tests.rs"]
 mod tests;
@@ -45,6 +46,8 @@ pub struct Video {
     capture: bool,
     fifo: [u16; WIDTH],
     filled: usize,
+    owners: Option<Box<[u8]>>,
+    record: bool,
 }
 
 impl Default for Video {
@@ -64,6 +67,8 @@ impl Video {
             capture: false,
             fifo: [0; WIDTH],
             filled: 0,
+            owners: None,
+            record: false,
         }
     }
 
@@ -170,6 +175,13 @@ impl Video {
                     io,
                     &self.transforms[engine],
                     gx,
+                    if self.record && engine == 0 {
+                        self.owners
+                            .as_mut()
+                            .map(|all| &mut all[line * WIDTH..(line + 1) * WIDTH])
+                    } else {
+                        None
+                    },
                 );
             }
 

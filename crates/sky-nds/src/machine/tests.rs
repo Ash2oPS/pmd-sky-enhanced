@@ -60,6 +60,41 @@ fn direct_boot_and_idle_frame_share_one_clock() {
     }
 }
 
+#[test]
+fn variable_display_requests_never_resample_input_or_advance_an_extra_tick() {
+    use crate::video::presentation::{DisplayList, ONE, Surface};
+    let mut baseline = system(&[HALT], &[HALT], true);
+    let mut current = system(&[HALT], &[HALT], true);
+    let mut list = DisplayList::new();
+    for (tick, (w, h)) in [(1920, 1080), (1240, 1080), (5120, 2160), (7680, 2160)]
+        .into_iter()
+        .enumerate()
+    {
+        let target = Surface::new(w, h).unwrap();
+        let buttons = 1 << tick;
+        let point = (tick % 2 == 0).then_some((113, 71));
+        baseline.frame(buttons, point, true).unwrap();
+        current
+            .frame_present(buttons, point, &mut list, target)
+            .unwrap();
+        assert!(list.quads().is_empty());
+        for alpha in [0, ONE / 4, ONE / 2, ONE] {
+            assert!(!list.draw(target, alpha, &mut []));
+            assert_eq!(current.frames(), baseline.frames());
+            assert_eq!(current.cycles(), baseline.cycles());
+            assert_eq!(current.screens(), baseline.screens());
+            assert_eq!(current.samples(), baseline.samples());
+            assert_eq!(current.save(), baseline.save());
+            for (a, b) in baseline.cores().iter().zip(current.cores()) {
+                assert_eq!(
+                    (a.regs, a.instructions, a.interrupts),
+                    (b.regs, b.instructions, b.interrupts)
+                );
+            }
+        }
+    }
+}
+
 /// A fault preserves the committed prefix. A new frame must not repeat it.
 fn stopped(program: &[u32], index: usize, cause: Cause) {
     for translated in [false, true] {

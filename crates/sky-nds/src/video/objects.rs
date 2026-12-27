@@ -2,7 +2,7 @@
 use super::memory::{Memory, OBJ, OBJ_EXT};
 use super::{WIDTH, half, word};
 
-const SIZES: [[(i32, i32); 4]; 3] = [
+pub(super) const SIZES: [[(i32, i32); 4]; 3] = [
     [(8, 8), (16, 16), (32, 32), (64, 64)],
     [(16, 8), (32, 8), (32, 16), (64, 32)],
     [(8, 16), (8, 32), (16, 32), (32, 64)],
@@ -15,18 +15,26 @@ pub(super) struct Object {
     pub color: u16,
     pub priority: u8,
     pub alpha: u8,
+    pub index: u8,
 }
 
-struct Sprite {
-    tile: usize,
-    mode: usize,
-    wide: bool,
-    width: usize,
-    palette: usize,
+pub(super) struct Sprite {
+    pub tile: usize,
+    pub mode: usize,
+    pub wide: bool,
+    pub width: usize,
+    pub palette: usize,
 }
 
 impl Sprite {
-    fn sample(&self, memory: &Memory, engine: usize, display: u32, x: usize, y: usize) -> u16 {
+    pub(super) fn sample(
+        &self,
+        memory: &Memory,
+        engine: usize,
+        display: u32,
+        x: usize,
+        y: usize,
+    ) -> u16 {
         let area = OBJ[engine];
         if self.mode == 3 {
             let at = if display & 64 != 0 {
@@ -181,6 +189,7 @@ pub(super) fn draw(
                     color,
                     priority,
                     alpha,
+                    index: entry as u8,
                 };
             }
         }

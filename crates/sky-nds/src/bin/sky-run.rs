@@ -3,6 +3,8 @@ use sha2::{Digest, Sha256};
 use sky_nds::boot::Cartridge;
 use sky_nds::machine::Machine;
 use std::{env, path::Path, process::ExitCode};
+#[path = "sky-run/presentation.rs"]
+mod presentation;
 
 struct Verification {
     step: u64,
@@ -89,21 +91,37 @@ impl Verification {
 }
 
 fn snapshot(machine: &Machine, index: u64) -> std::io::Result<()> {
+    let (a, b) = machine.screens();
+    bitmap(
+        &format!("{index}.bmp"),
+        256,
+        384,
+        a.iter().chain(b).copied(),
+    )
+}
+
+fn bitmap(
+    name: &str,
+    width: u32,
+    height: u32,
+    data: impl Iterator<Item = u32>,
+) -> std::io::Result<()> {
     use std::io::Write;
     let dest = Path::new("target/evidence/frames");
     std::fs::create_dir_all(dest)?;
-    let mut buffer = Vec::<u8>::with_capacity(256 * 384 * 4 + 54);
+    let bytes = width * height * 4;
+    let mut buffer = Vec::<u8>::with_capacity(bytes as usize + 54);
     buffer.extend_from_slice(b"BM");
     for v in [
-        54 + 256 * 384 * 4,
+        54 + bytes,
         0u32,
         54,
         40,
-        256,
-        (-384i32) as u32,
+        width,
+        (-(height as i32)) as u32,
         0x200001,
         0,
-        256 * 384 * 4,
+        bytes,
         0,
         0,
         0,
@@ -111,11 +129,10 @@ fn snapshot(machine: &Machine, index: u64) -> std::io::Result<()> {
     ] {
         buffer.extend_from_slice(&v.to_le_bytes());
     }
-    let (a, b) = machine.screens();
-    for px in a.iter().chain(b.iter()) {
+    for px in data {
         buffer.extend_from_slice(&px.to_le_bytes());
     }
-    std::fs::File::create(dest.join(format!("{index}.bmp")))?.write_all(&buffer)
+    std::fs::File::create(dest.join(name))?.write_all(&buffer)
 }
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -306,6 +323,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         let audit = var("SKY_AUDIT", 0) != 0;
         let full_from = var("SKY_RENDER_FROM", u64::MAX);
         let full_until = var("SKY_RENDER_UNTIL", u64::MAX);
+        let mut wide = presentation::Probe::read()?;
+        let wide_from = var("SKY_WIDE_FROM", 0);
         let step = var("SKY_VERIFY", 0);
         let mut verify = (step != 0).then(|| Verification::new(step, frames));
         let mut revision = machine.revision();
@@ -325,14 +344,18 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             }
             let capture = shots.contains(&i);
             let begin = std::time::Instant::now();
-            status = machine.frame(
-                keys,
-                touch,
-                video
-                    || capture
-                    || (step != 0 && i.is_multiple_of(step))
-                    || (full_from..=full_until).contains(&i),
-            );
+            let render = video
+                || capture
+                || (step != 0 && i.is_multiple_of(step))
+                || (full_from..=full_until).contains(&i);
+            let expand = wide.is_some()
+                && i >= wide_from
+                && (render || shots.contains(&i.saturating_add(1)));
+            status = if let Some(camera) = wide.as_mut().filter(|_| expand) {
+                camera.step(&mut machine, keys, touch)
+            } else {
+                machine.frame(keys, touch, render)
+            };
             if let Some(store) = &mut storage {
                 store.after_frame(&machine)?;
             }
@@ -362,6 +385,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             }
             if capture {
                 snapshot(&machine, i)?;
+                if let Some(camera) = wide.as_ref().filter(|_| expand) {
+                    camera.capture(&machine, i)?;
+                }
             }
             if status.is_err() || i == frames || i % period == 0 {
                 let [a, b] = machine.cores();
@@ -385,6 +411,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         println!("recompiled={:?}", machine.translation_stats());
         if let Some(check) = verify {
             check.report(&machine);
+        }
+        if let Some(camera) = wide {
+            camera.report();
         }
         if let Some(store) = &mut storage {
             store.flush(&machine)?;

@@ -94,6 +94,7 @@ pub(super) fn compose(
     io: &[u8],
     affine: &[background::Affine; 2],
     gx: Option<&geometry::Raster>,
+    owners: Option<&mut [u8]>,
 ) -> [u16; WIDTH] {
     let display = word(io, 0);
     let backdrop = Pixel {
@@ -102,6 +103,9 @@ pub(super) fn compose(
         alpha: 0,
     };
     if display & 0x1f00 == 0 && io[0x50] & 0x20 == 0 {
+        if let Some(tags) = owners {
+            tags.fill(32);
+        }
         return [backdrop.color; WIDTH];
     }
     let mut sprites = [objects::Object::default(); WIDTH];
@@ -174,6 +178,17 @@ pub(super) fn compose(
         }
     }
 
+    // Record provenance before effects for a separate, read-only presentation.
+    // Backgrounds keep their mask. Each visible sprite owns its OAM index.
+    if let Some(tags) = owners {
+        for (x, tag) in tags.iter_mut().enumerate() {
+            *tag = if top[x].layer == 16 {
+                128 + sprites[x].index
+            } else {
+                top[x].layer
+            };
+        }
+    }
     let control = half(io, 0x50);
     let factor = |index: usize| u16::from(io[index] & 31).min(16);
     let a = factor(0x52);

@@ -1,0 +1,347 @@
+//! Read-only C2SP dungeon background for a single frame. See EXP-0034.
+//! Compare the resolved RAM table to the native A3 map before exposing it.
+#![forbid(unsafe_code)]
+
+#[path = "dungeon/actors.rs"]
+mod actors;
+#[path = "dungeon/minimap.rs"]
+pub(crate) mod minimap;
+#[path = "dungeon/party.rs"]
+pub(crate) mod party;
+#[path = "dungeon/terrain.rs"]
+mod terrain;
+
+#[cfg(test)]
+#[path = "dungeon/tests.rs"]
+mod tests;
+
+const RAM_BASE: u32 = 0x0200_0000;
+const OVERLAY_GROUP: usize = 0x000a_fad4;
+const DUNGEON_PTR: usize = 0x0035_4138;
+const GEN: usize = 0x40c4;
+const CELLS: usize = GEN + 0x1c;
+const POINTERS: usize = 0xd2e4;
+const PATTERNS: usize = 0x102a8;
+const SPECIAL: usize = 0x11ec8;
+const ORDINARY: usize = (SPECIAL - PATTERNS) / 18;
+const ENTITIES: usize = 0x12b28 + 0x2a4;
+const ENTITY_SIZE: usize = 184;
+const CAMERA: usize = 0x1a21c;
+const WIDTH: usize = 56;
+const HEIGHT: usize = 32;
+const CELL_COUNT: usize = WIDTH * HEIGHT;
+const HIDDEN: u16 = 0x8000;
+const TERRAIN_ONLY: u16 = 0x4000;
+const PATTERN_MASK: u16 = 0x3fff;
+
+// All callers check their slices once. Dynamic indices are validated separately.
+#[inline]
+fn half(bytes: &[u8], at: usize) -> u16 {
+    u16::from_le_bytes([bytes[at], bytes[at + 1]])
+}
+
+#[inline]
+fn word(bytes: &[u8], at: usize) -> u32 {
+    u32::from(half(bytes, at)) | (u32::from(half(bytes, at + 2)) << 16)
+}
+
+fn point(bytes: &[u8], at: usize) -> (i32, i32) {
+    (
+        i32::from(half(bytes, at) as i16),
+        i32::from(half(bytes, at + 2) as i16),
+    )
+}
+
+fn cell((x, y): (i32, i32)) -> Option<usize> {
+    if (x as u32) < WIDTH as u32 && (y as u32) < HEIGHT as u32 {
+        Some(y as usize * WIDTH + x as usize)
+    } else {
+        None
+    }
+}
+
+#[inline]
+fn descriptor(data: &[u8], slot: u16, x: usize, y: usize) -> u16 {
+    let pattern = PATTERNS + 18 * usize::from(slot & PATTERN_MASK);
+    half(data, pattern + 2 * (3 * (y % 3) + x % 3))
+}
+
+struct Scene<'a> {
+    data: &'a [u8],
+    address: u32,
+    focus: (i32, i32),
+    room: u8,
+    range: i32,
+    lit: bool,
+    revealed: bool,
+}
+
+impl<'a> Scene<'a> {
+    fn read(ram: &'a [u8]) -> Option<Self> {
+        let header = ram.get(..DUNGEON_PTR + 8)?;
+        let address = word(header, DUNGEON_PTR);
+        if word(header, OVERLAY_GROUP) != 14
+            || word(header, DUNGEON_PTR + 4) != address
+            || !(0x0209_0000..0x022d_cb80).contains(&address)
+            || address & 3 != 0
+        {
+            return None;
+        }
+        let start = (address - RAM_BASE) as usize;
+        let data = header.get(..0x2d_cb80)?.get(start..start + CAMERA + 72)?;
+        let focus = point(data, CAMERA);
+        let location = CELLS + 20 * cell(focus)?;
+        let target = word(data, CAMERA + 0x10);
+        let entity = target.checked_sub(address)? as usize;
+        let index = entity.checked_sub(ENTITIES)?;
+        if index >= 20 * ENTITY_SIZE
+            || !index.is_multiple_of(ENTITY_SIZE)
+            || word(data, entity) != 1
+            || word(data, location + 12) != target
+            || point(data, entity + 4) != focus
+            || data[CAMERA + 0x2f] != 1
+            || data[CAMERA + 0x22] != 0
+            || data[CAMERA + 0x29] != 0
+            || data[CAMERA + 0x34] != 0
+        {
+            return None;
+        }
+        let range = match data[CAMERA + 0x21] {
+            0 => 2,
+            n @ 1..=4 => i32::from(n),
+            _ => return None,
+        };
+        let luminous = data[CAMERA + 0x23];
+        let natural = data[CAMERA + 0x24];
+        if luminous > 1 || natural > 1 {
+            return None;
+        }
+        let revealed =
+            luminous == 1 && (0..CELL_COUNT).all(|n| half(data, CELLS + 20 * n + 2) & 1 != 0);
+        Some(Self {
+            data,
+            address,
+            focus,
+            room: data[location + 7],
+            range,
+            lit: luminous == 1 || natural == 1,
+            revealed,
+        })
+    }
+
+    fn in_sight(&self, n: usize) -> bool {
+        self.lit
+            || (self.room < 32 && self.data[CELLS + 20 * n + 7] == self.room)
+            || ((self.focus.0 - (n % WIDTH) as i32).abs() <= self.range
+                && (self.focus.1 - (n / WIDTH) as i32).abs() <= self.range)
+    }
+
+    // Only the regular staircase and visible Wonder Tile are qualified.
+    // Unknown special graphics fall back to terrain, checked against A3 below.
+    fn graphic(&self, n: usize, at: usize, texture: u16) -> Option<u16> {
+        let data = self.data;
+        let object = word(data, at + 16);
+        if object == 0 {
+            if half(data, at) & 0x200 != 0 && cell(point(data, GEN + 0x8c20)) == Some(n) {
+                let graphic = half(data, GEN + 0x14);
+                if matches!(graphic, 27 | 28) {
+                    return Some(ORDINARY as u16 + graphic);
+                }
+            }
+            return Some(texture);
+        }
+        let entity = object.checked_sub(self.address)? as usize;
+        let index = entity.checked_sub(ENTITIES)?;
+        if index >= 149 * ENTITY_SIZE || !index.is_multiple_of(ENTITY_SIZE) {
+            return None;
+        }
+        if word(data, entity) != 2 || data[entity + 0x20] != 1 {
+            return Some(texture);
+        }
+        let info = word(data, entity + 0xb4).checked_sub(self.address)? as usize;
+        if !(0x3fc4..GEN).contains(&info)
+            || info & 3 != 0
+            || cell(point(data, entity + 4)) != Some(n)
+        {
+            return None;
+        }
+        Some(if data[info] == 17 {
+            ORDINARY as u16 + 17
+        } else {
+            texture
+        })
+    }
+
+    fn pattern(&self, n: usize) -> Option<u16> {
+        let at = CELLS + n * 20;
+        let texture = half(self.data, at + 4);
+        let flags = half(self.data, at + 2);
+        if word(self.data, POINTERS + 4 * n) != self.address + at as u32
+            || usize::from(texture) >= ORDINARY
+            || flags > 3
+        {
+            return None;
+        }
+        let mut slot = self.graphic(n, at, texture)?;
+        if slot != texture && !self.in_sight(n) {
+            slot |= TERRAIN_ONLY;
+        }
+        if flags != 3 && !(flags == 1 && self.revealed) {
+            slot |= HIDDEN;
+        }
+        Some(slot)
+    }
+}
+
+/// Eligible monster with a world-space foot position. Never a drawing authorization.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Actor {
+    pub id: u16,
+    pub kind: u16,
+    pub x: i32,
+    pub y: i32,
+    pub direction: u8,
+    pub height: i32,
+}
+
+/// A candidate native OBJ. The caller must require a unique live OAM match.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Fragment {
+    pub identity: u64,
+    pub attributes: [u16; 3],
+    pub x: i32,
+    pub y: i32,
+}
+
+/// A frame-local view. Never retain this across a guest write or a frame advance.
+pub(crate) struct Dungeon<'a> {
+    scene: Scene<'a>,
+    ram: &'a [u8],
+    linear_objects: bool,
+    terrain: Option<terrain::Terrain>,
+    origin: (i32, i32),
+    slots: [u16; CELL_COUNT],
+}
+
+impl<'a> Dungeon<'a> {
+    /// The callback reads a little-endian halfword at a byte offset in engine A BG memory.
+    pub(crate) fn probe(
+        ram: &'a [u8],
+        io: &[u8],
+        mut bg: impl FnMut(usize) -> u16,
+    ) -> Option<Self> {
+        let scene = Scene::read(ram)?;
+        let data = scene.data;
+        let origin = point(data, CAMERA + 8);
+        io.get(..0x20)?;
+        let display = word(io, 0);
+        let ctrl = usize::from(half(io, 0x0e));
+        let map = ((display as usize >> 27) & 7) * 65536 + ((ctrl >> 8) & 31) * 2048;
+        let chars = ((display as usize >> 24) & 7) * 65536 + ((ctrl >> 2) & 15) * 16384;
+        // Only the observed text mode, 512 by 256, four bits per pixel.
+        if display & 0x0003_0887 != 0x0001_0800
+            || ctrl & 0xc0c0 != 0x4000
+            || map + 4096 > 0x80000
+            || chars + 32768 > 0x80000
+            || half(io, 0x1c) & 511 != origin.0 as u16 & 511
+            || half(io, 0x1e) & 255 != origin.1 as u16 & 255
+            || (scene.focus.0 * 24 - 116 - origin.0).abs() > 24
+            || (scene.focus.1 * 24 - 92 - origin.1).abs() > 24
+        {
+            return None;
+        }
+        let mut slots = [0; CELL_COUNT];
+        for (n, slot) in slots.iter_mut().enumerate() {
+            *slot = scene.pattern(n)?;
+        }
+        if slots[cell(scene.focus)?] & HIDDEN != 0 {
+            return None;
+        }
+
+        // Include both partial edges. Never identify an empty map as a live scene.
+        let left = origin.0.max(0) as usize / 8;
+        let top = origin.1.max(0) as usize / 8;
+        let right = ((origin.0 + 256) as usize).div_ceil(8).min(WIDTH * 3);
+        let bottom = ((origin.1 + 192) as usize).div_ceil(8).min(HEIGHT * 3);
+        let mut first = None;
+        let mut varied = false;
+        for y in top..bottom {
+            for x in left..right {
+                let slot = slots[(y / 3) * WIDTH + x / 3];
+                let expected = descriptor(data, slot, x, y);
+                let offset = map + ((x & 32) << 6) + (y & 31) * 64 + (x & 31) * 2;
+                if bg(offset) != expected {
+                    return None;
+                }
+                varied |= *first.get_or_insert(expected) != expected;
+            }
+        }
+        if !varied {
+            return None;
+        }
+        Some(Self {
+            terrain: terrain::Terrain::read(&scene, io, &mut bg),
+            scene,
+            ram,
+            linear_objects: display & 0x0030_1010 == 0x0020_1010,
+            origin,
+            slots,
+        })
+    }
+
+    pub(crate) fn camera(&self) -> (i32, i32) {
+        self.origin
+    }
+
+    pub(crate) fn bounds(&self) -> (i32, i32) {
+        (WIDTH as i32 * 24, HEIGHT as i32 * 24)
+    }
+
+    /// Place, floor, tileset and initial spawn/stairs. The caller also checks motion.
+    pub(crate) fn identity(&self) -> u64 {
+        let data = self.scene.data;
+        let spawn = cell(point(data, GEN + 0x8c1c)).unwrap_or(CELL_COUNT);
+        let stairs = cell(point(data, GEN + 0x8c20)).unwrap_or(CELL_COUNT);
+        (u64::from(half(data, 0x748)) << 48)
+            | (u64::from(half(data, GEN + 0x10)) << 32)
+            | (u64::from(data[GEN + 0x16]) << 24)
+            | ((spawn as u64) << 12)
+            | stairs as u64
+    }
+
+    #[inline]
+    fn index(&self, x: i32, y: i32) -> Option<usize> {
+        let (w, h) = self.bounds();
+        if (x as u32) < w as u32 && (y as u32) < h as u32 {
+            Some(y as usize / 24 * WIDTH + x as usize / 24)
+        } else {
+            None
+        }
+    }
+
+    /// World pixels. The visited flag includes the discovered outer walls of a room.
+    #[inline]
+    pub(crate) fn known(&self, x: i32, y: i32) -> bool {
+        self.index(x, y)
+            .is_some_and(|n| self.slots[n] & HIDDEN == 0)
+    }
+
+    /// A3 text descriptor, including the native palette and both flips.
+    #[inline]
+    pub(crate) fn entry(&self, x: i32, y: i32) -> Option<u16> {
+        let n = self.index(x, y)?;
+        let mut slot = self.slots[n];
+        if slot & HIDDEN != 0 {
+            return None;
+        }
+        if slot & TERRAIN_ONLY != 0 {
+            slot = half(self.scene.data, CELLS + 20 * n + 4);
+        }
+        Some(descriptor(
+            self.scene.data,
+            slot,
+            x as usize / 8,
+            y as usize / 8,
+        ))
+    }
+}

@@ -60,18 +60,18 @@ fn kind(mode: u32, bg: usize, control: usize) -> Option<Kind> {
     })
 }
 
-struct Tiles<'a> {
-    memory: &'a Memory,
-    engine: usize,
-    characters: usize,
-    palette_slot: Option<usize>,
-    wide: bool,
+pub(super) struct Tiles<'a> {
+    pub memory: &'a Memory,
+    pub engine: usize,
+    pub characters: usize,
+    pub palette_slot: Option<usize>,
+    pub wide: bool,
 }
 
 impl Tiles<'_> {
     // Fetch a contiguous run in a single tile, with flips applied locally.
     #[inline]
-    fn span(&self, entry: usize, x: usize, y: usize, pixels: &mut [u16]) {
+    pub(super) fn span(&self, entry: usize, x: usize, y: usize, pixels: &mut [u16]) {
         let bits = if self.wide { 8 } else { 4 };
         let row = (y & 7) ^ if entry & 2048 != 0 { 7 } else { 0 };
         let address = self.characters + ((entry & 1023) * 8 + row) * bits;

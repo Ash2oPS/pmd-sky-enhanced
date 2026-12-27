@@ -353,6 +353,31 @@ impl Machine {
         self.hw.frame += 1;
         Ok(())
     }
+    /// Sample a host-only camera, then execute exactly one native step.
+    /// An empty list means the host must present the original two panels.
+    pub fn frame_present(
+        &mut self,
+        pressed: u16,
+        touch: Option<(u8, u8)>,
+        stage: &mut crate::video::presentation::DisplayList,
+        target: crate::video::presentation::Surface,
+    ) -> Result<(), Stop> {
+        stage.prepare(
+            &mut self.hw.video,
+            &self.hw.mem.bytes[..crate::boot::RAM],
+            &self.hw.io[0],
+            self.hw.frame,
+            target,
+        );
+        let result = self.frame(pressed, touch, true);
+        if result.is_ok() {
+            stage.finish(&mut self.hw.video);
+        } else {
+            stage.cancel(&mut self.hw.video);
+        }
+        result
+    }
+
     /// Bits set mean pressed. Touch, if present, is in lower LCD coordinates.
     pub fn frame(
         &mut self,

@@ -9,6 +9,7 @@ pub mod sound;
 pub mod spi;
 pub mod storage;
 pub mod video;
+mod world;
 pub const WIDTH: usize = 256;
 pub const HEIGHT: usize = 192;
 pub const LINE_CYCLES: u32 = 2130;
