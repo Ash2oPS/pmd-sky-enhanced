@@ -156,3 +156,27 @@ fn the_numeric_cache_can_clear_before_the_camera_latches_a_team_page() {
     f.io[28] ^= 1;
     assert!(f.probe().is_none());
 }
+
+#[test]
+fn partner_dialogue_requires_current_numbers_and_a_stationary_camera() {
+    let mut f = team_fixture();
+    let at = START + CAMERA;
+    f.pan(24 * 24 - 116, 12 * 24 - 92);
+    write32(&mut f.ram, at, packed(24, 12));
+    write32(&mut f.ram, at + 16, BASE + (ENTITIES + ENTITY_SIZE) as u32);
+    for (n, v) in [11, 43, 48].into_iter().enumerate() {
+        write16(&mut f.ram, at + 0x3e + 2 * n, v);
+    }
+    f.ram[at + 0x2f] = 0;
+    f.ram[at + 0x20] = 3;
+    let team = f.probe().unwrap().party().unwrap();
+    assert!(team.members[0].unwrap().leader);
+    assert!(!team.members[1].unwrap().leader);
+    for offset in [8, 0x20, 0x2c, 0x31, 0x35, 0x3c, 0x3e, 0x40, 0x42] {
+        f.ram[at + offset] ^= 1;
+        assert!(f.probe().is_none(), "changed {offset}");
+        f.ram[at + offset] ^= 1;
+    }
+    f.ram[at + 0x3c..at + 0x44].fill(0xff);
+    assert!(f.probe().is_none());
+}

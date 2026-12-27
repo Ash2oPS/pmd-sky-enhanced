@@ -20,6 +20,7 @@ use std::sync::atomic::{AtomicI64, Ordering};
 
 const PANEL: jint = (WIDTH * HEIGHT) as jint;
 const AUDIO: jint = 2048;
+const LOWER_MAP: jint = 8;
 const BAD_ARGUMENT: i32 = -1;
 const NOT_OPEN: i32 = -2;
 const MANAGED_EXCEPTION: i32 = -3;
@@ -263,7 +264,11 @@ unsafe extern "system" fn Java_org_skyfoundation_player_PlayerActivity_frame(
     info: jintArray,
 ) -> jint {
     guarded(|| {
-        if env.is_null() || !(0..4096).contains(&keys) || flags & !3 != 0 {
+        if env.is_null()
+            || !(0..4096).contains(&keys)
+            || flags & !(3 | LOWER_MAP) != 0
+            || (flags & LOWER_MAP != 0 && flags & 3 != 3)
+        {
             return Err(BAD_ARGUMENT);
         }
         let point = match (x, y) {
@@ -314,12 +319,14 @@ unsafe extern "system" fn Java_org_skyfoundation_player_PlayerActivity_frame(
             let due = p.pacer.reserved_ns().ok_or(BAD_ARGUMENT)?;
             if let Some(size) = target {
                 p.stage.observe_windows(flags & 2 != 0);
+                p.stage.lower_map(flags & LOWER_MAP != 0);
                 p.machine
                     .frame_present(keys as u16, point, &mut p.stage, size)
                     .map_err(|_| ENGINE)?;
             } else {
                 p.stage.discontinuity();
                 p.stage.observe_windows(false);
+                p.stage.lower_map(false);
                 p.machine
                     .frame(keys as u16, point, true)
                     .map_err(|_| ENGINE)?;

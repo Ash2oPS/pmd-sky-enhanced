@@ -11,7 +11,7 @@ final class PlayerFrame {
     static final int PANEL = 256 * 192, WORDS = 10, ONE = 65536;
     static final int HEADER = 64, WINDOW = 40, GLYPH = 7;
     static final int ORIGINAL = 0, GROUND = 1, DUNGEON = 2;
-    static final int EXTEND = 1, READ_WINDOWS = 2;
+    static final int EXTEND = 1, READ_WINDOWS = 2, LOWER_MAP = 8;
     final int[] panels = new int[PANEL * 2];
     final int[] atlas = new int[1024 * 1024];
     final int[] commands = new int[256 * WORDS];

@@ -497,6 +497,11 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
                     int w = view == null ? 0 : view.surfaceWidth;
                     int h = view == null ? 0 : view.surfaceHeight;
                     int flags = view == null ? 0 : PlayerFrame.EXTEND | PlayerFrame.READ_WINDOWS;
+                    // A detached, failed or not-yet-drawn second Surface
+                    // must not take a native minimap off the main display.
+                    PlayerSurface lower = secondary;
+                    if (view != null && view.rows == 192 && lower != null
+                            && lower.projects() && lower.showing()) flags |= PlayerFrame.LOWER_MAP;
                     long before = System.nanoTime();
                     int state = input.sample();
                     int frames = frame(handle, state & 4095, PlayerInput.x(state), PlayerInput.y(state),

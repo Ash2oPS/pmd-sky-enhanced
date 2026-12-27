@@ -4,6 +4,7 @@ use super::{HEIGHT, Video, WIDTH, half, memory::BG, word};
 use crate::world::{MapKey, Scene};
 mod layers;
 mod layout;
+mod map_layer;
 mod readout;
 mod sprites;
 mod stage;
@@ -54,6 +55,7 @@ pub struct Stats {
     pub outlines: usize,
     pub shadows: usize,
     pub costumes: usize,
+    pub map_pixels: usize,
 }
 
 #[derive(Clone, Copy)]
@@ -82,6 +84,8 @@ pub struct DisplayList {
     world_map: bool,
     role: Kind,
     layers: layers::Layers,
+    lower_map: bool,
+    map_layer: map_layer::MapLayer,
     occupied: Box<[u8]>,
     near: bool,
     matched: bool,
@@ -119,6 +123,8 @@ impl DisplayList {
             world_map: false,
             role: Kind::Original,
             layers: layers::Layers::new(),
+            lower_map: false,
+            map_layer: map_layer::MapLayer::new(),
             occupied: vec![0; MAX_SIDE * (384 + SPRINT_MARGIN as usize * 2)].into_boxed_slice(),
             near: false,
             matched: false,
@@ -149,6 +155,44 @@ impl DisplayList {
     /// The panel includes its own animated markers and must remain intact.
     pub fn world_map(&self) -> bool {
         self.world_map
+    }
+    /// The host has a second visible output and will show a qualified A
+    /// minimap there. Single-output and reference renderers leave this off.
+    pub fn lower_map(&mut self, visible: bool) {
+        self.lower_map = visible;
+    }
+    fn map_on_other_surface(&self) -> bool {
+        if !self.lower_map
+            || !self.observe_windows
+            || self.world_map
+            || self.readout.map().is_none()
+            || self.readout.party().is_none()
+            || self.readout.team_rows().is_some()
+            || self.transcript.face().is_none()
+            || !self.transcript.complete(1)
+        {
+            return false;
+        }
+        // Require the same B role as the adaptive board. Never discard an
+        // overlay if B has another job, including a second dialog or panel.
+        let mut b = self.transcript.windows().iter().filter(|w| w.engine == 1);
+        let Some(w) = b.next() else { return false };
+        if b.next().is_some()
+            || w.kind != WindowKind::Text
+            || w.box_type != -3
+            || w.frame != [8, 8, 240, 176]
+            || w.content != [16, 16, 224, 160]
+            || w.status != TextStatus::Exact
+        {
+            return false;
+        }
+        let title = "Commandes";
+        self.transcript
+            .glyphs(w)
+            .iter()
+            .take(title.len())
+            .map(|g| g.unicode)
+            .eq(title.chars())
     }
     /// A current screen assignment remains meaningful when exact extension
     /// is unavailable. It never grants access to stale quads or metadata.
@@ -209,6 +253,7 @@ impl DisplayList {
         self.active = false;
         self.quads.clear();
         self.stats = Stats::default();
+        self.map_layer.clear();
         self.readout.clear();
         self.width = 0;
         self.height = 0;
@@ -311,6 +356,9 @@ impl DisplayList {
             return;
         }
         self.readout.sample(&scene, &video.memory, io, ram);
+        if self.map_on_other_surface() {
+            self.map_layer.prepare(video, io, &self.readout);
+        }
         if self.observe_windows
             && (self.readout.party().is_some()
                 || matches!(&scene,Scene::Dungeon(room) if room.changing_member()))
@@ -370,6 +418,7 @@ impl DisplayList {
             owners
         };
         let hud_ready = self.layers.hud();
+        let move_map = layers.is_none() && self.map_layer.finish(video) && self.map_on_other_surface();
         let s = frame.scale;
         let width = self.width;
         let hud_y = frame.source_height();
@@ -386,6 +435,9 @@ impl DisplayList {
                 let (owner, p) = if hud_ready && self.layers.hud_pixel(index, native_tags[index]) {
                     self.pixels[hud + WIDTH + x] = native[index];
                     self.layers.underneath(index)
+                } else if move_map && let Some(pixel) = self.map_layer.pixel(index) {
+                    self.stats.map_pixels += 1;
+                    pixel
                 } else {
                     (owners[index], pixels[index])
                 };

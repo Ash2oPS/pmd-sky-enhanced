@@ -9,7 +9,7 @@ import java.util.Arrays;
 /** The secondary panel owns only presentation state. No menu choice or
  * inventory index is synthesized. Each action goes back through normal input. */
 final class PlayerBoard {
-    static final int NATIVE = 0, START = 1, MAP = 2, DUNGEON = 3, HELP = 4, PANEL = 5, SQUAD = 6;
+    static final int NATIVE = 0, START = 1, MAP = 2, DUNGEON = 3, HELP = 4, PANEL = 5, SQUAD = 6, GUIDE = 7;
     static final int KEY = 1 << 16, SWITCH = 1 << 17;
     private static final int SUN = 0xffd64a, ICE = 0x00e7e7, WHITE = 0xffffff;
     private static final int SIZE = PlayerFrame.PANEL;
@@ -94,8 +94,10 @@ final class PlayerBoard {
         if (d[40] == 1) return MAP;
         if (d[7] == PlayerFrame.DUNGEON && d[48] > 0 && d[53] != 0 && d[16] > 0) return SQUAD;
         if (d[18] != 1 || !controls || other != 1) return PANEL;
-        if (d[7] == PlayerFrame.DUNGEON && d[13] == 1 && d[16] > 0 && d[53] != 0) return DUNGEON;
-        return HELP;
+        // A level-up or story window can temporarily own the map's memory.
+        // The current party remains authoritative while B only shows controls.
+        if (d[7] == PlayerFrame.DUNGEON && d[16] > 0 && d[53] != 0) return DUNGEON;
+        return d[43] == PlayerFrame.DUNGEON ? GUIDE : HELP;
     }
 
     // Only skip uploads after exact comparisons, never on a weak fingerprint.
@@ -104,7 +106,9 @@ final class PlayerBoard {
                 || mode == START || mode == NATIVE) return false;
         if ((mode == DUNGEON || mode == SQUAD) && !dungeon.unchanged(f)) return false;
         if (mode == DUNGEON) {
-            for (int i = 0; i < f.map.length; i++) if (f.map[i] != previous[i]) return false;
+            if (f.data[13] == 1) {
+                for (int i = 0; i < f.map.length; i++) if (f.map[i] != previous[i]) return false;
+            }
         } else {
             for (int i = 0; i < SIZE; i++) if (f.panels[i] != previous[i]) return false;
         }
@@ -118,7 +122,7 @@ final class PlayerBoard {
         epoch = f.epoch;
         if (mode == DUNGEON || mode == SQUAD) dungeon.posted(f);
         if (mode == DUNGEON) {
-            System.arraycopy(f.map, 0, previous, 0, f.map.length);
+            if (f.data[13] == 1) System.arraycopy(f.map, 0, previous, 0, f.map.length);
         } else if (mode != NATIVE && mode != START) {
             System.arraycopy(f.panels, 0, previous, 0, SIZE);
         }
@@ -156,10 +160,11 @@ final class PlayerBoard {
             ink.tile();
             String heading = mode == START ? "Aventure" : mode == MAP ? "Carte du monde"
                     : "Commandes";
-            bar(heading, mode == START);
-            ink.box(mode == START, 76, 114, 1088, 832, 4);
+            bar(heading, mode == START, mode != GUIDE);
+            int y = mode == GUIDE ? 179 : 114;
+            ink.box(mode == START, 76, y, 1088, 832, 4);
             panel.setPixels(mode == START ? f.atlas : f.panels, 0, 256, 0, 0, 256, 192);
-            blit(c, panel, 0, 0, 256, 192, 108, 146, 4);
+            blit(c, panel, 0, 0, 256, 192, 108, y + 32, 4);
             if (mode == START) start(c, f);
         } finally {
             ink.end();
@@ -174,11 +179,12 @@ final class PlayerBoard {
         c.drawBitmap(b, source, dest, paint);
     }
 
-    private void bar(String label, boolean green) {
+    private void bar(String label, boolean green, boolean buttons) {
         ink.box(green, 60, 8, 1120, 110, 4);
         ink.line(label, 111, 36, 5, SUN);
         ink.line("R3", 839, 40, 4, ICE);
         ink.line("Mode DS", 925, 40, 4, WHITE);
+        if (!buttons) return;
         for (int i = 0; i < 3; i++) {
             int x = 60 + i * 378;
             String name = i == 0 ? "Retour" : i == 1 ? "Menu" : menu ? "Valider" : "Action";
@@ -238,7 +244,7 @@ final class PlayerBoard {
                 || px < left || py < top) return -1;
         int x = (int) ((px - left) / scale), y = (int) ((py - top) / scale);
         if (y >= 8 && y < 118 && x >= 800 && x < 1180) return SWITCH;
-        if (shownMode == DUNGEON || shownMode == SQUAD) return -1;
+        if (shownMode == DUNGEON || shownMode == SQUAD || shownMode == GUIDE) return -1;
         if (y >= 941 && y < 1071 && x >= 60) {
             int i = (x - 60) / 378;
             if (i < 3 && (x - 60) % 378 < 364) return KEY | (i == 0 ? 2 : i == 1 ? 1024 : 1);

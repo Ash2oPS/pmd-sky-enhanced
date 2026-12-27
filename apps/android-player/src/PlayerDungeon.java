@@ -50,7 +50,7 @@ final class PlayerDungeon {
 
     boolean unchanged(PlayerFrame frame) {
         int[] d = frame.data;
-        if (d[16] != shown[16] || d[59] != shown[59]) return false;
+        if (d[13] != shown[13] || d[16] != shown[16] || d[59] != shown[59]) return false;
         for (int i = 20; i < 40; ++i) if (d[i] != shown[i]) return false;
         for (int i = 48; i <= 57; ++i) if (i != 53 && d[i] != shown[i]) return false;
         return d[48] > 0 || (d[14] == shown[14] && d[15] == shown[15]);

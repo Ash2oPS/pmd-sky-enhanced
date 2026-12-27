@@ -138,6 +138,17 @@ impl<'a> Scene<'a> {
         match data[CAMERA + 0x2f] {
             1 => Some(scene),
             0 if scene.targeting() && scene.team(true).is_some() => Some(scene),
+            // A level-up message can also focus a partner. This profile
+            // requires live counters, a centered camera and no pending move.
+            // Unlike a moves page, an empty numeric cache is never admitted.
+            0 if data[CAMERA + 0x20] == 3
+                && data[CAMERA + 0x35] == 0
+                && data[CAMERA + 0x2c] == 0
+                && point(data, CAMERA + 8) == (focus.0 * 24 - 116, focus.1 * 24 - 92)
+                && scene.team(false).is_some() =>
+            {
+                Some(scene)
+            }
             _ => None,
         }
     }
