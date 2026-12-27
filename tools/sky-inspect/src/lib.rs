@@ -47,6 +47,24 @@ fn check(condition: bool, reason: &'static str) -> io::Result<()> {
     condition.then_some(()).ok_or_else(|| invalid(reason))
 }
 
+/// Open a user-selected regular file without permitting ordinary concurrent
+/// writes on Windows. Unix shared locks require a cooperating writer.
+pub fn open_read_only(path: impl AsRef<std::path::Path>) -> io::Result<std::fs::File> {
+    let mut options = std::fs::File::options();
+    options.read(true);
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        // FILE_SHARE_READ denies normal write/delete handles until inspection ends.
+        options.share_mode(1);
+    }
+    let source = options.open(path)?;
+    check(source.metadata()?.is_file(), "expected a regular file")?;
+    #[cfg(unix)]
+    source.try_lock_shared().map_err(io::Error::other)?;
+    Ok(source)
+}
+
 // Called only on fixed-width records checked at the table boundary.
 fn half(b: &[u8], at: usize) -> usize {
     u16::from_le_bytes([b[at], b[at + 1]]) as usize

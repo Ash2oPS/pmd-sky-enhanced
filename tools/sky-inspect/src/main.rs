@@ -1,4 +1,4 @@
-use std::{env, fs::File, io, process::ExitCode};
+use std::{env, io, process::ExitCode};
 
 fn run() -> Result<(), Box<dyn std::error::Error>> {
     let mut args = env::args_os().skip(1);
@@ -9,20 +9,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     if args.next().is_some() {
         return Err("unexpected argument".into());
     }
-    let mut options = File::options();
-    options.read(true);
-    #[cfg(windows)]
-    {
-        use std::os::windows::fs::OpenOptionsExt;
-        // FILE_SHARE_READ denies normal write/delete handles until inspection ends.
-        options.share_mode(1);
-    }
-    let mut source = options.open(path)?;
-    if !source.metadata()?.is_file() {
-        return Err("expected a regular file".into());
-    }
-    #[cfg(unix)]
-    source.try_lock_shared()?;
+    let mut source = sky_inspect::open_read_only(path)?;
     let report = sky_inspect::inspect(&mut source)?;
     if let Some(expected) = expected
         && !report

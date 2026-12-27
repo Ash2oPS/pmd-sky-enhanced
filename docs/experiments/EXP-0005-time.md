@@ -4,7 +4,7 @@
 
 ## Hypothèse et protocole
 
-Une dette de temps conservée en nombres entiers doit permettre la même évolution malgré les vitesses, les réveils irréguliers et les présentations sautées. [GBATEK](https://problemkaputt.de/gbatek.htm#dsvideotiming) indique 263 lignes et environ 59,8261 Hz. Le modèle prend 33 513 982 cycles par seconde et 560 190 cycles par trame. Cela donne 16,7151 ms par trame nominale. L’horloge ne connaît ni le GPU ni les écrans.
+Une dette de temps conservée en nombres entiers doit permettre la même évolution malgré les vitesses, les réveils irréguliers et les présentations sautées. [GBATEK](https://problemkaputt.de/gbatek.htm#dsvideostuff) indique 263 lignes et environ 59,8261 Hz. Le modèle prend 33 513 982 cycles par seconde et 560 190 cycles par trame. Cela donne 16,7151 ms par trame nominale. L’horloge ne connaît ni le GPU ni les écrans.
 
 - `cargo test --locked -p sky-core -p trace-probe` contrôle la dette, la conservation de fractions de cycle, la suspension, le détachement d’une sortie et un parcours perturbé. Une erreur volontaire de l’inventaire à la seule étape 103 doit faire échouer le comparateur à cet instant.
 - `cargo run --release --locked -p trace-probe` construit en mémoire une trajectoire directe sans horloge. Les six vitesses et un régime changeant tous les 17 réveils rejouent les mêmes entrées, indexées par étape simulée. La trajectoire de test est jetée à la sortie, jamais utilisée comme moyen de reprise.
