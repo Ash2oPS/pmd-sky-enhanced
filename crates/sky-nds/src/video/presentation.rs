@@ -66,6 +66,7 @@ pub struct DisplayList {
     readout: Readout,
     transcript: Transcript,
     observe_windows: bool,
+    world_map: bool,
     occupied: Box<[u8]>,
     near: bool,
     matched: bool,
@@ -98,6 +99,7 @@ impl DisplayList {
             readout: Readout::default(),
             transcript: Transcript::new(),
             observe_windows: false,
+            world_map: false,
             occupied: vec![0; MAX_SIDE * (384 + MARGIN as usize * 2)].into_boxed_slice(),
             near: false,
             matched: false,
@@ -119,7 +121,13 @@ impl DisplayList {
         self.observe_windows = enabled;
         if !enabled {
             self.transcript.clear();
+            self.world_map = false;
         }
+    }
+    /// True only when the complete upper panel is a recognized world map.
+    /// The panel includes its own animated markers and must remain intact.
+    pub fn world_map(&self) -> bool {
+        self.world_map
     }
     pub fn transcript(&self) -> &Transcript {
         &self.transcript
@@ -162,8 +170,14 @@ impl DisplayList {
         self.height = 0;
         self.view = Frame::default();
         video.record = false;
+        self.world_map = false;
         if self.observe_windows {
             self.transcript.sample(ram, io, &video.memory);
+            self.world_map = self.transcript.complete(1)
+                && self.transcript.windows().iter().all(|w| w.engine != 1)
+                && crate::world::secondary::world_map(ram, io, &video.memory.oam, |at| {
+                    video.memory.half(BG[1], at)
+                });
         }
         if !target.can_expand()
             || io.len() < 0x106e
@@ -230,6 +244,7 @@ impl DisplayList {
     pub(crate) fn cancel(&mut self, video: &mut Video) {
         video.record = false;
         self.transcript.clear();
+        self.world_map = false;
         self.abort();
     }
     fn abort(&mut self) {

@@ -15,6 +15,7 @@ pub(super) struct Probe {
     stage: DisplayList,
     samples: [usize; 3],
     motion: usize,
+    world_maps: usize,
     full: usize,
     mismatches: usize,
     export: bool,
@@ -40,6 +41,7 @@ impl Probe {
             windows: observe.then_some([0; 5]),
             samples: [0; 3],
             motion: 0,
+            world_maps: 0,
             full: 0,
             mismatches: 0,
             export: env::var("SKY_STAGE_OUT").as_deref() == Ok("1"),
@@ -72,6 +74,7 @@ impl Probe {
         );
         self.mismatches += stats.mismatches;
         if let Some(counts) = &mut self.windows {
+            self.world_maps += usize::from(self.stage.world_map());
             for w in self.stage.transcript().windows() {
                 counts[match w.status {
                     TextStatus::Exact => 0,
@@ -88,7 +91,8 @@ impl Probe {
         let [original, ground, dungeon] = self.samples;
         if let Some([exact, graphics, rejected, lists, decoded]) = self.windows {
             println!(
-                "readout exact={exact} graphics={graphics} rejected={rejected} lists={lists} exact_lists={decoded}"
+                "readout exact={exact} graphics={graphics} rejected={rejected} lists={lists} exact_lists={decoded} world_maps={}",
+                self.world_maps
             );
         }
         println!(
@@ -109,8 +113,9 @@ impl Probe {
             );
         }
         println!(
-            "view={index} target={width}x{height} scale={s} native=[{x},{y},{w},{h}] atlas={a}x{b} quads={} {:?}",
+            "view={index} target={width}x{height} scale={s} native=[{x},{y},{w},{h}] atlas={a}x{b} quads={} world_map={} {:?}",
             commands.len(),
+            self.stage.world_map(),
             self.stage.stats()
         );
         if commands.is_empty() {
