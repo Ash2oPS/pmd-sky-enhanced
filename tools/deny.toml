@@ -1,0 +1,16 @@
+# Review other SPDX expressions before adding a new third-party crate.
+[licenses]
+allow = ["MIT", "Apache-2.0", "ISC", "Unicode-3.0", "Zlib"]
+
+[licenses.private]
+ignore = true
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+# Local, unpublished workspace paths are pinned by the repository revision.
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
