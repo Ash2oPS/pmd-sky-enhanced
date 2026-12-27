@@ -1,8 +1,20 @@
 //! A cleared command list separates a reservation in the simulation from
 //! the actor positions still being scanned out. No guest state is retained.
-use super::{CAMERA, CELLS, ENTITIES, ENTITY_SIZE, RAM_BASE, Scene, cell, half, point, word};
+use super::{CAMERA, CELLS, ENTITIES, ENTITY_SIZE, GEN, RAM_BASE, Scene, cell, half, point, word};
 
 const GRAPHICS: usize = 0xb0508;
+const INFO: usize = 0x7f4;
+const TABLE: usize = 0x12b28;
+const STEPS: [(i32, i32); 8] = [
+    (0, 1),
+    (1, 1),
+    (1, 0),
+    (1, -1),
+    (0, -1),
+    (-1, -1),
+    (-1, 0),
+    (-1, 1),
+];
 
 fn table(ram: &[u8], address: u32, length: usize) -> Option<&[u8]> {
     let at = address.checked_sub(RAM_BASE)? as usize;
@@ -50,19 +62,15 @@ impl Scene<'_> {
             && self.data[CAMERA + 0x35] == 0
     }
 
-    /// On the last level of the fade-in, both engines can still be dimmed
-    /// with a blank HUD and an empty list. Require a stationary leader.
+    /// With an empty list and a blank HUD, the software camera and both
+    /// pixel positions must still agree on the stationary view.
     pub(super) fn stationary_fade(&self, io: &[u8]) -> bool {
-        const INFO: usize = 0x7f4;
-        const TABLE: usize = 0x12b28;
         let d = self.data;
         let leader = self.address + ENTITIES as u32;
         let now = centered(self.focus);
         self.normal_reset()
             && io.len() >= 0x106e
-            && half(io, 0x6c) == 0x8001
-            && half(io, 0x106c) == 0x8001
-            && d[CAMERA + 0x31] == 1
+            && half(io, 0x6c) == half(io, 0x106c)
             && d[CAMERA + 0x23] == 0
             && d[CAMERA + 0x24] == 1
             && d[CAMERA + 0x2d] == 0
@@ -76,27 +84,113 @@ impl Scene<'_> {
             && d[INFO + 6] == 0
             && d[INFO + 7] == 1
             && (1..=999).contains(&half(d, INFO + 0x10))
-            && point(d, ENTITIES + 4) == self.focus
-            && point(d, ENTITIES + 8) == self.focus
             && placed(d, ENTITIES + 12, now)
             && placed(d, ENTITIES + 20, now)
             && point(d, ENTITIES + 0x2c + 0x1c) == (128, 108)
+            && ((half(io, 0x6c) == 0x8001
+                && d[CAMERA + 0x31] == 1
+                && point(d, ENTITIES + 4) == self.focus
+                && point(d, ENTITIES + 8) == self.focus)
+                || self.spawn_latch(half(io, 0x6c)))
+    }
+
+    // At floor entry the first four previous tiles are (-2,-2). This is
+    // only a sentinel, never a world position. Require all four displayed
+    // poses on the initial formation, including the first reservation while
+    // the camera, feet and animation controllers are still stationary.
+    fn spawn_latch(&self, brightness: u16) -> bool {
+        let d = self.data;
+        if self.focus != point(d, GEN + 0x8c1c)
+            || d[CAMERA + 0x38..CAMERA + 0x44] != [0xff; 12]
+            || d[0x749] == 0
+        {
+            return false;
+        }
+        let starting = match (d[CAMERA + 0x31], brightness) {
+            (1, 0x8001 | 0) => false,
+            (0, 0) => true,
+            _ => return false,
+        };
+        let mut origins = [(0, 0); 4];
+        let mut generations = [0; 4];
+        let mut following = false;
+        for i in 0..4 {
+            let at = ENTITIES + i * ENTITY_SIZE;
+            let generation = half(d, at + 0x26);
+            let dest = point(d, at + 4);
+            let previous = point(d, at + 8);
+            let fresh = previous == (-2, -2);
+            let shown = if fresh { dest } else { previous };
+            if generation == 0
+                || generations[..i].contains(&generation)
+                || origins[..i].contains(&shown)
+                || (i == 0 && (shown != self.focus || fresh == starting))
+                || (i != 0 && !near(self.focus, shown))
+                || !self.initial_pose(i, shown, dest)
+            {
+                return false;
+            }
+            origins[i] = shown;
+            generations[i] = generation;
+            if fresh {
+                if d[at + 0xb0] != d[at + 0xb1] {
+                    return false;
+                }
+            } else {
+                let delta = (dest.0 - shown.0, dest.1 - shown.1);
+                if !starting || STEPS.get(usize::from(d[at + 0xb0])) != Some(&delta) {
+                    return false;
+                }
+                if i != 0 {
+                    if following || dest != self.focus {
+                        return false;
+                    }
+                    following = true;
+                }
+            }
+        }
+        following == starting
+    }
+
+    fn initial_pose(&self, slot: usize, shown: (i32, i32), dest: (i32, i32)) -> bool {
+        let d = self.data;
+        let at = ENTITIES + slot * ENTITY_SIZE;
+        let ptr = self.address + at as u32;
+        let info = INFO + slot * 0x240;
+        let c = at + 0x2c;
+        let (ox, oy) = centered(self.focus);
+        let (x, y) = centered(shown);
+        word(d, at) == 1
+            && word(d, TABLE + 4 * slot) == ptr
+            && word(d, TABLE + 0x50 + 4 * slot) == ptr
+            && word(d, at + 0xb4) == self.address + info as u32
+            && d[info + 6] == 0
+            && d[info + 7] == u8::from(slot == 0)
+            && half(d, info + 12) == slot as u16
+            && (1..=999).contains(&half(d, info + 16))
+            && d[at + 0x20] == 1
+            && cell(dest).is_some_and(|n| {
+                let tile = CELLS + 20 * n;
+                half(d, tile + 2) == 3 && word(d, tile + 12) == ptr
+            })
+            && cell(shown).is_some_and(|n| half(d, CELLS + 20 * n + 2) == 3)
+            && placed(d, at + 12, (x, y))
+            && placed(d, at + 20, (x, y))
+            && point(d, c + 0x1c) == (x + 128 - ox, y + 108 - oy)
+            && word(d, c) == 0x0231_8000
+            && half(d, c + 0x1a) == 0x0c00
+            && half(d, c + 0x3a) < 1024
+            && half(d, c + 0x3a) == half(d, c + 0x3c)
+            && half(d, at + 0xae) == 0x0707
+            && half(d, c + 0x76) == 7
+            && d[at + 0xb1] < 8
+            && half(d, c + 0x78) == u16::from(d[at + 0xb1])
     }
 
     // At the last two pixels of a walk the simulation can finish a whole
     // run step before either software camera advances. Only accept that
     // reservation when every party control still owns its old position.
     fn reserved_run(&self, next: (i32, i32), party: &super::party::Party) -> bool {
-        const STEPS: [(i32, i32); 8] = [
-            (0, 1),
-            (1, 1),
-            (1, 0),
-            (1, -1),
-            (0, -1),
-            (-1, -1),
-            (-1, 0),
-            (-1, 1),
-        ];
         let d = self.data;
         let dir = d[ENTITIES + 0xb0];
         let Some(&(dx, dy)) = STEPS.get(usize::from(dir)) else {

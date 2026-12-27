@@ -1,6 +1,9 @@
 //! Synthetic C2SP transitions. The camera, entity and queue move separately.
 use super::*;
 
+#[path = "walk/spawn.rs"]
+mod spawn;
+
 const CAM: usize = START + CAMERA;
 const GFX: usize = 0x20_0000;
 const LIST: usize = GFX + 0x100;
