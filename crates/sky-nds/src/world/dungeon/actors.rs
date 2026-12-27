@@ -1,9 +1,12 @@
-//! Correlate existing monster animations with native hardware objects.
-//! This module does not load sprite pixels or emit new objects.
+//! Correlate live monster animations with native objects. Only the separate
+//! edge path may admit a clipped pose after checking its graphics allocation.
 use super::{
     Actor, CELLS, Dungeon, ENTITIES, ENTITY_SIZE, Fragment, HIDDEN, RAM_BASE, cell, half, point,
     word,
 };
+
+#[path = "actors/edges.rs"]
+mod edges;
 
 const TABLE: usize = 0x12b28;
 const COUNT: usize = 20;
@@ -13,10 +16,15 @@ const MONSTER_SIZE: usize = 0x240;
 struct Candidate<'a> {
     actor: Actor,
     control: &'a [u8],
+    discovered: bool,
 }
 
 impl Dungeon<'_> {
     fn candidate(&self, slot: usize) -> Option<Candidate<'_>> {
+        self.animation(slot).filter(|a| a.discovered)
+    }
+
+    fn animation(&self, slot: usize) -> Option<Candidate<'_>> {
         if !self.linear_objects {
             return None;
         }
@@ -37,7 +45,7 @@ impl Dungeon<'_> {
         let location = cell(point(data, entity + 4))?;
         // The entity's visibility flag alone is insufficient for monsters.
         if word(data, CELLS + 20 * location + 12) != pointer
-            || self.slots[location] & HIDDEN != 0 || !self.scene.in_sight(location)
+            || !self.scene.in_sight(location)
             || data[entity + 0x20] != 1 || data[entity + 0x22] == 2
             || data[info + 6] > 1 || half(data, info + 0x10) as i16 <= 0
             || data[info + 0xa9 + 0x46] != 0 // Invisible or transformed.
@@ -56,16 +64,21 @@ impl Dungeon<'_> {
             direction: data[entity + 0xb0],
             height: word(data, entity + 0x1c) as i32 >> 8,
         };
+        let camera = point(data, super::CAMERA + 8);
         if actor.id == 0
             || !(1..2048).contains(&actor.kind)
             || actor.direction >= 8
             || half(control, 0x78) != u16::from(actor.direction)
-            || !self.known(actor.x, actor.y - 1)
-            || point(control, 0x1c) != (actor.x - self.origin.0, actor.y - self.origin.1)
+            || point(control, 0x1c) != (actor.x - camera.0, actor.y - camera.1)
         {
             return None;
         }
-        Some(Candidate { actor, control })
+        let discovered = self.slots[location] & HIDDEN == 0 && self.known(actor.x, actor.y - 1);
+        Some(Candidate {
+            actor,
+            control,
+            discovered,
+        })
     }
 
     /// World coordinates of eligible animations only. Visibility still requires native OAM.
@@ -74,11 +87,38 @@ impl Dungeon<'_> {
     }
 
     pub(crate) fn fragments(&self) -> impl Iterator<Item = Fragment> + '_ {
-        (0..COUNT).filter_map(|n| self.candidate(n)?.fragment(self.ram))
+        (0..COUNT).filter_map(|n| {
+            if self.pending_scroll() {
+                return None; // The submitted pose must be recovered from live OAM.
+            }
+            let pose = self.candidate(n)?.pose(self.ram)?;
+            pose.intersects().then_some(pose.body)
+        })
     }
 }
 
-// Bounded reads of the existing RAM frame table. No follow-up to image data.
+struct Pose<'a> {
+    body: Fragment,
+    frame: &'a [u8],
+    width: i32,
+    height: i32,
+}
+
+impl Pose<'_> {
+    fn split(&self) -> bool {
+        half(self.frame, 6) & 0x0800 == 0
+    }
+
+    // Test the signed position before the hardware coordinate wrap.
+    fn intersects(&self) -> bool {
+        self.body.x < 256
+            && self.body.y < 192
+            && self.body.x + self.width > 0
+            && self.body.y + self.height > 0
+    }
+}
+
+// Keep every RAM read inside the guest heap, including sparse picture runs.
 fn heap(ram: &[u8], address: u32, length: usize) -> Option<&[u8]> {
     if !(0x0209_0000..0x022d_cb80).contains(&address) || address & 1 != 0 {
         return None;
@@ -88,10 +128,18 @@ fn heap(ram: &[u8], address: u32, length: usize) -> Option<&[u8]> {
 }
 
 impl Candidate<'_> {
-    fn fragment(&self, ram: &[u8]) -> Option<Fragment> {
+    fn pose<'a>(&self, ram: &'a [u8]) -> Option<Pose<'a>> {
+        self.frame(ram, usize::from(half(self.control, 0x3a)))
+    }
+
+    fn frame<'a>(&self, ram: &'a [u8], index: usize) -> Option<Pose<'a>> {
+        let p = self.first_part(ram, index)?;
+        (!p.split()).then_some(p)
+    }
+
+    fn first_part<'a>(&self, ram: &'a [u8], index: usize) -> Option<Pose<'a>> {
         let c = self.control;
         let table = word(c, 0x54);
-        let index = usize::from(half(c, 0x3a));
         if table & 3 != 0 || index >= 1024 || half(c, 0x70) >= 96 {
             return None;
         }
@@ -101,9 +149,8 @@ impl Candidate<'_> {
         let b = half(frame, 6);
         let tile = half(c, 0x32);
         let palette = c[0x41];
-        // Restrict to one part, allocation zero, no palette displacement.
-        if b & 0x0800 == 0
-            || half(frame, 8) & 0xf3ff != 0
+        // The first part starts at allocation zero with no palette displacement.
+        if half(frame, 8) & 0xf3ff != 0
             || half(c, 0x60) != 0
             || half(c, 2) != 0x0231
             || half(c, 0x10) != 0xf3ff
@@ -136,7 +183,6 @@ impl Candidate<'_> {
         if a & 0x0300 != 0 || (a & 255) != y as u16 & 255 || (b & 511) != x as u16 & 511 {
             return None;
         }
-        // Cull before the hardware coordinate wrap. Negative corners can be visible.
         let size = usize::from(b >> 14);
         let (width, height) = match a >> 14 {
             0 => (8 << size, 8 << size),
@@ -144,9 +190,6 @@ impl Candidate<'_> {
             2 => [(8, 16), (8, 32), (16, 32), (32, 64)][size],
             _ => return None,
         };
-        if x >= 256 || y >= 192 || x + width <= 0 || y + height <= 0 {
-            return None;
-        }
         // Keep generation and appearance, and invalidate continuity on frame-table
         // or graphics allocation changes. Never key by native OAM order or position.
         let identity = (1_u64 << 63)
@@ -155,11 +198,16 @@ impl Candidate<'_> {
             | (u64::from((table - RAM_BASE) / 4) << 15)
             | (u64::from(tile) << 5)
             | u64::from(palette);
-        Some(Fragment {
-            identity,
-            attributes,
-            x,
-            y,
+        Some(Pose {
+            body: Fragment {
+                identity,
+                attributes,
+                x,
+                y,
+            },
+            frame,
+            width,
+            height,
         })
     }
 }

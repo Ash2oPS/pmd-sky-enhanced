@@ -8,6 +8,7 @@ use super::{
 };
 use crate::world::Part;
 
+mod dungeon;
 mod edges;
 pub(super) use edges::Edges;
 
@@ -173,6 +174,7 @@ impl DisplayList {
             u += w as usize;
         }
         self.ground_edges(scene, memory, &attrs, &matched, display);
+        self.dungeon_edges(scene, memory, io, &attrs);
         true
     }
 
