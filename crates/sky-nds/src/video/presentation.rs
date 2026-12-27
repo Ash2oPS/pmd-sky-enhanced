@@ -2,6 +2,7 @@
 //! The screen-space commands and their pixels are immutable until the next sample.
 use super::{HEIGHT, Video, WIDTH, half, memory::BG, word};
 use crate::world::{MapKey, Scene};
+mod layers;
 mod layout;
 mod readout;
 mod sprites;
@@ -67,6 +68,7 @@ pub struct DisplayList {
     transcript: Transcript,
     observe_windows: bool,
     world_map: bool,
+    layers: layers::Layers,
     occupied: Box<[u8]>,
     near: bool,
     matched: bool,
@@ -100,6 +102,7 @@ impl DisplayList {
             transcript: Transcript::new(),
             observe_windows: false,
             world_map: false,
+            layers: layers::Layers::new(),
             occupied: vec![0; MAX_SIDE * (384 + MARGIN as usize * 2)].into_boxed_slice(),
             near: false,
             matched: false,
@@ -120,6 +123,7 @@ impl DisplayList {
     pub fn observe_windows(&mut self, enabled: bool) {
         self.observe_windows = enabled;
         if !enabled {
+            self.layers.clear();
             self.transcript.clear();
             self.world_map = false;
         }
@@ -128,6 +132,11 @@ impl DisplayList {
     /// The panel includes its own animated markers and must remain intact.
     pub fn world_map(&self) -> bool {
         self.world_map
+    }
+    /// Same-size opaque background and masked native windows, in that order.
+    /// No partial split is returned. Both planes expire at the next frame.
+    pub fn native_layers(&self) -> Option<(&[u32], &[u32])> {
+        self.layers.pair()
     }
     pub fn transcript(&self) -> &Transcript {
         &self.transcript
@@ -171,6 +180,7 @@ impl DisplayList {
         self.view = Frame::default();
         video.record = false;
         self.world_map = false;
+        self.layers.clear();
         if self.observe_windows {
             self.transcript.sample(ram, io, &video.memory);
             self.world_map = self.transcript.complete(1)
@@ -178,6 +188,9 @@ impl DisplayList {
                 && crate::world::secondary::world_map(ram, io, &video.memory.oam, |at| {
                     video.memory.half(BG[1], at)
                 });
+            if self.layers.prepare(video, io, &self.transcript) {
+                Self::tags(video);
+            }
         }
         if !target.can_expand()
             || io.len() < 0x106e
@@ -234,16 +247,23 @@ impl DisplayList {
             return;
         }
         self.readout.sample(&scene, &video.memory, io);
+        Self::tags(video);
+        self.active = true;
+    }
+    fn tags(video: &mut Video) {
+        if video.record {
+            return;
+        }
         let tags = video
             .owners
             .get_or_insert_with(|| vec![0; WIDTH * HEIGHT].into_boxed_slice());
         tags.fill(0);
         video.record = true;
-        self.active = true;
     }
     pub(crate) fn cancel(&mut self, video: &mut Video) {
         video.record = false;
         self.transcript.clear();
+        self.layers.clear();
         self.world_map = false;
         self.abort();
     }
@@ -259,6 +279,7 @@ impl DisplayList {
     }
     pub(crate) fn finish(&mut self, video: &mut Video) {
         video.record = false;
+        self.layers.finish(video);
         if !self.active {
             self.discontinuity();
             return;
@@ -268,7 +289,13 @@ impl DisplayList {
             return;
         };
         let frame = self.view;
-        let pixels = video.screens().1;
+        let layers = self.layers.pair();
+        let pixels = layers.map_or(video.screens().1, |(scene, _)| scene);
+        let owners = if layers.is_some() {
+            self.layers.owners()
+        } else {
+            owners
+        };
         let s = frame.scale;
         let width = self.width;
         let hud_y = frame.source_height();
@@ -277,6 +304,9 @@ impl DisplayList {
             let at = y * WIDTH;
             let base = (start.1 + y) * width + start.0;
             let hud = (hud_y + y) * width;
+            if let Some((_, windows)) = layers {
+                self.pixels[hud..hud + WIDTH].copy_from_slice(&windows[at..at + WIDTH]);
+            }
             for x in 0..WIDTH {
                 let owner = owners[at + x];
                 let p = pixels[at + x];
@@ -304,8 +334,13 @@ impl DisplayList {
                     self.stats.tagged += 1;
                     continue;
                 }
-                // GUI, screen-space effects and unsupported objects stay exact.
-                self.pixels[hud + x] = p;
+                // With a verified split, untracked scene objects belong to the
+                // backdrop. Otherwise retain all unsupported pixels in place.
+                if layers.is_some() {
+                    self.pixels[base + x] = p;
+                } else {
+                    self.pixels[hud + x] = p;
+                }
             }
         }
         if self.stats.mismatches > WIDTH * 3 {

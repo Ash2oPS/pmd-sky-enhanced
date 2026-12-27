@@ -16,6 +16,7 @@ pub(super) struct Probe {
     samples: [usize; 3],
     motion: usize,
     world_maps: usize,
+    split: usize,
     full: usize,
     mismatches: usize,
     export: bool,
@@ -42,6 +43,7 @@ impl Probe {
             samples: [0; 3],
             motion: 0,
             world_maps: 0,
+            split: 0,
             full: 0,
             mismatches: 0,
             export: env::var("SKY_STAGE_OUT").as_deref() == Ok("1"),
@@ -74,6 +76,7 @@ impl Probe {
         );
         self.mismatches += stats.mismatches;
         if let Some(counts) = &mut self.windows {
+            self.split += usize::from(self.stage.native_layers().is_some());
             self.world_maps += usize::from(self.stage.world_map());
             for w in self.stage.transcript().windows() {
                 counts[match w.status {
@@ -91,8 +94,8 @@ impl Probe {
         let [original, ground, dungeon] = self.samples;
         if let Some([exact, graphics, rejected, lists, decoded]) = self.windows {
             println!(
-                "readout exact={exact} graphics={graphics} rejected={rejected} lists={lists} exact_lists={decoded} world_maps={}",
-                self.world_maps
+                "readout exact={exact} graphics={graphics} rejected={rejected} lists={lists} exact_lists={decoded} world_maps={} split={}",
+                self.world_maps, self.split
             );
         }
         println!(
@@ -113,11 +116,36 @@ impl Probe {
             );
         }
         println!(
-            "view={index} target={width}x{height} scale={s} native=[{x},{y},{w},{h}] atlas={a}x{b} quads={} world_map={} {:?}",
+            "view={index} target={width}x{height} scale={s} native=[{x},{y},{w},{h}] atlas={a}x{b} quads={} world_map={} layers={} {:?}",
             commands.len(),
             self.stage.world_map(),
+            self.stage.native_layers().is_some(),
             self.stage.stats()
         );
+        if let Some((under, windows)) = self.stage.native_layers() {
+            if !under
+                .iter()
+                .zip(windows)
+                .zip(m.screens().1)
+                .all(|((&bg, &fg), &pixel)| (if fg == 0 { bg } else { fg }) == pixel)
+            {
+                return Err(io::Error::other("native layer mismatch"));
+            }
+            if self.export {
+                super::bitmap(
+                    &format!("under-{index}.bmp"),
+                    256,
+                    192,
+                    under.iter().copied(),
+                )?;
+                super::bitmap(
+                    &format!("front-{index}.bmp"),
+                    256,
+                    192,
+                    windows.iter().copied(),
+                )?;
+            }
+        }
         if commands.is_empty() {
             return Ok(());
         }

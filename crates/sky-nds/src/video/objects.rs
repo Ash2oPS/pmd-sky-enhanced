@@ -81,7 +81,7 @@ impl Sprite {
     }
 }
 
-pub(super) fn draw(
+pub(super) fn draw<const MIN_PRIORITY: u8>(
     memory: &Memory,
     engine: usize,
     line: usize,
@@ -117,6 +117,10 @@ pub(super) fn draw(
             continue;
         }
         let c = usize::from(half(oam, at + 4));
+        let priority = ((c >> 10) & 3) as u8;
+        if priority < MIN_PRIORITY {
+            continue;
+        }
         let palette = c >> 12;
         let alpha = match mode {
             1 => SEMI,
@@ -131,7 +135,6 @@ pub(super) fn draw(
             width: w as usize,
             palette,
         };
-        let priority = ((c >> 10) & 3) as u8;
         let mosaic = if a & 4096 != 0 {
             i32::from(io[0x4d])
         } else {

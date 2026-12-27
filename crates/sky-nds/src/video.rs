@@ -168,7 +168,7 @@ impl Video {
             if on && !blank && (mode == 1 || capture) {
                 let gx =
                     (engine == 0 && display & 8 != 0 && power & 4 != 0).then_some(&self.raster);
-                graphics = compositor::compose(
+                graphics = compositor::compose::<0>(
                     &self.memory,
                     engine,
                     line,

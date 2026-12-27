@@ -87,7 +87,7 @@ fn effect(top: Pixel, under: Pixel, control: u16, a: u16, b: u16, y: u16) -> u16
     0x8000 | adjust(0) | adjust(5) | adjust(10)
 }
 
-pub(super) fn compose(
+pub(super) fn compose<const MIN_PRIORITY: u8>(
     memory: &Memory,
     engine: usize,
     line: usize,
@@ -111,7 +111,7 @@ pub(super) fn compose(
     let mut sprites = [objects::Object::default(); WIDTH];
     let mut object_window = [false; WIDTH];
     if display & 4096 != 0 {
-        objects::draw(memory, engine, line, io, &mut sprites, &mut object_window);
+        objects::draw::<MIN_PRIORITY>(memory, engine, line, io, &mut sprites, &mut object_window);
     }
     let windows = window_masks(display, line, io, &object_window);
     let mut top = [backdrop; WIDTH];
@@ -120,7 +120,7 @@ pub(super) fn compose(
         ..backdrop
     }; WIDTH];
     // Back to front. For equal priority, OBJ covers BG0, BG0 covers BG1, etc.
-    for priority in (0..4).rev() {
+    for priority in (MIN_PRIORITY..4).rev() {
         for bg in (0..4).rev() {
             if display & (256 << bg) == 0 || io[8 + 2 * bg] & 3 != priority {
                 continue;

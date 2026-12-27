@@ -169,6 +169,17 @@ impl<'a> Letters<'a> {
         })
     }
 
+    /// One advance and twelve bit masks per resident single-byte glyph.
+    /// No guest storage or pointer is exposed to the presentation.
+    pub(crate) fn rows(&self, out: &mut [u16; 224 * 13]) {
+        for (src, dst) in self.records.iter().zip(out.as_chunks_mut::<13>().0) {
+            dst[0] = u16::from(src[2]);
+            for (y, bits) in dst[1..].iter_mut().enumerate() {
+                *bits = half(src, 4 + y * 2);
+            }
+        }
+    }
+
     /// The caller must attest the window, its active plane and tile ownership.
     /// Input is [x, y, width, height], all in native pixels. Read each index at
     /// most once. Consume only out[..report.count] and only after success.

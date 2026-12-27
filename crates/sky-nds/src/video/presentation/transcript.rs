@@ -198,6 +198,8 @@ pub struct Transcript {
     glyphs: Vec<Glyph>,
     scratch: Box<[letters::Glyph]>,
     complete: [bool; 2],
+    face: Box<[u16; 224 * 13]>,
+    valid_face: bool,
 }
 
 impl Default for Transcript {
@@ -214,6 +216,8 @@ impl Transcript {
             glyphs: Vec::with_capacity(GLYPHS),
             scratch: vec![letters::Glyph::default(); WINDOW_GLYPHS].into_boxed_slice(),
             complete: [false; 2],
+            face: Box::new([0; 224 * 13]),
+            valid_face: false,
         }
     }
 
@@ -222,6 +226,16 @@ impl Transcript {
         self.glyphs.fill(Glyph::default());
         self.glyphs.clear();
         self.complete = [false; 2];
+        if self.valid_face {
+            self.face.fill(0);
+        }
+        self.valid_face = false;
+    }
+
+    /// Live French face, codes 32 to 255. One advance and twelve rows.
+    /// Do not persist these pixels. The borrow expires at the next scan.
+    pub fn face(&self) -> Option<&[u16]> {
+        self.valid_face.then_some(self.face.as_slice())
     }
 
     /// Structural completeness of an engine's window list. Each window has
@@ -259,11 +273,11 @@ impl Transcript {
             return;
         }
         self.complete = [data.complete(0), data.complete(1)];
-        let font = if data.iter().any(|w| !non_text(w)) {
-            letters::Letters::read(ram)
-        } else {
-            None
-        };
+        let font = letters::Letters::read(ram);
+        if let Some(font) = &font {
+            font.rows(&mut self.face);
+            self.valid_face = true;
+        }
         for source in data.iter() {
             let mut record = Window::from(source);
             if source.kind == windows::Kind::Text && source.box_type == -8 {
