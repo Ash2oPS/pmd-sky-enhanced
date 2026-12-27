@@ -517,6 +517,7 @@ impl DisplayList {
             plane: Plane::World,
             data: [0, 0, sx, sy, x + dx * s, y + dy * s, x, y, sx * s, sy * s],
         });
+        self.verify_effects(video);
         self.commit_sprites();
         let [x, y, w, h] = frame.original();
         if hud_ready {

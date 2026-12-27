@@ -10,6 +10,7 @@ use crate::{
 
 type Attr = [u16; 3];
 
+mod cuts;
 mod floor;
 pub(crate) use floor::ItemWitnesses;
 
@@ -45,11 +46,29 @@ fn profile([a, b, c]: Attr) -> Option<Profile> {
         0x4e3a => (Impact, 8, 8, 13, 2),
         0x4e3b => (Impact, 8, 8, 12, 2),
         0x4e3c => (Impact, 16, 8, 63, 3),
+        0x4e21 => (Impact, 16, 16, 179, 4),
+        0x4e23 => (Impact, 16, 16, 195, 4),
+        0x4e25 => (Impact, 16, 16, 192, 3),
+        0x4e27 => (Impact, 16, 16, 149, 3),
+        0x4e29 => (Impact, 16, 16, 110, 2),
+        0x0e18 => (Impact, 16, 16, 9, 1),
+        0x0e14 => (Impact, 16, 16, 22, 1),
+        0x0e50 => (Impact, 8, 16, 26, 2),
+        0x0e51 => (Impact, 8, 8, 12, 2),
+        0x0e4e => (Impact, 16, 16, 81, 3),
+        0x0e4c => (Impact, 16, 16, 113, 3),
+        0x0e4a => (Impact, 16, 16, 100, 3),
+        0x0e01 => (Impact, 8, 8, 56, 3),
         0x6f40 | 0x6f42 => (Particle, 16, 16, 76, 2),
+        0x6f44 => (Particle, 16, 16, 100, 2),
         _ => return None,
     };
-    let shape = if w != h { 0x6000 } else { 0x2000 };
-    let size = if h == 16 { 0x4000 } else { 0 };
+    let shape = match (w, h) {
+        (16, 8) => 0x6000,
+        (8, 16) => 0xa000,
+        _ => 0x2000,
+    };
+    let size = if w == 16 && h == 16 { 0x4000 } else { 0 };
     let ignored = if kind == Impact { 0x31ff } else { 0x01ff };
     (a & 0xff00 == shape && b & !ignored == size).then_some(Profile {
         kind,
@@ -63,6 +82,10 @@ fn profile([a, b, c]: Attr) -> Option<Profile> {
 // Verify the currently bound graphics. A recycled tile number, blank bank
 // or uninitialized extended palette must never be enough to expand a sprite.
 fn texture(memory: &Memory, attr: Attr, p: Profile) -> bool {
+    resident(memory, attr, p, p.kind != Kind::Item)
+}
+
+fn resident(memory: &Memory, attr: Attr, p: Profile, require_interior: bool) -> bool {
     let start = usize::from(attr[2] & 1023) * 128;
     let palette = usize::from(attr[2] >> 12) * 512;
     let mut mask = [0u64; 4];
@@ -73,7 +96,7 @@ fn texture(memory: &Memory, attr: Attr, p: Profile) -> bool {
         let index = usize::from(memory.byte(OBJ[0], offset));
         if index != 0 {
             opaque += 1;
-            if p.kind != Kind::Item && !interior {
+            if require_interior && !interior {
                 let at = (offset - start) as i32;
                 let mut x = ((at / 64) % (p.w / 8)) * 8 + at % 8;
                 let mut y = (at / (8 * p.w)) * 8 + (at / 8) % 8;
@@ -93,10 +116,11 @@ fn texture(memory: &Memory, attr: Attr, p: Profile) -> bool {
             }
         }
     }
-    (p.kind == Kind::Item || interior)
+    (!require_interior || interior)
         && opaque == p.opaque
         && mask.iter().map(|m| m.count_ones()).sum::<u32>() == p.indices
-        && colors == p.indices - u32::from(p.kind == Kind::Item || attr[2] == 0x6f40)
+        && colors
+            == p.indices - u32::from(p.kind == Kind::Item || matches!(attr[2], 0x6f40 | 0x6f44))
 }
 
 // The measured impacts consist of a complete prefix of opposing flipped
@@ -193,6 +217,33 @@ impl DisplayList {
         };
         let active = &attrs[..count];
         let impacts = impact_prefix(active).unwrap_or(0);
+        // Defer extra cases until all previously retained pieces, including
+        // floor witnesses, have their atlas space and reservations.
+        let mut later = [0u64; 2];
+        let stage = |list: &mut Self, i: usize, pose: Pose, p: Profile, leader| {
+            let a = active[i];
+            let fragment = Fragment {
+                identity: pose.id,
+                x: pose.x,
+                y: pose.y,
+                attributes: a,
+            };
+            if list.reserved_except(active, i, fragment, p, leader) || !texture(memory, a, p) {
+                return None;
+            }
+            let (cx, cy) = map.camera();
+            list.effect_strip(pose, memory, display, a, |x, y| {
+                let (wx, wy) = (cx + x, cy + y);
+                if !cuts::allowed(p.kind, map.known(wx, wy), (wx, wy), map.bounds()) {
+                    return None;
+                }
+                Some(map.extension(wx, wy)?.1)
+            })
+        };
+        // Alternating identities never match consecutive guest steps.
+        let step = self.step;
+        let candidate =
+            |i: usize, p: Profile| cut_pose(active[i], p, cuts::proof::key(active[i], i, step, io));
         let mut cursor = (0, self.height);
         for (i, &a) in active.iter().enumerate() {
             let Some(p) = profile(a) else { continue };
@@ -210,48 +261,67 @@ impl DisplayList {
                 }
                 continue;
             }
-            // Effects are transient. Alternating keys forbid motion matching
-            // between two guest steps, even if they reuse an OAM index.
-            let id = (1 << 61) | ((self.step & 1) << 16) | i as u64;
-            let Some(pose) = cut_pose(a, p, id) else {
+            let Some(pose) = candidate(i, p) else {
                 continue;
             };
-            let fragment = Fragment {
-                identity: id,
-                x: pose.x,
-                y: pose.y,
-                attributes: a,
-            };
-            if map.pending_scroll()
-                || (p.kind == Kind::Impact && i >= impacts)
-                || (p.kind == Kind::Particle && !peer(active, a))
-                || self.reserved(active, i, fragment, p)
-                || !texture(memory, a, p)
-            {
+            if map.pending_scroll() || (p.kind == Kind::Particle && !peer(active, a)) {
                 continue;
             }
-            // Screen particles can pass over the already displayed exterior.
-            // The background priority mask still rejects unknown terrain.
-            let (cx, cy) = map.camera();
-            if let Some(piece) = self.effect_strip(pose, memory, display, a, |x, y| {
-                let (wx, wy) = (cx + x, cy + y);
-                if p.kind == Kind::Impact && !map.known(wx, wy) {
-                    return None;
-                }
-                Some(map.extension(wx, wy)?.1)
-            }) {
+            if cuts::corner(pose) || (p.kind == Kind::Impact && i >= impacts) || a[2] == 0x6f44 {
+                later[i / 64] |= 1 << (i % 64);
+                continue;
+            }
+            if let Some(piece) = stage(self, i, pose, p, None) {
                 self.current[i] = piece;
                 cursor = (0, self.height);
+            } else if a[2] == 0x6f40 && pose.y < 0 {
+                later[i / 64] |= 1 << (i % 64);
             }
         }
         if !self.floor.empty() {
             self.extend_items(map, memory, io, active);
+        }
+        for (block, mut bits) in later.into_iter().enumerate() {
+            while bits != 0 {
+                let i = block * 64 + bits.trailing_zeros() as usize;
+                bits &= bits - 1;
+                let Some(p) = profile(active[i]) else {
+                    continue;
+                };
+                let Some(pose) = candidate(i, p) else {
+                    continue;
+                };
+                let leader = if active[i][2] == 0x6f40 && !cuts::corner(pose) {
+                    let Some(leader) = cuts::transparent_leader(active, i, memory) else {
+                        continue;
+                    };
+                    Some(leader)
+                } else {
+                    None
+                };
+                if cuts::bound_group(active, i, p, memory)
+                    && let Some(piece) = stage(self, i, pose, p, leader)
+                {
+                    self.current[i] = piece;
+                }
+            }
         }
     }
 
     // The disabled OAM suffix can already contain guarded monster parts.
     // Their priority relative to the live list was never submitted.
     fn reserved(&self, active: &[Attr], slot: usize, item: Fragment, p: Profile) -> bool {
+        self.reserved_except(active, slot, item, p, None)
+    }
+
+    fn reserved_except(
+        &self,
+        active: &[Attr],
+        slot: usize,
+        item: Fragment,
+        p: Profile,
+        leader: Option<usize>,
+    ) -> bool {
         let overlap = |x: i32, y: i32, w: i32, h: i32| {
             let (l, t) = (x.max(item.x), y.max(item.y));
             let (r, b) = ((x + w).min(item.x + p.w), (y + h).min(item.y + p.h));
@@ -267,7 +337,11 @@ impl DisplayList {
         // A higher-priority OBJ without a retained piece still blocks the
         // extension. Use the nearest possible lift of its wrapped bounds.
         active.iter().enumerate().any(|(i, &[a, b, c])| {
-            if i == slot || self.current[i].pose.is_some() || (i > slot && c & 0xc00 == 0xc00) {
+            if i == slot
+                || leader == Some(i)
+                || self.current[i].pose.is_some()
+                || (i > slot && c & 0xc00 == 0xc00)
+            {
                 return false;
             }
             let Some(row) = SIZES.get(usize::from(a >> 14)) else {
@@ -281,7 +355,8 @@ impl DisplayList {
         })
     }
 
-    /// Keep a single cut strip. Its pose is disjoint from all native tags.
+    /// Keep the native stamping rectangle disjoint from the panel, even if
+    /// the draw patch covers two strips on opposite sides of a corner.
     fn effect_strip(
         &mut self,
         pose: Pose,
@@ -293,7 +368,7 @@ impl DisplayList {
         let mut strip = pose;
         let side = pose.x < 0 || pose.x + pose.w > 256;
         let vertical = pose.y < 0 || pose.y + pose.h > 192;
-        if side == vertical || self.height + pose.h as usize > MAX_SIDE {
+        if !(side || vertical) || self.height + pose.h as usize > MAX_SIDE {
             return None;
         }
         if pose.x < 0 {
@@ -318,20 +393,33 @@ impl DisplayList {
         if !piece.visible {
             return None;
         }
+        let ink = if side && vertical {
+            // complete_edges left the entire interior transparent. One
+            // L-shaped patch keeps the original OBJ slot and priority.
+            piece.patch = Some(super::lighting::Patch {
+                u: 0,
+                v: self.height as i32,
+                x: pose.x,
+                y: pose.y,
+                w: pose.w,
+                h: pose.h,
+            });
+            pose
+        } else {
+            strip
+        };
         piece.src.0 += (strip.x - pose.x) as usize;
         piece.src.1 += (strip.y - pose.y) as usize;
         piece.pose = Some(strip);
         let mut visible = false;
-        for row in 0..strip.h {
-            let at = (piece.src.1 + row as usize) * self.width + piece.src.0;
-            for (col, pixel) in self.pixels[at..at + strip.w as usize]
-                .iter_mut()
-                .enumerate()
-            {
+        for row in 0..ink.h {
+            let at = (self.height + (ink.y - pose.y + row) as usize) * self.width
+                + (ink.x - pose.x) as usize;
+            for (col, pixel) in self.pixels[at..at + ink.w as usize].iter_mut().enumerate() {
                 if *pixel == 0 {
                     continue;
                 }
-                match shade(strip.x + col as i32, strip.y + row) {
+                match shade(ink.x + col as i32, ink.y + row) {
                     None => {
                         *pixel = 0;
                         continue;
@@ -507,7 +595,7 @@ mod tests {
     }
 
     #[test]
-    fn uncertain_corners_capacity_and_other_objects_fail_closed() {
+    fn empty_corners_capacity_and_other_objects_fail_closed() {
         let mut list = panel();
         let m = memory();
         let a = attr(-4, -4, 0);
