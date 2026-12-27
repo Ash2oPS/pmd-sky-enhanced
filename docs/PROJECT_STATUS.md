@@ -2,7 +2,7 @@
 
 **Lecteur Android expérimental.** [GFX-012](experiments/EXP-0086-relief.md) ajoute une perspective légère facultative aux donjons identifiés. Les attaques, fenêtres et menus ont été rejoués hors écran sur PC. La mesure sur Thor et les zones hors donjon restent à part. Les constats de fondation ci-dessous décrivent le jalon initial.
 
-**Équilibrage expérimental sur PC.** [BAL-001](experiments/EXP-0100-balance.md) rejoue une action du meneur avec des paramètres privés temporaires. Le banc ne publie aucune espèce dans une partie. Les effets inédits et les combats prolongés restent à vérifier.
+**Équilibrage expérimental sur PC.** [BAL-001](experiments/EXP-0100-balance.md) rejoue une action du meneur avec des paramètres privés temporaires. [BAL-002](experiments/EXP-0101-recruit.md) vérifie la dépense de PP après refus de recrutement. Le banc ne publie aucune espèce dans une partie. Les effets inédits et les combats prolongés restent à vérifier.
 
 **Fondation M00. Aucun menu jouable.** Les outils, bibliothèques et expériences existent. La première attente vidéo de l’entrée européenne est franchie sur PC. Une lecture du registre de contrôle CP15 arrête le chemin vérifié. La [projection symbolique suivante](experiments/EXP-0017-control.md) ne configure pas le processeur. Il manque encore une machine capable de lancer le jeu.
 

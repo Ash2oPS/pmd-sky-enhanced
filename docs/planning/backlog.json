@@ -6316,6 +6316,41 @@
         6
       ],
       "features": []
+    },
+    {
+      "id": "BAL-002",
+      "title": "Vérifier le débit des PP après un K.O.",
+      "description": "Distinguer une action suspendue et une dépense absente.",
+      "objective": "Terminer le tour sans forcer le débit.",
+      "priority": "P2",
+      "status": "DONE",
+      "milestone": "M00",
+      "dependencies": [
+        "BAL-001"
+      ],
+      "domain": "Expériences",
+      "prerequisites": "Une image C2SP vérifiée et une séquence de laboratoire reproductible.",
+      "approach": "Comparer le même tour avec et sans réponse après la défaite.",
+      "files": [
+        "crates/sky-nds/src/machine/tests"
+      ],
+      "complexity": "M",
+      "uncertainty": "medium",
+      "risks": "Mauvais acteur, attaque ordinaire ou blessure attribuée au partenaire.",
+      "performance": "Aucun accès ajouté au lecteur distribué.",
+      "acceptance": "Isoler les quatre cas, contrôler le témoin et mesurer le débit après reprise.",
+      "validation": "Rejouer les quatre profils et observer le premier changement des PP.",
+      "evidence": "Contrôles sur données synthétiques et mesure locale hors écran.",
+      "proofs": [
+        "docs/experiments/EXP-0101-recruit.md"
+      ],
+      "docs": [
+        "docs/PROJECT_STATUS.md"
+      ],
+      "sections": [
+        6
+      ],
+      "features": []
     }
   ]
 }

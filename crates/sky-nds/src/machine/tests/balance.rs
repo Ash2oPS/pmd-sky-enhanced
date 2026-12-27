@@ -179,6 +179,50 @@ fn replay(text: &str) -> Vec<u16> {
     keys
 }
 
+fn prompt(m: &Machine) -> Option<u16> {
+    use crate::world::windows::{Focus, Kind, Windows};
+    let read = |a| u16::from_le_bytes([m.peek_video(a).unwrap(), m.peek_video(a + 1).unwrap()]);
+    let windows = Windows::read(
+        &m.hw.mem.bytes,
+        &m.hw.io[0],
+        |p| read(0x06000000 + p as u32),
+        |p| read(0x06200000 + p as u32),
+    );
+    let mut dialogue = false;
+    let mut choice = None;
+    for w in windows.iter().filter(|w| w.engine == 0) {
+        dialogue |= w.kind == Kind::Dialogue;
+        if w.focus == Some(Focus::Active)
+            && let Some(menu) = w.menu.filter(|x| x.total == 2 && x.visible == 2)
+            && choice.replace(menu.selected).is_some()
+        {
+            return None;
+        }
+    }
+    dialogue.then_some(choice).flatten()
+}
+
+fn decline(step: usize, hp: u16, selected: Option<u16>) -> u16 {
+    // Only this fixture's post-KO yes/no prompt, after the original timeout.
+    if hp != 0 || step <= 600 || !(step - 601).is_multiple_of(24) {
+        return 0;
+    }
+    match selected {
+        Some(0) => 128,
+        Some(1) => 1,
+        _ => 0,
+    }
+}
+
+#[test]
+fn decline_only_after_ko() {
+    assert_eq!(decline(601, 1, Some(0)), 0);
+    assert_eq!(decline(601, 0, None), 0);
+    assert_eq!(decline(600, 0, Some(0)), 0);
+    assert_eq!(decline(601, 0, Some(0)), 128);
+    assert_eq!(decline(602, 0, Some(1)), 0);
+    assert_eq!(decline(625, 0, Some(1)), 1);
+}
 #[test]
 #[ignore = "explicit local C2SP cartridge, isolated battery, inputs and design tables"]
 fn battle_turn() {
@@ -220,8 +264,15 @@ fn battle_turn() {
     };
     let mut left = initial;
     let mut impact = None;
-    for step in 1..=600 {
-        m.frame(if step <= 7 { 513 } else { 0 }, None, false)
+    let mut declined = false;
+    for step in 1..=900 {
+        let key = if step > 600 && left == 0 && !declined {
+            decline(step, left, prompt(&m))
+        } else {
+            0
+        };
+        declined |= key == 1;
+        m.frame(if step <= 7 { 513 } else { key }, None, false)
             .unwrap();
         let r = &m.hw.mem.bytes;
         assert_eq!(word(r, 0x354138), MAIN + base as u32);
@@ -244,10 +295,14 @@ fn battle_turn() {
         }
         if d[SLOT + 6] == pp - 1 {
             println!(
-                "BALANCE {name} move={id} pp={pp}->{} hp={initial}->{left} impact={impact:?} frame={}",
+                "BALANCE {name} move={id} pp={pp}->{} hp={initial}->{left} impact={impact:?} declined={declined} frame={}",
                 pp - 1,
                 INPUT + step
             );
+            for _ in 0..3 {
+                m.frame(0, None, false).unwrap();
+                assert_eq!(m.hw.mem.bytes[base + SLOT + 6], pp - 1, "unstable PP debit");
+            }
             used = true;
             break;
         }
