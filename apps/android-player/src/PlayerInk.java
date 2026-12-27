@@ -270,9 +270,13 @@ final class PlayerInk {
     }
 
     void line(String t, int x, int y, int s, int color) {
+        line(t, x, y, s, color, s);
+    }
+
+    void line(String t, int x, int y, int s, int color, int shadowX) {
         if (s <= 0 || font == null) return;
         for (int pass = 1; pass >= 0; --pass) {
-            int left = x + pass * s;
+            int left = x + pass * shadowX;
             ink.setColor(pass == 0 ? 0xff000000 | color : 0xff080808);
             for (int n = 0; n < t.length(); ++n) {
                 int at = position(t.charAt(n));

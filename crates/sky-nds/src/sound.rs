@@ -65,6 +65,17 @@ impl Sound {
         }
     }
 
+    /// Switch output between blocks. Anchor the new sample grid to the same
+    /// bus epoch without touching channel timers, decoder history or RAM.
+    pub fn set_profile(&mut self, profile: AudioProfile) {
+        if self.profile != profile {
+            self.clear_samples();
+            self.previous = [0; 2];
+            self.phase = (self.cycle % BUS_HZ) * profile.rate() % BUS_HZ;
+            self.profile = profile;
+        }
+    }
+
     /// Notify after merging a byte, halfword or word into the ARM7 I/O page.
     /// The caller passes the original or word-aligned page offset.
     pub fn on_write(&mut self, offset: usize, regs: &[u8]) {

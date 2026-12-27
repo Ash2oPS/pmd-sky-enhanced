@@ -905,6 +905,44 @@
       "features": []
     },
     {
+      "id": "UI-004",
+      "title": "Régler les options Enhanced en pause sur Thor",
+      "description": "Reproduire la maquette approuvée sur le second écran et conserver la session.",
+      "objective": "Changer le profil sonore et le rendu depuis la manette ou le tactile.",
+      "priority": "P1",
+      "status": "REVIEW",
+      "milestone": "M00",
+      "dependencies": [
+        "AUDIO-001"
+      ],
+      "domain": "Ergonomie et commandes",
+      "prerequisites": "Maquette validée avec quatre réglages, aide et actions A et B.",
+      "approach": "Suspendre le moteur à la frontière des images et changer la sortie avant la reprise.",
+      "files": [
+        "apps/android-player",
+        "crates/sky-nds"
+      ],
+      "complexity": "M",
+      "uncertainty": "medium",
+      "risks": "Une entrée peut traverser le menu ou la piste peut reprendre au mauvais débit.",
+      "performance": "Dessiner uniquement sur changement et ne pas avancer pendant la pause.",
+      "acceptance": "Les choix sont réversibles avant validation. Les raccourcis isolés restent disponibles. Le son change sans recharger la machine.",
+      "validation": "Tester la combinaison, les limites tactiles, les profils et les rendus. Vérifier le paquet installé.",
+      "evidence": "Comparaison locale à taille égale et contrôles sans données personnelles.",
+      "proofs": [
+        "docs/experiments/EXP-0081-options.md"
+      ],
+      "docs": [
+        "docs/architecture/AUDIO.md",
+        "docs/architecture/INPUT.md"
+      ],
+      "sections": [
+        17,
+        20
+      ],
+      "features": []
+    },
+    {
       "id": "SAVE-001",
       "title": "Préserver les enveloppes et les générations synthétiques",
       "description": "Tester les images brutes et DSV, verrous, sauvegardes, interruptions et restaurations.",

@@ -438,6 +438,53 @@ fn enhanced_profiles_keep_guest_state_and_phase_across_loops_and_overflow() {
 }
 
 #[test]
+fn live_profile_switch_rejoins_the_target_grid_without_restarting_voices() {
+    let profiles = [
+        AudioProfile::Original,
+        AudioProfile::Enhanced,
+        AudioProfile::EnhancedPlus,
+    ];
+    for from in profiles {
+        for to in profiles {
+            let mut live = mixed();
+            live.spu.set_profile(from);
+            live.run(560_190);
+            let cycle = live.spu.cycle;
+            let mut reference = mixed();
+            reference.spu.set_profile(to);
+            reference.run(cycle as u32);
+            reference.spu.clear_samples();
+
+            let same = from == to;
+            let old = live.spu.samples().to_vec();
+            let previous = live.spu.previous;
+            live.spu.set_profile(to);
+            if same {
+                assert_eq!(live.spu.samples(), old);
+                assert_eq!(live.spu.previous, previous);
+                live.spu.clear_samples();
+            } else {
+                assert!(live.spu.samples().is_empty());
+                assert_eq!(live.spu.previous, [0; 2]);
+            }
+            assert_eq!(live.spu.cycle, cycle);
+            assert_eq!(live.spu.phase, reference.spu.phase);
+            assert_eq!(live.io, reference.io);
+            // Only the first pair uses the cold filter after switching to Plus.
+            live.run(560_190);
+            reference.run(560_190);
+            let skip = if !same && to == AudioProfile::EnhancedPlus {
+                2
+            } else {
+                0
+            };
+            assert_eq!(live.io, reference.io);
+            assert_eq!(live.spu.samples()[skip..], reference.spu.samples()[skip..]);
+        }
+    }
+}
+
+#[test]
 fn enhanced_is_default_and_interpolates_before_quantization() {
     let mut rig = Rig::new();
     rig.spu = Sound::new();

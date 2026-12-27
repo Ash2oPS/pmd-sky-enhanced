@@ -68,6 +68,16 @@ thread_local! {
 }
 static NEXT: AtomicI64 = AtomicI64::new(1);
 
+fn audio_profile(profile: jint) -> Result<sky_nds::sound::AudioProfile, i32> {
+    use sky_nds::sound::AudioProfile;
+    match profile {
+        0 => Ok(AudioProfile::Original),
+        1 => Ok(AudioProfile::Enhanced),
+        2 => Ok(AudioProfile::EnhancedPlus),
+        _ => Err(BAD_ARGUMENT),
+    }
+}
+
 fn open_at(root: &Path, profile: jint) -> Result<jlong, i32> {
     if !root.is_absolute() || !root.is_dir() {
         return Err(BAD_ARGUMENT);
@@ -84,14 +94,7 @@ fn open_at(root: &Path, profile: jint) -> Result<jlong, i32> {
         return Err(BAD_ARGUMENT);
     }
     let game = Cartridge::open(&root.join("game.nds"), digest.trim()).map_err(|_| ENGINE)?;
-    use sky_nds::sound::AudioProfile;
-    let profile = match profile {
-        0 => AudioProfile::Original,
-        1 => AudioProfile::Enhanced,
-        2 => AudioProfile::EnhancedPlus,
-        _ => return Err(BAD_ARGUMENT),
-    };
-    let mut machine = Machine::with_audio_profile(game, profile);
+    let mut machine = Machine::with_audio_profile(game, audio_profile(profile)?);
     let store = NativeStore::selected(root, &mut machine).map_err(|_| STORAGE)?;
     let handle = NEXT
         .try_update(Ordering::Relaxed, Ordering::Relaxed, |v| v.checked_add(1))
@@ -176,6 +179,40 @@ unsafe extern "system" fn Java_org_skyfoundation_player_PlayerActivity_open(
         open_at(Path::new(&path), profile)
     });
     result.ok().and_then(Result::ok).unwrap_or(0)
+}
+
+// Only the owning engine thread calls this between AudioTrack instances,
+// after open or flush and before reserving another guest step.
+#[unsafe(no_mangle)]
+extern "system" fn Java_org_skyfoundation_player_PlayerActivity_audio(
+    _: *mut JNIEnv,
+    _: jclass,
+    handle: jlong,
+    profile: jint,
+) -> jint {
+    guarded(|| {
+        let profile = audio_profile(profile)?;
+        player(handle, |p| {
+            if p.pacer.reserved_ns().is_some() {
+                return Err(BAD_ARGUMENT);
+            }
+            p.machine.set_audio_profile(profile);
+            Ok(0)
+        })
+    })
+}
+
+#[test]
+fn live_audio_rejects_unknown_profiles_and_stale_handles() {
+    use std::ptr::null_mut;
+    let update =
+        |id| Java_org_skyfoundation_player_PlayerActivity_audio(null_mut(), null_mut(), 0, id);
+    for id in [-1, 3, jint::MAX] {
+        assert_eq!(update(id), BAD_ARGUMENT);
+    }
+    for id in 0..=2 {
+        assert_eq!(update(id), NOT_OPEN);
+    }
 }
 
 // The only clock input is elapsed active-thread time since a single monotonic

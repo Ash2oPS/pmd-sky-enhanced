@@ -7,6 +7,7 @@ Les tâches sont classées par priorité, jalon puis ordre technique du [registr
 ## À vérifier
 
 - **P1 · M00** [AUDIO-006](docs/planning/BACKLOG.md#audio-006) — Proposer trois profils de rendu sonore. Original conserve les vecteurs initiaux. Les deux autres produisent 48 000 paires par seconde et respectent les registres et la taille des blocs.
+- **P1 · M00** [UI-004](docs/planning/BACKLOG.md#ui-004) — Régler les options Enhanced en pause sur Thor. Les choix sont réversibles avant validation. Les raccourcis isolés restent disponibles. Le son change sans recharger la machine.
 
 ## Dix prochaines tâches disponibles
 

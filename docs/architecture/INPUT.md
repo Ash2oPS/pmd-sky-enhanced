@@ -6,6 +6,10 @@
 
 [EXP-0013](../experiments/EXP-0013-input.md) vérifie la transformation des coordonnées et les pertes de contact sur données synthétiques. Le laboratoire de mesures se ferme au toucher réel afin de rendre la main. Ses compteurs techniques ne constituent pas une calibration.
 
+## Options Enhanced sur Thor
+
+Cliquer sur les deux sticks ensemble ouvre le [menu de pause](../experiments/EXP-0081-options.md). Le clic isolé agit au relâchement. L3 change la fluidité, R3 change la disposition et R3 maintenu au moins 600 ms commande le relief. Dans le menu, haut et bas sélectionnent la ligne, gauche et droite changent la valeur. A applique et B annule. Les flèches et les actions en bas sont tactiles. Le mode DS suspend le relief sans effacer sa préférence.
+
 ## Des événements physiques aux commandes
 
 1. **Capturer.** Un propriétaire par source copie dans un tampon borné le type de périphérique, son identifiant de connexion, la fenêtre et sa génération, l’horodatage monotone, le numéro d’ordre, le code, la phase et la valeur brute. Aucun objet Java emprunté ne franchit le rappel. Enregistrer aussi l’instant de réception pour distinguer attente système et attente interne.

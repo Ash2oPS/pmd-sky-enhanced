@@ -6,9 +6,9 @@
 
 ## Choisir le rendu du lecteur
 
-Le [mélangeur](../../crates/sky-nds/src/sound.rs) propose Original (32 768 Hz), **Enhanced** par défaut (48 000 Hz) et Enhanced+ (48 000 Hz, stéréo élargie et aigus adoucis). Le choix reste fixe pendant une session. Voir les [mesures et limites](../experiments/EXP-0076-audio.md).
+Le [mélangeur](../../crates/sky-nds/src/sound.rs) propose Original (32 768 Hz), **Enhanced** par défaut (48 000 Hz) et Enhanced+ (48 000 Hz, stéréo élargie et aigus adoucis). Sur Thor, presser L3 et R3 ensemble, choisir le profil puis valider avec A. Le lecteur recrée la sortie à la reprise sans rouvrir la partie. B annule. Voir le [menu](../experiments/EXP-0081-options.md). Voir les [mesures et limites](../experiments/EXP-0076-audio.md).
 
-Sur Android, une fois le lecteur installé, depuis l’accueil libre et éveillé, lancer une seule commande au choix. Android conserve le choix. Si une session existe déjà, elle garde son profil jusqu’au prochain lancement complet.
+Sur Android, une fois le lecteur installé, depuis l’accueil libre et éveillé, lancer une seule commande au choix. Android conserve le choix. Une commande ADB envoyée pendant une session mémorise le profil pour le lancement suivant. Une validation dans le menu remplace ce choix.
 
 ```powershell
 adb shell am start -n org.skyfoundation.player/.PlayerActivity --es audio_profile original

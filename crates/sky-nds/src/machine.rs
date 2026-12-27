@@ -318,6 +318,9 @@ impl Machine {
     pub fn save_idle(&self) -> bool {
         self.hw.spi.backup_idle() && self.hw.serial_idle()
     }
+    pub fn set_audio_profile(&mut self, profile: crate::sound::AudioProfile) {
+        self.hw.sound.set_profile(profile);
+    }
     pub fn samples(&self) -> &[i16] {
         self.hw.sound.samples()
     }
