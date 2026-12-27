@@ -5,6 +5,8 @@ const TEXT: u32 = 0x0202_fd50;
 const BAG: u32 = 0x022b_d7b4;
 const RANK: u32 = 0x022f_f944;
 const CONTROLS: u32 = 0x0203_0204;
+const DIALOGUE: u32 = 0x0202_f77c;
+const ADVANCED: u32 = 0x0203_0ddc;
 
 fn put16(b: &mut [u8], at: usize, n: u16) {
     b[at..at + 2].copy_from_slice(&n.to_le_bytes());
@@ -176,6 +178,40 @@ impl Frame {
         f.add(4, TEXT, -9, [3, 14, 2, 2], 489, 19);
         f
     }
+
+    fn moves(page: u32, anchor_y: u32, actions: u32) -> Self {
+        let mut f = Self::new();
+        put32(&mut f.ram, GROUP, 14);
+        f.add(1, DIALOGUE, -1, [2, 16, 28, 4], 1, 25);
+        put32(&mut f.ram, ctx(1), DIALOGUE);
+        f.add(2, ADVANCED, -2, [2, 2, 18, 12], 113, 23);
+        let child = actions != 0;
+        put32(&mut f.ram, slot(2) + 0xbc, if child { 2 } else { 1 });
+        put32(&mut f.ram, slot(2) + 0xc4, 16);
+        put32(&mut f.ram, slot(2) + 0xc8, anchor_y);
+        for (off, value) in [
+            (0, ADVANCED),
+            (0xb8, 41),
+            (0xbc, 14 * 256),
+            (0xc4, 1),
+            (0xc8, 1),
+            (0xcc, page),
+            (0xd0, 3),
+            (0xd4, 3),
+            (0x104, 0x0040_9823),
+            (0x1a0, 2),
+            (0x1a4, 0x0204_04a4),
+            (0x1bc, if child { 7 } else { 3 }),
+        ] {
+            put32(&mut f.ram, ctx(2) + off, value);
+        }
+        if child {
+            let (height, first) = if actions == 5 { (9, 1) } else { (11, 2) };
+            f.add(3, LIST, -1, [22, 2, 8, height], 329, 21);
+            f.select(3, first, 14, 0, actions, 1);
+        }
+        f
+    }
 }
 
 #[test]
@@ -220,6 +256,137 @@ fn list_anchor_follows_selection_without_inferring_text_or_blink() {
     let v = w.iter().next().unwrap();
     assert!(v.menu.is_none());
     assert_eq!(v.cursor, Some((16, 73)));
+}
+
+#[test]
+fn move_cursor_and_page_number_are_independent_of_the_internal_one_item_list() {
+    for (page, y) in [
+        (0, 36),
+        (0, 52),
+        (0, 68),
+        (1, 68),
+        (1, 36),
+        (1, 52),
+        (2, 36),
+    ] {
+        let f = Frame::moves(page, y, 0);
+        let w = f.read();
+        assert!(w.complete(0));
+        let mut windows = w.iter();
+        let details = windows.next().unwrap();
+        assert_eq!(details.kind, Kind::Dialogue);
+        assert_eq!(details.frame, [8, 120, 240, 48]);
+        assert_eq!((details.cursor, details.focus), (None, None));
+        let moves = windows.next().unwrap();
+        assert_eq!(moves.kind, Kind::AdvancedText);
+        assert_eq!(moves.frame, [8, 8, 160, 112]);
+        assert_eq!(moves.focus, Some(Focus::Active));
+        assert_eq!(moves.cursor, Some((16, y as i32)));
+        assert_eq!(moves.menu, None);
+        assert!(windows.next().is_none());
+    }
+    // Synthetic capacity boundary, not a claim about a captured fourth move.
+    let mut f = Frame::moves(3, 84, 0);
+    for offset in [0xd0, 0xd4] {
+        put32(&mut f.ram, ctx(2) + offset, 4);
+    }
+    assert!(f.read().complete(0));
+}
+
+#[test]
+fn action_menu_keeps_the_move_cursor_and_supplies_its_own_selection() {
+    for (count, first, height) in [(5, 1, 88), (6, 2, 104)] {
+        let mut f = Frame::moves(2, 36, count);
+        for row in 0..count {
+            f.select(3, first, 14, row, count, 1);
+            let w = f.read();
+            let mut windows = w.iter().skip(1);
+            let parent = windows.next().unwrap();
+            assert_eq!(parent.focus, Some(Focus::Parent));
+            assert_eq!(parent.cursor, Some((16, 36)));
+            assert!(parent.menu.is_none());
+            let actions = windows.next().unwrap();
+            assert_eq!(actions.kind, Kind::ParentMenu);
+            assert_eq!(actions.frame, [168, 8, 80, height]);
+            assert_eq!(actions.focus, Some(Focus::Active));
+            assert_eq!(actions.menu.unwrap().selected, row as u16);
+            assert_eq!(actions.cursor, Some((176, (16 + first + row * 14) as i32)));
+        }
+    }
+}
+
+#[test]
+fn wrong_move_context_layout_or_focus_never_leaves_a_partial_group() {
+    let mut f = Frame::moves(2, 36, 5);
+    f.add(0, CONTROLS, -1, [2, 2, 28, 20], 1, 10);
+    assert!(f.read().complete(0));
+    for at in [
+        GROUP,
+        slot(1),
+        slot(1) + 4,
+        slot(1) + 0xbc,
+        ctx(1),
+        slot(2),
+        slot(2) + 4,
+        slot(2) + 0xc4,
+        slot(2) + 0xc8,
+        slot(2) + 0xbc,
+        ctx(2),
+        ctx(2) + 0xb8,
+        ctx(2) + 0xbc,
+        ctx(2) + 0xc0,
+        ctx(2) + 0xc4,
+        ctx(2) + 0xc8,
+        ctx(2) + 0xcc,
+        ctx(2) + 0xd0,
+        ctx(2) + 0xd4,
+        ctx(2) + 0x104,
+        ctx(2) + 0x1a0,
+        ctx(2) + 0x1a4,
+        ctx(2) + 0x1a8,
+        ctx(2) + 0x1bc,
+        ctx(2) + 0x1c3,
+        slot(3) + 0xbc,
+    ] {
+        f.ram[at] ^= 1;
+        f.reject_a();
+        assert!(f.read().complete(1), "offset {at:#x}");
+        f.ram[at] ^= 1;
+    }
+    for id in 1..=3 {
+        f.ram[slot(id) + 0xb6] = 0;
+        f.reject_a();
+        f.ram[slot(id) + 0xb6] = 2;
+    }
+    f.select(3, 1, 14, 0, 4, 1);
+    f.reject_a();
+    f.select(3, 1, 14, 0, 5, 1);
+    put32(&mut f.ram, slot(2) + 12, 0x023e_fe40);
+    f.reject_a();
+}
+
+#[test]
+fn move_windows_need_every_live_tile_and_both_depths_before_publication() {
+    let mut f = Frame::moves(0, 36, 0);
+    for (id, x, y, width, height) in [(1, 2, 16, 28, 4), (2, 2, 2, 18, 12)] {
+        for j in 0..height {
+            for i in 0..width {
+                let at = BG1_MAP + 64 * (j + y) + 2 * (i + x);
+                f.bg[0][at] ^= 1;
+                f.reject_a();
+                f.bg[0][at] ^= 1;
+            }
+        }
+        let z = half(&f.ram, slot(id) + 0x9e);
+        put16(&mut f.ram, slot(id) + 0x9e, z - 1);
+        put16(&mut f.ram, slot(id) + 0x5e, z);
+        f.reject_a();
+        put16(&mut f.ram, slot(id) + 0x9e, z);
+        put16(&mut f.ram, slot(id) + 0x5e, z + 1);
+    }
+    assert!(f.read().complete(0));
+    f.bg[0].fill(0);
+    f.reject_a();
 }
 
 #[test]

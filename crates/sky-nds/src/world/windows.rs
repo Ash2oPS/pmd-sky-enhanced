@@ -108,7 +108,7 @@ pub(crate) struct Window {
     pub parent: Option<u8>,
     pub cursor: Option<(i32, i32)>,
     pub focus: Option<Focus>,
-    /// Absent for non-lists and when the complete selection context is blank.
+    /// Also absent for the moves panel: its context counts pages, not rows.
     pub menu: Option<Menu>,
     depth: u16,
 }
@@ -269,8 +269,16 @@ impl Window {
         let group = word(ram, GROUP);
         let kind = Kind::identify(update, group, content)?;
         let box_type = s[9] as i8;
+        let moves = kind == Kind::AdvancedText && box_type == -2;
+        let move_details = kind == Kind::Dialogue && box_type == -1;
         let style_ok = match kind {
             Kind::Portrait => box_type == -4 && [w, h] == [40, 40],
+            Kind::Dialogue if move_details => {
+                group == 14 && engine == 0 && content == [16, 128, 224, 32]
+            }
+            Kind::AdvancedText if moves => {
+                group == 14 && engine == 0 && content == [16, 16, 144, 96]
+            }
             Kind::Dialogue => matches!(box_type, -3 | -6),
             Kind::Alert => box_type == -3,
             Kind::Text if box_type == -9 => {
@@ -302,12 +310,17 @@ impl Window {
             return None;
         }
         heap(ram, word(s, 0x14), bytes, group)?;
-        let ctx = heap(
-            ram,
-            word(s, 0xc),
-            if kind.is_menu() { 0xd8 } else { 4 },
-            group,
-        )?;
+        let context_bytes = if moves {
+            0x1c8
+        } else if kind.is_menu() {
+            0xd8
+        } else {
+            4
+        };
+        let ctx = heap(ram, word(s, 0xc), context_bytes, group)?;
+        if move_details && (word(ctx, 0) != update || word(s, 0xbc) != 0) {
+            return None;
+        }
         let depth = half(s, 0x9e);
         let back_depth = half(s, 0x5e);
         let frame = [x - 8, y - 8, w + 16, h + 16];
@@ -349,7 +362,7 @@ impl Window {
             depth,
             ..Self::EMPTY
         };
-        if kind.is_menu() {
+        if kind.is_menu() || moves {
             let focus = match word(s, 0xbc) {
                 1 => Focus::Active,
                 2 => Focus::Parent,
@@ -362,7 +375,11 @@ impl Window {
             out.cursor = Some((x, cy));
             out.focus = Some(focus);
             // A missing context must never be replaced by a guessed selection.
-            if word(ctx, 0) == update {
+            if moves {
+                if word(ctx, 0) != update || !move_anchor(ctx, id, cy, focus) {
+                    return None;
+                }
+            } else if word(ctx, 0) == update {
                 out.menu = Some(Menu::parse(ctx, (cy - y) as u16, h as u16)?);
             } else if word(ctx, 0) != 0 || ctx[0xb8..0xd8].iter().any(|&value| value != 0) {
                 return None;
@@ -373,6 +390,75 @@ impl Window {
 
     fn end_tile(&self) -> u16 {
         self.tile + (self.content[2] * self.content[3] / 64) as u16
+    }
+}
+
+// In this particular advanced text box, the input context always describes
+// one item per page. Its Y origin and step do not track the move cursor.
+// Validate the real marker in the window table independently (EXP-0056).
+fn move_anchor(ctx: &[u8], id: u8, cy: i32, focus: Focus) -> bool {
+    let pages = word(ctx, 0xd0);
+    let state = match focus {
+        Focus::Active => 3,
+        Focus::Parent => 7,
+    };
+    matches!(cy, 36 | 52 | 68 | 84)
+        && word(ctx, 0xb8) == 41
+        && word(ctx, 0xbc) == 14 * 256
+        && word(ctx, 0xc0) == 0
+        && word(ctx, 0xc4) == 1
+        && word(ctx, 0xc8) == 1
+        && (1..=4).contains(&pages)
+        && word(ctx, 0xcc) < pages
+        && word(ctx, 0xd4) == pages
+        && word(ctx, 0x104) == 0x0040_9823
+        && ctx[0x1a0] == id
+        && word(ctx, 0x1a4) == 0x0204_04a4
+        && word(ctx, 0x1a8) == 0
+        && word(ctx, 0x1bc) == state
+        && ctx[0x1c3] == 0
+}
+
+// Neither the description nor the selector can stand alone on engine A.
+// A retained cursor requires the current foreground action list as well.
+fn move_group(records: &[Window]) -> bool {
+    if !records.iter().any(|w| {
+        matches!(
+            (w.kind, w.box_type),
+            (Kind::Dialogue, -1) | (Kind::AdvancedText, -2)
+        )
+    }) {
+        return true;
+    }
+    let [details, moves, actions @ ..] = records else {
+        return false;
+    };
+    if (details.kind, details.box_type, details.depth) != (Kind::Dialogue, -1, 25)
+        || (moves.kind, moves.box_type, moves.depth) != (Kind::AdvancedText, -2, 23)
+    {
+        return false;
+    }
+    match (moves.focus, actions) {
+        (Some(Focus::Active), []) => true,
+        (Some(Focus::Parent), [list]) => {
+            let (first, rows) = match list.content {
+                [176, 16, 64, 72] => (1, 5),
+                [176, 16, 64, 88] => (2, 6),
+                _ => return false,
+            };
+            list.kind == Kind::ParentMenu
+                && list.depth == 21
+                && list.focus == Some(Focus::Active)
+                && list.menu.is_some_and(|m| {
+                    m.first_y == first
+                        && m.step_q8 == 14 * 256
+                        && m.visible == rows
+                        && m.capacity == rows
+                        && m.page == 0
+                        && m.total == rows
+                })
+        }
+        _ => false,
     }
 }
 
@@ -412,6 +498,9 @@ fn palette_bits(box_type: i8) -> u16 {
 }
 
 fn validate(records: &mut [Window], bg: &mut impl FnMut(usize) -> u16) -> bool {
+    if !move_group(records) {
+        return false;
+    }
     let mut active = false;
     for i in 0..records.len() {
         let (behind, front) = records.split_at_mut(i);
