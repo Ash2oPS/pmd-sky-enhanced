@@ -17,7 +17,8 @@ final class PlayerReliefGl {
 
     private IntBuffer staging;
     private static final int SKY = HEADER + 649 * WIDTH + 3;
-    private int world, lens, frame, scroll, extensions, climate;
+    private int world, frame, scroll, extensions, climate;
+    private int lens, lensNoMap, uploadedLens;
     private int atlas, scene, instances, geometry, cards, fullscreen, framebuffer, depth;
     private int allocated, uploaded, terrain;
     private boolean failed;
@@ -107,14 +108,29 @@ final class PlayerReliefGl {
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     }
 
+    private static int lensProgram(String fragment) {
+        int id = program(PlayerReliefShaders.LENS_VERTEX, fragment);
+        glUniform1i(uniform(id, "scene"), 1);
+        int error = glGetError();
+        if (error != GL_NO_ERROR)
+            throw new IllegalStateException("Lens setup error 0x" + Integer.toHexString(error));
+        return id;
+    }
+
     private void setup() {
         world = program(PlayerReliefShaders.WORLD_VERTEX, PlayerReliefShaders.WORLD_FRAGMENT);
         frame = uniform(world, "frame");
         scroll = uniform(world, "scroll");
         extensions = uniform(world, "extensions");
         climate = uniform(world, "climate");
-        lens = program(PlayerReliefShaders.LENS_VERTEX, PlayerReliefShaders.LENS_FRAGMENT);
-        glUniform1i(uniform(lens, "scene"), 1);
+        lens = lensProgram(PlayerReliefShaders.LENS_FRAGMENT);
+        try {
+            lensNoMap = lensProgram(PlayerReliefShaders.LENS_NO_MAP_FRAGMENT);
+        } catch (RuntimeException failure) {
+            lensNoMap = lens;
+            Log.w("SkyPlayer", "Using the standard lens for all scenes", failure);
+            for (int i = 0; i < 16 && glGetError() != GL_NO_ERROR; i++) { }
+        }
 
         int[] names = new int[8];
         glGenTextures(2, names, 0);
@@ -171,6 +187,9 @@ final class PlayerReliefGl {
         }
         terrain = words[1];
         uploaded = count;
+        // Match the resident atlas across interpolated phases. Only a plain
+        // dungeon with no published map pixels may skip map compositing.
+        uploadedLens = words[12] == 0 && words[8] == 0 ? lensNoMap : lens;
     }
 
     private void resize(int scale) {
@@ -222,7 +241,7 @@ final class PlayerReliefGl {
         glClear(GL_COLOR_BUFFER_BIT);
         glActiveTexture(GL_TEXTURE1);
         glBindTexture(GL_TEXTURE_2D, scene);
-        glUseProgram(lens);
+        glUseProgram(uploadedLens);
         glBindVertexArray(fullscreen);
         glDrawArrays(GL_TRIANGLES, 0, 3);
     }

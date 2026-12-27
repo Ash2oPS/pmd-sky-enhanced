@@ -330,6 +330,7 @@ final class PlayerReliefShaders {
             + "        vec4 ink=texelFetch(atlas,ivec2(8,640)+pHud,0).bgra;\n"
             + "        if(ink.a>.5){color=ink;return;}\n"
             + "    }\n"
+            + "#ifndef SKY_NO_MAP\n"
             + "    ivec2 at=ivec2(floor((screen-vec2(360.,100.))/5.));\n"
             + "    if(at.x>=0&&at.x<224&&at.y>=0&&at.y<128){\n"
             + "        at.y+=320;\n"
@@ -339,6 +340,7 @@ final class PlayerReliefShaders {
             + "            return;\n"
             + "        }\n"
             + "    }\n"
+            + "#endif\n"
             + "    vec4 c=texture(scene,uv);\n"
             + "    if(c.a>.9){color=vec4(c.rgb,1.);return;}\n"
             + "    vec2 p=uv*2.-1.;\n"
@@ -359,4 +361,7 @@ final class PlayerReliefShaders {
             + "    rgb+=max(rgb-.80,0.)*.13;\n"
             + "    color=vec4(rgb,1.);\n"
             + "}\n";
+
+    static final String LENS_NO_MAP_FRAGMENT = LENS_FRAGMENT.replace(
+            "#version 300 es\n", "#version 300 es\n#define SKY_NO_MAP\n");
 }

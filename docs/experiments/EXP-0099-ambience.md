@@ -50,6 +50,8 @@ Sur la Thor, neuf scènes de 1 920 × 1 080 ont été mesurées hors écran avec
 | Nouveau programme inactif avec transfert | 7,452 ms | 8,294 ms |
 | Ambiance active avec transfert | 8,197 ms | 9,210 ms |
 
+Quand un donjon ordinaire ne publie aucun pixel de carte, le [lecteur](../../apps/android-player/src/PlayerReliefGl.java) peut omettre la lecture du masque vide. La décision accompagne la texture chargée jusque dans les phases intermédiaires. Le programme complet prend le relais dès qu’un marqueur ou une carte revient, pour les scènes spéciales et en cas de refus du pilote. Sur quatre scènes de la Thor, cette variante conserve les 8 294 400 pixels et gagne 0,124 ms en médiane appariée avec transfert. Les variantes qui changeaient l’échantillonnage du centre ont été écartées.
+
 Sur le rejeu PC de 4 400 pas avec changement d’étage, les 3 430 pas de donjon conservent le relief et les 3 370 pas hors fondu conservent aussi les fiches du panneau inférieur. Les 141 pas de chargement gardent les images natives. Les mesures graphiques excluent l’exécution du jeu, le second écran et la composition Android. Elles ne démontrent pas 120 images par seconde sur écran physique.
 
 ---
