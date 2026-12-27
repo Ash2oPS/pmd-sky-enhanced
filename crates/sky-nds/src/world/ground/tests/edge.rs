@@ -4,6 +4,9 @@ use crate::video::{
     presentation::{DisplayList, Kind, ONE, Plane, Surface},
 };
 
+#[path = "edge/field.rs"]
+mod field;
+
 const NPC: usize = PEOPLE + 2 * ACTOR_BYTES;
 const C: usize = NPC + 0x198;
 const GRAPHICS: usize = 0x130000;

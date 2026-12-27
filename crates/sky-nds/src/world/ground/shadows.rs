@@ -87,6 +87,13 @@ impl Ground<'_> {
     }
 
     pub(super) fn shadow(&self, tables: &Tables<'_>, actor: Actor) -> Option<Fragment> {
+        let shadow = self.shadow_layout(tables, actor)?;
+        tables.unique(shadow.attributes).then_some(shadow)
+    }
+
+    // Geometry alone is not a submission. Only the previously witnessed
+    // stationary crossing may compare this layout without a new command.
+    pub(super) fn shadow_layout(&self, tables: &Tables<'_>, actor: Actor) -> Option<Fragment> {
         let start = usize::from(actor.id) * ACTOR_BYTES;
         let record = &self.actors[start..start + ACTOR_BYTES];
         let ctrl = &record[0x198..];
@@ -128,9 +135,6 @@ impl Ground<'_> {
             left as u16 & 511,
             priority | tile,
         ];
-        if !tables.unique(attributes) {
-            return None;
-        }
         // Reserve an impossible body sprite slot (127) in bits 36..42.
         // Changes to the body pose or OAM sort order do not change this key.
         let identity = (u64::from(actor.kind) << 48)

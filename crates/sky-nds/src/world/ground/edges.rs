@@ -1,9 +1,12 @@
-//! Narrow C2SP exceptions to the OBJ submission boundary (EXP-0043, EXP-0053).
+//! C2SP evidence at the OBJ submission boundary (EXP-0043, EXP-0053, EXP-0082).
 //! The texture, pose and actor always come from the current guest. A stopped
 //! screen coordinate alone cannot authorize an actor outside the active area.
 use super::{
     ACTOR_BYTES, Actor, Fragment, Ground, half, heap, heap_halfwords, shadows::Tables, word,
 };
+
+#[path = "edges/submitted.rs"]
+mod submitted;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Pulse {
@@ -107,9 +110,8 @@ fn colors_match(ram: &[u8], image: &[u8], number: u8, color: impl Fn(usize) -> u
     Some(())
 }
 
-// A single, stationary non-player character, with both player characters
-// actively submitted. Exclude alternate script modes, effects and blink states.
-fn ordinary(record: &[u8]) -> bool {
+// Exclude alternate script modes, effects, elevation and blink states.
+fn opaque_actor(record: &[u8]) -> bool {
     word(record, 0x128) == 0x0300_2358
         && word(record, 0x12c) == 9
         && word(record, 0x150) == 0x0001_ffff
@@ -118,9 +120,15 @@ fn ordinary(record: &[u8]) -> bool {
         && word(record, 0x16c) == 0
         && word(record, 0x170) == 0
         && record[0x174] == 0
+        && half(record, 0x184) == 0
+}
+
+// The earlier left-edge path includes a stopped clock and a shadowless
+// profile. Keep those cases restricted to a stationary actor and both players.
+fn ordinary(record: &[u8]) -> bool {
+    opaque_actor(record)
         && word(record, 0x17c) == 0
         && word(record, 0x180) == 0xffff_0807
-        && half(record, 0x184) == 0
         && word(record, 0x188) == 0
 }
 
@@ -155,7 +163,7 @@ impl Ground<'_> {
         Some(edge)
     }
 
-    fn edge_scene(&self, attrs: &[[u16; 3]; 128]) -> Option<Tables<'_>> {
+    fn edge_groups(&self, attrs: &[[u16; 3]; 128]) -> Option<Tables<'_>> {
         let tables = Tables::read(self.ram)?;
         let grouped = tables.grouped.as_chunks::<8>().0;
         if grouped.len() >= 112
@@ -168,6 +176,12 @@ impl Ground<'_> {
         {
             return None;
         }
+        Some(tables)
+    }
+
+    fn edge_scene(&self, attrs: &[[u16; 3]; 128]) -> Option<Tables<'_>> {
+        let tables = self.edge_groups(attrs)?;
+        let count = tables.grouped.len() / 8;
         let mut players = self.actors();
         for (id, mode) in [0x0300_0743, 0x0300_0002].into_iter().enumerate() {
             let player = players.next()?;
@@ -179,7 +193,7 @@ impl Ground<'_> {
             };
             if !(0..256).contains(&body.x)
                 || !(0..192).contains(&body.y)
-                || !attrs[..grouped.len()].contains(&body.attributes)
+                || !attrs[..count].contains(&body.attributes)
             {
                 return None;
             }
@@ -290,7 +304,7 @@ impl Ground<'_> {
             || !(body.y..body.y + height).contains(&(actor.y - self.camera.1))
             || half(frame, 8) != 0x0c00
             || remaining > duration
-            || !clock_matches(self.ram, c, duration, s)?
+            || !clock_matches(self.ram, c, duration, s, 2, 8)?
         {
             return None;
         }
@@ -372,11 +386,18 @@ fn active_frame<'a>(ram: &'a [u8], c: &[u8], frame: u16) -> Option<&'a [u8]> {
     heap_halfwords(ram, word(entries, position), 10)
 }
 
-fn clock_matches(ram: &[u8], c: &[u8], duration: u16, frame: u16) -> Option<bool> {
+fn clock_matches(
+    ram: &[u8],
+    c: &[u8],
+    duration: u16,
+    frame: u16,
+    active_limit: u32,
+    sequence_limit: u32,
+) -> Option<bool> {
     let first = word(c, 0x48);
     let next = word(c, 0x4c);
     let advance = next.checked_sub(first)?;
-    if !matches!(advance, 12 | 24) {
+    if advance == 0 || !advance.is_multiple_of(12) || advance > active_limit * 12 {
         return None;
     }
     let active = heap_halfwords(ram, next.checked_sub(12)?, 12)?;
@@ -391,7 +412,7 @@ fn clock_matches(ram: &[u8], c: &[u8], duration: u16, frame: u16) -> Option<bool
     // current one. Stop at the first sentinel, including for a one-pose loop.
     let mut period = 0;
     let mut end = None;
-    for offset in (0..=8 * 12).step_by(12) {
+    for offset in (0..=sequence_limit * 12).step_by(12) {
         let phase = heap_halfwords(ram, first.checked_add(offset)?, 12)?;
         if phase[0] == 0 {
             let elapsed = u32::from(half(c, 12)) + u32::from(half(c, 6));

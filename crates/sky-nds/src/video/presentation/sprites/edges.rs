@@ -1,7 +1,10 @@
-//! Bridge a fully clipped ground pose into the side margin only.
-//! There is no OAM index for it. Never stamp it into the native image.
+//! Bridge clipped ground poses into the outer margins only. Never stamp
+//! an inferred part into the native image.
 use super::{DisplayList, MAX_PIECES, MAX_SIDE, Memory, Part, Piece, Pose, SIZES, Scene};
 use crate::{video::memory::OBJ, world::Pulse};
+
+#[path = "ground_right.rs"]
+mod right;
 
 #[derive(Default)]
 pub(in crate::video::presentation) struct Edges {
@@ -10,6 +13,7 @@ pub(in crate::video::presentation) struct Edges {
     pub(super) now: Piece,
     crossing: Option<Boundary>,
     held: [Option<Boundary>; 2],
+    right: Option<right::Still>,
     extended: bool,
 }
 
@@ -94,6 +98,89 @@ fn disjoint(a: Pose, b: Pose) -> bool {
     a.id != b.id && (a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y)
 }
 
+fn outside(p: Pose) -> bool {
+    p.x + p.w <= 0 || p.x >= 256 || p.y + p.h <= 0 || p.y >= 192
+}
+
+// A negative coordinate can wrap into the native panel on the other side.
+// Never relocate a command that the scanline renderer may actually use.
+fn reaches_native(p: Pose) -> bool {
+    let x = p.x & 511;
+    let y = p.y & 255;
+    (x < 256 || x + p.w > 512) && (y < 192 || y + p.h > 256)
+}
+
+fn slots(a: [u16; 3]) -> Option<std::ops::Range<i32>> {
+    let (w, h) = SIZES.get(usize::from(a[0] >> 14))?[usize::from(a[1] >> 14)];
+    let base = i32::from(a[2] & 1023) * 128;
+    let bytes = if a[0] & 8192 != 0 { w * h } else { w * h / 2 };
+    Some(base..base + bytes)
+}
+
+// Identify a live shadow in both lists. A submitted body still belongs to
+// its normal path. An absent body is eligible only beyond the origin cutoff.
+fn witnessed(
+    body: Part,
+    shadow: Part,
+    attrs: &[[u16; 3]; MAX_PIECES],
+    entries: &[Option<Part>; MAX_PIECES],
+) -> Option<(usize, bool)> {
+    let b = pose(body)?;
+    let s = pose(shadow)?;
+    let missing = !(-64..256).contains(&b.x) || !(-64..192).contains(&b.y);
+    if !outside(s) || reaches_native(s) || (missing && !outside(b)) {
+        return None;
+    }
+    let body_bytes = slots(body.attrs)?;
+    let shadow_bytes = slots(shadow.attrs)?;
+    let mut stamp = None;
+    let mut submitted = None;
+    for (i, &attr) in attrs.iter().enumerate() {
+        if attr[0] & 0x300 == 0x200 {
+            continue;
+        }
+        if entries[i] == Some(shadow) {
+            if stamp.replace(i).is_some() {
+                return None;
+            }
+            continue;
+        }
+        if entries[i] == Some(body) {
+            if submitted.replace(i).is_some() {
+                return None;
+            }
+            continue;
+        }
+        let allocation = slots(attr)?;
+        if (allocation.start < body_bytes.end && body_bytes.start < allocation.end)
+            || (allocation.start < shadow_bytes.end
+                && shadow_bytes.start < allocation.end
+                && !(entries[i].is_some_and(|p| (p.key >> 36) & 127 == 127)
+                    && allocation == shadow_bytes))
+        {
+            return None;
+        }
+        if let Some(other) = entries[i] {
+            let other = pose(other)?;
+            if !disjoint(s, other) || (missing && !disjoint(b, other)) {
+                return None;
+            }
+        } else {
+            // A central uncorrelated OBJ (e.g. an effect) is harmless only
+            // if its complete rectangle and its allocation stay separate.
+            let (w, h) = SIZES[usize::from(attr[0] >> 14)][usize::from(attr[1] >> 14)];
+            if i32::from(attr[1] & 511) + w > 256 || i32::from(attr[0] & 255) + h > 192 {
+                return None;
+            }
+        }
+    }
+    let stamp = stamp?;
+    if missing != submitted.is_none() || submitted.is_some_and(|i| i >= stamp) {
+        return None;
+    }
+    Some((stamp, missing))
+}
+
 fn pose(part: Part) -> Option<Pose> {
     let (w, h) = bounds(part)?;
     Some(Pose {
@@ -138,14 +225,80 @@ impl DisplayList {
         display: u32,
     ) {
         let prior = std::mem::take(&mut self.edges.held);
+        let last = self.edges.right.take();
         let Scene::Ground(g) = scene else { return };
         let extended = display & 0x8000_0000 != 0;
         let same_palette_mode = self.edges.extended == extended;
+        let last = last.filter(|_| self.matched && same_palette_mode && self.brightness & 31 == 0);
         self.edges.extended = extended;
         if let Some(b) = self.edges.crossing.take()
             && self.edges.now.visible
         {
             self.edges.held[usize::from(b.shadow.is_some())] = Some(b);
+        }
+        // Only inspect outlying witnesses. The validated footprint contains
+        // the actor centre and measures at most 16 x 8, the body 32 x 32.
+        if self.brightness & 31 == 0
+            && entries.iter().flatten().any(|p| {
+                (p.key >> 36) & 127 == 127
+                    && (!(-32..=240).contains(&p.x) || !(-32..=184).contains(&p.y))
+            })
+        {
+            g.witnessed_edges(
+                attrs,
+                |at| memory.byte(OBJ[0], at),
+                |idx| memory.color(0, true, idx),
+                |b, s, still| {
+                    let body = Part {
+                        key: b.identity,
+                        x: b.x,
+                        y: b.y,
+                        attrs: b.attributes,
+                    };
+                    let shadow = Part {
+                        key: s.identity,
+                        x: s.x,
+                        y: s.y,
+                        attrs: s.attributes,
+                    };
+                    if self.edges.now.pose.is_some_and(|p| p.id == body.key) {
+                        return;
+                    }
+                    let Some((index, missing)) = witnessed(body, shadow, attrs, entries) else {
+                        return;
+                    };
+                    if !missing && self.current[index].pose.is_some() {
+                        return;
+                    }
+                    // The rear part can be outside the expanded view even
+                    // when the top of the body is visible. Keep either one.
+                    if let Some(slot) = self.add_outside(
+                        memory,
+                        display,
+                        attrs,
+                        [missing.then_some(body), Some(shadow)],
+                        false,
+                    ) {
+                        self.current[index] = Piece::default();
+                        if let Some(pulse) = still {
+                            let event = Boundary {
+                                step: self.step,
+                                camera: g.camera(),
+                                pulse,
+                                body,
+                                shadow: Some(shadow),
+                            };
+                            self.edges.right =
+                                self.observe_right(last, event, slot, memory, display);
+                        }
+                    }
+                },
+            );
+        }
+        if let Some(last) = last
+            && self.edges.right.is_none()
+        {
+            self.continue_right(last, scene, memory, attrs, entries, display);
         }
         if !self.matched
             || !same_palette_mode
@@ -183,7 +336,9 @@ impl DisplayList {
             if body != shifted(b.body, delta)
                 || !independent(body, None, entries)
                 || shadow.is_some_and(|s| !shadow_live(s, entries))
-                || !self.add_held(memory, display, attrs, body, shadow)
+                || self
+                    .add_outside(memory, display, attrs, [Some(body), shadow], true)
+                    .is_none()
             {
                 continue;
             }
@@ -194,38 +349,39 @@ impl DisplayList {
         }
     }
 
-    fn add_held(
+    fn add_outside(
         &mut self,
         memory: &Memory,
         display: u32,
         attrs: &[[u16; 3]; MAX_PIECES],
-        body: Part,
-        shadow: Option<Part>,
-    ) -> bool {
+        parts: [Option<Part>; 2],
+        require_all: bool,
+    ) -> Option<usize> {
         // The last sixteen slots are outside the game's grouped list.
         // Recheck hardware disable bits and ownership before using a pair.
-        let Some(slot) = (112..MAX_PIECES).step_by(2).find(|&at| {
+        let slot = (112..MAX_PIECES).step_by(2).find(|&at| {
             (at..at + 2).all(|i| attrs[i][0] & 0x0300 == 0x0200 && self.current[i].pose.is_none())
-        }) else {
-            return false;
-        };
+        })?;
         let mut row = [Piece::default(); 2];
         let mut height = self.height;
         let mut x = 0;
-        for (i, part) in [Some(body), shadow].into_iter().flatten().enumerate() {
-            let Some(p) = pose(part) else { return false };
-            if p.x + p.w > 0
+        for (i, part) in parts.into_iter().enumerate() {
+            let Some(part) = part else {
+                continue;
+            };
+            let p = pose(part)?;
+            if !outside(p)
                 || self.current[112..]
                     .iter()
                     .chain([&self.edges.now])
                     .filter_map(|piece| piece.pose)
                     .any(|other| !disjoint(p, other))
             {
-                return false;
+                return None;
             }
             let bottom = self.height + p.h as usize;
             if x + p.w as usize > self.width || bottom > MAX_SIDE {
-                return false;
+                return None;
             }
             if bottom > height {
                 self.pixels[self.width * height..self.width * bottom].fill(0);
@@ -237,16 +393,21 @@ impl DisplayList {
                 ..Default::default()
             };
             self.complete_edges(&mut piece, p, memory, display, part.attrs);
-            if !piece.visible {
-                return false;
+            if require_all && !piece.visible {
+                return None;
             }
-            row[i] = piece;
+            if piece.visible {
+                row[i] = piece;
+            }
             x += p.w as usize;
         }
-        // Lower index wins for equal priority. Publish both or neither.
+        // Lower index wins for equal priority. A held pair remains atomic.
+        if !row.iter().any(|p| p.visible) {
+            return None;
+        }
         self.current[slot..slot + 2].copy_from_slice(&row);
         self.height = height;
-        true
+        Some(slot)
     }
 
     pub(super) fn left_edge(
