@@ -4,6 +4,8 @@
 
 #[path = "dungeon/actors.rs"]
 mod actors;
+#[path = "dungeon/items.rs"]
+mod items;
 #[path = "dungeon/minimap.rs"]
 pub(crate) mod minimap;
 #[path = "dungeon/party.rs"]

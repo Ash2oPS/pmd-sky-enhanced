@@ -10,6 +10,7 @@ use crate::world::Part;
 
 mod dungeon;
 mod edges;
+mod effects;
 pub(super) use edges::Edges;
 
 #[derive(Clone, Copy, PartialEq, Eq, Default)]
@@ -175,6 +176,7 @@ impl DisplayList {
         }
         self.ground_edges(scene, memory, &attrs, &matched, display);
         self.dungeon_edges(scene, memory, io, &attrs);
+        self.dungeon_effects(scene, memory, io, &attrs);
         true
     }
 
