@@ -5,6 +5,7 @@ members = [
     "crates/sky-saves",
     "crates/sky-core",
     "experiments/trace-probe",
+    "experiments/audio-probe",
     "experiments/exec-probe",
     "experiments/gpu-probe",
     "apps/android-lab",

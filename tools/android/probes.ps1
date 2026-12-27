@@ -1,6 +1,6 @@
 param(
     [Parameter(Mandatory)][string]$Serial,
-    [ValidateSet('Test','Benchmark','Saves','Gpu','Trace','Exec')][string]$Mode = 'Test',
+    [ValidateSet('Test','Benchmark','Saves','Gpu','Trace','Exec','Audio')][string]$Mode = 'Test',
     [ValidateRange(1,100)][int]$Repeat = 1
 )
 . "$PSScriptRoot/common.ps1"
@@ -10,22 +10,38 @@ if ($Mode -eq 'Test') {
     # cargo-ndk consumes Cargo's artifact stream. Use its toolchain environment
     # with Cargo directly to identify the exact test binaries of this build.
     $settings = (Invoke-SkyCommand cargo @('ndk-env','--target','arm64-v8a','--platform','26','--json') | Out-String) | ConvertFrom-Json
-    foreach ($item in $settings.PSObject.Properties) {
-        [Environment]::SetEnvironmentVariable($item.Name, $item.Value, 'Process')
+    # 4.1.2 filters private linker variables from ndk-env. Its wrapper is
+    # unusable for raw Cargo in that environment. Invoke the NDK driver directly.
+    $settings.CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER = Join-Path $llvm 'clang.exe'
+    $settings | Add-Member -NotePropertyName CARGO_TARGET_AARCH64_LINUX_ANDROID_RUSTFLAGS -NotePropertyValue (
+        $env:CARGO_TARGET_AARCH64_LINUX_ANDROID_RUSTFLAGS + ' -C link-arg=--target=aarch64-linux-android26')
+    $previous = @{}
+    try {
+        foreach ($item in $settings.PSObject.Properties) {
+            $previous[$item.Name] = [Environment]::GetEnvironmentVariable($item.Name, 'Process')
+            [Environment]::SetEnvironmentVariable($item.Name, $item.Value, 'Process')
+        }
+        $messages = Invoke-SkyCommand cargo @('test','--target','aarch64-linux-android','--no-run','--locked','--release','--message-format=json-render-diagnostics',
+            '-p','sky-core','-p','sky-saves','-p','sky-inspect','-p','trace-probe','-p','exec-probe','-p','audio-probe',
+            '--lib','--bin','trace-probe','--bin','exec-probe','--bin','audio-probe')
+    } finally {
+        foreach ($name in $previous.Keys) {
+            [Environment]::SetEnvironmentVariable($name, $previous[$name], 'Process')
+        }
     }
-    $messages = Invoke-SkyCommand cargo @('test','--target','aarch64-linux-android','--no-run','--locked','--release','--message-format=json-render-diagnostics',
-        '-p','sky-core','-p','sky-saves','-p','sky-inspect','-p','trace-probe','-p','exec-probe')
+    $runners = @('sky_core','sky_saves','sky_inspect','exec-probe','trace-probe','audio-probe')
     foreach ($line in $messages) {
         if (-not $line.StartsWith('{')) { continue }
         $entry = $line | ConvertFrom-Json
         if ($entry.reason -eq 'compiler-artifact' -and $entry.profile.test -and $entry.executable -and
-            $entry.target.name -in @('sky_core','sky_saves','sky_inspect','exec-probe','trace-probe')) {
+            $entry.target.name -in $runners) {
             $programs += $entry.executable
+            $runners = @($runners | Where-Object { $_ -ne $entry.target.name })
         }
     }
-    if ($programs.Count -ne 5) { throw "Expected five test runners, got $($programs.Count)" }
+    if ($runners.Count) { throw "Missing test runners: $($runners -join ', ')" }
 } else {
-    $bins = [ordered]@{ Saves='save-probe'; Trace='trace-probe'; Exec='exec-probe'; Gpu='gpu-probe' }
+    $bins = [ordered]@{ Saves='save-probe'; Trace='trace-probe'; Exec='exec-probe'; Gpu='gpu-probe'; Audio='audio-probe' }
     foreach ($key in $bins.Keys) {
         if ($Mode -in @('Benchmark',$key)) {
             $bin = $bins[$key]
