@@ -1,6 +1,7 @@
 //! Dual-clock scheduler. Both CPUs, peripherals and scanout share one timeline.
 //! A host frame never changes the number of cycles scheduled here.
 pub use crate::hardware::{DeviceFault, IoEvent};
+pub use crate::world::portrait::Identity as ArtIdentity;
 use crate::{
     LINE_CYCLES, LINES,
     boot::Cartridge,
@@ -293,6 +294,21 @@ impl Machine {
             self.hw.io[0].w(0x304),
         ]
     }
+    /// Resolve an apparent monster record without exposing cartridge bytes.
+    pub fn art_identity(&self, kind: u16) -> Option<ArtIdentity> {
+        crate::world::portrait::identity(&self.hw.cart.bytes, kind)
+    }
+
+    /// The caller owns a buffer of 40 x 40 straight-alpha ARGB pixels.
+    /// No guest read, implicit expression fallback or mutation on failure.
+    pub fn portrait(&self, kind: u16, expression: u8, dst: &mut [u32]) -> bool {
+        if expression == 0 {
+            crate::world::portrait::read(&self.hw.cart.bytes, kind, dst)
+        } else {
+            crate::world::portrait::emotion(&self.hw.cart.bytes, kind, expression, dst)
+        }
+    }
+
     pub fn save(&self) -> &[u8] {
         self.hw.spi.save()
     }

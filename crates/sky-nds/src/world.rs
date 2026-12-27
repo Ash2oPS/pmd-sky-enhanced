@@ -2,6 +2,7 @@
 pub(crate) mod dungeon;
 mod ground;
 pub(crate) mod letters;
+pub(crate) mod portrait;
 pub(crate) mod secondary;
 pub(crate) mod windows;
 
