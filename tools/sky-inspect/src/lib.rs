@@ -50,6 +50,13 @@ fn check(condition: bool, reason: &'static str) -> io::Result<()> {
 /// Open a user-selected regular file without permitting ordinary concurrent
 /// writes on Windows. Unix shared locks require a cooperating writer.
 pub fn open_read_only(path: impl AsRef<std::path::Path>) -> io::Result<std::fs::File> {
+    // Reject devices and named pipes before a potentially blocking open. Keep
+    // the descriptor check below in case the selected path has changed.
+    let path = path.as_ref();
+    check(
+        std::fs::metadata(path)?.is_file(),
+        "expected a regular file",
+    )?;
     let mut options = std::fs::File::options();
     options.read(true);
     #[cfg(windows)]

@@ -1,6 +1,14 @@
 use super::*;
 use std::io::Cursor;
 
+#[test]
+fn reject_directory_before_trying_to_open_it() {
+    assert_eq!(
+        open_read_only(".").unwrap_err().kind(),
+        io::ErrorKind::InvalidData
+    );
+}
+
 fn put(image: &mut [u8], at: usize, n: u32) {
     image[at..at + 4].copy_from_slice(&n.to_le_bytes());
 }

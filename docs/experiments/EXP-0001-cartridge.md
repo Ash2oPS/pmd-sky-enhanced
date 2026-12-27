@@ -12,6 +12,8 @@
 
 ## Observations
 
+Le lecteur vérifie le type avant ouverture pour écarter notamment un [tube nommé bloquant](https://man7.org/linux/man-pages/man7/fifo.7.html), puis vérifie aussi le descripteur. Le test négatif vise un répertoire. Cette précaution suppose un emplacement de confiance dont les noms ne changent pas sous l’effet d’un processus hostile.
+
 | Vérification | Résultat observé |
 |---|---|
 | Région | C2SP, révision 0, SHA-1 égal au manifeste EU. Le code à lui seul ne prouve pas l’absence de mod. |
