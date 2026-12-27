@@ -8,6 +8,7 @@ param(
     [string]$ExpectedSha256,
     [string]$TrialSave,
     [string]$ExpectedSaveSha256,
+    [string[]]$Art,
     [switch]$Main,
     [switch]$Run
 )
@@ -25,7 +26,7 @@ function Assert-Available {
     & "$PSScriptRoot/display.ps1" -Serial $Serial -Storage -CheckIdle
     if (Invoke-PlayerShell @("pidof $package || true")) { throw 'The player is running. Leave its session intact.' }
 }
-function Send-PlayerStream([IO.Stream]$Source,[string]$Name) {
+function Send-PlayerStream([IO.Stream]$Source,[string]$Name,[bool]$IsArt) {
     if ($Name -cnotmatch '^files/input-[a-f0-9]{32}\.tmp$') { throw 'Invalid temporary name.' }
     $start = [Diagnostics.ProcessStartInfo]::new($adb)
     $start.UseShellExecute = $false
@@ -35,16 +36,30 @@ function Send-PlayerStream([IO.Stream]$Source,[string]$Name) {
     $start.RedirectStandardError = $true
     # adb shell on Windows may treat byte 0x1a as EOF. exec-in is binary.
     # Some adb versions close exec-in before a tiny payload is consumed.
-    # Only the 64-byte ASCII tag uses shell with an explicit EOF handshake.
-    $transport = if ($Source -is [IO.MemoryStream]) { @('shell','-T','-e','none') } else { @('exec-in') }
-    foreach ($arg in (@('-s',$Serial) + $transport + @("run-as $package dd of=$Name bs=65536"))) {
+    # The digest and local packs use an explicit EOF handshake. Armor
+    # binary art in transit so a byte 0x1a cannot terminate a Windows pipe.
+    $transport = if ($IsArt -or $Source -is [IO.MemoryStream]) {
+        @('shell','-T','-e','none')
+    } else { @('exec-in') }
+    $remote = if ($IsArt) {
+        "run-as $package sh -c 'base64 -d > $Name'"
+    } else { "run-as $package dd of=$Name bs=65536" }
+    foreach ($arg in (@('-s',$Serial) + $transport + @($remote))) {
         $start.ArgumentList.Add($arg)
     }
     $proc = [Diagnostics.Process]::Start($start)
     try {
         $out = $proc.StandardOutput.ReadToEndAsync()
         $errors = $proc.StandardError.ReadToEndAsync()
-        try { $Source.CopyTo($proc.StandardInput.BaseStream) } finally { $proc.StandardInput.Close() }
+        try {
+            if ($IsArt) {
+                $base64 = [Security.Cryptography.ToBase64Transform]::new()
+                $pipe = [Security.Cryptography.CryptoStream]::new(
+                    $proc.StandardInput.BaseStream, $base64, [Security.Cryptography.CryptoStreamMode]::Write, $true)
+                try { $Source.CopyTo($pipe); $pipe.FlushFinalBlock() }
+                finally { $pipe.Dispose(); $base64.Dispose() }
+            } else { $Source.CopyTo($proc.StandardInput.BaseStream) }
+        } finally { $proc.StandardInput.Close() }
         if (!$proc.WaitForExit(30000)) { $proc.Kill(); throw 'ADB stream timeout.' }
         $null = $out.GetAwaiter().GetResult()
         $null = $errors.GetAwaiter().GetResult()
@@ -52,8 +67,13 @@ function Send-PlayerStream([IO.Stream]$Source,[string]$Name) {
     } finally { $proc.Dispose() }
 }
 function Publish-Private([IO.Stream]$Source,[string]$Name,[string]$Hash) {
-    if ($Name -cnotin @('files/game.nds','files/game.sha256','files/trial-origin.sav')) { throw 'Unexpected destination.' }
-    $status = Invoke-Private @('ls','-A','files')
+    $folder = 'files'
+    if ($Name -cmatch '^files/art/(faces|motions)\.sky(\.credits\.txt)?$') {
+        $folder = 'files/art'
+    } elseif ($Name -cnotin @('files/game.nds','files/game.sha256','files/trial-origin.sav')) {
+        throw 'Unexpected destination.'
+    }
+    $status = @(Invoke-Private @('ls','-A',$folder))
     if ($status -ccontains (Split-Path -Leaf $Name)) {
         if (((Invoke-Private @('sha256sum',$Name)) -split '\s+')[0] -ne $Hash) {
             throw 'Different player input already present. No replacement authorized.'
@@ -62,7 +82,7 @@ function Publish-Private([IO.Stream]$Source,[string]$Name,[string]$Hash) {
     }
     $temp = 'files/input-' + [guid]::NewGuid().ToString('N') + '.tmp'
     try {
-        Send-PlayerStream $Source $temp
+        Send-PlayerStream $Source $temp ($folder -ceq 'files/art')
         if (((Invoke-Private @('sha256sum',$temp)) -split '\s+')[0] -ne $Hash) { throw 'Staged stream mismatch.' }
         Invoke-Private @('chmod','400',$temp)
         Invoke-Private @('sync',$temp)
@@ -93,9 +113,30 @@ if ($Image -or $ExpectedSha256) {
         throw 'Image length or digest mismatch.'
     }
 }
+# Local art stays separate from the distributable package. Refuse incomplete
+# pairs before any install. The Rust player validates each record on load.
+$inputs = @()
+foreach ($bundle in $Art) {
+    $file = Get-Item -LiteralPath $bundle -ErrorAction Stop
+    $credit = Get-Item -LiteralPath ($file.FullName + '.credits.txt') -ErrorAction Stop
+    if ($file.Name -cnotin @('faces.sky','motions.sky') -or $file.Length -le 12 -or
+            $file.Length -gt 128MB -or $credit.Length -lt 8 -or $credit.Length -gt 64MB -or
+            $file.LinkType -eq 'SymbolicLink' -or $credit.LinkType -eq 'SymbolicLink' -or
+            $file.Name -cin $inputs.Name) { throw 'Unsupported local art bundle.' }
+    $magic = if ($file.Name -ceq 'faces.sky') { 'SKYFACE1' } else { 'SKYMOTN1' }
+    foreach ($asset in @($credit, $file)) {
+        $stream = [IO.File]::OpenRead($asset.FullName)
+        try {
+            $head = [byte[]]::new(8)
+            $stream.ReadExactly($head, 0, 8)
+            if ([Text.Encoding]::ASCII.GetString($head) -cne $magic) { throw 'Invalid local art header.' }
+        } finally { $stream.Dispose() }
+        $inputs += $asset
+    }
+}
 $null = Invoke-SkyCommand "$buildTools/apksigner.bat" @('verify',$apk)
 $meta = Invoke-SkyCommand "$buildTools/aapt.exe" @('dump','badging',$apk)
-if (-not ($meta -like "package: name='$package' versionCode='4' versionName='0.2.0-local'*") -or
+if (-not ($meta -like "package: name='$package' versionCode='5' versionName='0.3.0-local'*") -or
     -not ($meta -eq "native-code: 'arm64-v8a'") -or ($meta -like 'uses-permission*')) {
     throw 'Wrong player package, ABI or permission.'
 }
@@ -108,8 +149,8 @@ if ($installed -notmatch '^package:(/data/app/[A-Za-z0-9._~=/+-]+/base.apk)$') {
 $digest = ((Invoke-PlayerShell @('sha256sum',$Matches[1])) -split '\s+')[0]
 if ($digest -ne (Get-FileHash -LiteralPath $apk).Hash) { throw 'Installed player differs from local APK.' }
 $info = Invoke-PlayerShell @('dumpsys','package',$package)
-if (-not ($info -match 'versionName=0\.2\.0-local(?:\s|$)')) { throw 'Wrong player version.' }
-'Verified installed Sky Player 0.2.0-local (arm64-v8a).'
+if (-not ($info -match 'versionName=0\.3\.0-local(?:\s|$)')) { throw 'Wrong player version.' }
+'Verified installed Sky Player 0.3.0-local (arm64-v8a).'
 if ($Image) {
     Assert-Available
     Invoke-Private @('mkdir','-p','files')
@@ -155,6 +196,22 @@ if ($TrialSave -or $Main) {
         Invoke-Private @('sync','files')
         'Main selected. Trial history preserved.'
     }
+}
+if ($inputs.Count -gt 0) {
+    Assert-Available
+    Invoke-Private @('mkdir','-p','files/art')
+    Invoke-Private @('test','!','-L','files/art')
+    Invoke-Private @('chmod','700','files/art')
+    foreach ($asset in $inputs) {
+        $source = [IO.File]::Open($asset.FullName,'Open','Read','Read')
+        try {
+            $digest = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($source))
+            $source.Position = 0
+            Publish-Private $source ('files/art/' + $asset.Name) $digest
+        } finally { $source.Dispose() }
+    }
+    Invoke-Private @('sync','files/art')
+    'Verified private art and credits. No existing files replaced.'
 }
 if ($Run) {
     & "$PSScriptRoot/display.ps1" -Serial $Serial -CheckIdle

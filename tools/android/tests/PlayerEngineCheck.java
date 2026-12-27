@@ -29,7 +29,8 @@ public final class PlayerEngineCheck {
     private final short[] sound = new short[2048];
     private final int count;
     private long pairs, moving, windows, lists, exact, colored, unknown;
-    private int frames, swaps, subframes;
+    private int frames, swaps, subframes, dungeon, shaded, mapped, anchored, sprinting;
+    private long outlines, shadows, contact;
     private long epoch = 1;
 
     private PlayerEngineCheck(int steps, File trace) throws Exception {
@@ -92,6 +93,17 @@ public final class PlayerEngineCheck {
             video.update(buffer.array(), 0, f.panels.length * 4);
         }
         if (f.moving()) moving++;
+        if (f.data[7] == PlayerFrame.DUNGEON) {
+            dungeon++;
+            if (f.data[13] != 0) mapped++;
+            if (f.data[44] != 0) anchored++;
+            if (f.data[47] != 0) sprinting++;
+            if (f.data[63] > 0) shaded++;
+            outlines += f.data[61];
+            shadows += f.data[62];
+            contact += f.data[63];
+            require(f.data[60] == (f.data[61] + f.data[62] > 0 ? 1 : 0), "lighting alpha");
+        }
         windows += f.data[19];
         for (int j = 0; j < f.data[19]; j++) {
             int at = PlayerFrame.HEADER + j * PlayerFrame.WINDOW;
@@ -177,7 +189,8 @@ public final class PlayerEngineCheck {
                 int w = view.surfaceWidth, h = view.surfaceHeight;
                 long start = System.nanoTime();
                 int n = PlayerActivity.frame(id, keys[frames], x[frames], y[frames], w, h,
-                        PlayerFrame.EXTEND | PlayerFrame.READ_WINDOWS, f.panels, sound,
+                        PlayerFrame.EXTEND | PlayerFrame.READ_WINDOWS | PlayerFrame.LOWER_MAP,
+                        f.panels, sound,
                         f.atlas, f.commands, f.map, f.data);
                 require(n >= 0 && n <= sound.length / 2, "native step");
                 f.finish(epoch, frames, 0, w, h);
@@ -220,6 +233,9 @@ public final class PlayerEngineCheck {
                 + " windows=" + windows + " lists=" + lists + " exact=" + exact
                 + " color_known=" + colored + " color_unknown=" + unknown
                 + " elapsed_ms=" + (end - host) / 1000000);
+        System.out.println("dungeon=" + dungeon + " mapped=" + mapped + " anchored=" + anchored
+                + " sprinting=" + sprinting + " shaded=" + shaded + " outlines=" + outlines
+                + " shadows=" + shadows + " contact=" + contact);
         timing("engine", costs, frames);
         timing("gpu", draws, swaps);
         System.out.println("checks=" + frames / 60 + " pixels=" + hex(video.digest())
@@ -241,7 +257,8 @@ public final class PlayerEngineCheck {
                 && (long) w * h <= 16777216, "surface outside QA limits");
         System.load(lib.getPath());
         PlayerEngineCheck bench = new PlayerEngineCheck(Integer.parseInt(args[3]), trace);
-        long handle = PlayerActivity.open(dir.getPath());
+        long handle = PlayerActivity.open(dir.getPath(), PlayerAudio.Profile.id(
+                PlayerAudio.Profile.select(null, null)));
         require(handle > 0, "could not open test session");
         try (PlayerGl gpu = PlayerGl.pbuffer(w, h)) {
             Motion motion = args.length == 9
