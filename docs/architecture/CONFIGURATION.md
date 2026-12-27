@@ -1,0 +1,29 @@
+# Configuration et publication des réglages
+
+**Implémenté.** [Config](../../crates/sky-core/src/config.rs) valide un document JSON v1 de 16 Kio maximum. Il compile les choix dans une valeur copiable constituée d’un préréglage, de paramètres et d’un masque local. Les champs privés interdisent la construction d’une valeur incohérente par l’appelant. Voir le [registre généré](FEATURE_FLAGS.md) et les [essais croisés](../experiments/EXP-0016-options.md).
+
+## Format v1 du laboratoire
+
+Le [fichier exemple](../examples/custom.json) active quatre options. Il ne contient ni chemin, ressource, compte, identifiant matériel ou secret. Un import est un remplacement entier du candidat, y compris les valeurs absentes qui retrouvent leur défaut. Il ne modifie aucun fichier. Les documents inconnus restent intacts chez l’appelant.
+
+| Champ | Contrat |
+|---|---|
+| `version`, `preset` | 1 et une valeur parmi `vanilla`, `enhanced` ou `custom`. Vanilla et Enhanced ont un contenu fixe. |
+| `switches` | Liste de couples `feature` et `enabled`. Une seule déclaration par identifiant stable. Le nom du champ Rust ou l’indice du bit ne sont pas un format d’échange. |
+| `options.text` | `original`, `slow`, `normal`, `fast`, `very_fast` ou `instant`. Défaut original. Une vitesse n’altère jamais les pauses obligatoires. |
+| `options.fast`, `options.cap` | `normal`, `one_and_half`, `double`, `triple`, `quadruple`, `eightfold`. Défaut ×2 pour la demande et le plafond. Demande supérieure au plafond refusée. Le mode illimité reste hors du schéma v1. |
+| `options.trigger`, `options.vibration_percent` | Maintien `hold` par défaut ou bascule `toggle`. Intensité entière de 0 à 100, valeur initiale 50, vibration initialement désactivée. |
+
+## Publication
+
+1. **Préparer.** Résoudre les contraintes sur tout le lot, les options privées et l’échéance la plus tardive. Un refus rend l’erreur au propriétaire et laisse la valeur courante intacte. Aucune dépendance n’est activée silencieusement.
+2. **Contrôler le contexte.** Le prototype exige le booléen `slot_bound` fourni par le propriétaire. Tant qu’un slot est lié, un changement de règles ou de contenu échoue. Pour le jeu, remplacer ce signal par la vérification d’identité et de version du [slot](SAVE_SLOTS.md). Le chargeur de mods devra porter la même vérification même si le drapeau `mods.profiles` reste actif.
+3. **Préparer les services.** Dans la cible, produire les ressources, valider le matériel et les prérequis, demander les confirmations nécessaires, puis préparer les adaptations de la caméra, des entrées et de l’audio. Repli visuel si une sortie disparaît. Refus explicite si une règle active ne peut pas être appliquée.
+4. **Publier.** Le propriétaire exclusif appelle `apply` à une frontière sûre. Ordre croissant des échéances, immédiat entre deux actions, scène, rechargement et redémarrage. Cette hiérarchie suppose que le rechargement contient une transition de scène. Seul l’ensemble validé devient visible. Une ressource déjà utilisée vit jusqu’au dernier consommateur.
+5. **Suivre.** Dans la cible, journaliser uniquement version, classe de changement et résultat. Émettre un événement de rejeu si un choix affecte le parcours observé. Ne jamais journaliser la liste détaillée des profils sans accord.
+
+## Persistance prévue
+
+Conserver préférences de langue, affectations de touches, affichages et énergie dans le profil global. Le contexte du slot contient édition, règles, modifications ordonnées, graine et version du générateur. L’état transitoire, telle une touche maintenue, est propre à la session. Une préférence de présentation ne réécrit pas le format natif.
+
+L’export à terme transporte des références de versions et les réglages sélectionnés. Il exclut ressources, chemins privés et données de progression. Avant migration, sauvegarder l’original, produire un document candidat, relire et valider sa version puis publier atomiquement. En cas d’échec, conserver la dernière version validée et permettre une réinitialisation des seules préférences. Une version future ne doit jamais être convertie par défaut. Les migrations réelles ne sont pas encore implémentées.

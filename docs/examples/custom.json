@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "preset": "custom",
+  "switches": [
+    { "feature": "controls.moves", "enabled": true },
+    { "feature": "qol.text_speed", "enabled": true },
+    { "feature": "time.fast_forward", "enabled": true },
+    { "feature": "audio.mute_fast", "enabled": true }
+  ],
+  "options": {
+    "text": "fast",
+    "fast": "double",
+    "cap": "quadruple",
+    "trigger": "hold",
+    "vibration_percent": 50
+  }
+}

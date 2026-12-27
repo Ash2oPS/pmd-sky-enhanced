@@ -6,7 +6,8 @@ pub const BUS_HZ: u128 = 33_513_982;
 pub const FRAME_CYCLES: u128 = 2_130 * 263;
 const COST: u128 = FRAME_CYCLES * 2 * 1_000_000_000;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 #[repr(u8)]
 pub enum Speed {
     #[default]

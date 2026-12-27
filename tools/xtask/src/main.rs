@@ -1,4 +1,5 @@
 //! Small, explicit developer entry point. Never discovers or copies personal files.
+mod features;
 mod measurements;
 
 use std::env;
@@ -15,6 +16,7 @@ cargo xtask setup [--android]      Fetch the lock, optionally add the ARM64 targ
             build-android          Build and check an offline, signed lab APK
             test [--release]       Run workspace tests without game files
             lint                   Check formatting and Clippy
+            flags [--write]        Check or refresh the feature register
             run                    Replay seven deterministic synthetic scenarios
             benchmark [--gpu]      Measure CPU, optionally also offscreen Vulkan
             compare OLD NEW        Gate a pair of local benchmark JSON files
@@ -130,6 +132,7 @@ fn dispatch(args: &[String]) -> Result {
         ]))?,
         Some("build-android") if args.len() == 1 => pwsh("tools/android/build.ps1")?,
         Some("lint") if args.len() == 1 => lint()?,
+        Some("flags") if flag("--write") => features::check(matches("--write"))?,
         Some("test") if flag("--release") => test(matches("--release"))?,
         Some("run") if args.len() == 1 => execute(&mut cargo(&[
             "run",
@@ -142,6 +145,7 @@ fn dispatch(args: &[String]) -> Result {
         Some("compare") if args.len() == 3 => measurements::compare(&args[1], &args[2])?,
         Some("profile") if flag("--pgo") => measurements::profile(matches("--pgo"))?,
         Some("validate") if flag("--android") => {
+            features::check(false)?;
             lint()?;
             test(false)?;
             if matches("--android") {
