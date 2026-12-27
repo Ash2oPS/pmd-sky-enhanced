@@ -24,13 +24,13 @@ impl Stamp {
             layer,
             anchor,
             id,
-            bounds: [256, 192, 0, 0],
+            bounds: [i32::MAX, i32::MAX, i32::MIN, i32::MIN],
             lift: 0,
             marker: false,
         }
     }
     pub fn visible(self) -> bool {
-        self.bounds[2] != 0
+        self.bounds[0] < self.bounds[2] && self.bounds[1] < self.bounds[3]
     }
     pub fn add(&mut self, x: i32, y: i32) {
         let [a, b, c, d] = &mut self.bounds;

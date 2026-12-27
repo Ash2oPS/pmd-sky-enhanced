@@ -206,16 +206,34 @@ impl Batch {
 
     /// Return the atlas coordinates of the top-left visible texel.
     pub fn card(&mut self, card: Card) -> Option<(usize, usize)> {
+        self.push_card(card, false)
+    }
+
+    /// The caller has verified the off-panel texels in this submission.
+    /// Two header words carry one bit per sprite, independent of terrain count.
+    /// Native-only sprites keep their interpolated scanout clip.
+    pub fn extended_card(&mut self, card: Card) -> Option<(usize, usize)> {
+        self.push_card(card, true)
+    }
+
+    fn push_card(&mut self, card: Card, extended: bool) -> Option<(usize, usize)> {
         let slot = self.data[2] as usize;
         if slot >= CARDS || self.data[1] == 0 || self.data[0] != 0 {
             return None;
         }
         let [x, y, r, b] = card.bounds;
         let (ax, ay) = card.anchor;
-        if !(1..=32).contains(&r.checked_sub(x)?)
+        let anchored = if extended {
+            let on_axis = |p: i32, offset: usize, length: usize| {
+                (-(offset as i32)..(length - offset) as i32).contains(&p)
+            };
+            on_axis(ax, LEFT, WIDTH) && on_axis(ay, TOP, HEIGHT)
+        } else {
+            (-32..288).contains(&ax) && (-32..224).contains(&ay)
+        };
+        if !anchored
+            || !(1..=32).contains(&r.checked_sub(x)?)
             || !(1..=32).contains(&b.checked_sub(y)?)
-            || !(-32..288).contains(&ax)
-            || !(-32..224).contains(&ay)
             || card.lift.unsigned_abs() > 24
             || card.previous.0.abs_diff(ax) > 52
             || card.previous.1.abs_diff(ay) > 52
@@ -248,6 +266,9 @@ impl Batch {
             ]
             .map(f32::to_bits),
         );
+        if extended {
+            self.data[10 + slot / 32] |= 1 << (slot % 32);
+        }
         self.data[2] += 1;
         Some((u, v))
     }

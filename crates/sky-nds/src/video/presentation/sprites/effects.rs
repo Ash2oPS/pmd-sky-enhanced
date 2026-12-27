@@ -170,6 +170,17 @@ fn impact_prefix(active: &[Attr]) -> Option<usize> {
     Some(n)
 }
 
+// Recover the pivot of the original command, even when only a strip
+// survived. The preceding verification rechecked the descriptor and scanout.
+pub(super) fn impact_center(id: u64) -> Option<(i32, i32)> {
+    if id >> 57 != 1 << 4 {
+        return None;
+    }
+    let a = [(id >> 8) as u16, (id >> 24) as u16, (id >> 40) as u16];
+    let pose = cut_pose(a, profile(a).filter(|p| p.kind != Kind::Item)?, id)?;
+    Some((pose.x + pose.w / 2, pose.y + pose.h / 2))
+}
+
 fn cut_pose(attr: Attr, p: Profile, id: u64) -> Option<Pose> {
     let x = ((i32::from(attr[1]) + 256) & 511) - 256;
     let y = ((i32::from(attr[0]) + 64) & 255) - 64;

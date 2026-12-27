@@ -500,15 +500,6 @@ impl DisplayList {
             self.abort();
             return;
         }
-        if let Some(depth) = self.relief.as_mut() {
-            depth.finish(
-                video,
-                &self.layers,
-                &self.transcript,
-                map_ready.then_some(&self.map_layer),
-                move_map,
-            );
-        }
         if hud_ready && layers.is_some() {
             self.stats.translucent = self.layers.window_texture(
                 video,
@@ -526,6 +517,10 @@ impl DisplayList {
             data: [0, 0, sx, sy, x + dx * s, y + dy * s, x, y, sx * s, sy * s],
         });
         self.verify_effects(video);
+        if let Some(mut depth) = self.relief.take() {
+            depth.finish(video, self, map_ready, move_map);
+            self.relief = Some(depth);
+        }
         self.commit_sprites();
         let [x, y, w, h] = frame.original();
         if hud_ready {

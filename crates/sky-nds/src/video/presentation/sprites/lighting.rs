@@ -538,6 +538,10 @@ impl Lighting {
             list.current[body].anchor = list.current[base].pose;
             list.stats.costumes += 1;
         }
+        list.current[body].joined = Some(super::ink::Joined {
+            base: base as u8,
+            strip: strip.map(|i| i as u8),
+        });
         list.current[body].patch = Some(result);
         list.current[body].visible = true;
         if let Some(i) = strip {

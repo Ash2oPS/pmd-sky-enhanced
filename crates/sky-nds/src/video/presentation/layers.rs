@@ -349,7 +349,7 @@ fn native_color(underneath: u32) -> u16 {
     channel(19) | (channel(11) << 5) | (channel(3) << 10)
 }
 
-fn dimmed(underneath: u32) -> u32 {
+pub(super) fn dimmed(underneath: u32) -> u32 {
     compositor::output(
         crate::video::geometry::mix(0, native_color(underneath), 16),
         0,

@@ -11,6 +11,7 @@ use crate::world::Part;
 mod dungeon;
 mod edges;
 mod effects;
+pub(super) mod ink;
 pub(super) mod lighting;
 pub(super) use edges::Edges;
 pub(super) use effects::ItemWitnesses;
@@ -30,6 +31,7 @@ pub(super) struct Piece {
     pose: Option<Pose>,
     src: (usize, usize),
     patch: Option<lighting::Patch>,
+    joined: Option<ink::Joined>,
     anchor: Option<Pose>,
     visible: bool,
     extra: bool,

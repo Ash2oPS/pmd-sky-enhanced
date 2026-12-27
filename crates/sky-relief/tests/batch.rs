@@ -209,3 +209,39 @@ fn failed_publications_never_resurrect_a_previous_actor() {
     assert!(!batch.seal());
     assert!(batch.packet().is_none());
 }
+
+#[test]
+fn extensions_are_bounded_per_card_and_expire_on_the_next_frame() {
+    let mut batch = Batch::default();
+    let samples = vec![Sample::from(Surface::Floor); SIZE];
+    for extended in [true, false] {
+        batch.begin();
+        batch.terrain(&samples, Camera::default()).unwrap();
+        let card = |x, y| Card {
+            anchor: (x, y),
+            previous: (x, y),
+            ..actor()
+        };
+        assert!(batch.card(card(-33, 90)).is_none());
+        for (x, y) in [(-85, 90), (340, 90), (0, -81), (0, 240), (i32::MAX, 0)] {
+            assert!(batch.extended_card(card(x, y)).is_none());
+        }
+        for i in 0..CARDS {
+            if extended && matches!(i, 0 | 31 | 32 | 41) {
+                batch.extended_card(card(-33, 90)).unwrap();
+            } else {
+                batch.card(actor()).unwrap();
+            }
+        }
+        assert!(batch.extended_card(actor()).is_none());
+        assert!(batch.seal());
+        assert_eq!(
+            &batch.packet().unwrap()[10..12],
+            if extended {
+                &[0x80000001, 0x201]
+            } else {
+                &[0, 0]
+            }
+        );
+    }
+}

@@ -122,16 +122,11 @@ impl Relief {
     pub(super) fn finish(
         &mut self,
         video: &Video,
-        layers: &Layers,
-        transcript: &Transcript,
-        map: Option<&MapLayer>,
+        display: &DisplayList,
+        map_ready: bool,
         moved: bool,
     ) {
-        if self.pending
-            && self
-                .compose(video, layers, transcript, map, moved)
-                .is_some()
-        {
+        if self.pending && self.compose(video, display, map_ready, moved).is_some() {
             self.consecutive = self.batch.finish(self.planes.overlay());
             self.last = self.cast;
         } else {
@@ -143,22 +138,23 @@ impl Relief {
     fn compose(
         &mut self,
         video: &Video,
-        layers: &Layers,
-        transcript: &Transcript,
-        map: Option<&MapLayer>,
+        display: &DisplayList,
+        map_ready: bool,
         moved: bool,
     ) -> Option<()> {
         let camera = self.camera?;
+        self.planes.qualify(display);
         self.planes.split(
             video,
-            layers,
-            transcript,
-            map,
+            &display.layers,
+            &display.transcript,
+            map_ready.then_some(&display.map_layer),
             moved,
             &mut self.batch,
             &mut self.cast,
         )?;
         self.batch.terrain(&self.samples, camera).ok()?;
+        let coverage = self.planes.extend(display, &mut self.cast);
         cast::separate(&mut self.cast);
         // Every submitted sprite is cut from this frame. If something exceeds
         // the card budget it stays on the native overlay instead of disabling
@@ -171,8 +167,12 @@ impl Relief {
                 let (x, y) = s.anchor;
                 let previous = previous_anchor(s, &self.last)
                     .unwrap_or((x + camera.delta.0, y + camera.delta.1));
-                self.planes
-                    .emit(&mut self.batch, s, (128 + i) as u8, previous);
+                if let Some(ink) = coverage[i] {
+                    ink.emit(&self.planes, display, &mut self.batch, s, previous)?;
+                } else {
+                    self.planes
+                        .emit(&mut self.batch, s, (128 + i) as u8, previous);
+                }
             }
         }
         self.planes.emit_glyphs(&mut self.batch);

@@ -8,6 +8,8 @@ use super::{
 use crate::video::{half, presentation::layers};
 use sky_relief::batch::PANEL;
 
+mod coverage;
+
 const MASK: u32 = 1;
 const RGB: u32 = 0xff_ffff;
 const ALPHA: u32 = 0xff00_0000;
@@ -26,6 +28,7 @@ pub(super) struct Planes {
     glyphs: Box<[u32]>,
     bounds: Stamp,
     roles: [Role; 128],
+    impacts: [bool; 128],
     modal: bool,
     ink: bool,
 }
@@ -38,6 +41,7 @@ impl Default for Planes {
             glyphs: vec![0; PANEL].into_boxed_slice(),
             bounds: Stamp::new(Layer::Effect, (0, 0), 0),
             roles: [Role::Screen; 128],
+            impacts: [false; 128],
             modal: false,
             ink: false,
         }
@@ -56,6 +60,10 @@ impl Planes {
                 _ => Role::Scene(Layer::Body),
             };
         }
+    }
+
+    pub fn qualify(&mut self, display: &super::DisplayList) {
+        self.impacts = std::array::from_fn(|i| display.current[i].impact());
     }
 
     pub fn overlay(&self) -> Option<(&[u32], bool)> {
@@ -140,8 +148,18 @@ impl Planes {
                 }
                 pixel = base;
             } else if veil {
-                // Dim once and keep objects behind the visibility mask hidden.
-                continue;
+                // The visibility veil stays closed except for an independently
+                // witnessed impact. Equal colours alone cannot prove ownership.
+                let (source, under) = layers.underneath(i);
+                if source < 128
+                    || !self.impacts[usize::from(source - 128)]
+                    || color != 0x8000
+                    || layers::dimmed(under) != native[i]
+                {
+                    self.scene[i] = MASK;
+                    continue;
+                }
+                pixel = (source, native[i]);
             } else if on_map && !in_window && !opening && (tag == 2 || role == Some(Role::Marker)) {
                 // Text and the map share a priority. Keep a partial map on
                 // the main panel when its complete split is not available.
@@ -221,6 +239,9 @@ impl Planes {
     }
 
     pub fn emit_glyphs(&mut self, batch: &mut Batch) {
+        if !self.bounds.visible() {
+            return;
+        }
         let [left, top, right, bottom] = self.bounds.bounds;
         for y in (top..bottom).step_by(32) {
             for x in (left..right).step_by(32) {

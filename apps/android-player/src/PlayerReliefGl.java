@@ -16,9 +16,9 @@ final class PlayerReliefGl {
     private static final int[] DISCARD_DEPTH = { GL_DEPTH_ATTACHMENT };
 
     private IntBuffer staging;
-    private int world, lens, frame, scroll;
-    private int atlas, scene, instances, geometry, fullscreen, framebuffer, depth;
-    private int allocated, uploaded;
+    private int world, lens, frame, scroll, extensions;
+    private int atlas, scene, instances, geometry, cards, fullscreen, framebuffer, depth;
+    private int allocated, uploaded, terrain;
     private boolean failed;
 
     /** A later phase reuses the GPU upload. No borrowed frame survives the call. */
@@ -26,7 +26,7 @@ final class PlayerReliefGl {
         if (failed) return false;
         int scale = Math.min(width / 16, height / 9);
         if (scale < 1 || phaseQ16 < 0 || phaseQ16 > 65536 || !PlayerFrame.validRelief(words, used)) {
-            uploaded = 0;
+            uploaded = terrain = 0;
             return false;
         }
         try {
@@ -34,7 +34,7 @@ final class PlayerReliefGl {
             glActiveTexture(GL_TEXTURE0);
             glBindTexture(GL_TEXTURE_2D, atlas);
             int count = words[1] + words[2];
-            if (fresh || uploaded != count) upload(words, count);
+            if (fresh || uploaded != count || terrain != words[1]) upload(words, count);
             glDisable(GL_BLEND);
             glClearColor(0, 0, 0, 1);
             drawWorld(words, phaseQ16, Math.min(scale, 120));
@@ -110,41 +110,48 @@ final class PlayerReliefGl {
         world = program(PlayerReliefShaders.WORLD_VERTEX, PlayerReliefShaders.WORLD_FRAGMENT);
         frame = uniform(world, "frame");
         scroll = uniform(world, "scroll");
+        extensions = uniform(world, "extensions");
         lens = program(PlayerReliefShaders.LENS_VERTEX, PlayerReliefShaders.LENS_FRAGMENT);
         glUniform1i(uniform(lens, "scene"), 1);
 
-        int[] names = new int[7];
+        int[] names = new int[8];
         glGenTextures(2, names, 0);
         glGenBuffers(1, names, 2);
-        glGenVertexArrays(2, names, 3);
-        glGenFramebuffers(1, names, 5);
-        glGenRenderbuffers(1, names, 6);
+        glGenVertexArrays(3, names, 3);
+        glGenFramebuffers(1, names, 6);
+        glGenRenderbuffers(1, names, 7);
         for (int name : names)
             if (name == 0) throw new IllegalStateException("Cannot allocate relief GL objects");
         atlas = names[0];
         scene = names[1];
         instances = names[2];
         geometry = names[3];
-        fullscreen = names[4];
-        framebuffer = names[5];
-        depth = names[6];
+        cards = names[4];
+        fullscreen = names[5];
+        framebuffer = names[6];
+        depth = names[7];
         texture(GL_TEXTURE0, atlas, GL_NEAREST);
         glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, WIDTH, HEIGHT);
         texture(GL_TEXTURE1, scene, GL_LINEAR);
-        glBindVertexArray(geometry);
         glBindBuffer(GL_ARRAY_BUFFER, instances);
         glBufferData(GL_ARRAY_BUFFER, LIMIT * WORDS * 4, null, GL_STREAM_DRAW);
+        attributes(geometry, 0);
+        staging = ByteBuffer.allocateDirect(Math.max(WIDTH * HEIGHT, LIMIT * WORDS) * 4)
+                .order(ByteOrder.LITTLE_ENDIAN).asIntBuffer();
+    }
+
+    // Both VAOs point into the same instance buffer. The card draw starts at instance zero.
+    private static void attributes(int vao, int first) {
+        glBindVertexArray(vao);
         // A failed VAO bind must never redirect attribute changes to PlayerGl's default VAO.
         int error = glGetError();
         if (error != GL_NO_ERROR)
             throw new IllegalStateException("Relief setup error 0x" + Integer.toHexString(error));
         for (int i = 0; i < 3; i++) {
-            glVertexAttribPointer(i, 4, GL_FLOAT, false, WORDS * 4, i * 16);
+            glVertexAttribPointer(i, 4, GL_FLOAT, false, WORDS * 4, first * WORDS * 4 + i * 16);
             glEnableVertexAttribArray(i);
             glVertexAttribDivisor(i, 1);
         }
-        staging = ByteBuffer.allocateDirect(Math.max(WIDTH * HEIGHT, LIMIT * WORDS) * 4)
-                .order(ByteOrder.LITTLE_ENDIAN).asIntBuffer();
     }
 
     private void upload(int[] words, int count) {
@@ -157,6 +164,10 @@ final class PlayerReliefGl {
         staging.flip();
         glBindBuffer(GL_ARRAY_BUFFER, instances);
         glBufferSubData(GL_ARRAY_BUFFER, 0, count * WORDS * 4, staging);
+        if (words[2] > 0 && (terrain != words[1] || uploaded == terrain)) {
+            attributes(cards, words[1]);
+        }
+        terrain = words[1];
         uploaded = count;
     }
 
@@ -185,8 +196,17 @@ final class PlayerReliefGl {
         glUseProgram(world);
         glUniform4f(frame, words[3], words[4], 1f - phaseQ16 / 65536f, words[7] / 60f);
         glUniform2f(scroll, words[5], words[6]);
+        glUniform2ui(extensions, words[10], words[11]);
         glBindVertexArray(geometry);
-        glDrawArraysInstanced(GL_TRIANGLES, 0, 6, uploaded);
+        glDrawArraysInstanced(GL_TRIANGLES, 0, 6, terrain);
+        if (words[2] > 0) {
+            glBindVertexArray(cards);
+            // Only sprite pixels carry straight alpha. Terrain alpha encodes lens metadata.
+            glEnable(GL_BLEND);
+            glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+            glDrawArraysInstanced(GL_TRIANGLES, 0, 6, words[2]);
+            glDisable(GL_BLEND);
+        }
         glInvalidateFramebuffer(GL_FRAMEBUFFER, 1, DISCARD_DEPTH, 0);
     }
 
