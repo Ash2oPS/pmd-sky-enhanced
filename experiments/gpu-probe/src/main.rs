@@ -3,6 +3,8 @@ use std::error::Error;
 use std::time::Instant;
 
 mod atlas;
+#[cfg(feature = "native-video")]
+mod native_video;
 
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 const WARMUP: usize = 30;
@@ -161,15 +163,22 @@ fn run(gpu: &Gpu, pipeline: &wgpu::RenderPipeline, batch: u32) -> Result<(), Box
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
-    let usage = "usage: gpu-probe [--atlas] [--reverse]";
+    let usage = "usage: gpu-probe [--atlas|--native-video] [--reverse]";
     let mut args = std::env::args().skip(1).peekable();
     let atlas = args.next_if(|s| s == "--atlas").is_some();
+    let native = !atlas && args.next_if(|s| s == "--native-video").is_some();
     let reverse = args.next_if(|s| s == "--reverse").is_some();
     if args.next().is_some() {
         return Err(usage.into());
     }
     if atlas {
         return atlas::run(reverse);
+    }
+    if native {
+        #[cfg(feature = "native-video")]
+        return native_video::run(reverse);
+        #[cfg(not(feature = "native-video"))]
+        return Err("rebuild gpu-probe with --features native-video".into());
     }
     let start = Instant::now();
     let gpu = Gpu::open(true)?;

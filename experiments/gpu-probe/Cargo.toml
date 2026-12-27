@@ -11,3 +11,7 @@ workspace = true
 [dependencies]
 wgpu = { version = "=31.0.1", default-features = false, features = ["std", "vulkan", "wgsl"] }
 pollster = "1.0.3"
+sky-nds = { path = "../../crates/sky-nds", optional = true }
+
+[features]
+native-video = ["dep:sky-nds"]
