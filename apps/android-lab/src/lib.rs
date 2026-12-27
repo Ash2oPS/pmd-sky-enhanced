@@ -1,6 +1,9 @@
-//! Diagnostic Activity only. Each rendering Looper owns exactly one Surface.
-//! No game assets, filesystem access or personal data enter this library.
+//! Diagnostic Activity and a separate, synthetic private-storage probe.
+//! Each rendering Looper owns exactly one Surface. No guest or personal data.
 #![cfg(target_os = "android")]
+
+mod sandbox;
+mod sandbox_jni;
 
 use gpu_probe::{Gpu, TILES, draw, wgpu};
 use jni_sys::{JNIEnv, jclass, jint, jlong, jobject};

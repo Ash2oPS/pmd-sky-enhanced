@@ -8,5 +8,7 @@
         android:exported="true" android:excludeFromRecents="true"
         android:permission="android.permission.DUMP"
         android:resizeableActivity="true" />
+    <receiver android:name=".SaveProbeReceiver" android:exported="true"
+        android:permission="android.permission.DUMP" />
   </application>
 </manifest>

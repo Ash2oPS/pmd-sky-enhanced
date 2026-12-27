@@ -17,6 +17,8 @@ dependencies = [
  "ndk",
  "raw-window-handle",
  "sky-core",
+ "sky-saves",
+ "tempfile",
 ]
 
 [[package]]

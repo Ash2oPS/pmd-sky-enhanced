@@ -40,7 +40,7 @@ Les périodes de soumission et le coût appel–retour sont en microsecondes, mo
 
 ## Premier résultat
 
-**VERIFIED.** Deux assemblages de suite avec la même clé locale et la même bibliothèque ont donné le même fichier signé, 4 608 474 octets. Signature v2 et v3, ABI unique ARM64, minimum 26, cible 36. Les segments ELF et l’alignement ZIP passent le contrôle à 16 Kio. Le manifeste ne réclame aucune permission. Le test négatif de disponibilité a laissé l’application au premier plan en place.
+**VERIFIED.** Avant l’ajout de [la sonde de stockage privé](EXP-0021-sandbox.md), deux assemblages de suite avec la même clé locale et la même bibliothèque ont donné le même fichier signé, 4 608 474 octets. Signature v2 et v3, ABI unique ARM64, minimum 26, cible 36. Les segments ELF et l’alignement ZIP passent le contrôle à 16 Kio. Le manifeste ne réclame aucune permission. Le test négatif de disponibilité a laissé l’application au premier plan en place.
 
 ## Exécution physique et mise en veille
 

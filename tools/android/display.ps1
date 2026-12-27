@@ -2,6 +2,8 @@ param(
     [Parameter(Mandatory)][string]$Serial,
     [switch]$Install,
     [switch]$Run,
+    [switch]$Storage,
+    [ValidateRange(1,30)][int]$Repeat = 1,
     [switch]$Single,
     [switch]$Cycle,
     [switch]$Recreate,
@@ -21,6 +23,8 @@ function Invoke-LabShell([string[]]$Arguments) {
 }
 function Assert-LabIdle {
     $state = Invoke-LabShell @('dumpsys power | grep mWakefulness=')
+    # The explicit private storage receiver never starts an Activity.
+    if ($Storage -and -not $Run -and $state -match 'mWakefulness=Asleep') { return }
     if ($state -notmatch 'mWakefulness=Awake') { throw 'Waiting for the launcher while awake. No Activity started.' }
     $resolvedHome = (Invoke-LabShell @('cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME') | Select-Object -Last 1)
     if ($resolvedHome -notmatch '^([a-zA-Z0-9._]+)/') { throw 'Cannot identify home package.' }
@@ -35,7 +39,10 @@ if ($CheckIdle) {
     'Ready for measurement.'
     return
 }
-if (-not $Install -and -not $Run) { throw 'Specify -Install, -Run or both.' }
+if (-not $Install -and -not $Run -and -not $Storage) { throw 'Specify -Install, -Run or -Storage.' }
+if (($Storage -and $Run) -or (-not $Storage -and $Repeat -ne 1)) {
+    throw 'Run -Storage separately from -Run. Only storage measurements support -Repeat.'
+}
 if (-not (Test-Path -LiteralPath $apk)) { throw 'Build the lab first.' }
 $null = Invoke-SkyCommand "$buildTools/apksigner.bat" @('verify',$apk)
 $identity = Invoke-SkyCommand "$buildTools/aapt.exe" @('dump','badging',$apk)
@@ -55,6 +62,21 @@ if ($remoteHash -ne (Get-FileHash -LiteralPath $apk).Hash) { throw 'Installed la
 $info = Invoke-LabShell @('dumpsys','package',$package)
 if (-not ($info -match 'versionName=0.1.0-lab')) { throw 'Wrong installed version.' }
 Write-Host "Verified $package 0.1.0-lab SHA-256 $remoteHash"
+if ($Storage) {
+    # No Activity, app data path, input file or caller-supplied payload.
+    for ($i = 1; $i -le $Repeat; $i++) {
+        if ($IfIdle) { Assert-LabIdle }
+        $response = Invoke-LabShell @('am','broadcast','--user','current','--include-stopped-packages',
+            '-n',"$package/.SaveProbeReceiver")
+        $result = @($response -match '^Broadcast completed: result=')
+        if ($result.Count -ne 1 -or $result[0] -notmatch '^Broadcast completed: result=2101, data="(sky_saves_v1 initial_us=[1-9]\d* update_us=[1-9]\d* restore_us=[1-9]\d* total_us=[1-9]\d*)"$') {
+            $code = if ($result.Count -eq 1 -and $result[0] -match 'result=(-?\d+)') { $Matches[1] } else { 'unknown' }
+            throw "Private storage probe failed. Result $code."
+        }
+        "run=$i $($Matches[1])"
+    }
+    return
+}
 if (-not $Run) { return }
 $runId = [guid]::NewGuid().ToString('N').Substring(0,12)
 $tag = "SkyLab$runId"

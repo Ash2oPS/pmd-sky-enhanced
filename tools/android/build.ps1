@@ -17,7 +17,7 @@ if ($segments.Count -lt 2 -or ($segments | Where-Object { $_ -notmatch '0x4000\s
     throw 'Expected 16 KiB ELF load segment alignment.'
 }
 Invoke-SkyCommand "$jdk/javac.exe" @('-encoding','UTF-8','-source','8','-target','8','-bootclasspath',"$androidJar;$buildTools/core-lambda-stubs.jar",
-    '-d',"$work/classes","$src/java/LabActivity.java")
+    '-d',"$work/classes","$src/java/LabActivity.java","$src/java/SaveProbeReceiver.java")
 Invoke-SkyCommand "$jdk/jar.exe" @('cf',"$work/classes.jar",'-C',"$work/classes",'.')
 Invoke-SkyCommand "$buildTools/d8.bat" @('--release','--min-api','26','--lib',$androidJar,'--output',"$work/dex","$work/classes.jar")
 Invoke-SkyCommand "$buildTools/aapt2.exe" @('link','--manifest',"$src/AndroidManifest.xml",'-I',$androidJar,'-o',"$work/base.apk")
@@ -42,6 +42,11 @@ if (-not ($badging -like "package: name='$package' versionCode='1'*") -or
     throw 'Unexpected application identity, ABI or permission.'
 }
 $entries = Invoke-SkyCommand "$jdk/jar.exe" @('tf',"$work/signed.apk")
+$manifest = Invoke-SkyCommand "$buildTools/aapt.exe" @('dump','xmltree',"$work/signed.apk",'AndroidManifest.xml')
+if (@($manifest -match 'android:permission\(.*\)="android\.permission\.DUMP"').Count -ne 2 -or
+    -not ($manifest -match 'SaveProbeReceiver') -or -not ($manifest -match 'LabActivity')) {
+    throw 'Missing lab entry point or caller permission.'
+}
 foreach ($entry in $entries) {
     if ($entry -notmatch '^(AndroidManifest\.xml|resources\.arsc|classes\.dex|lib/arm64-v8a/libandroid_lab\.so|META-INF/(LAB\.(SF|RSA)|MANIFEST.MF))$') {
         throw "Unexpected APK entry $entry"
