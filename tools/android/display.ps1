@@ -13,6 +13,7 @@ param(
     [ValidateRange(6,1800)][int]$Seconds = 10
 )
 . "$PSScriptRoot/common.ps1"
+. "$PSScriptRoot/compositor.ps1"
 Assert-SkyDevice $Serial
 if ($Single -and $Cycle) { throw 'A secondary lifecycle test needs two displays.' }
 function Invoke-LabShell([string[]]$Arguments) {
@@ -20,13 +21,13 @@ function Invoke-LabShell([string[]]$Arguments) {
 }
 function Assert-LabIdle {
     $state = Invoke-LabShell @('dumpsys power | grep mWakefulness=')
-    if ($state -match 'mWakefulness=Asleep') { return }
+    if ($state -notmatch 'mWakefulness=Awake') { throw 'Waiting for the launcher while awake. No Activity started.' }
     $resolvedHome = (Invoke-LabShell @('cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME') | Select-Object -Last 1)
     if ($resolvedHome -notmatch '^([a-zA-Z0-9._]+)/') { throw 'Cannot identify home package.' }
     $launcher = [regex]::Escape($Matches[1])
     $windows = @(Invoke-LabShell @('dumpsys window displays | grep mCurrentFocus'))
     if (-not $windows.Count -or ($windows -notmatch ("\s(" + $launcher + '|com\.android\.launcher3)/'))) {
-        throw 'Waiting for the launcher or sleep. No Activity started.'
+        throw 'Waiting for the launcher. No Activity started.'
     }
 }
 if ($CheckIdle) {
@@ -64,48 +65,59 @@ Invoke-LabShell @('am','start','-W','-n',"$package/.LabActivity",
     '--ez','cycle',$Cycle.ToString().ToLowerInvariant(),'--ez','single',$Single.ToString().ToLowerInvariant(),
     '--ez','recreate',$Recreate.ToString().ToLowerInvariant(),'--ez','inputs','true')
 $seen = @{}
-$limit = [DateTime]::UtcNow.AddSeconds($Seconds + 14)
-$nextMemory = [DateTime]::UtcNow.AddSeconds(3)
+$watch = [Diagnostics.Stopwatch]::StartNew()
+$nextMemory = 3
 $maxGap = 0
-$lastPoll = [DateTime]::UtcNow
+$lastPoll = 0
+# Collect only this lab's named surfaces. One adb call minimizes host scheduling gaps.
+$collect = @'
+dumpsys SurfaceFlinger --list | while IFS= read -r layer; do
+    case "$layer" in
+        'SurfaceView[org.skyfoundation.probe/Secondary](BLAST)#'*|'SurfaceView[org.skyfoundation.probe/org.skyfoundation.probe.LabActivity](BLAST)#'*)
+            echo "LAB_LAYER=$layer"
+            dumpsys SurfaceFlinger --latency "$layer"
+            ;;
+    esac
+done
+'@
+$collect = $collect.Replace("`r","")
 do {
-    Start-Sleep -Milliseconds 375
+    Start-Sleep -Milliseconds 225
     $log = @(Invoke-SkyCommand $adb @('-s',$Serial,'logcat','-d','-v','epoch',"${tag}:I",'*:S') | Where-Object { $_ -match $tag })
-    if (($log -match 'end ticks=').Count -and ($log[-1] -match 'destroy')) { break }
-    if ($SampleMemory -and [DateTime]::UtcNow -gt $nextMemory) {
-        $nextMemory = [DateTime]::UtcNow.AddSeconds(10)
+    if (($log -match 'interrupted by input').Count) { throw 'Lab stopped on input.' }
+    if (($log -match 'end ticks=').Count -and ($log[-1] -match ' destroy$')) { break }
+    if ($SampleMemory -and $watch.Elapsed.TotalSeconds -gt $nextMemory) {
+        $nextMemory = $watch.Elapsed.TotalSeconds + 10
         $mem = Invoke-LabShell @("dumpsys meminfo -s $package")
         $mem | Where-Object { $_ -match 'TOTAL PSS:|^\s*Graphics:|^\s*Native Heap:' }
     }
-    $maxGap = [Math]::Max([double]$maxGap, ([DateTime]::UtcNow-$lastPoll).TotalMilliseconds)
-    $lastPoll = [DateTime]::UtcNow
-    $layers = Invoke-LabShell @('dumpsys','SurfaceFlinger','--list')
-    foreach ($layer in $layers) {
-        if ($layer -notlike "*SurfaceView*$package*" -or $layer.Contains("'")) { continue }
-        $timings = Invoke-LabShell @("dumpsys SurfaceFlinger --latency '$layer'")
-        if (-not $seen.ContainsKey($layer)) { $seen[$layer] = [Collections.Generic.HashSet[long]]::new() }
-        foreach ($row in $timings) {
-            if ($row -match '^\s*\d+\s+(\d+)\s+\d+\s*$') {
-                $ns = [long]$Matches[1]
-                if ($ns -gt 0 -and $ns -lt [long]::MaxValue) { $null = $seen[$layer].Add($ns) }
-            }
+    $now = $watch.Elapsed.TotalMilliseconds
+    $maxGap = [Math]::Max([double]$maxGap, $now - $lastPoll)
+    $lastPoll = $now
+    $rows = [Collections.Generic.List[string]]::new()
+    $layer = $null
+    foreach ($line in (Invoke-LabShell @($collect))) {
+        if ($line -match '^LAB_LAYER=(.+)$') {
+            if ($layer) { Add-LabFrameWindow $seen $layer $rows.ToArray() }
+            $layer = $Matches[1]
+            $rows.Clear()
+        } else {
+            $rows.Add($line)
         }
     }
-} while ([DateTime]::UtcNow -lt $limit)
+    if ($layer) { Add-LabFrameWindow $seen $layer $rows.ToArray() }
+} while ($watch.Elapsed.TotalSeconds -lt ($Seconds + 14))
 $log
 "max_poll_ms=$([Math]::Round($maxGap))"
-foreach ($layer in $seen.Keys) {
-    $samples=@($seen[$layer] | Sort-Object)
-    if ($samples.Count -gt 1) {
-        $fps = ($samples.Count-1)*1e9/($samples[-1]-$samples[0])
-        $intervals = @(for ($n=1; $n -lt $samples.Count; $n++) { $samples[$n]-$samples[$n-1] }) | Sort-Object
-        $quantiles = foreach ($q in @(0.5,0.95,0.99,0.999,1.0)) {
-            [Math]::Round($intervals[[Math]::Ceiling($intervals.Count*$q)-1]/1000)
-        }
-        "compositor layer=$layer samples=$($samples.Count) observed_fps=$([Math]::Round($fps,3)) period_us=$($quantiles -join '/')"
+Format-LabFrameSeries $seen
+foreach ($line in $log) {
+    if ($line -match '(?:pause|end) ticks=(\d+) elapsed_ns=(\d+)') {
+        $actual = [long]$Matches[1]
+        $expected = [decimal]::Floor([decimal]$Matches[2] * 33513982 / 560190 / 1000000000)
+        if ($actual -ne $expected) { throw "Nominal clock mismatch. Expected $expected, found $actual." }
     }
 }
-if (-not ($log -match 'end ticks=') -or -not ($log -match 'destroy') -or
+if (-not ($log -match 'end ticks=') -or -not ($log[-1] -match ' destroy$') -or
     ($log -match ' E SkyLab|errors=[1-9]') -or -not ($log -match 'primary result submitted=[1-9]')) {
     throw 'Lab session incomplete or surface failure. Inspect SkyLab messages.'
 }

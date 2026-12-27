@@ -39,7 +39,7 @@ public final class LabActivity extends Activity implements DisplayManager.Displa
     Panel primary;
     Presentation presentation;
     Panel secondary;
-    boolean active, suppressSecond;
+    boolean active, suppressSecond, injecting;
     long prior, ticks, elapsed;
     int primaryHz, secondaryHz;
 
@@ -57,7 +57,6 @@ public final class LabActivity extends Activity implements DisplayManager.Displa
         super.onCreate(saved);
         String run = getIntent().getStringExtra("run");
         if (run != null && run.matches("[0-9a-f]{12}")) tag += run;
-        if (Build.VERSION.SDK_INT >= 27) setTurnScreenOn(true);
         primaryHz = getIntent().getIntExtra("primaryHz", 60) == 120 ? 120 : 60;
         secondaryHz = getIntent().getIntExtra("secondaryHz", 60) == 120 ? 120 : 60;
         displays = getSystemService(DisplayManager.class);
@@ -82,10 +81,15 @@ public final class LabActivity extends Activity implements DisplayManager.Displa
             main.postDelayed(() -> {
                 if (!active) return;
                 Log.i(tag, "synthetic input begin");
-                primary.syntheticTouch();
-                if (secondary != null) secondary.syntheticTouch();
-                dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN,KeyEvent.KEYCODE_BUTTON_A));
-                dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP,KeyEvent.KEYCODE_BUTTON_A));
+                injecting = true;
+                try {
+                    primary.syntheticTouch();
+                    if (secondary != null) secondary.syntheticTouch();
+                    dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN,KeyEvent.KEYCODE_BUTTON_A));
+                    dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP,KeyEvent.KEYCODE_BUTTON_A));
+                } finally {
+                    injecting = false;
+                }
                 Log.i(tag, "synthetic input end");
             }, 1700);
         }
@@ -144,9 +148,19 @@ public final class LabActivity extends Activity implements DisplayManager.Displa
         }
     }
 
+    // Let the owner reclaim either display immediately. Do not log touch
+    // positions, device identifiers or button values from a real interaction.
+    void stopOnInput() {
+        if (!isFinishing()) {
+            Log.i(tag, "interrupted by input");
+            finishAndRemoveTask();
+        }
+    }
+
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
         if (KeyEvent.isGamepadButton(event.getKeyCode())) {
-            if (event.getRepeatCount() == 0) Log.i(tag,"gamepad action=" + event.getAction() + " code=" + event.getKeyCode());
+            if (!injecting) stopOnInput();
+            else if (event.getRepeatCount() == 0) Log.i(tag,"gamepad action=" + event.getAction() + " code=" + event.getKeyCode());
             return true;
         }
         return super.dispatchKeyEvent(event);
@@ -185,6 +199,12 @@ public final class LabActivity extends Activity implements DisplayManager.Displa
         if (candidate == null) return;
         try {
             presentation = new Presentation(this, candidate, android.R.style.Theme_Material_NoActionBar_Fullscreen);
+            // SurfaceFlinger labels an untitled Presentation as SurfaceView[].
+            // Give the lab its own identity without claiming other anonymous layers.
+            Window output = presentation.getWindow();
+            WindowManager.LayoutParams attributes = output.getAttributes();
+            attributes.setTitle(getPackageName() + "/Secondary");
+            output.setAttributes(attributes);
             secondary = new Panel(presentation.getContext(), "secondary", secondaryHz);
             presentation.setContentView(secondary);
             presentation.show();
@@ -244,9 +264,13 @@ public final class LabActivity extends Activity implements DisplayManager.Displa
         }
         @Override public boolean onTouchEvent(MotionEvent event) {
             if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                if (!injecting) {
+                    stopOnInput();
+                    return true;
+                }
                 Display source = getDisplay();
                 if (source != null) Log.i(tag, role + " pointer x=" + (int)event.getX() + " y=" + (int)event.getY()
-                        + " display=" + source.getDisplayId() + " device=" + event.getDeviceId());
+                        + " display=" + source.getDisplayId());
             }
             return true;
         }
