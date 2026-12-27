@@ -95,7 +95,7 @@ Les programmes de minuterie de référence déclenchent leur écriture aux cycle
 
 L’ARM7 émet un seul mot dans la première tranche. Faire passer le destinataire ARM9 avant l’émetteur retarde l’entrée dans le gestionnaire et la lecture d’une tranche entière. Un autre essai remplit les 16 places, refuse le 17e mot, vérifie l’ordre, la dernière valeur relue à vide, les erreurs effaçables et la nouvelle interruption au remplissage suivant. Voir [IPCFIFOCNT](https://mgba-emu.github.io/gbatek/#4000184h---nds9nds7---ipcfifocnt---ipc-fifo-control-register-rw) et les [conditions d’interruption](https://mgba-emu.github.io/gbatek/#ipcfifo-notes).
 
-La référence se limite à des écritures de mots alignés en RAM principale et à deux bits d’interruption indépendants. Un arbitrage plus fin des périphériques, la simultanéité matérielle, les temps d’attente mémoire et la fidélité aux cycles physiques restent ouverts. La comparaison PC et Thor nécessite le même lot sur les deux hôtes.
+La référence se limite à des écritures de mots alignés en RAM principale et à deux bits d’interruption indépendants. Un arbitrage plus fin des périphériques, la simultanéité matérielle, les temps d’attente mémoire et la fidélité aux cycles physiques restent ouverts. Le même lot a ensuite été rejoué sur ARM64 par `tools/android/probes.ps1 -Mode Test` au sein des 203 tests du moteur du 27 décembre 2026. La comparaison de la partie en cours figure dans [EXP-0032](EXP-0032-play.md).
 
 ---
 

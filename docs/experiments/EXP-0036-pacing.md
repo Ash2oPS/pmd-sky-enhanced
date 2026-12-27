@@ -1,6 +1,6 @@
 # EXP-0036 · Présenter à 120 Hz en conservant la vitesse nominale
 
-**Vérifié sur Windows x86-64, le 27 décembre 2026.** Sur une heure simulée à 120 Hz, le [planificateur Rust](../../crates/sky-nds/src/pacing.rs) compte 432 000 occasions d’affichage et 215 373 étapes invitées. Le total invité, les fractions restantes et la suite des commandes concordent aux autres cadences testées. Cette expérience vérifie la séparation des horloges. Elle ne mesure ni les images distinctes produites par un rendu ni les images réellement affichées sur la Thor.
+**Vérifié sur Windows x86-64 et par tests unitaires sur la Thor ARM64, le 27 décembre 2026.** Sur une heure simulée à 120 Hz, le [planificateur Rust](../../crates/sky-nds/src/pacing.rs) compte 432 000 occasions d’affichage et 215 373 étapes invitées. Le total invité, les fractions restantes et la suite des commandes concordent aux autres cadences testées. Cette expérience vérifie la séparation des horloges. Elle ne mesure ni les images distinctes produites par un rendu ni les images réellement affichées sur la Thor.
 
 ## Choix et portée
 
@@ -131,6 +131,8 @@ fn main() {
 '@ | rustc +1.100.1 - --edition 2024 -O -Dwarnings --extern sky_core="$rel/libsky_core.rlib" --extern sky_nds="$rel/libsky_nds.rlib" @libs -o "$rel/pacing-diff.exe"
 & "$rel/pacing-diff.exe"
 ```
+
+L’exécution directe des tests Rust sur ARM64 inclut les tests du planificateur parmi les 203 tests du moteur, tous passés le 27 décembre 2026. Le calcul à la journée ci-dessus reste une expérience PC.
 
 ## Qualification encore nécessaire sur appareil
 
