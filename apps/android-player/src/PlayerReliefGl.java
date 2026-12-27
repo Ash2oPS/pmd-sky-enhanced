@@ -17,7 +17,23 @@ final class PlayerReliefGl {
 
     private IntBuffer staging;
     private static final int SKY = HEADER + 649 * WIDTH + 3;
-    private int world, frame, scroll, extensions, climate;
+    private static final class World {
+        final int id, frame, scroll, extensions, climate;
+
+        World(String fragment) {
+            id = program(PlayerReliefShaders.WORLD_VERTEX, fragment);
+            frame = uniform(id, "frame");
+            scroll = uniform(id, "scroll");
+            extensions = uniform(id, "extensions");
+            climate = uniform(id, "climate");
+            int error = glGetError();
+            if (error != GL_NO_ERROR)
+                throw new IllegalStateException("World setup error 0x" + Integer.toHexString(error));
+        }
+    }
+
+    private final World[] patterns = new World[PlayerReliefShaders.PATTERNS];
+    private World general, world;
     private int lens, lensNoMap, uploadedLens;
     private int atlas, scene, instances, geometry, cards, fullscreen, framebuffer, depth;
     private int allocated, uploaded, terrain;
@@ -118,11 +134,16 @@ final class PlayerReliefGl {
     }
 
     private void setup() {
-        world = program(PlayerReliefShaders.WORLD_VERTEX, PlayerReliefShaders.WORLD_FRAGMENT);
-        frame = uniform(world, "frame");
-        scroll = uniform(world, "scroll");
-        extensions = uniform(world, "extensions");
-        climate = uniform(world, "climate");
+        general = new World(PlayerReliefShaders.WORLD_FRAGMENT);
+        for (int i = 0; i < patterns.length; ++i) {
+            try {
+                patterns[i] = new World(PlayerReliefShaders.specialize(i));
+            } catch (RuntimeException failure) {
+                patterns[i] = general;
+                Log.w("SkyPlayer", "Using standard lighting for pattern " + i, failure);
+                for (int n = 0; n < 16 && glGetError() != GL_NO_ERROR; ++n) { }
+            }
+        }
         lens = lensProgram(PlayerReliefShaders.LENS_FRAGMENT);
         try {
             lensNoMap = lensProgram(PlayerReliefShaders.LENS_NO_MAP_FRAGMENT);
@@ -190,6 +211,8 @@ final class PlayerReliefGl {
         // Match the resident atlas across interpolated phases. Only a plain
         // dungeon with no published map pixels may skip map compositing.
         uploadedLens = words[12] == 0 && words[8] == 0 ? lensNoMap : lens;
+        int key = PlayerReliefShaders.variant(words[12], words[SKY], words[SKY + 1], words[SKY + 2]);
+        world = key < 0 ? general : patterns[key];
     }
 
     private void resize(int scale) {
@@ -214,11 +237,11 @@ final class PlayerReliefGl {
         glEnable(GL_DEPTH_TEST);
         glDepthFunc(GL_LEQUAL);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-        glUseProgram(world);
-        glUniform4f(frame, words[3], words[4], 1f - phaseQ16 / 65536f, words[7] / 60f);
-        glUniform2f(scroll, words[5], words[6]);
-        glUniform2ui(extensions, words[10], words[11]);
-            glUniform3ui(climate, words[12] == 0 ? words[SKY] : 0, words[SKY + 1], words[SKY + 2]);
+        glUseProgram(world.id);
+        glUniform4f(world.frame, words[3], words[4], 1f - phaseQ16 / 65536f, words[7] / 60f);
+        glUniform2f(world.scroll, words[5], words[6]);
+        glUniform2ui(world.extensions, words[10], words[11]);
+        glUniform3ui(world.climate, words[12] == 0 ? words[SKY] : 0, words[SKY + 1], words[SKY + 2]);
         glBindVertexArray(geometry);
         glDrawArraysInstanced(GL_TRIANGLES, 0, 6, terrain);
         if (words[2] > 0) {

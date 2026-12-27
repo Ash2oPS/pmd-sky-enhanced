@@ -385,7 +385,29 @@ public final class PlayerReliefCheck implements PlayerTarget {
         check(!f.interpolates(), "reset motion");
     }
 
+    private static void lighting() {
+        check(PlayerReliefShaders.variant(0, 0, 0, 0) < 0, "inactive climate");
+        for (int kind = 1; kind <= 5; ++kind)
+            check(PlayerReliefShaders.variant(kind, -1, 0, 0) < 0, "special terrain");
+        for (int count = 0; count <= 13; ++count) {
+            for (int mask = 0; mask <= 3; ++mask) {
+                int key = PlayerReliefShaders.variant(0, -1, (count << 24) | 0xffaa33,
+                        (mask << 24) | 0x12f089);
+                if (count > 12 || mask > 1) {
+                    check(key < 0, "general lighting fallback");
+                    continue;
+                }
+                String source = PlayerReliefShaders.specialize(key);
+                check(source.startsWith("#version 300 es\n#define SKY_FIXED\n"), "shader prologue");
+                check(source.contains("#define SKY_SWEEP") == (count > 0), "projected motion");
+                check(source.contains("#define SKY_BURST") == (mask == 1), "one flash");
+            }
+        }
+        check(PlayerReliefShaders.variant(0, 1, -1, -1) < 0, "unsigned bounds");
+    }
+
     public static void main(String[] args) {
+        lighting();
         independentMotion();
         check(PlayerFrame.RELIEF_CAPACITY == WITH_OVERLAY + (32768 - 1) * 12, "packet capacity");
         int[][] sizes = {{640,360}, {645,365}, {853,480}, {1920,1080}, {1921,1081}, {4021,2251}};

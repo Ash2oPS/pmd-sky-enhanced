@@ -52,6 +52,8 @@ Sur la Thor, neuf scènes de 1 920 × 1 080 ont été mesurées hors écran avec
 
 Quand un donjon ordinaire ne publie aucun pixel de carte, le [lecteur](../../apps/android-player/src/PlayerReliefGl.java) peut omettre la lecture du masque vide. La décision accompagne la texture chargée jusque dans les phases intermédiaires. Le programme complet prend le relais dès qu’un marqueur ou une carte revient, pour les scènes spéciales et en cas de refus du pilote. Sur quatre scènes de la Thor, cette variante conserve les 8 294 400 pixels et gagne 0,124 ms en médiane appariée avec transfert. Les variantes qui changeaient l’échantillonnage du centre ont été écartées.
 
+Les quatre combinaisons courantes avec ou sans projection mobile et avec ou sans premier éclat ont des programmes dédiés. Deux éclats, une scène spéciale ou un refus de compilation conservent le chemin général. Le banc comparatif sur Thor couvre neuf images, trois phases et 432 paires par passe. La spécialisation y gagne 0,233 ms en médiane avec le décor déjà chargé et 0,251 ms avec transfert. Les 81 comparaisons de variantes sont exactes avant et après le flou. Ces gains isolés ne s’additionnent pas directement à ceux de la carte. La reprise des programmes du lecteur sur PC donne 78 comparaisons identiques à géométrie constante, dont des essais des deux emplacements d’éclat.
+
 Sur le rejeu PC de 4 400 pas avec changement d’étage, les 3 430 pas de donjon conservent le relief et les 3 370 pas hors fondu conservent aussi les fiches du panneau inférieur. Les 141 pas de chargement gardent les images natives. Les mesures graphiques excluent l’exécution du jeu, le second écran et la composition Android. Elles ne démontrent pas 120 images par seconde sur écran physique.
 
 ---
