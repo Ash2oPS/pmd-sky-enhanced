@@ -128,6 +128,137 @@ fn sample(
     rows
 }
 
+fn horizontal_partner(flip: u16) -> (Vec<u8>, Commands) {
+    let (mut r, mut attrs) = base(true, false);
+    // Keep the 512 displayed texels but use a single landscape WAN cell
+    // centred on the feet. Only the second party slot is on screen.
+    for frame in [FIRST, SECOND] {
+        short(&mut r, frame + 4, 0x41f0);
+        short(&mut r, frame + 6, 0x88f0 | flip);
+    }
+    let partner = E + ENTITY_SIZE;
+    let info = M + MONSTER_SIZE;
+    r.copy_within(E..E + ENTITY_SIZE, partner);
+    r.copy_within(M..M + MONSTER_SIZE, info);
+    write(&mut r, E, 0);
+    write(&mut r, D + TABLE, 0);
+    for at in [
+        D + TABLE + 4,
+        D + TABLE + 0x50,
+        D + CELLS + 20 * cell((10, 9)).unwrap() + 12,
+    ] {
+        write(&mut r, at, RAM_BASE + partner as u32);
+    }
+    write(&mut r, partner + 0xb4, RAM_BASE + info as u32);
+    r[info + 7] = 0;
+    short(&mut r, info + 12, 1);
+    attrs[0] = [0x605c, 0x8070 | flip, 0x850];
+    prepare(&mut r, &attrs[..2]);
+    (r, attrs)
+}
+
+#[test]
+fn horizontal_partner_keeps_the_native_grid_anchor_across_a_page_switch() {
+    for flip in [0, 0x1000] {
+        let (mut r, attrs) = horizontal_partner(flip);
+        let check = |r: &[u8]| {
+            let got = sample(r, &attrs, false, false);
+            assert_eq!(got.len(), 1);
+            let (foot, motion) = got[0];
+            assert_eq!((foot.x, foot.y, foot.member), (128, 108, Some(1)));
+            assert!(!foot.leader && motion.is_none());
+            assert!(sample(r, &attrs, true, false).is_empty());
+            assert!(sample(r, &attrs, false, true).is_empty());
+        };
+        check(&r);
+        let c = C + ENTITY_SIZE;
+        short(&mut r, D + CAMERA + 8, 100);
+        short(&mut r, c + 12, 2);
+        short(&mut r, c + 6, 5);
+        short(&mut r, c, 0x8800);
+        short(&mut r, c + 0x3c, u16::MAX);
+        prepare(&mut r, &[]);
+        check(&r);
+
+        // The next page has moved 24 px but the displayed commands have not.
+        short(&mut r, c, 0x8000);
+        short(&mut r, c + 0x3c, 0);
+        short(&mut r, c + 0x1c, 152);
+        let mut next = [attrs[0], attrs[1]];
+        for row in &mut next {
+            row[1] += 24;
+        }
+        prepare(&mut r, &next);
+        check(&r);
+        for i in 0..2 {
+            let mut missing = attrs;
+            missing[i] = [1, 2, 3];
+            assert!(sample(&r, &missing, false, false).is_empty());
+            let mut stale = next;
+            stale[i] = [1, 2, 3];
+            prepare(&mut r, &stale);
+            assert!(sample(&r, &attrs, false, false).is_empty());
+            prepare(&mut r, &next);
+        }
+    }
+}
+
+#[test]
+fn horizontal_exception_requires_a_single_priority_two_idle_ally_on_the_grid() {
+    use super::super::super::Live;
+
+    let (r, attrs) = horizontal_partner(0);
+    let room = panel(&r);
+    let pose = room.animation(1).unwrap().pose(&r).unwrap();
+    let mut source = Subject::menu(&room, pose.body, room.origin).unwrap();
+    let pair = Group {
+        body: pose.body,
+        ground: shadow(&source.actor, pose.body, source.size, true),
+        strip: None,
+    };
+    let size = (pose.width, pose.height);
+    assert_eq!(size, (32, 16));
+    let live = Live::read(&r, &attrs, false).unwrap();
+    assert!(room.native_pair(&source, pair, size, &live));
+    for wrong in [(16, 16), (32, 8), (64, 16), (32, 17)] {
+        assert!(!room.native_pair(&source, pair, wrong, &live));
+    }
+    let split = Group {
+        strip: Some(pair.body),
+        ..pair
+    };
+    assert!(!room.native_pair(&source, split, size, &live));
+    // Keep hardware and queued commands in agreement. This isolates the
+    // shape and priority tests from a simple command lookup failure.
+    let mut alternate = r.clone();
+    for (field, bit) in [
+        (0, 0x4000),
+        (0, 0x2000),
+        (1, 0x2000),
+        (1, 0x4000),
+        (2, 0x400),
+        (2, 0x800),
+        (2, 0xc00),
+    ] {
+        let mut changed = pair;
+        changed.body.attributes[field] ^= bit;
+        let mut rows = attrs;
+        rows[0] = changed.body.attributes;
+        prepare(&mut alternate, &rows[..2]);
+        let altered = Live::read(&alternate, &rows, false).unwrap();
+        assert!(!room.native_pair(&source, changed, size, &altered));
+    }
+    source.member = None;
+    assert!(!room.native_pair(&source, pair, size, &live));
+    source.member = Some(1);
+    source.animation = 0;
+    assert!(!room.native_pair(&source, pair, size, &live));
+    source.animation = 7;
+    prepare(&mut alternate, &attrs[..2]);
+    alternate[D + CAMERA + 0x35] = 0;
+    assert!(!panel(&alternate).native_pair(&source, pair, size, &live));
+}
+
 #[test]
 fn old_body_can_share_its_picture_with_a_new_step() {
     for repeat in [true, false] {

@@ -81,7 +81,18 @@ impl Dungeon<'_> {
         let (w, h) = size;
         let disk = if source.size == 0 { 8 } else { 16 };
         let wide = source.member.is_some() && !matches!(source.animation, 1 | 2 | 4);
-        if !matches!(size, (16 | 32, 32))
+        // A short, horizontal ally can use a single 32×16 idle cell on
+        // the targeting grid. Both the ground and the complete live body
+        // still have to be present in their native hardware slots.
+        let horizontal = size == (32, 16)
+            && self.scene.targeting()
+            && source.member.is_some()
+            && source.animation == 7
+            && pair.strip.is_none()
+            && body.attributes[0] & 0xff00 == 0x6000
+            && body.attributes[1] & 0xe000 == 0x8000
+            && body.attributes[2] & 0x0c00 == 0x0800;
+        if !(matches!(size, (16 | 32, 32)) || horizontal)
             || body.attributes[0] & 0x3f00 != if wide { 0x2000 } else { 0 }
             || body.x < 0
             || body.y < 0
