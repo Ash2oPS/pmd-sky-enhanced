@@ -830,6 +830,45 @@
       "features": []
     },
     {
+      "id": "GFX-012",
+      "title": "Intégrer le relief facultatif et éprouver les combats hors écran",
+      "description": "Confronter les tuiles publiées à un relief facultatif avec des personnages redressés.",
+      "objective": "Repérer les familles de décors compatibles et protéger la visibilité des passages.",
+      "priority": "P2",
+      "status": "DONE",
+      "milestone": "M00",
+      "dependencies": [
+        "GFX-002"
+      ],
+      "domain": "Rendu et composition",
+      "prerequisites": "Scène de référence approuvée, tuiles et rôles visibles identifiés. Utiliser uniquement des relevés locaux.",
+      "approach": "Séparer parois et dépressions de la collision. Reprendre les contours, les palettes animées et les positions de pied. Conserver un témoin 2D et écarter les fonds ambigus.",
+      "files": [
+        "crates/sky-relief",
+        "crates/sky-nds/src/video/presentation/relief.rs",
+        "apps/android-player",
+        "tools/android/tests/PlayerReliefCheck.java"
+      ],
+      "complexity": "L",
+      "uncertainty": "high",
+      "risks": "Un mur au premier plan peut cacher les personnages. Le vide et les fluides peuvent partager leurs motifs.",
+      "performance": "Mesurer la préparation et le coût de dessin hors écran à cadrage comparable sur PC.",
+      "acceptance": "Le banc sépare les hauteurs signées, vérifie les replis et quantifie la part masquée sur les scènes identifiées. Chaque famille indique son niveau de preuve.",
+      "validation": "Tester couloirs, angles, creux, eau, lave, brouillard et fonds fixes. Comparer les pixels du témoin et les masques de visibilité.",
+      "evidence": "Relevé de couverture, différences, coûts et décision sur la suite. Conserver les rendus en privé.",
+      "proofs": [
+        "docs/experiments/EXP-0086-relief.md"
+      ],
+      "docs": [
+        "docs/features/VISUAL_ENHANCEMENTS.md"
+      ],
+      "sections": [
+        6,
+        9
+      ],
+      "features": []
+    },
+    {
       "id": "AUDIO-001",
       "title": "Tester les retours à la vitesse normale sans sortie sonore",
       "description": "Comparer des politiques de file à l’aide de marqueurs synthétiques.",

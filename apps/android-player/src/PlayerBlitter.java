@@ -5,12 +5,18 @@ final class PlayerBlitter {
     private PlayerTarget target;
     private boolean needsUpload = true;
     private final int[] single = new int[20];
-    private final PlayerProjection projection = new PlayerProjection();
+    // Keep the last posted hit mask intact until a replacement has actually been submitted.
+    private PlayerProjection projection = new PlayerProjection(), pending = new PlayerProjection();
     private int projected, originX, originY, extentX, extentY;
     private boolean sideBySide, routed;
     private long epoch = -1, uploaded = -1;
     private PlayerLayout layout;
     private boolean expanded, adaptive, interpolating;
+    private boolean relief, modal;
+    private int scrollX, scrollY;
+    private final long[] readout = new long[8 * 4];
+    private final long[] mapInk = new long[224 * 128 / 64];
+    private boolean hasMap;
     private int lastPhase = -1;
 
     PlayerBlitter(PlayerTarget target) {
@@ -35,6 +41,7 @@ final class PlayerBlitter {
                 && (!smooth || !wide || !f.moving() || lastPhase == PlayerFrame.ONE)) return 0;
         if (needsUpload || view != layout) target.resize(view.surfaceWidth, view.surfaceHeight);
         int phase;
+        boolean depth = false;
         if (wide) {
             boolean follows = !fresh || (sameMode && epoch == f.epoch
                     && (uploaded + 1 == f.serial || (f.paired && uploaded + 2 == f.serial))
@@ -44,15 +51,22 @@ final class PlayerBlitter {
                 if (!needsUpload) return 0;
                 phase = lastPhase;
             }
-            if (fresh || needsUpload) {
-                projected = projection.compose(f, view.surfaceWidth, view.surfaceHeight);
-                originX = f.data[9]; originY = f.data[10];
-                extentX = f.data[11]; extentY = f.data[12];
-                target.upload(f.atlas, f.data[4], f.data[5]);
+            depth = drawRelief(f, view, phase, fresh || needsUpload);
+            if (!depth) {
+                // A failed pass, including during interpolation, needs the
+                // fallback texture belonging to this exact publication.
+                boolean update = fresh || needsUpload || relief;
+                int n = update ? pending.compose(f, view.surfaceWidth, view.surfaceHeight) : projected;
+                if (update) target.upload(f.atlas, f.data[4], f.data[5]);
+                if (n > 0) target.draw(update ? pending.commands : projection.commands, n, phase,
+                        f.data[45] == 1 || f.data[60] != 0);
+                else target.draw(f.commands, f.data[6], phase, f.data[60] != 0);
+                if (update) {
+                    commit(n);
+                    originX = f.data[9]; originY = f.data[10];
+                    extentX = f.data[11]; extentY = f.data[12];
+                }
             }
-            if (projected > 0) target.draw(projection.commands, projected, phase,
-                    f.data[45] == 1 || f.data[60] != 0);
-            else target.draw(f.commands, f.data[6], phase, f.data[60] != 0);
         } else {
             phase = PlayerFrame.ONE;
             target.upload(f.panels, 256, route ? 384 : view.rows);
@@ -78,12 +92,42 @@ final class PlayerBlitter {
         interpolating = smooth;
         routed = route;
         expanded = wide;
+        relief = depth;
         layout = view;
         lastPhase = phase;
         epoch = f.epoch;
         uploaded = f.serial;
         return later ? 2 : 1;
     }
+
+    private boolean drawRelief(PlayerFrame f, PlayerLayout view, int phase, boolean update) {
+        // After a refusal finish this publication in 2D unless a new renderer takes over.
+        if ((!update && !relief) || f.data[7] != PlayerFrame.DUNGEON
+                || !PlayerFrame.validRelief(f.relief, f.reliefWords)) return false;
+        int mode = f.relief[9], n = projected;
+        if (update) {
+            n = mode == 0 ? 0 : pending.composeRelief(f.data, f.relief,
+                    f.reliefWords - PlayerFrame.PANEL, view.surfaceWidth, view.surfaceHeight);
+            if (mode != 0 && n == 0) return false;
+        }
+        int[] commands = update ? pending.commands : projection.commands;
+        if (!target.relief(f.relief, f.reliefWords, phase, update, commands, n)) return false;
+        if (update) {
+            commit(n);
+            modal = mode == 2;
+            rememberReadout(f.relief);
+        }
+        return true;
+    }
+
+    private void commit(int count) {
+        projected = count;
+        if (count == 0) return;
+        PlayerProjection previous = projection;
+        projection = pending;
+        pending = previous;
+    }
+
     private void panel(int index, int x, int y, int w, int h, int rows) {
         int p = 10 * index;
         single[p + 1] = 192 * index;
@@ -104,8 +148,67 @@ final class PlayerBlitter {
             return sideBySide ? original(x, y, single[16], single[17], single[18], single[19])
                     : layout.hit(x, y);
         }
-        if (projected > 0) return projection.hit(x, y);
+        if (projected > 0) {
+            int window = projection.hit(x, y);
+            if (!relief || modal || window >= 0) return window;
+        }
+        if (relief) return reliefHit(x, y);
         return original(x, y, originX, originY, extentX, extentY);
+    }
+
+    private void rememberReadout(int[] packet) {
+        scrollX = packet[5];
+        scrollY = packet[6];
+        hasMap = packet[8] != 0;
+        if (hasMap) {
+            java.util.Arrays.fill(mapInk, 0);
+            for (int y = 0; y < 128; ++y) {
+                int row = 16 + (320 + 128 + y) * 512 + 224;
+                for (int x = 0; x < 224; ++x) {
+                    if (packet[row + x] >= 0) continue;
+                    int i = y * 224 + x;
+                    mapInk[i / 64] |= 1L << (i % 64);
+                }
+            }
+        }
+        for (int i = 0; i < readout.length; ++i) {
+            long bits = 0;
+            int row = 16 + (640 + i / 4) * 512 + (i % 4) * 64;
+            for (int j = 0; j < 64; ++j) {
+                if (packet[row + j] < 0) bits |= 1L << j;
+            }
+            readout[i] = bits;
+        }
+    }
+
+    // Invert the shader at ground level. Letterboxing uses GL's bottom
+    // origin, including the odd remaining pixel. Never retain a frame here.
+    private int reliefHit(int x, int y) {
+        int w = layout.surfaceWidth, h = layout.surfaceHeight;
+        int k = Math.min(w / 16, h / 9);
+        if (k == 0) return -1;
+        double u = (x - (w - 16 * k) / 2 + .5) / (16 * k);
+        double v = (y - (h - 9 * k + 1) / 2 + .5) / (9 * k);
+        if (u < 0 || u >= 1 || v < 0 || v >= 1) return -1;
+        int hx = (int)Math.floor((1920 * u - 32) / 5) + 8;
+        int hy = (int)Math.floor((1080 * v - 27) / 5);
+        if (hx >= 8 && hx < 256 && hy >= 0 && hy < 8
+                && (readout[4 * hy + hx / 64] & (1L << (hx % 64))) != 0) return hx | hy << 8;
+        if (hasMap) {
+            int mx = (int)Math.floor((1920 * u - 360) / 5);
+            int my = (int)Math.floor((1080 * v - 100) / 5);
+            if (mx >= 0 && mx < 224 && my >= 0 && my < 128) {
+                int i = my * 224 + mx;
+                if ((mapInk[i / 64] & (1L << (i % 64))) != 0) return (mx + 8) | ((my + 8) << 8);
+            }
+        }
+        double dy = 180 * v - 90, f = .00135 * Math.sqrt(11) / 6;
+        double q = dy / (5. / 6 + dy * f);
+        double t = 1 - lastPhase / 65536.;
+        double px = 128 + (320 * u - 160) * (1 - f * q) - t * scrollX;
+        double py = 92 + q - t * scrollY;
+        if (px < 0 || px >= 256 || py < 0 || py >= 192) return -1;
+        return (int)px | ((int)py << 8);
     }
 
     private static int original(int x, int y, int left, int top, int w, int h) {

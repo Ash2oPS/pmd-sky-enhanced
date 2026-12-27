@@ -11,7 +11,14 @@ final class PlayerFrame {
     static final int PANEL = 256 * 192, WORDS = 10, ONE = 65536;
     static final int HEADER = 64, WINDOW = 40, GLYPH = 7;
     static final int ORIGINAL = 0, GROUND = 1, DUNGEON = 2;
-    static final int EXTEND = 1, READ_WINDOWS = 2, LOWER_MAP = 8;
+    static final int EXTEND = 1, READ_WINDOWS = 2, RELIEF = 4, LOWER_MAP = 8;
+    // Header, atlas, 12 floats per instance, then an optional straight-alpha overlay.
+    static final int RELIEF_WIDTH = 512, RELIEF_HEIGHT = 672;
+    static final int RELIEF_QUADS = 16 + RELIEF_WIDTH * RELIEF_HEIGHT;
+    static final int RELIEF_LIMIT = 32768, RELIEF_WORDS = 12;
+    static final int RELIEF_CAPACITY = RELIEF_QUADS + RELIEF_LIMIT * RELIEF_WORDS + PANEL;
+    int[] relief;
+    int reliefWords;
     final int[] panels = new int[PANEL * 2];
     final int[] atlas = new int[1024 * 1024];
     final int[] commands = new int[256 * WORDS];
@@ -24,6 +31,7 @@ final class PlayerFrame {
     private int used;
 
     void recycle() {
+        reliefWords = 0;
         if (data[42] != 0) Arrays.fill(font, 0);
         Arrays.fill(data, 0, used, 0);
         used = 0;
@@ -107,6 +115,32 @@ final class PlayerFrame {
         continuous = paired = delayed = false;
     }
 
+    static boolean validRelief(int[] words, int used) {
+        if (words == null || used < RELIEF_QUADS || used > words.length || words[0] != 0x524c4631)
+            return false;
+        int terrain = words[1], sprites = words[2], overlay = words[9];
+        return sprites >= 0 && sprites <= 42 && terrain >= 1 && terrain <= RELIEF_LIMIT - sprites
+                && overlay >= 0 && overlay <= 2
+                && used == RELIEF_QUADS + (terrain + sprites) * RELIEF_WORDS + (overlay == 0 ? 0 : PANEL)
+                && words[5] >= -26 && words[5] <= 26 && words[6] >= -26 && words[6] <= 26
+                && words[7] > 0;
+    }
+
+    /** Producer only, after finish() has checked all portrait positions and source ranges. */
+    boolean finishRelief(int count) {
+        reliefWords = 0;
+        if (count == 0) return true;
+        if (data[7] != DUNGEON || !validRelief(relief, count)) return false;
+        if (relief[9] != 0) {
+            for (int i = 0; i < data[19]; ++i) {
+                int p = HEADER + i * WINDOW;
+                if (data[p + 32] == 0 && data[p + 34] != 0)
+                    stamp(relief, 256, count - PANEL + 256 * data[p + 9] + data[p + 8], data[p + 34]);
+            }
+        }
+        reliefWords = count;
+        return true;
+    }
 
     private void portrait(int p) {
         int x = data[p + 8], y = data[p + 9], src = data[p + 34];

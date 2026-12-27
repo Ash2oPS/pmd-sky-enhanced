@@ -907,6 +907,7 @@ dependencies = [
  "sha2",
  "sky-core",
  "sky-inspect",
+ "sky-relief",
  "sky-saves",
  "tempfile",
 ]
@@ -918,6 +919,10 @@ dependencies = [
  "jni-sys 0.3.1",
  "sky-nds",
 ]
+
+[[package]]
+name = "sky-relief"
+version = "0.1.0"
 
 [[package]]
 name = "sky-saves"

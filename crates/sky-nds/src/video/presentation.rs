@@ -6,6 +6,7 @@ mod layers;
 mod layout;
 mod map_layer;
 mod readout;
+mod relief;
 mod sprites;
 mod stage;
 #[cfg(test)]
@@ -80,6 +81,7 @@ pub struct DisplayList {
     light: Option<Box<sprites::lighting::Lighting>>,
     readout: Readout,
     transcript: Transcript,
+    relief: Option<Box<relief::Relief>>,
     observe_windows: bool,
     world_map: bool,
     role: Kind,
@@ -119,6 +121,7 @@ impl DisplayList {
             light: None,
             readout: Readout::default(),
             transcript: Transcript::new(),
+            relief: None,
             observe_windows: false,
             world_map: false,
             role: Kind::Original,
@@ -236,6 +239,9 @@ impl DisplayList {
         self.view.scale
     }
     pub fn discontinuity(&mut self) {
+        if let Some(depth) = self.relief.as_mut() {
+            depth.clear();
+        }
         self.floor = Default::default();
         if let Some(h) = &mut self.history {
             h.step = u64::MAX;
@@ -356,8 +362,14 @@ impl DisplayList {
             return;
         }
         self.readout.sample(&scene, &video.memory, io, ram);
-        if self.map_on_other_surface() {
+        if self.map_on_other_surface() || (self.relief.is_some() && kind == Kind::Dungeon) {
             self.map_layer.prepare(video, io, &self.readout);
+        }
+        if let Some(depth) = self.relief.as_mut() {
+            depth.prepare(&scene, &video.memory, io, step, self.matched);
+            if depth.pending {
+                self.layers.prepare_relief(video, io);
+            }
         }
         if self.observe_windows
             && (self.readout.party().is_some()
@@ -418,7 +430,8 @@ impl DisplayList {
             owners
         };
         let hud_ready = self.layers.hud();
-        let move_map = layers.is_none() && self.map_layer.finish(video) && self.map_on_other_surface();
+        let map_ready = layers.is_none() && self.map_layer.finish(video);
+        let move_map = map_ready && self.map_on_other_surface();
         let s = frame.scale;
         let width = self.width;
         let hud_y = frame.source_height();
@@ -478,6 +491,15 @@ impl DisplayList {
         if self.stats.mismatches > WIDTH * 3 {
             self.abort();
             return;
+        }
+        if let Some(depth) = self.relief.as_mut() {
+            depth.finish(
+                video,
+                &self.layers,
+                &self.transcript,
+                map_ready.then_some(&self.map_layer),
+                move_map,
+            );
         }
         if hud_ready && layers.is_some() {
             self.stats.translucent = self.layers.window_texture(

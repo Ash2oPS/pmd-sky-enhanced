@@ -17,6 +17,8 @@ mod items;
 pub(crate) mod minimap;
 #[path = "dungeon/party.rs"]
 pub(crate) mod party;
+#[path = "dungeon/relief.rs"]
+pub(crate) mod relief;
 #[path = "dungeon/terrain.rs"]
 mod terrain;
 

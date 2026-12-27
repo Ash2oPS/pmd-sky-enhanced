@@ -85,7 +85,7 @@ if ($BuildPlayer) {
         throw 'Unexpected player manifest.'
     }
     $exports = Invoke-SkyCommand "$llvm/llvm-nm.exe" @('-D','--defined-only',$lib)
-    foreach ($method in 'open','poll','frame','flush','close') {
+    foreach ($method in 'open','poll','frame','relief','flush','close') {
         if (-not ($exports -match "Java_org_skyfoundation_player_PlayerActivity_$method$")) {
             throw "JNI export missing for $method"
         }

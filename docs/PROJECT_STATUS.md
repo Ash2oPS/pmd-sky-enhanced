@@ -1,5 +1,7 @@
 # État au 27 décembre 2026
 
+**Lecteur Android expérimental.** [GFX-012](experiments/EXP-0086-relief.md) ajoute une perspective légère facultative aux donjons identifiés. Les attaques, fenêtres et menus ont été rejoués hors écran sur PC. La mesure sur Thor et les zones hors donjon restent à part. Les constats de fondation ci-dessous décrivent le jalon initial.
+
 **Fondation M00. Aucun menu jouable.** Les outils, bibliothèques et expériences existent. La première attente vidéo de l’entrée européenne est franchie sur PC. Une lecture du registre de contrôle CP15 arrête le chemin vérifié. La [projection symbolique suivante](experiments/EXP-0017-control.md) ne configure pas le processeur. Il manque encore une machine capable de lancer le jeu.
 
 | Disponible | Limite de la preuve |

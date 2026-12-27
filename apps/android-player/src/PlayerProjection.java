@@ -47,17 +47,53 @@ final class PlayerProjection {
             if (belowHud == 0 || stride < 2 * WIDTH) return 0;
             offsetX = WIDTH;
         }
+        first = count = n - 1;
+        if (place(d, f.atlas, plane * stride, stride, false)) {
+            System.arraycopy(f.commands, 0, commands, 0, last);
+            return count;
+        }
+        clear();
+        return 0;
+    }
+
+    /** Window-only commands, relative to a 256x192 texture. A relief overlay
+     * can be isolated even when the ordinary 2D layers could not be separated. */
+    int composeRelief(int[] d, int[] pixels, int offset, int w, int h) {
+        clear();
+        if (pixels == null || offset < 0 || offset > pixels.length - WIDTH * HEIGHT
+                || w < WIDTH || h < HEIGHT || w > 16384 || h > 16384) return 0;
+        width = w;
+        height = h;
+        plane = 0;
+        if (d != null && d.length >= PlayerFrame.HEADER && d[0] == PlayerFrame.VERSION
+                && d[7] == PlayerFrame.DUNGEON && d[17] == 1 && d[19] > 0 && d[19] <= roots.length
+                && d.length >= PlayerFrame.HEADER + d[19] * PlayerFrame.WINDOW) {
+            // Same physical HUD as the lens pass, including top padding on a narrow panel.
+            int k = Math.min(w / 16, h / 9);
+            belowHud = d[44] > 0 ? (h - 9 * k + 1) / 2 + (67 * k + 119) / 120 + scale(12) : 0;
+            if (place(d, pixels, offset, WIDTH, true)) return count;
+            clear();
+        }
+        // Keep every pixel, including effects outside known window bounds.
+        Arrays.fill(opaque, -1L);
+        coverage(pixels, offset, WIDTH, true);
+        int s = Math.min(scale(5), Math.min(w / WIDTH, h / HEIGHT));
+        add(0, 0, WIDTH, HEIGHT, (w - WIDTH * s) / 2, (h - HEIGHT * s) / 2, s);
+        return count;
+    }
+
+    private boolean place(int[] d, int[] pixels, int offset, int stride, boolean straight) {
         int menu = -1, bag = -1, area = -1, rank = -1, detail = -1;
         boolean dialogue = false, moves = false;
         for (int i = 0; i < d[19]; i++) {
             int p = PlayerFrame.HEADER + i * PlayerFrame.WINDOW;
             if (d[p + 32] == 1) continue; // B is independently presented.
-            if (d[p + 32] != 0 || !valid(d, p)) return 0;
+            if (d[p + 32] != 0 || !valid(d, p)) return false;
             // The first eight rows on the right are reserved for the live HUD.
-            if (offsetX != 0 && d[p + 5] < 8) return 0;
+            if (offsetX != 0 && d[p + 5] < 8) return false;
             if (d[p + 16] != -1) {
                 // Embedded badges already occupy their own pixels in the parent.
-                if (!embedded(d, p)) return 0;
+                if (!embedded(d, p)) return false;
                 continue;
             }
             roots[windows++] = p;
@@ -74,19 +110,11 @@ final class PlayerProjection {
                 default: break;
             }
         }
-        if (windows == 0 || !coverage(f.atlas, stride)) return 0;
-        first = count = n - 1;
-        System.arraycopy(f.commands, 0, commands, 0, last);
-        boolean ok;
-        if (bag >= 0) {
-            ok = inventory(f, bag, detail, menu);
-        } else if (menu >= 0 && area >= 0 && rank >= 0 && windows == 3) {
-            ok = mainMenu(d, menu, area, rank);
-        } else {
-            ok = group(d, dialogue && !moves);
-        }
-        if (!ok) clear();
-        return count;
+        if (windows == 0 || !coverage(pixels, offset, stride, straight)) return false;
+        if (bag >= 0) return inventory(d, pixels, offset, stride, bag, detail, menu);
+        if (menu >= 0 && area >= 0 && rank >= 0 && windows == 3)
+            return mainMenu(d, menu, area, rank);
+        return group(d, dialogue && !moves);
     }
 
     private static boolean valid(int[] d, int p) {
@@ -114,16 +142,17 @@ final class PlayerProjection {
 
     // The mask initially covers window bounds. Refuse any stray pixel (HUD,
     // transition, foreign object), then keep alpha coverage only for touch.
-    private boolean coverage(int[] atlas, int stride) {
+    private boolean coverage(int[] atlas, int offset, int stride, boolean straight) {
         boolean ink = false;
         for (int y = 0; y < HEIGHT; y++) {
-            int row = (plane + y) * stride;
+            int row = offset + y * stride;
             for (int i = 0; i < 4; i++) {
                 long bits = 0;
                 for (int b = 0; b < 64; b++) {
                     int alpha = atlas[row++] >>> 24;
-                    if (alpha == 255) bits |= 1L << b;
-                    else if (alpha != 0) return false;
+                    if (alpha == 0) continue;
+                    if (!straight && alpha != 255) return false;
+                    bits |= 1L << b;
                 }
                 int at = 4 * y + i;
                 if ((bits & ~opaque[at]) != 0) return false;
@@ -163,19 +192,18 @@ final class PlayerProjection {
                 && add(8, 128, 240, 56, width - x - 240 * badge, height - y - 56 * badge, badge);
     }
 
-    private boolean inventory(PlayerFrame f, int bag, int detail, int menu) {
-        int[] d = f.data;
+    private boolean inventory(int[] d, int[] pixels, int offset, int stride, int bag, int detail, int menu) {
         if (windows != (menu < 0 ? 2 : 3) || !rect(d, bag, 8, 8, 160, 152)
                 || !rect(d, detail, 8, 152, 160, 32)
                 || (menu >= 0 && !rect(d, menu, 168, 8, 80, 72))) return false;
-        int stride = d[4], start = plane * stride + 8;
+        int start = offset + 8;
         // The two native frames share eight rows. Split them only when every
         // pixel belongs to one of the intact matching decorative borders.
         for (int j = 0; j < 8; j++) {
             int at = start + (152 + j) * stride;
             for (int i = at; i < at + 160; i++) {
-                int value = f.atlas[i];
-                if (value != f.atlas[i - 144 * stride] && value != f.atlas[i + 24 * stride])
+                int value = pixels[i];
+                if (value != pixels[i - 144 * stride] && value != pixels[i + 24 * stride])
                     return false;
             }
         }
@@ -184,7 +212,7 @@ final class PlayerProjection {
         int x = Math.min((88 * width + 1280) / 2560, (width - 244 * s) / 2);
         if (s <= 0) return false;
         int y = Math.max(belowHud, Math.min(scale(55), (height - 184 * s) / 2));
-        int cut = firstBlank(f, bag, stride, start);
+        int cut = firstBlank(d, pixels, bag, stride, start);
         int foot = y + (cut - 8) * s;
         if (!add(8, 8, 160, cut - 8, x, y, s)
                 || !add(8, 136, 160, 16, x, foot, s)
@@ -196,8 +224,7 @@ final class PlayerProjection {
                 && (menu < 0 || add(168, 8, 80, 72, x + 164 * s, y, s));
     }
 
-    private static int firstBlank(PlayerFrame f, int bag, int stride, int start) {
-        int[] d = f.data;
+    private static int firstBlank(int[] d, int[] pixels, int bag, int stride, int start) {
         int visible = d[bag + 23], capacity = d[bag + 24];
         if (d[bag + 25] != 0 || d[bag + 26] > capacity || visible < 0 || visible > capacity
                 || capacity > 8 || d[bag + 19] < 32 || d[bag + 19] > 123
@@ -205,14 +232,14 @@ final class PlayerProjection {
         // Never shorten a scroll bar, a line of text, or an active row. Some
         // contexts lack a row count. Measure only complete repeated blank rows.
         int ref = start + 135 * stride;
-        int paper = f.atlas[ref + 8];
+        int paper = pixels[ref + 8];
         if (paper >>> 24 != 255) return 136;
-        for (int i = 9; i < 152; i++) if (f.atlas[ref + i] != paper) return 136;
+        for (int i = 9; i < 152; i++) if (pixels[ref + i] != paper) return 136;
         int end = Math.max(32 + 13 * Math.max(1, visible), d[bag + 19] + 13);
         int first = 135;
         outer: while (first > end) {
             int row = start + (first - 1) * stride;
-            for (int i = 0; i < 160; i++) if (f.atlas[row + i] != f.atlas[ref + i]) break outer;
+            for (int i = 0; i < 160; i++) if (pixels[row + i] != pixels[ref + i]) break outer;
             first--;
         }
         return Math.min(136, 32 + 13 * ((first - 32 + 12) / 13));

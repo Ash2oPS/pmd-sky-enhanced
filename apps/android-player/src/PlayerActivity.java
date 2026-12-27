@@ -33,6 +33,7 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
     static native int frame(long handle, int keys, int touchX, int touchY,
             int width, int height, int flags, int[] pixels, short[] samples,
             int[] atlas, int[] commands, int[] map, int[] data);
+    static native int relief(long handle, int[] words);
     static native int flush(long handle, long elapsed);
     static native void close(long handle);
 
@@ -284,6 +285,7 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
     }
 
     private void toggleDepth() {
+        primary.cancelTouch();
         depth = !enhanced || !depth;
         displayOptions.edit().putBoolean("graphics.depth", depth).apply();
         if (!enhanced) toggleLayout();
@@ -473,6 +475,7 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
         }
 
         private void play(long handle, long epoch, PlayerAudio audio) {
+            boolean transferFailed = false;
             long start = System.nanoTime();
             long first = primaryPosts.get(), second = secondaryPosts.get();
             long subframes = phases.get();
@@ -497,6 +500,7 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
                     int w = view == null ? 0 : view.surfaceWidth;
                     int h = view == null ? 0 : view.surfaceHeight;
                     int flags = view == null ? 0 : PlayerFrame.EXTEND | PlayerFrame.READ_WINDOWS;
+                    if (view != null && depth) flags |= PlayerFrame.RELIEF;
                     // A detached, failed or not-yet-drawn second Surface
                     // must not take a native minimap off the main display.
                     PlayerSurface lower = secondary;
@@ -516,6 +520,21 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
                     target.finish(epoch, ++serial, origin, w, h);
                     // The published frame is recycled. Keep one immutable face for paused menus.
                     if (menuFont == null && target.data[42] != 0) menuFont = target.font.clone();
+                    if ((flags & PlayerFrame.RELIEF) != 0 && target.data[7] == PlayerFrame.DUNGEON) {
+                        try {
+                            if (target.relief == null) target.relief = new int[PlayerFrame.RELIEF_CAPACITY];
+                            boolean ok = target.finishRelief(relief(handle, target.relief));
+                            if (!ok && !transferFailed)
+                                Log.w(TAG, "Dungeon relief transfer failed");
+                            transferFailed = !ok;
+                        } catch (OutOfMemoryError unavailable) {
+                            target.reliefWords = 0;
+                            depth = false;
+                            Log.w(TAG, "Insufficient memory for dungeon relief");
+                        }
+                    } else if (!depth) {
+                        target.relief = null;
+                    }
                     if (!feed.publish(target)) return;
                     primary.offer();
                     PlayerSurface other = secondary;

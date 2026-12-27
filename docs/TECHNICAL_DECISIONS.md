@@ -4,6 +4,8 @@
 
 ## Conditions éliminatoires
 
+Pour le [relief des donjons](experiments/EXP-0086-relief.md), appliquer les transformations dans le lecteur après l’observation des plans natifs. Une fenêtre ou un effet non reconnu conserve ses pixels. Le choix graphique ne modifie ni la simulation ni les sauvegardes.
+
 Un candidat doit fonctionner hors ligne sur ARM64, pouvoir être testé sans données personnelles et protéger l’original, les sauvegardes et les profils. Aucun module exécutable fourni par un mod ne reçoit les privilèges du processus. Écarter une chaîne qui exige un moteur tiers propre au jeu, une copie de code, des ressources redistribuées ou une condition de licence non résolue pour l’usage envisagé. Une divergence fonctionnelle inexpliquée interdit de remplacer le chemin vérifié concerné. Ces règles s’appliquent avant toute note.
 
 ## Comparaison des voies d’exécution

@@ -5,6 +5,7 @@ members = [
     "crates/sky-saves",
     "crates/sky-core",
     "crates/sky-nds",
+    "crates/sky-relief",
     "experiments/trace-probe",
     "experiments/audio-probe",
     "experiments/exec-probe",

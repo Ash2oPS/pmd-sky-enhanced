@@ -20,6 +20,7 @@ use std::sync::atomic::{AtomicI64, Ordering};
 
 const PANEL: jint = (WIDTH * HEIGHT) as jint;
 const AUDIO: jint = 2048;
+const RELIEF: jint = 4;
 const LOWER_MAP: jint = 8;
 const BAD_ARGUMENT: i32 = -1;
 const NOT_OPEN: i32 = -2;
@@ -266,8 +267,8 @@ unsafe extern "system" fn Java_org_skyfoundation_player_PlayerActivity_frame(
     guarded(|| {
         if env.is_null()
             || !(0..4096).contains(&keys)
-            || flags & !(3 | LOWER_MAP) != 0
-            || (flags & LOWER_MAP != 0 && flags & 3 != 3)
+            || flags & !(3 | RELIEF | LOWER_MAP) != 0
+            || (flags & (RELIEF | LOWER_MAP) != 0 && flags & 3 != 3)
         {
             return Err(BAD_ARGUMENT);
         }
@@ -317,6 +318,7 @@ unsafe extern "system" fn Java_org_skyfoundation_player_PlayerActivity_frame(
         let pcm = t.SetShortArrayRegion.ok_or(BAD_ARGUMENT)?;
         player(handle, |p| {
             let due = p.pacer.reserved_ns().ok_or(BAD_ARGUMENT)?;
+            p.stage.observe_relief(flags & RELIEF != 0);
             if let Some(size) = target {
                 p.stage.observe_windows(flags & 2 != 0);
                 p.stage.lower_map(flags & LOWER_MAP != 0);
@@ -401,6 +403,53 @@ unsafe extern "system" fn Java_org_skyfoundation_player_PlayerActivity_frame(
             unsafe { pcm(env, samples, 0, stereo.len() as jint, stereo.as_ptr()) };
             check()?;
             Ok((stereo.len() / 2) as jint)
+        })
+    })
+}
+
+// SAFETY: Only PlayerActivity.relief(long, int[]) calls this static signature.
+// The engine thread still owns the frame and destination until publication.
+// No guest step, persistent reference or cross-thread access occurs here.
+#[unsafe(no_mangle)]
+unsafe extern "system" fn Java_org_skyfoundation_player_PlayerActivity_relief(
+    env: *mut JNIEnv,
+    _: jclass,
+    handle: jlong,
+    words: jintArray,
+) -> jint {
+    guarded(|| {
+        if env.is_null() || words.is_null() {
+            return Err(BAD_ARGUMENT);
+        }
+        player(handle, |p| {
+            let Some(data) = p.stage.relief() else {
+                return Ok(0);
+            };
+            let count = jint::try_from(data.len()).map_err(|_| ENGINE)?;
+            // SAFETY: The VM table is borrowed on this JNI thread only.
+            let t = unsafe { (*env).as_ref() }.ok_or(BAD_ARGUMENT)?;
+            let ex = t.ExceptionCheck.ok_or(BAD_ARGUMENT)?;
+            let len = t.GetArrayLength.ok_or(BAD_ARGUMENT)?;
+            let put = t.SetIntArrayRegion.ok_or(BAD_ARGUMENT)?;
+            let check = || {
+                // SAFETY: ExceptionCheck is legal with a pending exception.
+                if unsafe { ex(env) } != 0 {
+                    return Err(MANAGED_EXCEPTION);
+                }
+                Ok(())
+            };
+            check()?;
+            // SAFETY: The signature and null check establish a live local int[].
+            let capacity = unsafe { len(env, words) };
+            check()?;
+            if count > capacity {
+                return Err(BAD_ARGUMENT);
+            }
+            // SAFETY: u32 and jint share size and alignment. The checked
+            // source and destination remain alive for the synchronous copy.
+            unsafe { put(env, words, 0, count, data.as_ptr().cast()) };
+            check()?;
+            Ok(count)
         })
     })
 }

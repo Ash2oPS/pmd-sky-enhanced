@@ -1,6 +1,8 @@
 //! Arbitrary descriptors authored for these tests. No cartridge or capture required.
 use super::*;
 
+#[path = "tests/relief.rs"]
+mod relief_view;
 #[path = "tests/scroll.rs"]
 mod scroll;
 

@@ -95,6 +95,8 @@ final class PlayerGl implements AutoCloseable, PlayerTarget {
     private IntBuffer pixels;
     private int width, height, maxWidth, maxHeight, maxTexture;
     private int textureWidth, textureHeight, canvas;
+    private int rectanglesProgram, rectanglesTexture, rectanglesBuffer;
+    private PlayerReliefGl relief;
     private boolean closed;
 
     PlayerGl(Surface surface, int width, int height) {
@@ -195,18 +197,21 @@ final class PlayerGl implements AutoCloseable, PlayerTarget {
         if (info[0] == 0)
             throw new IllegalStateException("GLES program link failed: " + glGetProgramInfoLog(program));
         glUseProgram(program);
+        rectanglesProgram = program;
         canvas = glGetUniformLocation(program, "canvas");
         int atlas = glGetUniformLocation(program, "atlas");
         if (canvas < 0 || atlas < 0) throw new IllegalStateException("Missing GLES uniform");
         glUniform1i(atlas, 0);
         glActiveTexture(GL_TEXTURE0);
         glGenTextures(1, info, 0);
+        rectanglesTexture = info[0];
         glBindTexture(GL_TEXTURE_2D, info[0]);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
         glGenBuffers(1, info, 0);
+        rectanglesBuffer = info[0];
         glBindBuffer(GL_ARRAY_BUFFER, info[0]);
         glBufferData(GL_ARRAY_BUFFER, LIMIT * STRIDE, null, GL_STREAM_DRAW);
         for (int i = 0; i < 2; i++) {
@@ -234,9 +239,13 @@ final class PlayerGl implements AutoCloseable, PlayerTarget {
 
     /** Straight AARRGGBB. Window plates, outlines and cast shadows can carry partial alpha. */
     @Override public void upload(int[] source, int width, int height) {
+        upload(source, 0, width, height);
+    }
+
+    private void upload(int[] source, int offset, int width, int height) {
         requireOpen();
         if (source == null || width <= 0 || height <= 0 || width > maxTexture || height > maxTexture
-                || width * height > MAX_TEXELS || width * height > source.length)
+                || width * height > MAX_TEXELS || offset < 0 || offset > source.length - width * height)
             throw new IllegalArgumentException("Invalid atlas");
         int size = width * height;
         if (pixels == null || pixels.capacity() < size) {
@@ -247,7 +256,7 @@ final class PlayerGl implements AutoCloseable, PlayerTarget {
             }
         }
         pixels.clear();
-        pixels.put(source, 0, size);
+        pixels.put(source, offset, size);
         pixels.flip();
         if (textureWidth == width && textureHeight == height) {
             glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
@@ -270,6 +279,11 @@ final class PlayerGl implements AutoCloseable, PlayerTarget {
 
     @Override public void draw(int[] commands, int count, int phaseQ16, boolean composite) {
         requireOpen();
+        batch(commands, count, phaseQ16, composite, true);
+        swap();
+    }
+
+    private void batch(int[] commands, int count, int phaseQ16, boolean composite, boolean clear) {
         if (count < 0 || count > LIMIT || commands == null || count * WORDS > commands.length
                 || phaseQ16 < 0 || phaseQ16 > 65536)
             throw new IllegalArgumentException("Invalid rectangle batch");
@@ -290,7 +304,7 @@ final class PlayerGl implements AutoCloseable, PlayerTarget {
         }
         // Validate the entire batch before clearing or submitting any pixels.
         int bytes = rectangles.position() * 4;
-        glClear(GL_COLOR_BUFFER_BIT);
+        if (clear) glClear(GL_COLOR_BUFFER_BIT);
         if (bytes != 0) {
             rectangles.flip();
             glBufferSubData(GL_ARRAY_BUFFER, 0, bytes, rectangles);
@@ -302,6 +316,30 @@ final class PlayerGl implements AutoCloseable, PlayerTarget {
             if (composite) glDisable(GL_BLEND);
         }
         checkGl("Rectangle batch");
+    }
+
+    @Override public boolean relief(int[] words, int used, int phase, boolean fresh, int[] overlay, int count) {
+        requireOpen();
+        if (!PlayerFrame.validRelief(words, used) || (words[9] == 0) != (count == 0)
+                || count < 0 || count > LIMIT
+                || (count > 0 && (overlay == null || overlay.length < count * WORDS))) return false;
+        if (relief == null) relief = new PlayerReliefGl();
+        boolean drawn = relief.draw(words, used, width, height, phase, fresh);
+        // Restore the ordinary pass even after a failed first compilation.
+        glUseProgram(rectanglesProgram);
+        glBindTexture(GL_TEXTURE_2D, rectanglesTexture);
+        glBindBuffer(GL_ARRAY_BUFFER, rectanglesBuffer);
+        checkGl("Relief handoff");
+        if (!drawn) return false;
+        if (count > 0) {
+            if (fresh) upload(words, used - PlayerFrame.PANEL, 256, 192);
+            batch(overlay, count, phase, true, false);
+        }
+        swap();
+        return true;
+    }
+
+    private void swap() {
         if (!eglSwapBuffers(display, output)) {
             IllegalStateException failure = eglError("eglSwapBuffers");
             retire(failure);
@@ -340,6 +378,7 @@ final class PlayerGl implements AutoCloseable, PlayerTarget {
         if (closed) return;
         closed = true;
         pixels = null;
+        relief = null;
         if (display == null) return;
         // The unshared context owns the entire GL object namespace. Destroying
         // it releases all objects, even on a partially completed construction.

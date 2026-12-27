@@ -82,6 +82,15 @@ impl Layers {
         &self.sources
     }
 
+    // Effects can extend outside an otherwise valid window. Retain the
+    // lower planes even if verify() later rejects the *window* layout.
+    // This does not change eligibility for the ordinary 2D renderer.
+    pub(super) fn prepare_relief(&mut self, video: &Video, io: &[u8]) {
+        if !self.pending {
+            self.capture(video, io, HEIGHT);
+        }
+    }
+
     fn eligible(io: &[u8]) -> bool {
         io.len() >= 0x306
             && half(io, 0x304) & 0x8007 == 7
@@ -347,7 +356,7 @@ fn dimmed(underneath: u32) -> u32 {
     )
 }
 
-fn unmixed(color: u16, alpha: u8, underneath: u32, native: u32) -> Option<u32> {
+pub(super) fn unmixed(color: u16, alpha: u8, underneath: u32, native: u32) -> Option<u32> {
     let back = native_color(underneath);
     let shown = crate::video::geometry::mix(color, back, alpha);
     let weight = ((u32::from(alpha) + 1) * 255 + 16) / 32;
