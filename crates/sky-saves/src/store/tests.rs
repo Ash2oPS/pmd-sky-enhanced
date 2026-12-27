@@ -1,19 +1,8 @@
 use super::*;
-use crate::{DSV_COOKIE, DSV_TEXT, FormatError};
+use crate::{DSV_COOKIE, FormatError, test_support::dsv};
 use std::process::Command;
 
 const CONTEXT: [u8; 32] = [0x42; 32];
-
-fn dsv(fill: u8, padded: usize) -> Vec<u8> {
-    let mut bytes = vec![fill; EEPROM_BYTES];
-    bytes.resize(padded, 0xff);
-    bytes.extend_from_slice(DSV_TEXT);
-    for field in [131_072_u32, padded as u32, 5, 3, padded as u32, 0] {
-        bytes.extend_from_slice(&field.to_le_bytes());
-    }
-    bytes.extend_from_slice(DSV_COOKIE);
-    bytes
-}
 
 fn raw(fill: u8) -> SaveImage {
     SaveImage::parse(&vec![fill; EEPROM_BYTES]).unwrap()

@@ -5,7 +5,11 @@
 use serde::{Deserialize, Serialize};
 use std::fmt;
 
+mod integrity;
 mod store;
+#[cfg(test)]
+mod test_support;
+pub use integrity::{ChecksumProfile, ChecksumReport, RegionChecksum};
 pub use store::{Slot, StoreError};
 
 pub const EEPROM_BYTES: usize = 128 * 1024;
