@@ -1,0 +1,16 @@
+# Limites connues de la fondation
+
+| Constat | Conséquence pratique | Référence |
+|---|---|---|
+| Arrêt avant lecture CP15, pas de coordination ARM7 et ARM9 | Ne pas injecter une constante pour obtenir une image. Mesurer l’état initial et le calendrier. | [Exécution](architecture/GAME_EXECUTION.md) |
+| Deux décodeurs ou voies d’essai peuvent partager une erreur | Une égalité sur des instructions synthétiques ne garantit pas la fidélité du jeu. | [Frontières](experiments/EXP-0020-generated.md) |
+| Référence européenne identifiée, tables contrôlées structurellement | Langue affichée, scripts et progression restent à valider en jeu. Les autres régions et révisions sont distinctes. | [Inventaire](experiments/EXP-0001-cartridge.md) |
+| Seul un appareil Android 13 ARM64 à pages de 4 Kio a été essayé | Support des autres versions, pilotes et pages de 16 Kio non établi. | [Plateforme](architecture/PLATFORM.md) |
+| Mesure de deux surfaces courte et essai de cinq minutes interrompu | Aucun chiffre d’autonomie, de chauffe soutenue, de latence tactile ou de tenue de jeu. Le contrôle strict peut refuser un lanceur non reconnu. | [Thor](experiments/EXP-0004-thor.md) |
+| Échantillons audio remplacés par des marqueurs | Les files se testent sans haut-parleur. Latence de sortie, focus et perception restent à établir. | [Audio](experiments/EXP-0010-audio.md) |
+| Données de test synthétiques et verrou coopératif | Ni coupure électrique, ni fournisseur distant, ni import réel ne sont qualifiés. Les dossiers Windows n’ont pas la barrière Unix. | [Slots](architecture/SAVE_SLOTS.md) |
+| VFS en mémoire à rôles imposés et fichiers préexistants | Les niveaux 3 à 5 et les ajouts structuraux sont refusés. Aucun niveau n’est certifié en jeu. | [Matrice](research/MOD_COMPATIBILITY.md) |
+| Mesures ponctuelles et matériel partagé | Les médianes de banc ne fixent pas les FPS du jeu. Mesurer les scénarios complets et l’énergie. | [Campagne](performance/BENCHMARKS.md) |
+| Contrôle Git lexical, liens locaux et index | Ne certifie ni la provenance d’un texte ni tous les secrets. Réviser les différences avant chaque commit. | [Guide](DEVELOPMENT.md) |
+
+Suivre les [risques et conditions de reprise](RISKS.md) avant de transformer une preuve de laboratoire en engagement produit.

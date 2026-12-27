@@ -2,6 +2,7 @@
 mod audit;
 mod features;
 mod measurements;
+mod plan;
 
 use std::env;
 use std::error::Error;
@@ -18,6 +19,8 @@ cargo xtask setup [--android]      Fetch the lock, optionally add the ARM64 targ
             test [--release]       Run workspace tests without game files
             lint                   Check formatting and Clippy
             docs                   Check the document set, links and public files
+            plan [--write]         Check or refresh the work queue and backlog
+            next [ID]              List available work or show a full task
             flags [--write]        Check or refresh the feature register
             run                    Replay seven deterministic synthetic scenarios
             benchmark [--gpu]      Measure CPU, optionally also offscreen Vulkan
@@ -135,6 +138,8 @@ fn dispatch(args: &[String]) -> Result {
         Some("build-android") if args.len() == 1 => pwsh("tools/android/build.ps1")?,
         Some("lint") if args.len() == 1 => lint()?,
         Some("docs") if args.len() == 1 => audit::check()?,
+        Some("plan") if flag("--write") => plan::check(matches("--write"))?,
+        Some("next") if args.len() <= 2 => plan::next(args.get(1).map(String::as_str))?,
         Some("flags") if flag("--write") => features::check(matches("--write"))?,
         Some("test") if flag("--release") => test(matches("--release"))?,
         Some("run") if args.len() == 1 => execute(&mut cargo(&[
@@ -149,6 +154,8 @@ fn dispatch(args: &[String]) -> Result {
         Some("profile") if flag("--pgo") => measurements::profile(matches("--pgo"))?,
         Some("validate") if flag("--android") => {
             features::check(false)?;
+            plan::check(false)?;
+            audit::check()?;
             lint()?;
             test(false)?;
             if matches("--android") {
