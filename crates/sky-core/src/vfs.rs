@@ -2,6 +2,7 @@
 //! The caller classifies resources from a trusted inventory, not from a mod manifest.
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
+use std::fmt;
 
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
 #[repr(u8)]
@@ -13,14 +14,12 @@ pub enum Kind {
     Executable = 5,
 }
 
-#[derive(Debug)]
 pub struct Asset<'a> {
     pub path: &'a str,
     pub payload: &'a [u8],
     pub kind: Kind,
 }
 
-#[derive(Debug)]
 pub struct Layer<'a> {
     pub id: &'a str,
     pub version: u32,
@@ -39,17 +38,42 @@ pub enum MountError {
     TooLarge,
 }
 
-#[derive(Debug)]
 struct Entry<'a> {
     owner: &'a str,
     bytes: &'a [u8],
     kind: Kind,
 }
 
-#[derive(Debug)]
 pub struct Profile<'a> {
     files: BTreeMap<String, Entry<'a>>,
     key: [u8; 32],
+}
+
+// Keep names, dependencies, payloads and local fingerprints out of panic logs.
+impl fmt::Debug for Asset<'_> {
+    fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
+        out.debug_struct("Asset")
+            .field("kind", &self.kind)
+            .field("length", &self.payload.len())
+            .finish_non_exhaustive()
+    }
+}
+
+impl fmt::Debug for Layer<'_> {
+    fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
+        out.debug_struct("Layer")
+            .field("assets", &self.assets.len())
+            .field("dependencies", &self.requires.len())
+            .finish_non_exhaustive()
+    }
+}
+
+impl fmt::Debug for Profile<'_> {
+    fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
+        out.debug_struct("Profile")
+            .field("files", &self.files.len())
+            .finish_non_exhaustive()
+    }
 }
 
 fn canonical(path: &str) -> Result<String, MountError> {
@@ -173,6 +197,28 @@ mod tests {
             version: 1,
             requires: &[],
             assets,
+        }
+    }
+
+    #[test]
+    fn formatting_omits_personal_paths_content_and_cache_keys() {
+        let assets = [Asset {
+            path: "private-name",
+            payload: &[222, 181, 173],
+            kind: Kind::Data,
+        }];
+        let layers = [layer("base", &assets)];
+        let profile = Profile::mount(&layers, 3).unwrap();
+        let output = format!("{assets:?} {layers:#?} {profile:?}");
+        for private in [
+            "private-name",
+            "base",
+            "222",
+            "181",
+            "173",
+            &format!("{:?}", profile.cache_key()),
+        ] {
+            assert!(!output.contains(private));
         }
     }
 

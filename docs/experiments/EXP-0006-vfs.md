@@ -4,7 +4,7 @@
 
 **Hypothèse.** La résolution ordonnée, un rôle établi par l’inventaire de confiance et un montage indivisible doivent empêcher le mélange de profils, même si deux mods emploient des casses différentes.
 
-**Protocole.** `cargo test -p sky-core --locked vfs::`. Sur la console, la commande de tests Android inclut les mêmes trois cas. Charger une base, une première substitution puis une seconde. Varier dépendance exacte, version, ordre, type, budget, nom et identité. Garder la première vue vivante pendant l’essai. Chercher une collision après normalisation.
+**Protocole.** `cargo test -p sky-core --locked vfs::`. Sur la console, la commande de tests Android inclut les cas du module. Charger une base, une première substitution puis une seconde. Varier dépendance exacte, version, ordre, type, budget, nom et identité. Garder la première vue vivante pendant l’essai. Chercher une collision après normalisation.
 
 | Situation | Résultat observé |
 |---|---|
@@ -13,6 +13,7 @@
 | Changement de version sans changement des octets | Clé de cache différente. |
 | Chemin absolu, traversée, doublon de casse, séparateur secondaire, octet nul, budget dépassé | Échec contrôlé. |
 | Fichier inédit, script, structure ou code présenté comme données | Échec contrôlé. |
+| Affichage de diagnostic, y compris détaillé | Seuls les comptes, le type et la taille sont visibles. Un test empêche les fuites de noms, valeurs sentinelles et clé de profil. |
 
 La clé inclut l’ordre, les identifiants, les versions, les dépendances, les chemins normalisés, les rôles et les octets. L’ordre des déclarations peut invalider un cache même si le contenu résolu est identique. Ce surcoût conservateur est acceptable à ce stade. Une empreinte de cache graphique n’est pas à utiliser telle quelle comme contexte de sauvegarde.
 
