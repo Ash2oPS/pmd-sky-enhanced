@@ -15,5 +15,10 @@ jni-sys = "0.3.1"
 [dev-dependencies]
 sky-nds = { path = "../../crates/sky-nds" }
 
+# Explicit maintenance build, never packaged with the player.
+[[example]]
+name = "save_promotion"
+crate-type = ["cdylib"]
+
 [lints.rust]
 unsafe_op_in_unsafe_fn = "deny"

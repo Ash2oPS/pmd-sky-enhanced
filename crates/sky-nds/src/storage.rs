@@ -11,6 +11,9 @@ use std::path::Path;
 use std::sync::mpsc::{self, Receiver, SyncSender, TryRecvError};
 use std::thread::{self, JoinHandle};
 
+mod promotion;
+pub use promotion::{promote_trial, verify_promotion};
+
 const QUIET_FRAMES: u64 = 8;
 
 #[derive(Debug)]
