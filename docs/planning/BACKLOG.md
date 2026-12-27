@@ -10,15 +10,15 @@ Ce document est produit à partir de [backlog.json](backlog.json), source de vé
 |---|---:|---:|---:|---:|---:|---:|---:|
 | P0 | 40 | 10 | 0 | 0 | 0 | 18 | 68 |
 | P1 | 45 | 3 | 0 | 2 | 2 | 9 | 61 |
-| P2 | 17 | 0 | 0 | 0 | 0 | 5 | 22 |
+| P2 | 17 | 0 | 0 | 0 | 0 | 6 | 23 |
 | P3 | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| Total | 103 | 13 | 0 | 2 | 2 | 32 | 152 |
+| Total | 103 | 13 | 0 | 2 | 2 | 33 | 153 |
 
 ## Progression
 
 | Jalon | Terminées | Prêtes | Bloquées explicitement | Total | Sortie attendue |
 |---|---:|---:|---:|---:|---|
-| M00 · Fondation vérifiable | 32 | 0 | 0 | 34 | L’audit, les expériences bornées, les outils et la reprise autonome sont vérifiés dans le dépôt. |
+| M00 · Fondation vérifiable | 33 | 0 | 0 | 35 | L’audit, les expériences bornées, les outils et la reprise autonome sont vérifiés dans le dépôt. |
 | M01 · Référence et bus européen | 0 | 13 | 0 | 17 | Les deux processeurs, les accès et les échéances ont un contrat testable avec première divergence localisée. |
 | M02 · Démarrage reproductible | 0 | 0 | 0 | 8 | Le démarrage local EU rejoint une boucle vidéo sans attente factice, avec trace comparable sur PC. |
 | M03 · Menu d’origine sur PC | 0 | 0 | 0 | 7 | Le menu répond en français, les deux images et les commandes concordent avec la référence. |
@@ -45,10 +45,10 @@ Les exigences sont détaillées dans [REQUIREMENTS](../REQUIREMENTS.md). Les lie
 | §3 | [RES-001](#res-001), [DOC-001](#doc-001), [ROM-004](#rom-004), [SIM-003](#sim-003), [GFX-004](#gfx-004), [ROM-005](#rom-005), [AUDIO-003](#audio-003), [GAME-001](#game-001), [TEST-004](#test-004), [GAME-002](#game-002), [GAME-003](#game-003), [SAVE-004](#save-004), [GAME-004](#game-004), [GAME-005](#game-005), [GAME-006](#game-006), [GAME-007](#game-007), [TEST-005](#test-005), [THOR-003](#thor-003), [GAME-008](#game-008), [GAME-009](#game-009), [SKY-001](#sky-001), [SKY-002](#sky-002), [GFX-006](#gfx-006), [UI-003](#ui-003), [QOL-002](#qol-002), [QOL-003](#qol-003), [GAME-010](#game-010), [GAME-011](#game-011), [QA-001](#qa-001), [QA-002](#qa-002), [REL-003](#rel-003) |
 | §4 | [RES-001](#res-001), [BUILD-001](#build-001), [DOC-001](#doc-001) |
 | §5 | [BUILD-001](#build-001), [LIC-001](#lic-001), [RUST-001](#rust-001), [EXEC-001](#exec-001), [FFI-001](#ffi-001), [MEM-001](#mem-001), [EXEC-003](#exec-003), [ANDROID-001](#android-001), [PERF-001](#perf-001), [EXEC-004](#exec-004), [CORE-001](#core-001), [EXEC-005](#exec-005), [MEM-004](#mem-004), [EXEC-007](#exec-007), [CORE-002](#core-002), [PERF-003](#perf-003), [EXEC-008](#exec-008), [ANDROID-003](#android-003), [PERF-004](#perf-004), [SKY-004](#sky-004), [REL-001](#rel-001), [REL-004](#rel-004) |
-| §6 | [EXEC-003](#exec-003), [THOR-001](#thor-001), [GFX-001](#gfx-001), [GFX-002](#gfx-002), [GFX-012](#gfx-012), [GFX-016](#gfx-016), [PERF-001](#perf-001), [EXEC-007](#exec-007), [PERF-002](#perf-002), [TEST-004](#test-004), [PERF-003](#perf-003), [EXEC-008](#exec-008), [TEST-005](#test-005), [THOR-002](#thor-002), [PERF-004](#perf-004), [THOR-003](#thor-003), [GAME-009](#game-009), [FF-003](#ff-003), [PERF-005](#perf-005), [GFX-005](#gfx-005), [GFX-007](#gfx-007), [GFX-008](#gfx-008), [GFX-009](#gfx-009), [GFX-010](#gfx-010), [GFX-011](#gfx-011), [DISPLAY-004](#display-004), [PERF-006](#perf-006), [PERF-007](#perf-007), [TEST-006](#test-006), [QA-002](#qa-002), [PERF-008](#perf-008), [TEST-007](#test-007), [REL-003](#rel-003), [REL-004](#rel-004), [QA-003](#qa-003), [BAL-001](#bal-001), [BAL-002](#bal-002), [BAL-003](#bal-003) |
+| §6 | [EXEC-003](#exec-003), [THOR-001](#thor-001), [GFX-001](#gfx-001), [GFX-002](#gfx-002), [GFX-012](#gfx-012), [GFX-014](#gfx-014), [GFX-016](#gfx-016), [PERF-001](#perf-001), [EXEC-007](#exec-007), [PERF-002](#perf-002), [TEST-004](#test-004), [PERF-003](#perf-003), [EXEC-008](#exec-008), [TEST-005](#test-005), [THOR-002](#thor-002), [PERF-004](#perf-004), [THOR-003](#thor-003), [GAME-009](#game-009), [FF-003](#ff-003), [PERF-005](#perf-005), [GFX-005](#gfx-005), [GFX-007](#gfx-007), [GFX-008](#gfx-008), [GFX-009](#gfx-009), [GFX-010](#gfx-010), [GFX-011](#gfx-011), [DISPLAY-004](#display-004), [PERF-006](#perf-006), [PERF-007](#perf-007), [TEST-006](#test-006), [QA-002](#qa-002), [PERF-008](#perf-008), [TEST-007](#test-007), [REL-003](#rel-003), [REL-004](#rel-004), [QA-003](#qa-003), [BAL-001](#bal-001), [BAL-002](#bal-002), [BAL-003](#bal-003) |
 | §7 | [BUILD-001](#build-001), [ANDROID-001](#android-001), [THOR-001](#thor-001), [DISPLAY-001](#display-001), [GFX-001](#gfx-001), [SAVE-002](#save-002), [GFX-003](#gfx-003), [AUDIO-002](#audio-002), [DISPLAY-002](#display-002), [GAME-001](#game-001), [GAME-004](#game-004), [ANDROID-002](#android-002), [ANDROID-003](#android-003), [DISPLAY-003](#display-003), [INPUT-003](#input-003), [AUDIO-004](#audio-004), [THOR-002](#thor-002), [PERF-004](#perf-004), [THOR-003](#thor-003), [ANDROID-004](#android-004), [DISPLAY-004](#display-004), [INPUT-004](#input-004), [PERF-006](#perf-006), [PERF-008](#perf-008), [REL-001](#rel-001), [REL-002](#rel-002), [REL-003](#rel-003) |
 | §8 | [DISPLAY-001](#display-001), [INPUT-001](#input-001), [GFX-003](#gfx-003), [GFX-004](#gfx-004), [DISPLAY-002](#display-002), [INPUT-002](#input-002), [GAME-001](#game-001), [DISPLAY-003](#display-003), [INPUT-003](#input-003), [THOR-002](#thor-002), [THOR-003](#thor-003), [GFX-005](#gfx-005), [GFX-006](#gfx-006), [DISPLAY-004](#display-004), [UI-001](#ui-001), [UI-002](#ui-002), [UI-003](#ui-003), [INV-001](#inv-001), [MAP-001](#map-001), [GAME-011](#game-011), [QA-001](#qa-001), [QA-002](#qa-002) |
-| §9 | [GFX-001](#gfx-001), [GFX-002](#gfx-002), [GFX-012](#gfx-012), [GFX-016](#gfx-016), [GFX-003](#gfx-003), [GFX-004](#gfx-004), [DISPLAY-003](#display-003), [GFX-005](#gfx-005), [GFX-006](#gfx-006), [GFX-007](#gfx-007), [GFX-008](#gfx-008), [GFX-009](#gfx-009), [GFX-010](#gfx-010), [GFX-011](#gfx-011), [DISPLAY-004](#display-004), [QA-002](#qa-002), [PERF-008](#perf-008) |
+| §9 | [GFX-001](#gfx-001), [GFX-002](#gfx-002), [GFX-012](#gfx-012), [GFX-014](#gfx-014), [GFX-016](#gfx-016), [GFX-003](#gfx-003), [GFX-004](#gfx-004), [DISPLAY-003](#display-003), [GFX-005](#gfx-005), [GFX-006](#gfx-006), [GFX-007](#gfx-007), [GFX-008](#gfx-008), [GFX-009](#gfx-009), [GFX-010](#gfx-010), [GFX-011](#gfx-011), [DISPLAY-004](#display-004), [QA-002](#qa-002), [PERF-008](#perf-008) |
 | §10 | [DISPLAY-002](#display-002), [ROM-005](#rom-005), [GAME-002](#game-002), [SLOT-002](#slot-002), [GAME-008](#game-008), [MOD-001](#mod-001), [UI-001](#ui-001), [UI-002](#ui-002), [UI-003](#ui-003), [MOD-003](#mod-003), [CONFIG-002](#config-002), [INV-001](#inv-001), [MAP-001](#map-001), [ACH-004](#ach-004), [PERF-007](#perf-007), [QA-001](#qa-001), [QA-002](#qa-002) |
 | §11 | [GAME-002](#game-002), [GAME-003](#game-003), [GAME-006](#game-006), [GAME-007](#game-007), [GAME-008](#game-008), [FF-002](#ff-002), [SKY-002](#sky-002), [UI-002](#ui-002), [QOL-001](#qol-001), [QOL-002](#qol-002), [QOL-003](#qol-003), [INV-001](#inv-001), [MAP-001](#map-001), [RULE-001](#rule-001), [QA-001](#qa-001) |
 | §12 | [TIME-001](#time-001), [SIM-001](#sim-001), [AUDIO-001](#audio-001), [TIME-002](#time-002), [SIM-002](#sim-002), [AUDIO-002](#audio-002), [MEM-004](#mem-004), [SIM-003](#sim-003), [REPLAY-001](#replay-001), [AUDIO-003](#audio-003), [REPLAY-002](#replay-002), [GAME-005](#game-005), [AUDIO-004](#audio-004), [REPLAY-003](#replay-003), [FF-001](#ff-001), [FF-002](#ff-002), [AUDIO-005](#audio-005), [FF-003](#ff-003), [PERF-005](#perf-005), [GFX-007](#gfx-007), [QOL-002](#qol-002), [STATS-001](#stats-001), [PERF-006](#perf-006), [PERF-008](#perf-008) |
@@ -97,11 +97,11 @@ Les exigences sont détaillées dans [REQUIREMENTS](../REQUIREMENTS.md). Les lie
 | `graphics.smooth_motion` | [GFX-007](#gfx-007) |
 | `graphics.smooth_animation` | [GFX-007](#gfx-007) |
 | `graphics.transitions` | [GFX-007](#gfx-007) |
-| `graphics.lights` | [GFX-009](#gfx-009) |
+| `graphics.lights` | [GFX-014](#gfx-014), [GFX-009](#gfx-009) |
 | `graphics.shadows` | [GFX-009](#gfx-009) |
 | `graphics.contact_shadows` | [GFX-009](#gfx-009) |
 | `graphics.weather` | [GFX-010](#gfx-010) |
-| `graphics.particles` | [GFX-010](#gfx-010) |
+| `graphics.particles` | [GFX-014](#gfx-014), [GFX-010](#gfx-010) |
 | `graphics.parallax` | [GFX-010](#gfx-010) |
 | `graphics.depth` | [GFX-010](#gfx-010) |
 | `graphics.post` | [GFX-011](#gfx-011) |
@@ -500,6 +500,25 @@ Confronter les tuiles publiées à un relief facultatif avec des personnages red
 - **Contrôle.** Tester couloirs, angles, creux, eau, lave, brouillard et fonds fixes. Comparer les pixels du témoin et les masques de visibilité.
 - **Preuve attendue.** Relevé de couverture, différences, coûts et décision sur la suite. Conserver les rendus en privé.
 - **Résultats disponibles.** [docs/experiments/EXP-0086-relief.md](../../docs/experiments/EXP-0086-relief.md)
+- **Documentation à tenir à jour.** [docs/features/VISUAL_ENHANCEMENTS.md](../../docs/features/VISUAL_ENHANCEMENTS.md)
+
+### GFX-014
+
+**P2 · DONE · Rendu et composition** — Éclairer les donjons selon le lieu et l’étage
+
+Donner à chaque secteur une ambiance et des particules assorties aux matériaux visibles.
+
+- **But.** Différencier les lieux qui partagent les mêmes tuiles en préservant la lisibilité et le secret de la carte.
+- **Dépendances.** [GFX-012](#gfx-012)
+- **Prérequis.** Rendu de terrain, corps et contacts vérifiés. Utiliser uniquement le support européen fourni pour les contrôles.
+- **Approche.** Associer les secteurs à des profils, borner les sources dans le monde visible et régler les ombres sur les appuis vérifiés. Garder la cadence logique et le mode classique.
+- **Fichiers connus.** [crates/sky-nds/src/video/presentation](../../crates/sky-nds/src/video/presentation), [crates/sky-nds/src/world/dungeon](../../crates/sky-nds/src/world/dungeon), [apps/android-player](../../apps/android-player)
+- **Complexité L et incertitude forte.** Un halo, une ombre ou un point animé peut dévoiler une salle, masquer une action ou suivre la caméra.
+- **Performance.** Borner les calculs par zone visible et réutiliser les champs aux phases intermédiaires. Comparer les coûts en désactivant les effets.
+- **Critère.** Le catalogue couvre les donjons identifiés et distingue les variantes. Le terrain tient compte des obstacles et de la visibilité. Le mode natif et la logique restent intacts.
+- **Contrôle.** Vérifier la table complète des sections, des images par famille, les angles, la marche, les menus, les transitions et la désactivation. Séparer les essais sur PC et la Thor.
+- **Preuve attendue.** Inventaire privé, couverture par famille, comparatifs de scènes et mesures hors écran.
+- **Résultats disponibles.** [docs/experiments/EXP-0099-ambience.md](../../docs/experiments/EXP-0099-ambience.md)
 - **Documentation à tenir à jour.** [docs/features/VISUAL_ENHANCEMENTS.md](../../docs/features/VISUAL_ENHANCEMENTS.md)
 
 ### GFX-016

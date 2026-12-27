@@ -1,10 +1,12 @@
 # État au 27 décembre 2026
 
-**Lecteur Android expérimental.** [GFX-012](experiments/EXP-0086-relief.md) ajoute une perspective légère facultative aux donjons identifiés. Les attaques, fenêtres et menus ont été rejoués hors écran sur PC. La mesure sur Thor et les zones hors donjon restent à part. Les constats de fondation ci-dessous décrivent le jalon initial.
+**Sky Player 0.3.3-local sur Thor.** En affichage adaptatif, [GFX-014](experiments/EXP-0099-ambience.md) ajoute des ambiances propres aux donjons, des ombres mobiles et des éclats d’attaque. Le [relief facultatif](experiments/EXP-0086-relief.md) laisse le décor masquer un personnage qui passe derrière lui. L’installation a conservé la progression. Les rejouages sur la console utilisent des copies isolées, sans fenêtre. La cadence sur les écrans physiques et le parcours intégral restent à qualifier.
 
 **Équilibrage expérimental sur PC.** [BAL-001](experiments/EXP-0100-balance.md) rejoue une action du meneur avec des paramètres privés temporaires. [BAL-002](experiments/EXP-0103-combat.md) vérifie la dépense de PP après refus de recrutement. [BAL-003](experiments/EXP-0103-combat.md) compare les profils défensifs et les distances. Le banc ne publie aucune espèce dans une partie. Les effets inédits et les combats prolongés restent à vérifier.
 
-**Fondation M00. Aucun menu jouable.** Les outils, bibliothèques et expériences existent. La première attente vidéo de l’entrée européenne est franchie sur PC. Une lecture du registre de contrôle CP15 arrête le chemin vérifié. La [projection symbolique suivante](experiments/EXP-0017-control.md) ne configure pas le processeur. Il manque encore une machine capable de lancer le jeu.
+## Point de départ de la fondation M00
+
+Les constats suivants décrivent le laboratoire initial. À ce stade, le premier essai européen franchissait l’attente vidéo sur PC puis rencontrait une lecture du registre de contrôle CP15. La [projection symbolique](experiments/EXP-0017-control.md) ne configurait pas encore le processeur. Les expériences ultérieures du lecteur sont présentées en tête de page.
 
 | Disponible | Limite de la preuve |
 |---|---|
@@ -27,5 +29,5 @@ Le [rapport de fondation](FOUNDATION_REPORT.md) fige les résultats de la campag
 
 ## TLDR
 
-- On peut recompiler les outils et tester le laboratoire. On ne peut pas commencer une partie sur la Thor.
-- La prochaine étape est de comparer précisément le démarrage des processeurs et du bus mémoire.
+- La version expérimentale 0.3.3 du lecteur est installée sur la Thor. Les ambiances couvrent les 1 816 entrées actives de la table des étages.
+- Le banc vérifie les déplacements et des combats hors écran. La tenue de 120 images par seconde en jeu reste à mesurer.

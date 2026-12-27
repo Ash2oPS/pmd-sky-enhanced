@@ -1,4 +1,12 @@
-# Limites connues de la fondation
+# Limites connues
+
+## Lecteur Android expérimental
+
+La [version 0.3.3](experiments/EXP-0099-ambience.md) dispose de 228 ambiances hors démonstration. Des lieux peuvent partager une famille de particules et se distinguer par leurs couleurs et leur rythme. La couverture des tables est complète pour le support fourni. Les essais de combat portent sur quelques parcours. Un effet non reconnu reste visible sans éclairage supplémentaire. La fréquence simulée du banc hors écran ne mesure ni les écrans physiques ni la latence des commandes.
+
+## Laboratoire de fondation
+
+Les limites du tableau datent des essais de fondation. Consulter [l’état du lecteur](PROJECT_STATUS.md) pour les résultats plus récents.
 
 | Constat | Conséquence pratique | Référence |
 |---|---|---|

@@ -41,6 +41,8 @@ Le [halo](../../crates/sky-nds/src/video/presentation/ambience/bloom.rs) est loc
 - Sur 6 163 pas de deux parcours, 211 occurrences d’animation apparaissent dans la mémoire, dont 185 avec un témoin de dessin indépendant. Le lecteur retrouve ces 185 occurrences. Plusieurs peuvent être présentes dans une seule image. Ces chiffres ne comptent pas les lampes.
 - Écume, Charge, Lance-Boue, les coups simples et le poison sont les cas vérifiés en combat. Le [choix des profils](../../crates/sky-nds/src/video/presentation/ambience/spectrum.rs) prévoit d’autres éléments. Une animation sans famille graphique qualifiée n’ajoute aucune source. Les chiffres de dégâts, le journal et les fenêtres ne sont jamais traités comme des lampes.
 
+Sur PC, 60 comparaisons supplémentaires en 1 280 × 720 appliquent le champ observé pour Écume à quatre décors peints avec des positions contrôlées. L’éclat agit sur les 60 204 pixels de corps exposés. Les 17 626 pixels voilés et les 38 949 pixels du côté masqué restent intacts dans le parcours inverse. La surface au premier plan reste la même sur 55 296 000 pixels. Ce test des programmes graphiques utilise une coupure artificielle pour l’obstacle. Il ne démontre pas qu’un combat a eu lieu dans ces quatre salles.
+
 ## Mesures
 
 Le [passage 2D](../../crates/sky-nds/src/video/presentation/ambience/paint.rs) ne modifie que le fond qualifié. En relief, les deux puissances occupent six bits chacune dans les métadonnées existantes. La couleur, les ombres de mouvement et les halos n’ajoutent ni texture, ni surface, ni envoi JNI. Les tests comparent les masques de découverte, les canaux voisins et les messages. Les deux images natives ne changent pas.
@@ -70,6 +72,26 @@ Sur une surface hors écran de 1 920 × 1 080, deux processus ont dessiné les m
 
 Sur le même type de surface, les 189 comparaisons du banc complet donnent des pixels identiques avant et après flou. Une première comparaison entre deux cibles différentes avait donné jusqu’à un niveau sur 255 d’écart. Changer la seule destination de la même texture reproduit cette différence. Les neuf scènes ont été reprises avec une destination identique, sans tolérance. La passe de relief du lecteur, transfert inclus, donne 7,996 ms en médiane et 8,305 ms au 95ᵉ centile. La même passe avec les données déjà présentes sur la carte graphique donne 6,993 et 7,222 ms. Le banc exclut le moteur, le dessin des fenêtres et les écrans physiques.
 
+## Version installée
+
+Le 27 décembre 2026, le paquet ARM64 signé 0.3.3-local, code 8, a été produit avec `tools/android/build.ps1 -BuildPlayer`. Le contrôle a comparé l’APK sur disque à celui installé sur la Thor et les 28 fichiers persistants suivis avant et après remplacement. Ils concordent, y compris les sept générations de la partie principale. Les tests lancés ensuite lisent des copies privées et écrivent dans des emplacements temporaires. Aucun réveil, lancement à l’écran, changement de fréquence système ou envoi de commande à la partie réelle.
+
+Le banc reprend [PlayerEngineCheck](../../tools/android/tests/PlayerEngineCheck.java) avec lecture des paquets de relief et contrôles du cadrage et des masques. Exécution dans le contexte de l’application via `app_process` sur la Thor ARM64, Android 13, pages de 4 Kio et Adreno 740. Chaque ligne représente un rejeu hors écran. Le test vérifie l’horloge du jeu à chaque échéance, lit les pixels présentés sur dix pas de marche et compare les deux panneaux natifs tous les 60 pas ainsi que le flux audio complet. Le panneau inférieur est dessiné pour les captures. Les durées de dessin incluent l’attente du GPU, sans rafraîchissement matériel.
+
+| Parcours | Pas du jeu | Images suivies en donjon | Phases supplémentaires | Moteur médian et 95ᵉ centile | Dessin médian et 95ᵉ centile |
+|---|---:|---:|---:|---:|---:|
+| Forêt en relief, 1080p, 120 Hz simulés | 4 500 | 3 653 | 1 248 | 13,462 et 15,737 ms | 6,111 et 7,008 ms |
+| Combat en relief, 1080p, 120 Hz simulés | 4 500 | 3 653 | 1 300 | 13,404 et 16,978 ms | 6,021 et 7,127 ms |
+| Marche en relief, 1080p, 60 Hz simulés | 1 800 | 953 | 0 | 11,865 et 15,673 ms | 5,850 et 7,061 ms |
+| Même marche en relief, 1080p, 120 Hz simulés | 1 800 | 953 | 503 | 11,880 et 16,096 ms | 5,921 et 7,011 ms |
+| Même marche en 2D, 5 120 × 2 160, 120 Hz simulés | 1 800 | 953 | 503 | 9,501 et 11,463 ms | 2,796 et 3,257 ms |
+
+Les deux longs parcours prennent environ 90 s chacun sur ce banc séquentiel. À partir du pas 848, le relief, les repères et les fiches restent actifs sur les 7 306 pas surveillés, sans retour au cadre natif. Le test de combat observe un éclat actif sur 183 pas. Les échantillons des images natives et le flux audio concordent avec la version 0.3.2 sur ce même parcours. Les 75 paires de panneaux et les 3 610 464 paires d’échantillons stéréo ne constituent pas une comparaison intégrale des états internes.
+
+La marche produit dix dessins différents sur dix pas à 60 Hz simulés, vingt à 120 Hz simulés, avec le même son et les mêmes contrôles des panneaux natifs. La 2D conserve son cadrage étendu sur la surface ultralarge. La caméra de relief de cette version reste en 16:9. Chaque essai est un contrôle ponctuel. La tenue de 120 images par seconde sur écran physique, la consommation en jeu et le parcours prolongé ne sont pas établis.
+
+Pour reproduire la partie publique, exécuter `cargo test --release -p sky-nds -p sky-relief -p sky-player --locked` et les [contrôles Java](../../tools/android/tests). Les journaux privés de la console se trouvent dans `target/evidence` sous les préfixes `jni11` à `jni15`. Les données de la galerie et les bancs isolés restent hors du dépôt.
+
 ---
 
 ## TLDR
@@ -77,4 +99,4 @@ Sur le même type de surface, les 189 comparaisons du banc complet donnent des p
 - Les 1 816 entrées actives ont un profil. Les essais en jeu portent sur un sous-ensemble.
 - Les lumières suivent les zones découvertes et les attaques effectivement visibles.
 - Les ombres suivent les déplacements entre deux pas. Le feuillage passe devant les personnages situés derrière lui.
-- Le coût complet sur la console reste à distinguer du temps de rendu isolé.
+- La 0.3.3 a été vérifiée hors écran sur la Thor. La cadence sur les écrans physiques reste à mesurer.

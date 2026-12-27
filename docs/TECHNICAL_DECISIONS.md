@@ -6,6 +6,8 @@
 
 Pour le [relief des donjons](experiments/EXP-0086-relief.md), appliquer les transformations dans le lecteur après l’observation des plans natifs. Une fenêtre ou un effet non reconnu conserve ses pixels. Le choix graphique ne modifie ni la simulation ni les sauvegardes.
 
+Pour les [ambiances](experiments/EXP-0099-ambience.md), le lieu et l’étage règlent les couleurs et les positions. Le temps du jeu anime les particules. La visibilité locale et la profondeur priment sur la lumière. Une attaque émet seulement si son effet est effectivement dessiné. Le moteur réutilise les masques de terrain pour les phases intermédiaires et laisse les panneaux de référence intacts.
+
 Un candidat doit fonctionner hors ligne sur ARM64, pouvoir être testé sans données personnelles et protéger l’original, les sauvegardes et les profils. Aucun module exécutable fourni par un mod ne reçoit les privilèges du processus. Écarter une chaîne qui exige un moteur tiers propre au jeu, une copie de code, des ressources redistribuées ou une condition de licence non résolue pour l’usage envisagé. Une divergence fonctionnelle inexpliquée interdit de remplacer le chemin vérifié concerné. Ces règles s’appliquent avant toute note.
 
 ## Comparaison des voies d’exécution

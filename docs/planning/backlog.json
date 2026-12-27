@@ -869,6 +869,47 @@
       "features": []
     },
     {
+      "id": "GFX-014",
+      "title": "Éclairer les donjons selon le lieu et l’étage",
+      "description": "Donner à chaque secteur une ambiance et des particules assorties aux matériaux visibles.",
+      "objective": "Différencier les lieux qui partagent les mêmes tuiles en préservant la lisibilité et le secret de la carte.",
+      "priority": "P2",
+      "status": "DONE",
+      "milestone": "M00",
+      "dependencies": [
+        "GFX-012"
+      ],
+      "domain": "Rendu et composition",
+      "prerequisites": "Rendu de terrain, corps et contacts vérifiés. Utiliser uniquement le support européen fourni pour les contrôles.",
+      "approach": "Associer les secteurs à des profils, borner les sources dans le monde visible et régler les ombres sur les appuis vérifiés. Garder la cadence logique et le mode classique.",
+      "files": [
+        "crates/sky-nds/src/video/presentation",
+        "crates/sky-nds/src/world/dungeon",
+        "apps/android-player"
+      ],
+      "complexity": "L",
+      "uncertainty": "high",
+      "risks": "Un halo, une ombre ou un point animé peut dévoiler une salle, masquer une action ou suivre la caméra.",
+      "performance": "Borner les calculs par zone visible et réutiliser les champs aux phases intermédiaires. Comparer les coûts en désactivant les effets.",
+      "acceptance": "Le catalogue couvre les donjons identifiés et distingue les variantes. Le terrain tient compte des obstacles et de la visibilité. Le mode natif et la logique restent intacts.",
+      "validation": "Vérifier la table complète des sections, des images par famille, les angles, la marche, les menus, les transitions et la désactivation. Séparer les essais sur PC et la Thor.",
+      "evidence": "Inventaire privé, couverture par famille, comparatifs de scènes et mesures hors écran.",
+      "proofs": [
+        "docs/experiments/EXP-0099-ambience.md"
+      ],
+      "docs": [
+        "docs/features/VISUAL_ENHANCEMENTS.md"
+      ],
+      "sections": [
+        6,
+        9
+      ],
+      "features": [
+        "graphics.lights",
+        "graphics.particles"
+      ]
+    },
+    {
       "id": "GFX-016",
       "title": "Donner du volume aux escaliers visibles dans les deux sens",
       "description": "Distinguer la volée montante et la cage descendante des étages.",
