@@ -2,6 +2,8 @@ use gpu_probe::{Gpu, TILES, draw, wgpu};
 use std::error::Error;
 use std::time::Instant;
 
+mod atlas;
+
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 const WARMUP: usize = 30;
 const SAMPLES: usize = 1200;
@@ -159,6 +161,16 @@ fn run(gpu: &Gpu, pipeline: &wgpu::RenderPipeline, batch: u32) -> Result<(), Box
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
+    let usage = "usage: gpu-probe [--atlas] [--reverse]";
+    let mut args = std::env::args().skip(1).peekable();
+    let atlas = args.next_if(|s| s == "--atlas").is_some();
+    let reverse = args.next_if(|s| s == "--reverse").is_some();
+    if args.next().is_some() {
+        return Err(usage.into());
+    }
+    if atlas {
+        return atlas::run(reverse);
+    }
     let start = Instant::now();
     let gpu = Gpu::open(true)?;
     let adapter = gpu.adapter.get_info();
@@ -173,10 +185,8 @@ fn main() -> Result<(), Box<dyn Error>> {
         start.elapsed().as_micros()
     );
     let mut cases = [TILES, 32, 1];
-    match std::env::args().nth(1).as_deref() {
-        Some("--reverse") => cases.reverse(),
-        Some(_) => return Err("usage: gpu-probe [--reverse]".into()),
-        None => (),
+    if reverse {
+        cases.reverse();
     }
     for batch in cases {
         run(&gpu, &pipeline, batch)?;

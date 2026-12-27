@@ -1,6 +1,6 @@
 param(
     [Parameter(Mandatory)][string]$Serial,
-    [ValidateSet('Test','Benchmark','Saves','Gpu','Trace','Exec','Audio','Boundary','Vfs','VfsMemory')][string]$Mode = 'Test',
+    [ValidateSet('Test','Benchmark','Saves','Gpu','Atlas','Trace','Exec','Audio','Boundary','Vfs','VfsMemory')][string]$Mode = 'Test',
     [ValidateRange(1,100)][int]$Repeat = 1
 )
 . "$PSScriptRoot/common.ps1"
@@ -23,14 +23,14 @@ if ($Mode -eq 'Test') {
         }
         $messages = Invoke-SkyCommand cargo @('test','--target','aarch64-linux-android','--no-run','--locked','--release','--message-format=json-render-diagnostics',
             '-p','sky-core','-p','sky-saves','-p','sky-inspect','-p','trace-probe','-p','exec-probe','-p','audio-probe',
-            '-p','entry-probe','--lib','--bin','trace-probe','--bin','exec-probe','--bin','audio-probe',
+            '-p','entry-probe','-p','gpu-probe','--lib','--bin','gpu-probe','--bin','trace-probe','--bin','exec-probe','--bin','audio-probe',
             '--bin','boundary-probe','--bin','vfs-probe','--bin','entry-probe')
     } finally {
         foreach ($name in $previous.Keys) {
             [Environment]::SetEnvironmentVariable($name, $previous[$name], 'Process')
         }
     }
-    $runners = @('sky_core','sky_saves','sky_inspect','exec-probe','trace-probe','audio-probe','boundary-probe','vfs-probe','entry-probe')
+    $runners = @('sky_core','sky_saves','sky_inspect','exec-probe','trace-probe','audio-probe','boundary-probe','vfs-probe','entry-probe','gpu-probe')
     foreach ($line in $messages) {
         if (-not $line.StartsWith('{')) { continue }
         $entry = $line | ConvertFrom-Json
@@ -44,7 +44,8 @@ if ($Mode -eq 'Test') {
 } else {
     $bins = [ordered]@{ Saves='save-probe'; Trace='trace-probe'; Exec='exec-probe'; Gpu='gpu-probe'; Audio='audio-probe'; Boundary='boundary-probe'; Vfs='vfs-probe' }
     foreach ($key in $bins.Keys) {
-        if ($Mode -in @('Benchmark',$key) -or ($Mode -eq 'VfsMemory' -and $key -eq 'Vfs')) {
+        if ($Mode -in @('Benchmark',$key) -or ($Mode -eq 'VfsMemory' -and $key -eq 'Vfs') -or
+            ($Mode -eq 'Atlas' -and $key -eq 'Gpu')) {
             $bin = $bins[$key]
             $crate = switch ($key) {
                 Saves { 'sky-saves' }
@@ -100,7 +101,8 @@ done
                     }
                     continue
                 }
-                $extra = if ($leaf -eq 'gpu-probe' -and ($n % 2 -eq 1)) { ' --reverse' } else { '' }
+                $extra = if ($Mode -eq 'Atlas') { ' --atlas' } else { '' }
+                if ($leaf -eq 'gpu-probe' -and ($n % 2 -eq 1)) { $extra += ' --reverse' }
                 Invoke-SkyCommand $adb @('-s',$Serial,'shell',"cd $dir && TMPDIR=$dir ./$leaf$extra")
             }
         } finally {
