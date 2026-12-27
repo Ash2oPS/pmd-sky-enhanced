@@ -6380,7 +6380,42 @@
       "validation": "Rejouer les quatre profils et observer le premier changement des PP.",
       "evidence": "Contrôles sur données synthétiques et mesure locale hors écran.",
       "proofs": [
-        "docs/experiments/EXP-0101-recruit.md"
+        "docs/experiments/EXP-0103-combat.md"
+      ],
+      "docs": [
+        "docs/PROJECT_STATUS.md"
+      ],
+      "sections": [
+        6
+      ],
+      "features": []
+    },
+    {
+      "id": "BAL-003",
+      "title": "Comparer les profils sur plusieurs cibles et niveaux",
+      "description": "Croiser niveaux, types, résistances et portée pendant une action.",
+      "objective": "Comparer cinq familles sur plusieurs adversaires.",
+      "priority": "P2",
+      "status": "DONE",
+      "milestone": "M00",
+      "dependencies": [
+        "BAL-002"
+      ],
+      "domain": "Expériences",
+      "prerequisites": "Une image C2SP vérifiée et une séquence de laboratoire reproductible.",
+      "approach": "Charger les caractéristiques adverses vérifiées et contrôler la position dans le donjon.",
+      "files": [
+        "crates/sky-nds/src/machine/tests"
+      ],
+      "complexity": "M",
+      "uncertainty": "medium",
+      "risks": "Mauvais acteur, attaque ordinaire ou blessure attribuée au partenaire.",
+      "performance": "Aucun accès ajouté au lecteur distribué.",
+      "acceptance": "Mesurer les cinq profils à plusieurs niveaux contre plusieurs défenses en distinguant les configurations.",
+      "validation": "Croiser les pertes de PV et les dépenses de PP avec les témoins.",
+      "evidence": "Contrôles sur données synthétiques et mesure locale hors écran.",
+      "proofs": [
+        "docs/experiments/EXP-0103-combat.md"
       ],
       "docs": [
         "docs/PROJECT_STATUS.md"

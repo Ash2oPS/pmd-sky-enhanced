@@ -51,6 +51,14 @@ pub(crate) fn identity(rom: &[u8], kind: u16) -> Option<Identity> {
     })
 }
 
+/// The test harness uses the same verified MD rows as the identity reader.
+#[cfg(test)]
+pub(crate) fn combat_row(rom: &[u8], kind: u16) -> Option<&[u8]> {
+    let id = identity(rom, kind)?;
+    let start = 8 + 68 * usize::from(id.kind);
+    nitro::file(rom, b"BALANCE", b"monster.md")?.get(start..start + 68)
+}
+
 /// Write exactly 40 × 40 straight-alpha ARGB pixels on success.
 pub(crate) fn read(rom: &[u8], kind: u16, output: &mut [u32]) -> bool {
     emotion(rom, kind, 0, output)

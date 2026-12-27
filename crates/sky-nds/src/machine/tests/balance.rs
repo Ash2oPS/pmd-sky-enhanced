@@ -6,6 +6,8 @@ use std::{
     path::{Path, PathBuf},
 };
 
+mod opponent;
+
 const INPUT: usize = 6078;
 const LEADER: usize = 0x7f4;
 const FOE: usize = LEADER + 4 * 0x240;
@@ -252,6 +254,12 @@ fn battle_turn() {
         .as_ref()
         .map_or(("control", 154, 30), |c| (c.name.as_str(), c.id, c.pp));
     let mut used = false;
+    let opponent = env::var("SKY_BALANCE_FOE").ok();
+    let mut natural = 35;
+    if let Some(spec) = opponent.as_deref() {
+        assert!(case.is_some(), "use the original target for the control");
+        natural = opponent::configure(&mut m, base, spec, &path("SKY_BALANCE_DATA"));
+    }
     let initial = match env::var("SKY_BALANCE_TARGET").as_deref() {
         Ok("999") => {
             for off in [16, 18] {
@@ -259,7 +267,8 @@ fn battle_turn() {
             }
             999
         }
-        Err(env::VarError::NotPresent) | Ok("35") => 35,
+        Err(env::VarError::NotPresent) | Ok("native") => natural,
+        Ok("35") if opponent.is_none() => 35,
         _ => panic!("unsupported target HP"),
     };
     let mut left = initial;
@@ -295,7 +304,7 @@ fn battle_turn() {
         }
         if d[SLOT + 6] == pp - 1 {
             println!(
-                "BALANCE {name} move={id} pp={pp}->{} hp={initial}->{left} impact={impact:?} declined={declined} frame={}",
+                "BALANCE {name} move={id} pp={pp}->{} hp={initial}->{left} impact={impact:?} declined={declined} frame={} foe={opponent:?} natural={natural}",
                 pp - 1,
                 INPUT + step
             );
