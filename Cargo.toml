@@ -5,6 +5,7 @@ members = [
     "crates/sky-core",
     "experiments/trace-probe",
     "experiments/exec-probe",
+    "experiments/gpu-probe",
 ]
 resolver = "3"
 
