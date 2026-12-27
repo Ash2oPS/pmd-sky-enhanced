@@ -3,8 +3,8 @@ use super::super::{
     compositor,
     memory::{BG, BG_EXT, Memory},
 };
-use crate::world::Scene;
 pub use crate::world::dungeon::party::{Member, Party};
+use crate::world::{Scene, secondary::party as secondary};
 pub const MAP_WIDTH: usize = 224;
 pub const MAP_HEIGHT: usize = 128;
 
@@ -13,6 +13,7 @@ pub struct Readout {
     marker: Option<(usize, usize)>,
     colors: Box<[u32]>,
     map: bool,
+    panel: Option<secondary::Panel>,
 }
 impl Default for Readout {
     fn default() -> Self {
@@ -21,6 +22,7 @@ impl Default for Readout {
             marker: None,
             colors: vec![0; MAP_WIDTH * MAP_HEIGHT].into_boxed_slice(),
             map: false,
+            panel: None,
         }
     }
 }
@@ -36,16 +38,40 @@ impl Readout {
         self.marker
     }
 
+    /// Live B row to member slot. An empty row is -1. No names are copied.
+    pub fn team_rows(&self) -> Option<[i32; 4]> {
+        self.panel
+            .map(|p| p.rows.map(|r| r.map_or(-1, |r| i32::from(r.slot))))
+    }
+
+    pub fn secondary_map(&self) -> bool {
+        self.panel.is_some_and(|p| p.map.is_some())
+    }
+
     pub(super) fn clear(&mut self) {
         self.map = false;
+        self.panel = None;
         self.party = None;
         self.marker = None;
     }
-    pub(super) fn sample(&mut self, scene: &Scene<'_>, memory: &Memory, io: &[u8]) {
+    pub(super) fn sample(&mut self, scene: &Scene<'_>, memory: &Memory, io: &[u8], ram: &[u8]) {
         let Scene::Dungeon(room) = scene else {
             return;
         };
         self.party = room.party();
+        if let Some(party) = self.party.or_else(|| room.panel_party())
+            && let Some(panel) = secondary::probe(
+                ram,
+                io,
+                &memory.oam,
+                |at| memory.half(BG[1], at),
+                &party,
+                room.pending_scroll(),
+            )
+        {
+            self.panel = Some(panel);
+            self.party = Some(party);
+        }
         let Some(map) = room.minimap(io, |at| memory.half(BG[0], at)) else {
             return;
         };

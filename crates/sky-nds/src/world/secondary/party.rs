@@ -1,0 +1,450 @@
+//! C2SP dungeon team and discovered map on engine B (EXP-0054).
+//! Only source rectangles and verified team indices leave this reader.
+#![forbid(unsafe_code)]
+
+use super::{GROUP, TOP_OPTION, half, word};
+use crate::world::{
+    dungeon::party::Party,
+    letters::{Glyph, Letters},
+};
+
+#[cfg(test)]
+#[path = "party/tests.rs"]
+mod tests;
+
+const DUNGEON: usize = 0x35_4138;
+const STATUS: usize = 0x35_4154;
+const WINDOWS: usize = 0x2a_921c;
+const MAP: usize = 0x21264;
+const FLAGS: usize = 0x286a8;
+const FOCUS: usize = 0x1a21c;
+const CELLS: usize = 0x40e0;
+const TEXT_BYTES: usize = 192 * 48;
+
+/// Source pixels on the current, fully composited B screen. No redraw of
+/// markers, interpolation across frames, or lookup of names by entity ID.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Panel {
+    /// [x, y, width, height]. None for a verified blank map with no marker.
+    pub map: Option<[i32; 4]>,
+    /// Native row order. A vacant row has neither text nor a linked slot.
+    pub rows: [Option<Row>; 4],
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Row {
+    /// Index into Party::members for this frame only.
+    pub slot: u8,
+    pub name: [i32; 4],
+    pub level: [i32; 4],
+    pub hp: [i32; 4],
+}
+
+/// The caller supplies Dungeon::party() and Dungeon::pending_scroll() from the
+/// same frame, plus a little-endian halfword reader at BG B byte offsets.
+/// This B layout owns a dedicated text window and map, independent of an
+/// open menu on A. A miss keeps native B.
+pub(crate) fn probe(
+    ram: &[u8],
+    io: &[u8],
+    oam: &[u8],
+    mut bg: impl FnMut(usize) -> u16,
+    party: &Party,
+    pending_scroll: bool,
+) -> Option<Panel> {
+    let ram = ram.get(..0x40_0000)?;
+    if word(ram, GROUP) != 14 || ram[TOP_OPTION] != 3 || !ready(io.get(..0x106e)?) {
+        return None;
+    }
+    let status = block(ram, word(ram, STATUS), 0x24)?;
+    if word(status, 4) != 5
+        || word(status, 0x10) != 3
+        || word(status, 0x14) != 0x022e_8944
+        || word(status, 0x18) != 0x022e_89c8
+        || word(status, 0x20) != 0x022e_8a80
+        || word(ram, DUNGEON) != word(ram, DUNGEON + 4)
+    {
+        return None;
+    }
+    let data = block(ram, word(ram, DUNGEON), FLAGS + 5)?;
+    // The B upload passes from queued (1,0) to applied (0,1).
+    // Only the queued phase can still show a just-removed marker.
+    if !matches!(
+        &data[FLAGS..],
+        [1, 0..=1, 0, 0..=1, 1] | [1, 0, 1, 0..=1, 1]
+    ) {
+        return None;
+    }
+    let text = window(ram)?;
+    // The move list can focus a teammate on A. The marker on B still
+    // denotes the sole leader already validated by Dungeon::party().
+    let at = match (data[FOCUS + 0x2f], pending_scroll) {
+        (1, false) => FOCUS,
+        (1, true) if data[FOCUS + 0x2c] == 1 => FOCUS + 4,
+        (0, false) => {
+            let slot = party
+                .members
+                .iter()
+                .position(|m| m.is_some_and(|m| m.leader))?;
+            let entity = 0x12dcc + slot * 184;
+            if word(data, entity) != 1 {
+                return None;
+            }
+            entity + 4
+        }
+        _ => return None,
+    };
+    let center = (usize::from(half(data, at)), usize::from(half(data, at + 2)));
+    if !known(data, center.0, center.1) {
+        return None;
+    }
+    let marker = marker(center, oam.get(1024..2048)?)?;
+    if !planes(&mut bg) {
+        return None;
+    }
+    let visible = discovered(data, &mut bg, center, pending_scroll)?;
+    if !visible && marker {
+        return None;
+    }
+    // Pixel rows 128..135 of the map tile range share the top frame edge.
+    // They were checked transparent above. Keep the eight-pixel top margin.
+    let map = visible.then_some([16, 0, 224, 128]);
+    for (i, pair) in text.as_chunks::<2>().0.iter().enumerate() {
+        if bg(64 + i * 2) != u16::from_le_bytes(*pair) {
+            return None;
+        }
+    }
+    let rows = rows(text, &Letters::read(ram)?, party)?;
+    Some(Panel { map, rows })
+}
+
+fn block(ram: &[u8], address: u32, length: usize) -> Option<&[u8]> {
+    let at = address.checked_sub(0x0200_0000)? as usize;
+    if at < 0x9_0000 || at & 3 != 0 {
+        return None;
+    }
+    ram.get(..0x2d_cb80)?.get(at..at.checked_add(length)?)
+}
+
+fn ready(io: &[u8]) -> bool {
+    let b = &io[0x1000..];
+    half(io, 0x304) & 0x8200 == 0x0200
+        && io[0x242] == 0x84
+        && io[0x243] & 0x87 != 0x84
+        && io[0x248] == 0x82
+        && io[0x249] == 0x82
+        && word(b, 0) == 0x40a1_1f10
+        && word(b, 8) == 0x1b8d_1a80
+        && word(b, 12) == 0x5e1b_5c12
+        && b[0x10..0x20] == [0; 16]
+        && word(b, 0x50) == 0x0808_3f40
+        && half(b, 0x54) == 0
+        && half(b, 0x6c) == 0
+}
+
+fn window(ram: &[u8]) -> Option<&[u8]> {
+    let mut buffer = None;
+    for s in ram[WINDOWS..WINDOWS + 20 * 0xe0].as_chunks::<0xe0>().0 {
+        if s[0xb6] == 0 || s[8] == 0 {
+            continue;
+        }
+        // The general window reader intentionally rejects this Text style.
+        // Qualify only the one B window and its exact backing-store contract.
+        if buffer.is_some()
+            || s[0xb6] != 2
+            || word(s, 0) != 0x0202_fd50
+            || s[4..10] != [4, 17, 24, 6, 1, 0xff]
+            || s[0xb4] != 3
+            || half(s, 0x12) != 1
+            || half(s, 0x30) != 1
+            || half(s, 0x70) != 2
+            || half(s, 0xb0) != 6
+            || half(s, 0x9e) != 10
+            || half(s, 0x5e) != 9
+            || word(s, 0x18) != 0x0620_0040
+            || word(s, 0x1c) != TEXT_BYTES as u32
+        {
+            return None;
+        }
+        buffer = Some(block(ram, word(s, 0x14), TEXT_BYTES)?);
+    }
+    buffer
+}
+
+fn known(data: &[u8], x: usize, y: usize) -> bool {
+    // Restrict this profile to normally explored cells, as in Dungeon::known.
+    // A special reveal on an otherwise unexplored floor needs its own witness.
+    x < 56 && (2..32).contains(&y) && half(data, CELLS + 20 * (y * 56 + x) + 2) == 3
+}
+
+fn marker((x, y): (usize, usize), objects: &[u8]) -> Option<bool> {
+    let mut present = false;
+    for (i, obj) in objects.as_chunks::<8>().0.iter().enumerate() {
+        let a = half(obj, 0);
+        if a & 0x300 == 0x200 {
+            continue;
+        }
+        if i != 0
+            || x * 4 + 8 > 224
+            || y * 4 + 8 > 128
+            || usize::from(a) != y * 4
+            || usize::from(half(obj, 2)) != 16 + x * 4
+            || half(obj, 4) != 0xc070
+        {
+            return None;
+        }
+        present = true;
+    }
+    Some(present)
+}
+
+fn frame(x: usize, y: usize) -> u16 {
+    if !(3..29).contains(&x) || !(16..24).contains(&y) {
+        return 0;
+    }
+    match (x, y) {
+        (3, 16) => 2,
+        (28, 16) => 4,
+        (_, 16) => 3,
+        (3, 23) => 7,
+        (28, 23) => 9,
+        (_, 23) => 8,
+        (3, _) => 5,
+        (28, _) => 6,
+        _ => 1,
+    }
+}
+
+fn planes(bg: &mut impl FnMut(usize) -> u16) -> bool {
+    // Character zero must really be transparent on all three overlays.
+    for i in (0..64).step_by(2) {
+        if bg(i) != 0 || bg(0xc000 + i) != 0 || (i < 32 && bg(0x10000 + i) != 0) {
+            return false;
+        }
+    }
+    for y in 0..24 {
+        for x in 0..32 {
+            let at = 2 * (y * 32 + x);
+            let tile = match (x, y) {
+                (2..=29, 1..=16) => 0x1140 + (y - 1) * 28 + x - 2,
+                (4..=27, 17..=22) => 1 + (y - 17) * 24 + x - 4,
+                _ => 0,
+            };
+            if bg(0xd000 + at) != tile as u16
+                || bg(0xd800 + at) != frame(x, y)
+                || bg(0xe000 + at) != 0
+                || bg(0xf000 + at) != 0x6027
+            {
+                return false;
+            }
+        }
+    }
+    true
+}
+
+// A sprint can advance the RAM matrix one step before the BG and OAM latch.
+// Qualify just the observed balanced exchange of 12-pixel party markers
+// and whole newly discovered cells. Neither kind of change is rendered here.
+#[derive(Default, Clone, Copy)]
+struct Change {
+    cell: (usize, usize),
+    count: u8,
+    incoming: u8,
+    outgoing: u8,
+    added: u8,
+    cleared: u16,
+    item: u16,
+}
+
+impl Change {
+    fn compare(&mut self, live: u16, next: u16, offset: usize) -> Option<()> {
+        for (i, (a, b)) in live
+            .to_le_bytes()
+            .into_iter()
+            .zip(next.to_le_bytes())
+            .enumerate()
+        {
+            let at = 1u16 << (offset + i);
+            match (a, b) {
+                _ if a == b => continue,
+                (7 | 14, 6) => self.incoming += 1,
+                (5, 6) => {
+                    self.incoming += 1;
+                    self.item |= at;
+                }
+                (2, 7 | 14) => self.cleared |= at,
+                (6, 7 | 14) => self.outgoing += 1,
+                (0, 7 | 14) => self.added += 1,
+                (7, 14) | (14, 7) => {}
+                _ => return None,
+            }
+            self.count += 1;
+        }
+        Some(())
+    }
+}
+
+fn exchanged(changes: &[Change; 4], center: (usize, usize)) -> bool {
+    let mut at_center = false;
+    let mut balance = 0;
+    for c in changes {
+        if c.cleared != 0 || !matches!(c.item, 0 | 0x0660) {
+            return false;
+        }
+        match (c.count, c.incoming, c.outgoing, c.added) {
+            (0, _, _, _) | (16, 0, 0, 16) => {}
+            // The other four pixels can keep or change their terrain shade.
+            (12..=16, 12, 0, 0) => {
+                at_center |= c.cell == center;
+                balance += 1;
+            }
+            (12..=16, 0, 12, 0) => balance -= 1,
+            _ => return false,
+        }
+    }
+    at_center && balance == 0
+}
+
+fn discovered(
+    data: &[u8],
+    bg: &mut impl FnMut(usize) -> u16,
+    center: (usize, usize),
+    pending: bool,
+) -> Option<bool> {
+    let mut visible = false;
+    let mut changes = [Change::default(); 4];
+    for (n, tile) in data[MAP..MAP + 0x7000]
+        .as_chunks::<64>()
+        .0
+        .iter()
+        .enumerate()
+    {
+        for j in (0..64).step_by(2) {
+            let next = half(tile, j);
+            let live = bg(0x5000 + 64 * n + j);
+            if live | next != 0 {
+                // Both pixels belong to one 4x4 cell. Disallow the last
+                // eight rows, where no in-bounds floor cell can be shown.
+                let x = 2 * (n % 28) + j % 8 / 4;
+                let y = 2 * (n / 28) + j / 32 + 2;
+                if !known(data, x, y) {
+                    return None;
+                }
+                if live != next {
+                    let (px, py) = center;
+                    if x.abs_diff(px) > 3 || y.abs_diff(py) > 3 {
+                        return None;
+                    }
+                    let c = changes
+                        .iter_mut()
+                        .find(|c| c.count == 0 || c.cell == (x, y))?;
+                    c.cell = (x, y);
+                    c.compare(live, next, j % 4 + 4 * (j / 8 % 4))?;
+                }
+                visible |= live != 0;
+            }
+        }
+    }
+    if changes[0].count != 0 {
+        let c = changes[0];
+        let valid = if pending {
+            exchanged(&changes, center)
+        } else {
+            // One complete 4x4 enemy marker disappears while the B plane
+            // still shows its twelve pixels. Only those live pixels are used.
+            data[FLAGS + 1] == 1
+                && changes[1].count == 0
+                && c.cleared == 0x6ff6
+                && c.incoming == 0
+                && c.outgoing == 0
+                && c.added == 0
+        };
+        if !valid {
+            return None;
+        }
+    }
+    Some(visible)
+}
+
+fn rows(text: &[u8], font: &Letters<'_>, party: &Party) -> Option<[Option<Row>; 4]> {
+    let pixel = |x: i32, y: i32| {
+        let x = (x - 32) as usize;
+        let y = (y - 136) as usize;
+        text[64 * (24 * (y / 8) + x / 8) + 8 * (y & 7) + (x & 7)]
+    };
+    // Never transcribe names. Read just the three numeric fields and their
+    // separators. Every glyph must belong to exactly one of the four rows.
+    let mut scratch = [Glyph::default(); 48];
+    let report = font.decode([100, 136, 124, 48], pixel, &mut scratch)?;
+    if report.decorations != 0 {
+        return None;
+    }
+    let mut tail = &scratch[..report.count];
+    let mut rows = [None; 4];
+    let mut used = [false; 4];
+    for (i, row) in rows.iter_mut().enumerate() {
+        let y = 136 + 12 * i as i32;
+        let (fields, rest) = tail.split_at(tail.partition_point(|g| g.y <= y));
+        tail = rest;
+        let name = (y..y + 12).any(|py| (32..100).any(|x| pixel(x, py) != 0));
+        if !name && fields.is_empty() {
+            continue;
+        }
+        if !name || fields.iter().any(|g| g.y != y) {
+            return None;
+        }
+        let slot = link(fields, party)?;
+        if used[slot] {
+            return None;
+        }
+        used[slot] = true;
+        *row = Some(Row {
+            slot: slot as u8,
+            name: [32, y, 68, 12],
+            level: [100, y, 48, 12],
+            hp: [148, y, 76, 12],
+        });
+    }
+    if !tail.is_empty() || used != party.members.map(|m| m.is_some()) {
+        return None;
+    }
+    Some(rows)
+}
+
+fn link(fields: &[Glyph], party: &Party) -> Option<usize> {
+    let [prefix, dot, body @ ..] = fields else {
+        return None;
+    };
+    if (prefix.character()?, prefix.x, dot.character()?, dot.x) != ('N', 100, '.', 106) {
+        return None;
+    }
+    let (level, hp) = body.split_at(body.partition_point(|g| g.x < 148));
+    let (current, rest) = hp.split_at(hp.partition_point(|g| g.x < 178));
+    let (slash, max) = rest.split_first()?;
+    if (slash.character()?, slash.x) != ('/', 178) {
+        return None;
+    }
+    let level = number(level, 113)?;
+    let hp = number(current, 178 - 6 * current.len() as i32)?;
+    let max = number(max, 201 - 6 * max.len() as i32)?;
+    let mut matches = party.members.iter().enumerate().filter(|(_, member)| {
+        member.is_some_and(|m| (u16::from(m.level), m.hp, m.max_hp) == (level, hp, max))
+    });
+    let (index, _) = matches.next()?;
+    matches.next().is_none().then_some(index)
+}
+
+fn number(glyphs: &[Glyph], left: i32) -> Option<u16> {
+    if !(1..=3).contains(&glyphs.len()) {
+        return None;
+    }
+    let mut value = 0;
+    for (i, glyph) in glyphs.iter().enumerate() {
+        let digit = glyph.character()?.to_digit(10)? as u16;
+        if glyph.x != left + 6 * i as i32 || glyph.advance != 6 || (i == 0 && digit == 0) {
+            return None;
+        }
+        value = value * 10 + digit;
+    }
+    Some(value)
+}

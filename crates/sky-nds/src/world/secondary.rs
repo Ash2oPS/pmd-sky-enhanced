@@ -1,6 +1,9 @@
 //! Conservative C2SP secondary-screen identification. See EXP-0046.
 #![forbid(unsafe_code)]
 
+#[path = "secondary/party.rs"]
+pub(crate) mod party;
+
 #[cfg(test)]
 #[path = "secondary/tests.rs"]
 mod tests;

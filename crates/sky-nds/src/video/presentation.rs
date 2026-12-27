@@ -264,7 +264,7 @@ impl DisplayList {
             self.abort();
             return;
         }
-        self.readout.sample(&scene, &video.memory, io);
+        self.readout.sample(&scene, &video.memory, io, ram);
         if self.observe_windows
             && (self.readout.party().is_some()
                 || matches!(&scene,Scene::Dungeon(room) if room.changing_member()))

@@ -87,6 +87,10 @@ impl Packet {
         data[45] = i32::from(list.stats().translucent > 0);
         data[46] = i32::from(list.stats().pending_scroll);
         data[47] = i32::from(list.stats().sprinting);
+        if let Some(rows) = details.team_rows() {
+            data[48] = 1 + i32::from(details.secondary_map());
+            data[49..53].copy_from_slice(&rows);
+        }
         (data[14], data[15]) = details
             .marker()
             .map_or((-1, -1), |(x, y)| (x as i32, y as i32));

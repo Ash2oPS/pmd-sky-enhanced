@@ -28,6 +28,11 @@ impl Dungeon<'_> {
         self.scene.team(false)
     }
 
+    /// Only usable after independent validation of the current B rows.
+    pub(crate) fn panel_party(&self) -> Option<Party> {
+        self.scene.team(true)
+    }
+
     /// During a page switch the numeric cache is temporarily empty.
     /// The display may still contain the previous live set of glyphs.
     pub(crate) fn changing_member(&self) -> bool {
