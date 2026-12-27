@@ -10,6 +10,7 @@ mod stage;
 #[cfg(test)]
 mod tests;
 mod transcript;
+pub use crate::world::dialogue_faces::Request as PortraitRequest;
 use layout::Frame;
 pub use layout::{Plane, Quad, Surface};
 pub use readout::{MAP_HEIGHT, MAP_WIDTH, Member, Party, Readout};

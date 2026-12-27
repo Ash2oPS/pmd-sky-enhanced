@@ -1,4 +1,5 @@
 //! Read-only, per-frame scene views. No addresses cross the presentation boundary.
+pub(crate) mod dialogue_faces;
 pub(crate) mod dungeon;
 mod ground;
 pub(crate) mod letters;

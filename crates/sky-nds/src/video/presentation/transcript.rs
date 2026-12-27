@@ -116,6 +116,8 @@ pub struct Window {
     pub content: [i32; 4],
     pub backdrop: [i32; 4],
     pub flipped: bool,
+    /// Separate the requested expression from the image selected by the guest.
+    pub portrait: Option<super::PortraitRequest>,
     pub parent: Option<u8>,
     pub cursor: Option<(i32, i32)>,
     pub focus: Option<Focus>,
@@ -165,6 +167,7 @@ impl From<&windows::Window> for Window {
             content: src.content,
             backdrop: src.backdrop,
             flipped: src.flipped,
+            portrait: None,
             parent: src.parent,
             cursor: src.cursor,
             focus: src.focus.map(|focus| match focus {
@@ -280,6 +283,9 @@ impl Transcript {
         }
         for source in data.iter() {
             let mut record = Window::from(source);
+            if source.kind == windows::Kind::Portrait {
+                record.portrait = crate::world::dialogue_faces::request(ram, source);
+            }
             if source.kind == windows::Kind::Text && source.box_type == -8 {
                 if rank_badge(source, memory) {
                     record.status = Status::NonText;
