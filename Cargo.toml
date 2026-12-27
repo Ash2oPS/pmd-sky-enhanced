@@ -4,12 +4,14 @@ members = [
     "tools/xtask",
     "crates/sky-saves",
     "crates/sky-core",
+    "crates/sky-nds",
     "experiments/trace-probe",
     "experiments/audio-probe",
     "experiments/exec-probe",
     "experiments/entry-probe",
     "experiments/gpu-probe",
     "apps/android-lab",
+    "apps/android-player",
 ]
 resolver = "3"
 

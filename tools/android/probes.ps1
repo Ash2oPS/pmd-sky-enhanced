@@ -22,7 +22,7 @@ if ($Mode -eq 'Test') {
             [Environment]::SetEnvironmentVariable($item.Name, $item.Value, 'Process')
         }
         $messages = Invoke-SkyCommand cargo @('test','--target','aarch64-linux-android','--no-run','--locked','--release','--message-format=json-render-diagnostics',
-            '-p','sky-core','-p','sky-saves','-p','sky-inspect','-p','trace-probe','-p','exec-probe','-p','audio-probe',
+            '-p','sky-core','-p','sky-saves','-p','sky-nds','-p','sky-inspect','-p','trace-probe','-p','exec-probe','-p','audio-probe',
             '-p','entry-probe','-p','gpu-probe','--lib','--bin','gpu-probe','--bin','trace-probe','--bin','exec-probe','--bin','audio-probe',
             '--bin','boundary-probe','--bin','vfs-probe','--bin','entry-probe','--bin','events-probe')
     } finally {
@@ -30,7 +30,7 @@ if ($Mode -eq 'Test') {
             [Environment]::SetEnvironmentVariable($name, $previous[$name], 'Process')
         }
     }
-    $runners = @('sky_core','sky_saves','sky_inspect','exec-probe','trace-probe','audio-probe','boundary-probe','vfs-probe','entry-probe','gpu-probe','events-probe')
+    $runners = @('sky_core','sky_saves','sky_nds','sky_inspect','exec-probe','trace-probe','audio-probe','boundary-probe','vfs-probe','entry-probe','gpu-probe','events-probe')
     foreach ($line in $messages) {
         if (-not $line.StartsWith('{')) { continue }
         $entry = $line | ConvertFrom-Json
@@ -62,9 +62,11 @@ if ($Mode -eq 'Test') {
 # Create a unique directory owned by this invocation. Only installed test
 # executables can be deleted. Unexpected files are preserved for diagnosis.
 $dir = '/data/local/tmp/sky-lab-' + [guid]::NewGuid().ToString('N')
+& "$PSScriptRoot/display.ps1" -Serial $Serial -Storage -CheckIdle
 Invoke-SkyCommand $adb @('-s',$Serial,'shell','mkdir','-m','700',$dir)
 try {
     foreach ($program in $programs) {
+        & "$PSScriptRoot/display.ps1" -Serial $Serial -Storage -CheckIdle
         $leaf = Split-Path -Leaf $program
         if ($leaf -notmatch '^[a-z0-9_-]+$') { throw 'Invalid executable name.' }
         $remote = "$dir/$leaf"

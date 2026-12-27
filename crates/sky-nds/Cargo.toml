@@ -1,0 +1,17 @@
+[package]
+name = "sky-nds"
+edition.workspace = true
+version.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+sky-inspect = { path = "../../tools/sky-inspect" }
+sky-saves = { path = "../sky-saves" }
+sha2.workspace = true
+
+[dev-dependencies]
+tempfile = "3.27.0"

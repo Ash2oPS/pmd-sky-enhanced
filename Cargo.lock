@@ -900,6 +900,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "sky-nds"
+version = "0.1.0"
+dependencies = [
+ "sha2",
+ "sky-inspect",
+ "sky-saves",
+ "tempfile",
+]
+
+[[package]]
+name = "sky-player"
+version = "0.1.0"
+dependencies = [
+ "jni-sys 0.3.1",
+ "sky-nds",
+]
+
+[[package]]
 name = "sky-saves"
 version = "0.1.0"
 dependencies = [

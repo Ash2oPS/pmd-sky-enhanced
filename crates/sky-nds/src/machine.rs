@@ -1,0 +1,373 @@
+//! Dual-clock scheduler. Both CPUs, peripherals and scanout share one timeline.
+//! A host frame never changes the number of cycles scheduled here.
+pub use crate::hardware::{DeviceFault, IoEvent};
+use crate::{
+    LINE_CYCLES, LINES,
+    boot::Cartridge,
+    cpu::{Cpu, Reason},
+    hardware::{Hardware, Port},
+};
+use crate::{
+    cpu::translate::{Engine, Stats},
+    memory::Stamp,
+};
+use std::collections::VecDeque;
+#[cfg(test)]
+mod tests;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Cause {
+    Device(DeviceFault),
+    Processor(Reason),
+    ExecuteOutsideMemory,
+    MissingHandler,
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Stop {
+    pub nine: bool,
+    pub pc: u32,
+    pub cycle: u64,
+    pub cause: Cause,
+}
+impl std::fmt::Display for Stop {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "ARM{} pc={:08x} cycle={} {:?}",
+            if self.nine { 9 } else { 7 },
+            self.pc,
+            self.cycle,
+            self.cause
+        )
+    }
+}
+impl std::error::Error for Stop {}
+
+#[derive(Debug, Clone, Copy)]
+pub struct CoreState {
+    pub regs: [u32; 16],
+    pub cpsr: u32,
+    pub sleep: bool,
+    pub mask: u32,
+    pub flags: u32,
+    pub master: bool,
+    pub instructions: u64,
+    pub interrupts: u64,
+    pub calls: [u32; 32],
+}
+
+struct Core<const NINE: bool> {
+    cpu: Cpu<NINE>,
+    credit: i64,
+    instructions: u64,
+    engine: Engine<NINE, Stamp>,
+    translate: bool,
+}
+const IRQ_REG: [usize; 6] = [0, 1, 2, 3, 12, 14];
+impl<const NINE: bool> Core<NINE> {
+    const P: usize = if NINE { 0 } else { 1 };
+    const RETURN: u32 = if NINE { 0xffff0100 } else { 0x100 };
+    fn new(entry: u32) -> Self {
+        let mut cpu = if NINE {
+            Cpu::new(entry, 0x03002f7c, 0x03003f80, 0x03003fc0)
+        } else {
+            Cpu::new(entry, 0x0380fd80, 0x0380ff80, 0x0380ffc0)
+        };
+        cpu.r[12] = entry;
+        cpu.r[14] = entry;
+        let engine = Engine::with_layout(if NINE { 16384 } else { 8192 }, 2).expect("fixed layout");
+        Self {
+            cpu,
+            credit: 0,
+            instructions: 0,
+            engine,
+            translate: true,
+        }
+    }
+    fn state(&self, h: &Hardware) -> CoreState {
+        let p = Self::P;
+        CoreState {
+            regs: self.cpu.r,
+            cpsr: self.cpu.cpsr,
+            sleep: self.cpu.halted || h.sleep[p],
+            mask: h.irq_mask[p],
+            flags: h.irq_flags[p],
+            master: h.master[p],
+            instructions: self.instructions,
+            interrupts: h.irq_count[p],
+            calls: h.bios_calls[p],
+        }
+    }
+    #[cold]
+    fn stop(h: &Hardware, pc: u32, cause: Cause) -> Stop {
+        Stop {
+            nine: NINE,
+            pc,
+            cycle: h.cycle,
+            cause,
+        }
+    }
+    fn irq(&mut self, h: &mut Hardware) -> Result<(), Stop> {
+        let c = &mut self.cpu;
+        let addr = h.irq_base::<NINE>().wrapping_add(4);
+        let handler = h.read::<NINE, 4>(addr, false);
+        if handler == 0 {
+            return Err(Self::stop(h, c.r[15], Cause::MissingHandler));
+        }
+        c.irq();
+        c.r[13] = c.r[13].wrapping_sub(24);
+        for (i, k) in IRQ_REG.into_iter().enumerate() {
+            h.write::<NINE, 4>(c.r[13].wrapping_add(i as u32 * 4), c.r[k], false);
+        }
+        c.r[14] = Self::RETURN;
+        c.r[15] = handler & !3;
+        self.credit -= 12;
+        h.irq_count[Self::P] += 1;
+        Ok(())
+    }
+
+    fn irq_return(&mut self, h: &mut Hardware) -> Result<(), Stop> {
+        let c = &mut self.cpu;
+        for (i, k) in IRQ_REG.into_iter().enumerate() {
+            c.r[k] = h.read::<NINE, 4>(c.r[13].wrapping_add(i as u32 * 4), false);
+        }
+        c.r[13] = c.r[13].wrapping_add(24);
+        // Exception return, including SPSR and the inactive register bank.
+        c.step_decoded(&mut Port::<NINE>(h), 0xe25ef004)
+            .map_err(|e| Self::stop(h, e.pc, Cause::Processor(e.reason)))?;
+        self.credit -= 10;
+        if h.wait_mask[Self::P] != 0 {
+            h.check_wait::<NINE>(false);
+        }
+        Ok(())
+    }
+
+    #[inline]
+    fn run(&mut self, h: &mut Hardware, n: u32) -> Result<(), Stop> {
+        let p = Self::P;
+        self.credit += i64::from(n) * if NINE { 2 } else { 1 };
+        while self.credit > 0 {
+            if h.irq_flags[p] & h.irq_mask[p] != 0 && (h.master[p] || !NINE) {
+                h.sleep[p] = false;
+                self.cpu.halted = false;
+                if h.master[p] && self.cpu.cpsr & 0x80 == 0 {
+                    self.irq(h)?;
+                    continue;
+                }
+            }
+            if self.cpu.halted || h.sleep[p] {
+                self.credit = 0;
+                break;
+            }
+            let pc = self.cpu.r[15];
+            if pc == Self::RETURN && self.cpu.cpsr & 31 == 0x12 {
+                self.irq_return(h)?;
+                continue;
+            }
+            h.pc[p] = pc;
+            if self.translate && h.diag_limit == 0 {
+                let result =
+                    self.engine
+                        .run(&mut self.cpu, &mut Port::<NINE>(h), self.credit as u32);
+                if h.fault.is_some() || result.is_err() {
+                    let (_, prefix) = self.engine.stop_point();
+                    self.instructions += u64::from(prefix);
+                }
+                if let Some(reason) = h.fault {
+                    return Err(Self::stop(
+                        h,
+                        self.engine.stop_point().0,
+                        Cause::Device(reason),
+                    ));
+                }
+                let retired =
+                    result.map_err(|e| Self::stop(h, e.pc, Cause::Processor(e.reason)))?;
+                if retired.instructions != 0 {
+                    self.credit -=
+                        i64::from(retired.cycles) + i64::from(std::mem::take(&mut h.delay[p]));
+                    self.instructions += u64::from(retired.instructions);
+                    continue;
+                }
+            }
+            let Some(i) = h.mem.offset::<NINE>(pc, true, false) else {
+                return Err(Self::stop(h, pc, Cause::ExecuteOutsideMemory));
+            };
+            let op = if self.cpu.thumb() {
+                h.mem.load::<2>(i)
+            } else {
+                h.mem.load::<4>(i)
+            };
+            let result = self.cpu.step_decoded(&mut Port::<NINE>(h), op);
+            if let Some(reason) = h.fault {
+                return Err(Self::stop(h, pc, Cause::Device(reason)));
+            }
+            let cycles = result.map_err(|e| Self::stop(h, e.pc, Cause::Processor(e.reason)))?;
+            self.credit -= i64::from(cycles) + i64::from(std::mem::take(&mut h.delay[p]));
+            self.instructions += 1;
+        }
+        Ok(())
+    }
+}
+
+pub struct Machine {
+    a: Core<true>,
+    b: Core<false>,
+    hw: Hardware,
+    failed: Option<Stop>,
+}
+
+impl Machine {
+    pub fn new(cart: Cartridge) -> Self {
+        Self {
+            a: Core::new(cart.arm9.entry),
+            b: Core::new(cart.arm7.entry),
+            hw: Hardware::new(cart),
+            failed: None,
+        }
+    }
+    pub fn fingerprint(&self) -> [u8; 32] {
+        self.hw.cart.fingerprint
+    }
+    pub fn overlay_catalogue(&self) -> &[crate::boot::Overlay] {
+        &self.hw.cart.overlays
+    }
+    pub fn frames(&self) -> u64 {
+        self.hw.frame
+    }
+    pub fn translation_stats(&self) -> [Stats; 2] {
+        [self.a.engine.stats, self.b.engine.stats]
+    }
+    pub fn configure_cache(
+        &mut self,
+        capacity: usize,
+        ways: usize,
+        profile: bool,
+    ) -> Option<usize> {
+        let mut a = Engine::with_layout(capacity, ways)?;
+        let mut b = Engine::with_layout(capacity, ways)?;
+        let total = a.cache_bytes() + b.cache_bytes();
+        if profile {
+            a.profile = Some(Default::default());
+            b.profile = Some(Default::default());
+        }
+        self.a.engine = a;
+        self.b.engine = b;
+        Some(total)
+    }
+    pub fn fallback_profiles(&self) -> [Option<&crate::cpu::translate::Fallbacks>; 2] {
+        [
+            self.a.engine.profile.as_ref(),
+            self.b.engine.profile.as_ref(),
+        ]
+    }
+    pub fn set_translation(&mut self, enabled: bool) {
+        self.a.translate = enabled;
+        self.b.translate = enabled;
+    }
+    pub fn cycles(&self) -> u64 {
+        self.hw.cycle
+    }
+    pub fn words_read(&self) -> u64 {
+        self.hw.reads
+    }
+    pub fn geometry_writes(&self) -> &[u64; 128] {
+        &self.hw.geometry
+    }
+    pub fn register9(&self, off: usize) -> Option<u32> {
+        (off <= 0x1ffc && off.is_multiple_of(4)).then(|| self.hw.io[0].w(off))
+    }
+    pub fn cores(&self) -> [CoreState; 2] {
+        [self.a.state(&self.hw), self.b.state(&self.hw)]
+    }
+    pub fn peek<const NINE: bool>(&self, addr: u32, width: u8) -> Option<u32> {
+        self.hw.mem.peek::<NINE>(addr, width)
+    }
+    /// Read only the ARM9 graphics apertures, without causing a bus transfer.
+    pub fn peek_video(&self, addr: u32) -> Option<u8> {
+        matches!(addr >> 24, 5..=7).then(|| self.hw.video.read8(true, addr))
+    }
+    pub fn display_control(&self) -> [u32; 3] {
+        [
+            self.hw.io[0].w(0),
+            self.hw.io[0].w(0x1000),
+            self.hw.io[0].w(0x304),
+        ]
+    }
+    pub fn save(&self) -> &[u8] {
+        self.hw.spi.save()
+    }
+    pub fn save_idle(&self) -> bool {
+        self.hw.spi.backup_idle() && self.hw.serial_idle()
+    }
+    pub fn samples(&self) -> &[i16] {
+        self.hw.sound.samples()
+    }
+    pub fn revision(&self) -> u64 {
+        self.hw.spi.revision()
+    }
+    pub fn completed_write(&self) -> Option<(usize, usize)> {
+        self.hw.spi.last_write()
+    }
+    pub fn load_save(&mut self, data: &[u8]) -> bool {
+        self.hw.cycle == 0 && self.failed.is_none() && self.hw.spi.load_save(data)
+    }
+    pub fn screens(&self) -> (&[u32], &[u32]) {
+        self.hw.video.screens()
+    }
+    pub fn trace_io(&mut self, limit: usize, from: u64, until: u64) {
+        self.hw.diag_limit = limit.min(1_000_000);
+        self.hw.diag_start = from;
+        self.hw.diag_end = until;
+        self.hw.diag.clear();
+        self.hw.diag.reserve(self.hw.diag_limit);
+    }
+    pub fn events(&self) -> &VecDeque<IoEvent> {
+        &self.hw.diag
+    }
+    fn interval(&mut self, mut left: u32) -> Result<(), Stop> {
+        while left != 0 {
+            let n = left.min(32);
+            self.a.run(&mut self.hw, n)?;
+            self.b.run(&mut self.hw, n)?;
+            self.hw.advance(n);
+            if let Some(cause) = self.hw.fault {
+                return Err(Core::<true>::stop(
+                    &self.hw,
+                    self.a.cpu.r[15],
+                    Cause::Device(cause),
+                ));
+            }
+            left -= n;
+        }
+        Ok(())
+    }
+    fn scan(&mut self) -> Result<(), Stop> {
+        for line in 0..LINES as usize {
+            self.hw.line_start(line);
+            self.interval(1606)?;
+            self.hw.hblank(0, line);
+            self.interval(7)?;
+            self.hw.hblank(1, line);
+            self.interval(LINE_CYCLES - 1613)?;
+        }
+        self.hw.frame += 1;
+        Ok(())
+    }
+    /// Bits set mean pressed. Touch, if present, is in lower LCD coordinates.
+    pub fn frame(
+        &mut self,
+        pressed: u16,
+        touch: Option<(u8, u8)>,
+        render: bool,
+    ) -> Result<(), Stop> {
+        if let Some(stop) = self.failed {
+            return Err(stop);
+        }
+        self.hw.sound.clear_samples();
+        self.hw.buttons(pressed, touch.filter(|p| p.1 < 192));
+        self.hw.render = render;
+        let step = self.scan();
+        self.failed = step.err();
+        step
+    }
+}
