@@ -63,6 +63,8 @@ pub(crate) struct Witness {
     center: Tile,
     text_digest: [u8; 32],
     lag: Option<Lag>,
+    // The leader alone has left the stairs. B has not latched the symbol yet.
+    stair_exit: bool,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -179,27 +181,39 @@ impl Witness {
             .members
             .iter()
             .position(|m| m.is_some_and(|m| m.leader))?;
-        if self.center != self.positions[leader] || self.center == positions[leader] {
+        let mut origins = self.positions;
+        if self.stair_exit {
+            // The first step verified the reservation. Only the camera may
+            // advance on the second step of this one outstanding transfer.
+            if self.positions != positions
+                || data[FOCUS + 0x2c] != 1
+                || point(data, FOCUS) != positions[leader]
+            {
+                return None;
+            }
+            origins[leader] = self.center;
+        }
+        if self.center != origins[leader] || self.center == positions[leader] {
             return None;
         }
         for (i, &to) in positions.iter().enumerate() {
             if self.printed.members[i].is_none() {
                 continue;
             }
-            let from = self.positions[i];
+            let from = origins[i];
             if !known(data, from.0, from.1)
                 || !known(data, to.0, to.1)
                 || from.0.abs_diff(to.0) > 1
                 || from.1.abs_diff(to.1) > 1
                 || (from != to && point(data, entity(i) + 8) != from)
-                || self.positions[..i].contains(&from)
+                || origins[..i].contains(&from)
                 || positions[..i].contains(&to)
             {
                 return None;
             }
         }
         let mut step = Movement {
-            from: self.positions,
+            from: origins,
             to: positions,
             destination: positions[leader],
         };
@@ -240,10 +254,12 @@ pub(crate) fn probe(
     let data = block(ram, word(ram, DUNGEON), FLAGS + 5)?;
     // The B upload passes from queued (1,0) to applied (0,1).
     // Only the queued phase can still show a just-removed marker.
-    if !matches!(
-        &data[FLAGS..],
-        [1, 0..=1, 0, 0..=1, 1] | [1, 0, 1, 0..=1, 1]
-    ) {
+    if data[FOCUS + 0x31] != 0
+        || !matches!(
+            &data[FLAGS..],
+            [1, 0..=1, 0, 0..=1, 1] | [1, 0, 1, 0..=1, 1]
+        )
+    {
         return None;
     }
     let text = window(ram)?;
@@ -297,6 +313,13 @@ pub(crate) fn probe(
         return None;
     }
     let movement = movement.filter(|_| previous.is_some_and(|old| old.center == center));
+    let before_scroll =
+        !pending_scroll && data[FOCUS + 0x2c] == 0 && point(data, FOCUS + 4) == center;
+    let stairs = movement
+        .as_ref()
+        .filter(|_| ordinary_scroll || before_scroll)
+        .and_then(|step| step.stairs(data, &mut bg, center, before_scroll));
+    let exit = stairs == Some(center);
     let (visible, reserved) = discovered(
         data,
         &mut bg,
@@ -304,6 +327,7 @@ pub(crate) fn probe(
         ordinary_scroll,
         movement.as_ref(),
         returning,
+        stairs,
     )?;
     if !visible && marker {
         return None;
@@ -359,6 +383,32 @@ pub(crate) fn probe(
         }
         (next, old.printed, Some(lag))
     };
+    let turn = movement
+        .as_ref()
+        .is_some_and(|step| step.turn(stairs, center));
+    if exit || turn {
+        // Without an incoming marker at the center, require the hardware
+        // cursor and an unchanged team window. An exit can span two steps,
+        // but the second stage cannot renew itself.
+        let old = previous?;
+        if !marker
+            || (exit && old.stair_exit != pending_scroll)
+            || !same
+            || old.printed != *party
+            || old.text_digest != text_digest
+            || next.map(|r| r.map(|r| r.slot)) != old.order
+        {
+            return None;
+        }
+    } else if before_scroll && stairs.is_some() {
+        let Some(Lag::Heal(slot)) = lag else {
+            return None;
+        };
+        let i = usize::from(slot);
+        if same || previous?.positions[i] == positions[i] {
+            return None;
+        }
+    }
     let witness = Witness {
         printed,
         generations,
@@ -367,6 +417,7 @@ pub(crate) fn probe(
         center,
         text_digest,
         lag,
+        stair_exit: exit && before_scroll,
     };
     Some(Panel {
         map,
@@ -575,10 +626,24 @@ struct Movement {
 }
 
 impl Movement {
+    // On a turn onto stairs the followers can stay off the old center.
+    // The marker exchange must belong to exactly one moving follower.
+    fn turn(&self, stairs: Option<Tile>, center: Tile) -> bool {
+        stairs == Some(self.destination)
+            && !self.to.contains(&center)
+            && (0..4).filter(|&i| self.from[i] != self.to[i]).count() == 1
+    }
+
     // On the ordinary, already discovered stairs a follower covers the
     // symbol with its marker. The leader instead leaves a plain floor under
     // its hardware cursor. Verify all 16 pixels on BOTH sides of the latch.
-    fn stairs(&self, data: &[u8], bg: &mut impl FnMut(usize) -> u16) -> Option<Tile> {
+    fn stairs(
+        &self,
+        data: &[u8],
+        bg: &mut impl FnMut(usize) -> u16,
+        center: Tile,
+        before_scroll: bool,
+    ) -> Option<Tile> {
         let tile @ (x, y) = point(data, 0x40c4 + 0x8c20);
         if !known(data, x, y) || self.to.contains(&tile) {
             return None;
@@ -589,12 +654,25 @@ impl Movement {
         }
         let occupant = word(data, cell + 12);
         let leaving = self.from.contains(&tile);
-        if leaving {
+        let exit = tile == center;
+        if exit {
+            // The only queued map change is the staircase reappearing
+            // under the still visible OAM cursor. No follower moved.
+            if occupant != 0
+                || self.from != self.to
+                || data[FLAGS..] != [1, 1, 0, 0, 1]
+                || (!before_scroll && data[FOCUS + 0x2c] != 1)
+            {
+                return None;
+            }
+        } else if before_scroll && data[FLAGS..] != [1, 0, 0, 1, 1] {
+            return None;
+        } else if leaving {
             if occupant != 0 || tile == self.destination {
                 return None;
             }
         } else if tile != self.destination
-            || tile != point(data, FOCUS)
+            || (!before_scroll && tile != point(data, FOCUS))
             || occupant == 0
             || occupant != word(data, FOCUS + 16)
         {
@@ -608,7 +686,9 @@ impl Movement {
                 let bit = 1 << (i + j);
                 let stair = if bit & 0xf99f != 0 { 5 } else { 14 };
                 let marker = if bit & 0x6ff6 != 0 { 6 } else { 14 };
-                let expected = if leaving {
+                let expected = if exit {
+                    (14, stair)
+                } else if leaving {
                     (marker, stair)
                 } else {
                     (stair, 14)
@@ -651,15 +731,13 @@ fn discovered(
     pending: bool,
     movement: Option<&Movement>,
     returning: bool,
+    stairs: Option<Tile>,
 ) -> Option<(bool, bool)> {
     let mut visible = false;
     let mut nearby = true;
     let mut reserved = false;
-    let stairs = movement
-        .filter(|_| pending)
-        .and_then(|step| step.stairs(data, bg));
     // Four members can vacate four distinct tiles and enter four more.
-    // Still require a balanced exchange and a centered incoming marker.
+    // Only the verified stair transfers may omit the centered marker.
     let mut changes = [Change::default(); 8];
     for (n, tile) in data[MAP..MAP + 0x7000]
         .as_chunks::<64>()
@@ -711,7 +789,9 @@ fn discovered(
     }
     if changes[0].count != 0 || returning || stairs.is_some() {
         let c = changes[0];
-        let valid = if returning {
+        let valid = if stairs == Some(center) {
+            c.count == 0
+        } else if returning {
             // A complete enemy marker is queued while the camera returns
             // to the leader. Only the already visible B plane is published.
             changes[1].count == 0
@@ -721,7 +801,15 @@ fn discovered(
                 && c.footprint == 0
         } else if pending || movement.is_some() {
             reserved = movement.is_some_and(|step| step.matches(&changes));
-            exchanged(&changes, center) && ((pending && nearby && stairs.is_none()) || reserved)
+            let turn = reserved
+                && pending
+                && data[FOCUS + 0x2c] == 1
+                && data[FLAGS..] == [1, 0, 0, 0, 1]
+                && movement.is_some_and(|step| step.turn(stairs, center))
+                && changes[0].count == 12
+                && changes[1].count == 12;
+            turn || exchanged(&changes, center)
+                && ((pending && nearby && stairs.is_none()) || reserved)
         } else {
             // One complete 4x4 enemy marker disappears while the B plane
             // still shows its twelve pixels. Only those live pixels are used.

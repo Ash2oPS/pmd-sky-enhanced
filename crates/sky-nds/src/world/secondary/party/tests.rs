@@ -2,6 +2,9 @@
 use super::*;
 use crate::world::dungeon::party::Member;
 
+#[path = "tests/stairs.rs"]
+mod stairs;
+
 const BASE: usize = 0x11_0000;
 const STATE: usize = 0x14_0000;
 const FONT: usize = 0x15_0000;
