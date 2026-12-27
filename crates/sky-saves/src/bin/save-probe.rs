@@ -11,7 +11,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if env::args_os().len() != 1 {
         return Err("save-probe accepts no arguments".into());
     }
-    let temp = tempfile::Builder::new().prefix("sky-saves-").tempdir()?;
+    let temp = tempfile::Builder::new()
+        .prefix("sky-saves-")
+        .tempdir()
+        .map_err(StoreError::from)?;
     let first = SaveImage::parse(&vec![0x51; EEPROM_BYTES])?;
     let second = SaveImage::parse(&vec![0x52; EEPROM_BYTES])?;
     let mut slot = Slot::open(temp.path(), "a", "demo", CONTEXT)?;
@@ -44,7 +47,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         return Err("synthetic restore or profile isolation failed".into());
     }
     drop((other, reopened));
-    temp.close()?;
+    temp.close().map_err(StoreError::from)?;
     println!(
         "synthetic_raw_bytes={EEPROM_BYTES} generations=3 profiles=2 lock=ok restore=ok \
          initial_us={initial_us} update_us={update_us} restore_us={restore_us}"

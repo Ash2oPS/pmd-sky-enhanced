@@ -45,7 +45,9 @@ Sept observations ne suffisent pas à caractériser les percentiles élevés. Le
 
 ## Vérification physique Android
 
-**VERIFIED · Thor, Android 13 ARM64, 27 décembre 2026.** Les treize tests dont celui des liens symboliques passent sur l’appareil en release. Le même protocole de 28 arrêts et 14 erreurs injectées est exécuté sous le compte ADB shell, dans un répertoire temporaire dédié sur la partition de données. Le test utilise des fichiers synthétiques. Le stockage privé d’une application, les accès via le sélecteur de documents et les restrictions propres aux émulateurs restent à vérifier.
+**VERIFIED · Thor, Android 13 ARM64, 27 décembre 2026.** Les treize tests dont celui des liens symboliques passent sur l’appareil en release. Le même protocole de 28 arrêts et 14 erreurs injectées est exécuté sous le compte ADB shell, dans un répertoire temporaire dédié sur la partition de données. Le test utilise des fichiers synthétiques. Le stockage privé a depuis fait l’objet d’[EXP-0021](EXP-0021-sandbox.md). Le sélecteur de documents et les contraintes propres aux émulateurs restent à vérifier.
+
+**Révision de sûreté du 27 décembre.** Trois nouveaux tests portent le total de ce paquet à 21 sous Windows. Ils provoquent une erreur de dossier temporaire, une confirmation impossible après publication et une interruption de synchronisation à chacun des quatre niveaux de la hiérarchie. Les messages, le débogage et la chaîne d’erreurs n’exposent plus le chemin sentinelle. La réouverture valide puis synchronise également les parents déjà présents sous Unix, conformément au [contrat de synchronisation des répertoires](https://man7.org/linux/man-pages/man2/fsync.2.html). L’ouverture précède le début des chronométrages. Les 14 erreurs historiques sont injectées aux frontières logiques. Elles ne simulent ni toutes les écritures courtes possibles, ni une coupure électrique.
 
 Après une chauffe, sept processus successifs donnent les durées suivantes, en millisecondes.
 

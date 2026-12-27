@@ -3,9 +3,105 @@ use crate::{DSV_COOKIE, FormatError, test_support::dsv};
 use std::process::Command;
 
 const CONTEXT: [u8; 32] = [0x42; 32];
+const SENTINEL: &str = "private-path-sentinel";
 
 fn raw(fill: u8) -> SaveImage {
     SaveImage::parse(&vec![fill; EEPROM_BYTES]).unwrap()
+}
+
+fn check_redacted(error: &StoreError) {
+    let mut current: Option<&dyn std::error::Error> = Some(error);
+    while let Some(cause) = current {
+        assert!(!format!("{cause} {cause:?} {cause:#?}").contains(SENTINEL));
+        current = cause.source();
+    }
+}
+
+#[test]
+fn temporary_directory_errors_keep_kind_without_paths() {
+    let temp = tempfile::tempdir().unwrap();
+    let missing = temp.path().join(SENTINEL);
+    let cause = tempfile::Builder::new().tempdir_in(missing).unwrap_err();
+    let kind = cause.kind();
+    let error = StoreError::from(cause);
+    assert!(matches!(&error, StoreError::Io(e) if e.kind() == kind));
+    check_redacted(&error);
+
+    // The meaning of the numeric error is platform specific.
+    let cause = io::Error::from_raw_os_error(5);
+    let kind = cause.kind();
+    let error = StoreError::from(cause);
+    assert!(matches!(&error, StoreError::Io(e) if e.kind() == kind && e.raw_os_error() == Some(5)));
+}
+
+#[test]
+fn published_errors_keep_generation_and_kind_without_paths() {
+    let temp = tempfile::tempdir().unwrap();
+    let mut slot = Slot::open(temp.path(), "p", "s", CONTEXT).unwrap();
+    slot.commit(&raw(1)).unwrap();
+    let error = slot
+        .publish(&raw(2), 1, |step| {
+            if step == Step::Published {
+                return Err(io::Error::new(io::ErrorKind::StorageFull, SENTINEL));
+            }
+            Ok(())
+        })
+        .unwrap_err();
+    assert!(
+        matches!(&error, StoreError::PublishedUnconfirmed { generation: 2, source }
+        if source.kind() == io::ErrorKind::StorageFull)
+    );
+    check_redacted(&error);
+    assert_eq!(slot.history().unwrap(), [2, 1]);
+    assert_eq!(slot.latest().unwrap().raw(), raw(2).raw());
+}
+
+#[test]
+fn reopening_syncs_each_parent_even_after_an_interrupted_creation() {
+    let components = ["profiles", "p", "saves", "s"];
+    for stop in 0..components.len() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().canonicalize().unwrap();
+        let mut parents = Vec::new();
+        let mut dir = root.clone();
+        for component in components {
+            parents.push(dir.clone());
+            dir.push(component);
+        }
+        let interrupted = || {
+            let mut visits = 0;
+            Slot::open_with_sync(&root, "p", "s", CONTEXT, |parent| {
+                assert!(parent == parents[visits]);
+                visits += 1;
+                if visits - 1 == stop {
+                    return Err(io::ErrorKind::StorageFull.into());
+                }
+                sync_dir(parent)
+            })
+        };
+        assert!(matches!(interrupted(), Err(StoreError::Io(e))
+            if e.kind() == io::ErrorKind::StorageFull));
+        assert!(parents[stop].join(components[stop]).is_dir());
+        assert!(!dir.join(LOCK).exists());
+
+        let mut visits = 0;
+        let mut slot = Slot::open_with_sync(&root, "p", "s", CONTEXT, |parent| {
+            assert!(parent == parents[visits]);
+            visits += 1;
+            sync_dir(parent)
+        })
+        .unwrap();
+        assert_eq!(visits, components.len());
+        assert!(slot.history().unwrap().is_empty());
+        assert_eq!(slot.commit(&raw(1)).unwrap(), 1);
+        drop(slot);
+        // A failed barrier on an existing hierarchy must also stop the opener.
+        assert!(matches!(interrupted(), Err(StoreError::Io(e))
+            if e.kind() == io::ErrorKind::StorageFull));
+        let slot = Slot::open(&root, "p", "s", CONTEXT).unwrap();
+        assert_eq!(slot.history().unwrap(), [1]);
+        assert_eq!(slot.latest().unwrap().raw(), raw(1).raw());
+    }
 }
 
 #[test]

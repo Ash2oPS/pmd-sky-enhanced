@@ -42,7 +42,16 @@ pub enum StoreError {
 
 impl From<io::Error> for StoreError {
     fn from(error: io::Error) -> Self {
-        Self::Io(error)
+        Self::Io(public_io_error(error))
+    }
+}
+
+// tempfile can include the private slot path in its error payload. Remove it
+// at the boundary, before Display, Debug or the source chain can expose it.
+fn public_io_error(error: io::Error) -> io::Error {
+    match error.raw_os_error() {
+        Some(code) => io::Error::from_raw_os_error(code),
+        None => io::Error::from(error.kind()),
     }
 }
 
@@ -98,6 +107,16 @@ impl Slot {
     /// The caller supplies the identity of its verified compatibility manifest
     /// (edition, save layout, ordered gameplay mods and their versions).
     pub fn open(root: &Path, profile: &str, id: &str, context: [u8; 32]) -> Result<Self> {
+        Self::open_with_sync(root, profile, id, context, sync_dir)
+    }
+
+    fn open_with_sync(
+        root: &Path,
+        profile: &str,
+        id: &str,
+        context: [u8; 32],
+        mut sync_parent: impl FnMut(&Path) -> io::Result<()>,
+    ) -> Result<Self> {
         if !valid_id(profile) || !valid_id(id) {
             return Err(StoreError::InvalidId);
         }
@@ -106,11 +125,14 @@ impl Slot {
         for component in ["profiles", profile, "saves", id] {
             let child = dir.join(component);
             match fs::create_dir(&child) {
-                Ok(()) => sync_dir(&dir)?,
+                Ok(()) => (),
                 Err(e) if e.kind() == io::ErrorKind::AlreadyExists => (),
                 Err(e) => return Err(e.into()),
             }
             check_path(&child, true)?;
+            // A previous creator may have stopped after mkdir but before the
+            // parent sync. An existing name alone is not a durability barrier.
+            sync_parent(&dir)?;
             dir = child;
         }
         let path = dir.join(LOCK);
@@ -326,7 +348,10 @@ impl Slot {
         check(Step::Published)
             .and_then(|()| sync_dir(&self.dir))
             .and_then(|()| check(Step::Confirmed))
-            .map_err(|source| StoreError::PublishedUnconfirmed { generation, source })?;
+            .map_err(|source| StoreError::PublishedUnconfirmed {
+                generation,
+                source: public_io_error(source),
+            })?;
         Ok(generation)
     }
 }
