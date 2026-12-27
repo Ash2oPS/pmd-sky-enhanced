@@ -2,7 +2,9 @@
 //! opaque generation, never a pointer. No thread may dereference a Java object
 //! outside the native method that received it.
 #![cfg(any(target_os = "android", target_os = "windows"))]
+mod library;
 mod packet;
+mod portraits;
 use jni_sys::{JNIEnv, jclass, jint, jintArray, jlong, jshortArray, jstring};
 use sky_nds::pacing::Pacer;
 use sky_nds::video::presentation::{DisplayList, MAP_HEIGHT, MAP_WIDTH, MAX_PIXELS, Surface};
@@ -29,6 +31,7 @@ struct Player {
     lost: u64,
     stage: DisplayList,
     packet: packet::Packet,
+    art: portraits::Portraits,
 }
 thread_local! {
     static SESSION: RefCell<Option<Box<Player>>>=const {RefCell::new(None)};
@@ -56,6 +59,7 @@ fn open_at(root: &Path) -> Result<jlong, i32> {
     let handle = NEXT
         .try_update(Ordering::Relaxed, Ordering::Relaxed, |v| v.checked_add(1))
         .map_err(|_| NOT_OPEN)?;
+    let art = portraits::Portraits::new(root, &machine);
     let mut pacer = Pacer::new(0);
     pacer.pause(0);
     SESSION.with(|s| {
@@ -66,7 +70,8 @@ fn open_at(root: &Path) -> Result<jlong, i32> {
             pacer,
             lost: 0,
             stage: DisplayList::new(),
-            packet: packet::Packet::new(),
+            packet: packet::Packet::default(),
+            art,
         }))
     });
     Ok(handle)
@@ -242,6 +247,11 @@ unsafe extern "system" fn Java_org_skyfoundation_player_PlayerActivity_frame(
             p.store.after_frame(&p.machine).map_err(|_| STORAGE)?;
             let stage = target.map(|_| &p.stage);
             if !p.packet.encode(stage, due, std::mem::take(&mut p.lost)) {
+                return Err(ENGINE);
+            }
+            if let Some(list) = stage
+                && p.packet.visuals(&p.machine, list, &mut p.art).is_none()
+            {
                 return Err(ENGINE);
             }
             let (top, bottom) = p.machine.screens();

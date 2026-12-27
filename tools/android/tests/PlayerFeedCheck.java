@@ -12,7 +12,7 @@ public final class PlayerFeedCheck {
     private static PlayerFrame make(PlayerFeed feed, long serial, long epoch, int moving) {
         PlayerFrame f = feed.writer();
         long t = serial * 16715113L;
-        f.data[0] = 1;
+        f.data[0] = PlayerFrame.VERSION;
         f.data[1] = (int) t;
         f.data[2] = (int) (t >>> 32);
         f.data[4] = 512;
@@ -69,7 +69,7 @@ public final class PlayerFeedCheck {
         check(!f.continuous);
         feed.release(f);
         PlayerFrame invalid = feed.writer();
-        invalid.data[0] = 1;
+        invalid.data[0] = PlayerFrame.VERSION;
         invalid.data[19] = 1;
         invalid.data[64 + 27] = 104;
         invalid.data[64 + 28] = Integer.MAX_VALUE;

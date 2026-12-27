@@ -31,6 +31,12 @@ Le second passage appelle le vrai `Dungeon::probe` avec le plan A, puis `party` 
 
 Aucune des 1 664 fiches admises n’a été rejetée. Les 236 positions vacantes sont restées absentes. Une variation synthétique d’un niveau dans l’équipe fournie au lecteur a entraîné 475 refus sur 475, sans écriture dans les relevés. Deux équipes de même composition et de mêmes valeurs peuvent toutefois être identiques pour ce contrôle. Il faut relire les données à chaque instant.
 
+## Vérification indépendante de l’icône
+
+Le parcours à deux offre un témoin supplémentaire. Le [contrôleur européen](https://github.com/UsernameFodder/pmdsky-debug/blob/bc253325e1803e543df1049ff6c0f08d24cc901e/symbols/overlay29.yml#L13119-L13138) contient [22 entrées de 80 octets](https://github.com/UsernameFodder/pmdsky-debug/blob/bc253325e1803e543df1049ff6c0f08d24cc901e/headers/types/dungeon_mode/dungeon_mode.h#L2653-L2708). Pour les 56 observations de précision abaissée, une seule entrée active correspond à la fois à l’identifiant d’apparition et à l’espèce apparente du membre. Sa position concorde avec celle du corps. Le drapeau 28 est à chaque fois sélectionné pour la tête et l’affichage est permis. Aucune de ces entrées ne demande de duplication sur B.
+
+La position du membre plus son décalage d’icône, moins la caméra et un décalage de 8 pixels vers la gauche et 24 vers le haut, donne exactement un objet A de 16 × 16 pixels en huit bits à la [palette attendue](https://github.com/UsernameFodder/pmdsky-debug/blob/bc253325e1803e543df1049ff6c0f08d24cc901e/symbols/overlay29.yml#L12539-L12548) dans chacun des 56 cas. Aucun candidat de ce type aux positions calculées sur les 212 fiches structurelles sans altération du même parcours. Les attributs hors position du dernier gabarit d’envoi concordent dans 55 cas. L’indice graphique diffère dans le dernier cas. Un objet soumis ne prouve pas sa visibilité après recouvrement par les autres plans. Cette expérience reste séparée du lecteur public.
+
 ## Reproduction et limites
 
 La commande `cargo test --locked --offline -p sky-nds --lib world::dungeon::conditions::tests` réussit les [huit tests](../../crates/sky-nds/src/world/dungeon/conditions/tests.rs). Ils vérifient les sélecteurs, les combinaisons admises, les indicateurs manquants, décalés ou partagés, les modificateurs, les trous dans l’équipe, les états inconnus et les fiches tronquées.

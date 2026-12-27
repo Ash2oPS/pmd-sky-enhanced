@@ -1,15 +1,17 @@
 //! Versioned transient transport between the engine owner and its Java hosts.
 //! No addresses, file operations or Java references. All offsets are in i32s.
+use crate::{library::FACE, portraits::Portraits};
+use sky_nds::machine::Machine;
 use sky_nds::video::presentation::{
-    DisplayList, Focus, Kind, MAX_QUADS, TextStatus, Transcript, WindowKind,
+    DECOR_LEN, DisplayList, Focus, Kind, MAX_QUADS, TextStatus, Transcript, WindowKind,
 };
 
 pub const COMMANDS: usize = MAX_QUADS * 10;
-pub const CAPACITY: usize = 16384 + 224 * 13;
+pub const CAPACITY: usize = 16384 + 224 * 13 + 24 * FACE + DECOR_LEN;
 const HEADER: usize = 64;
 const ITEM: usize = 40;
 const GLYPH: usize = 7;
-const VERSION: i32 = 1;
+const VERSION: i32 = 2;
 
 pub struct Packet {
     pub commands: Box<[i32]>,
@@ -17,15 +19,17 @@ pub struct Packet {
     len: usize,
 }
 
-impl Packet {
-    pub fn new() -> Self {
+impl Default for Packet {
+    fn default() -> Self {
         Self {
             commands: vec![0; COMMANDS].into_boxed_slice(),
             info: vec![0; CAPACITY].into_boxed_slice(),
             len: 0,
         }
     }
+}
 
+impl Packet {
     pub fn info(&self) -> &[i32] {
         &self.info[..self.len]
     }
@@ -131,6 +135,44 @@ impl Packet {
         }
         true
     }
+    fn append(&mut self, values: &[u32]) -> Option<i32> {
+        let start = self.len;
+        let end = start.checked_add(values.len())?;
+        let dst = self.info.get_mut(start..end)?;
+        for (d, v) in dst.iter_mut().zip(values) {
+            *d = *v as i32;
+        }
+        self.len = end;
+        Some(start as i32)
+    }
+
+    /// The suffix is optional and belongs to this frame, including a complete
+    /// room for a consumer that skipped the first frame after a theme change.
+    pub fn visuals(
+        &mut self,
+        machine: &Machine,
+        list: &DisplayList,
+        art: &mut Portraits,
+    ) -> Option<()> {
+        let details = list.readout();
+        if let Some((expressions, pixels)) = art.sample(machine, details) {
+            self.info[53] = self.append(pixels)?;
+            self.info[54..58].copy_from_slice(&expressions);
+            if let Some((revision, room)) = details.decor() {
+                self.info[58] = self.append(room)?;
+                self.info[59] = revision as i32;
+            }
+        }
+        for (i, w) in list.transcript().windows().iter().enumerate() {
+            if let Some(request) = w.portrait
+                && w.replaceable
+                && let Some(pixels) = art.replacement(machine, request)
+            {
+                self.info[HEADER + i * ITEM + 34] = self.append(pixels)?;
+            }
+        }
+        Some(())
+    }
 }
 
 fn encode_windows(model: &Transcript, data: &mut [i32]) -> Option<usize> {
@@ -217,14 +259,14 @@ mod tests {
     use super::*;
     #[test]
     fn versioned_stamp_roundtrips_and_no_panel_metadata_survives_disabling() {
-        let mut p = Packet::new();
+        let mut p = Packet::default();
         let list = DisplayList::new();
         assert_eq!(p.commands.len(), MAX_QUADS * 10);
         let tag = 0x7123_4567_fedc_ba98_u64;
         assert!(p.encode(Some(&list), tag, u64::MAX));
         let data = p.info();
         assert_eq!(data.len(), 64);
-        assert_eq!(data[0], 1);
+        assert_eq!(data[0], VERSION);
         assert_eq!((data[2] as u64) << 32 | u64::from(data[1] as u32), tag);
         assert_eq!(data[3], i32::MAX);
         assert_eq!(&data[14..16], &[-1, -1]);

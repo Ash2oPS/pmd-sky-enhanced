@@ -20,7 +20,8 @@ public final class PlayerProjectionCheck {
         Arrays.fill(f.data, 0);
         Arrays.fill(f.atlas, 0, STRIDE * (PLANE + 192), 0);
         Arrays.fill(f.commands, 0);
-        f.data[0] = f.data[17] = f.data[41] = 1;
+        f.data[0] = PlayerFrame.VERSION;
+        f.data[17] = f.data[41] = 1;
         f.data[4] = STRIDE;
         f.data[5] = PLANE + 192;
         f.data[6] = PREFIX + 1;

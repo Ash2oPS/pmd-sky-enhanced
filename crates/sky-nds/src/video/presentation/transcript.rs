@@ -118,6 +118,8 @@ pub struct Window {
     pub flipped: bool,
     /// Separate the requested expression from the image selected by the guest.
     pub portrait: Option<super::PortraitRequest>,
+    /// Suppress optional portrait artwork under masks or changing brightness.
+    pub replaceable: bool,
     pub parent: Option<u8>,
     pub cursor: Option<(i32, i32)>,
     pub focus: Option<Focus>,
@@ -168,6 +170,7 @@ impl From<&windows::Window> for Window {
             backdrop: src.backdrop,
             flipped: src.flipped,
             portrait: None,
+            replaceable: false,
             parent: src.parent,
             cursor: src.cursor,
             focus: src.focus.map(|focus| match focus {
@@ -285,6 +288,15 @@ impl Transcript {
             let mut record = Window::from(source);
             if source.kind == windows::Kind::Portrait {
                 record.portrait = crate::world::dialogue_faces::request(ram, source);
+                let regs = &io[usize::from(source.engine) * 0x1000..];
+                record.replaceable = regs.len() >= 0x6e
+                    && record.portrait.is_some()
+                    && io[0x304] & 1 != 0
+                    && regs[1] & 0xe0 == 0
+                    && (regs[0x6d] & 0xc0 == 0 || regs[0x6c] & 31 == 0)
+                    && (regs[0x50] & (1 << source.layer) == 0
+                        || regs[0x50] >> 6 == 0
+                        || (regs[0x50] >> 6 >= 2 && regs[0x54] & 31 == 0));
             }
             if source.kind == windows::Kind::Text && source.box_type == -8 {
                 if rank_badge(source, memory) {

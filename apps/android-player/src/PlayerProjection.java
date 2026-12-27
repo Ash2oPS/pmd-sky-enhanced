@@ -30,7 +30,7 @@ final class PlayerProjection {
                 || f.width != w || f.height != h) return 0;
         int[] d = f.data;
         int n = d[6], stride = d[4];
-        if (d[0] != 1 || d[41] != 1 || d[17] != 1
+        if (d[0] != PlayerFrame.VERSION || d[41] != 1 || d[17] != 1
                 || (d[7] != PlayerFrame.GROUND && d[7] != PlayerFrame.DUNGEON)
                 || n <= 0 || n > commands.length / WORDS || d[19] <= 0 || d[19] > roots.length
                 || stride < WIDTH || stride > 1024 || d[5] < HEIGHT || d[5] > 1024) return 0;

@@ -7,6 +7,7 @@ import java.util.Arrays;
  * only when both consumers have released the slot. Never persist or log text.
  */
 final class PlayerFrame {
+    static final int VERSION = 2, FACE = 40 * 40, DECOR = 288 + 27 * 24 * 24;
     static final int PANEL = 256 * 192, WORDS = 10, ONE = 65536;
     static final int HEADER = 64, WINDOW = 40, GLYPH = 7;
     static final int ORIGINAL = 0, GROUND = 1, DUNGEON = 2;
@@ -16,7 +17,7 @@ final class PlayerFrame {
     final int[] commands = new int[256 * WORDS];
     final int[] map = new int[224 * 128];
     final int[] font = new int[224 * 13];
-    final int[] data = new int[16384 + 224 * 13];
+    final int[] data = new int[16384 + 224 * 13 + 24 * FACE + DECOR];
     long epoch, serial, due;
     int width, height, readers;
     boolean continuous, paired, delayed;
@@ -29,7 +30,7 @@ final class PlayerFrame {
     }
 
     void finish(long generation, long id, long origin, int w, int h) {
-        if (data[0] != 1 || data[4] < 0 || data[4] > 1024 || data[5] < 0 || data[5] > 1024
+        if (data[0] != VERSION || data[4] < 0 || data[4] > 1024 || data[5] < 0 || data[5] > 1024
                 || data[6] < 0 || data[6] > commands.length / WORDS
                 || data[7] < ORIGINAL || data[7] > DUNGEON
                 || (data[6] == 0) != (data[7] == ORIGINAL)
@@ -49,8 +50,52 @@ final class PlayerFrame {
         if (data[42] != 0) {
             if (data[42] != end || end > data.length - font.length)
                 throw new IllegalStateException("Invalid font region");
-            System.arraycopy(data, end, font, 0, font.length);
             end += font.length;
+        }
+        if (data[48] < 0 || data[48] > 2) throw new IllegalStateException("Invalid party layout");
+        if (data[53] != 0) {
+            if (data[53] != end || end > data.length - 4 * FACE || data[16] <= 0)
+                throw new IllegalStateException("Invalid portraits");
+            int slots = 0;
+            for (int i = 0; i < 4; ++i) {
+                if (data[54+i] < 0 || data[54+i] > 20 || (data[48] != 0
+                        && (data[49+i] < -1 || data[49+i] >= 4))) {
+                    throw new IllegalStateException("Invalid member");
+                }
+                int slot = data[49 + i];
+                if (data[48] != 0 && slot >= 0) {
+                    if ((slots & (1 << slot)) != 0 || data[20 + 5 * slot] <= 0)
+                        throw new IllegalStateException("Invalid team row");
+                    slots |= 1 << slot;
+                }
+            }
+            end += 4 * FACE;
+        } else if (data[48] != 0 || data[58] != 0) {
+            throw new IllegalStateException("Missing team");
+        }
+        if (data[58] != 0) {
+            if (data[58] != end || data[59] == 0 || end > data.length - DECOR)
+                throw new IllegalStateException("Invalid backdrop");
+            for (int i = end; i < end + 288; ++i)
+                if (data[i] < 0 || data[i] >= 27) throw new IllegalStateException("Invalid tile");
+            end += DECOR;
+        }
+        for (int i = 0; i < data[19]; ++i) {
+            int p = HEADER + i * WINDOW;
+            if (data[p + 34] == 0) continue;
+            if (data[p + 34] != end || end > data.length - FACE || data[p + 2] != 9
+                    || (data[p + 1] & ~1) != 0 || (data[p + 32] & ~1) != 0
+                    || data[p + 10] != 40 || data[p + 11] != 40
+                    || data[p + 8] < 0 || data[p + 8] > 216 || data[p + 9] < 0 || data[p + 9] > 152)
+                throw new IllegalStateException("Invalid portrait");
+            end += FACE;
+        }
+        if (data[42] != 0) System.arraycopy(data, data[42], font, 0, font.length);
+        // Never patch guest memory. Both panels and atlas are borrowed copies
+        // owned by the producer until this entire frame has been validated.
+        for (int i = 0; i < data[19]; ++i) {
+            int p = HEADER + i * WINDOW;
+            if (data[p + 34] != 0) portrait(p);
         }
         used = end;
         this.width = w;
@@ -59,6 +104,35 @@ final class PlayerFrame {
         this.serial = id;
         this.due = origin + (((long) data[2] << 32) | (data[1] & 0xffffffffL));
         continuous = paired = delayed = false;
+    }
+
+
+    private void portrait(int p) {
+        int x = data[p + 8], y = data[p + 9], src = data[p + 34];
+        stamp(panels, 256, (data[p + 1] == 1 ? 0 : PANEL) + 256 * y + x, src);
+        if (data[p + 32] != 0) return;
+        if (data[6] == 0) {
+            if (data[41] == 1) stamp(atlas, 256, PANEL + 256 * y + x, src);
+            return;
+        }
+        int last = WORDS * (data[6] - 1);
+        int row = commands[last + 1], stride = data[4];
+        if (stride < 256 || row < 0 || row > data[5] - 192
+                || commands[last] != 0 || commands[last + 2] != 256 || commands[last + 3] != 192)
+            return;
+        int offset = (row + y) * stride + x;
+        stamp(atlas, stride, offset, src);
+        if (data[45] == 1 && stride >= 512 && y >= 8) stamp(atlas, stride, offset + 256, src);
+    }
+
+    private void stamp(int[] dst, int stride, int start, int src) {
+        for (int j = 0; j < 40; ++j) {
+            for (int i = 0; i < 40; ++i) {
+                int pixel = data[src++];
+                if ((pixel >>> 24) == 255) dst[start + i] = pixel;
+            }
+            start += stride;
+        }
     }
 
     boolean fits(PlayerLayout view) {
