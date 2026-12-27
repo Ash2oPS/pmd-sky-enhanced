@@ -6,6 +6,7 @@ import android.media.AudioFocusRequest;
 import android.media.AudioFormat;
 import android.media.AudioManager;
 import android.media.AudioTrack;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
@@ -17,10 +18,11 @@ final class PlayerAudio implements AutoCloseable, AudioManager.OnAudioFocusChang
     private static final int PCM = AudioFormat.ENCODING_PCM_16BIT;
     private final AudioManager manager;
     private final AudioFocusRequest request;
-    private final short[] queue = new short[4096];
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final PlayerPcmQueue queue = new PlayerPcmQueue();
+    private final PlayerPcmQueue.Output output = this::write;
     private AudioTrack track;
-    private int used;
-    private boolean audible, suspended;
+    private boolean audible, suspended, ownsFocusRequest;
 
     PlayerAudio(Context owner) {
         manager = owner.getSystemService(AudioManager.class);
@@ -30,7 +32,7 @@ final class PlayerAudio implements AutoCloseable, AudioManager.OnAudioFocusChang
         request = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
                 .setAudioAttributes(attributes)
                 .setWillPauseWhenDucked(true)
-                .setOnAudioFocusChangeListener(this, new Handler(Looper.getMainLooper())).build();
+                .setOnAudioFocusChangeListener(this, main).build();
         try {
             int minimum = AudioTrack.getMinBufferSize(RATE, CHANNELS, PCM);
             if (minimum <= 0 || manager == null) {
@@ -43,26 +45,28 @@ final class PlayerAudio implements AutoCloseable, AudioManager.OnAudioFocusChang
                     .setTransferMode(AudioTrack.MODE_STREAM)
                     .setBufferSizeInBytes(Math.max(8192, minimum)).build();
             synchronized (this) {
-                audible = manager.requestAudioFocus(request) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
+                ownsFocusRequest = manager.requestAudioFocus(request)
+                        == AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
+                audible = ownsFocusRequest;
                 if (!audible) Log.w(PlayerActivity.TAG, "audio focus denied");
             }
         } catch (RuntimeException unavailable) {
             Log.w(PlayerActivity.TAG, "audio initialization failed");
-            retireTrack();
+            retireTrack(true);
         }
     }
 
     @Override public synchronized void onAudioFocusChange(int change) {
-        if (track == null) return;
+        if (track == null || !ownsFocusRequest) return;
         audible = !suspended && change == AudioManager.AUDIOFOCUS_GAIN;
         if (!audible) {
             try {
                 track.pause();
                 track.flush();
-                used = 0;
+                queue.clear();
             } catch (RuntimeException error) {
                 Log.w(PlayerActivity.TAG, "audio pause failed");
-                retireTrack();
+                retireTrack(true);
             }
         }
     }
@@ -75,46 +79,73 @@ final class PlayerAudio implements AutoCloseable, AudioManager.OnAudioFocusChang
 
     synchronized void submit(short[] source, int frames) {
         if (!audible || track == null) return;
-        int n = frames * 2;
-        if (used + n > queue.length) used = 0;
-        System.arraycopy(source, 0, queue, used, n);
-        used += n;
-        if (used == 0) return;
         try {
-            int sent = track.write(queue, 0, used, AudioTrack.WRITE_NON_BLOCKING);
+            int sent = queue.submit(source, frames, output);
             if (sent < 0) {
                 Log.w(PlayerActivity.TAG, "audio write failed");
-                retireTrack();
+                retireTrack(true);
                 return;
             }
-            used -= sent;
-            if (used > 0) System.arraycopy(queue, sent, queue, 0, used);
             if (sent > 0 && track.getPlayState() != AudioTrack.PLAYSTATE_PLAYING) track.play();
         } catch (RuntimeException error) {
             Log.w(PlayerActivity.TAG, "audio output failed");
-            retireTrack();
+            retireTrack(true);
         }
     }
 
-    private synchronized void retireTrack() {
+    private int write(short[] samples, int shorts) {
+        return track.write(samples, 0, shorts, AudioTrack.WRITE_NON_BLOCKING);
+    }
+
+    private synchronized void retireTrack(boolean failed) {
+        AudioTrack retired = track;
+        if (retired == null) return;
+        track = null;
         audible = false;
-        used = 0;
-        if (track != null) {
-            try {
-                track.release();
-            } catch (RuntimeException ignored) {
-                Log.w(PlayerActivity.TAG, "audio release failed");
-            }
-            track = null;
+        boolean abandon = ownsFocusRequest;
+        ownsFocusRequest = false;
+        int remaining = queue.pending();
+        queue.clear();
+        // A terminal failure must return focus even if the foreground session
+        // continues silently. Keep cleanup off the submission path.
+        if (failed && main.post(() -> release(retired, abandon, remaining))) return;
+        release(retired, abandon, remaining);
+    }
+
+    private void release(AudioTrack retired, boolean abandon, int remaining) {
+        int underruns = -1, capacity = -1, size = -1, start = -1;
+        try {
+            underruns = retired.getUnderrunCount();
+            capacity = retired.getBufferCapacityInFrames();
+            size = retired.getBufferSizeInFrames();
+            if (Build.VERSION.SDK_INT >= 31) start = retired.getStartThresholdInFrames();
+        } catch (RuntimeException ignored) {
+            // A disconnected device may no longer answer metric queries.
         }
+        try {
+            retired.release();
+        } catch (RuntimeException ignored) {
+            Log.w(PlayerActivity.TAG, "audio release failed");
+        }
+        if (abandon) {
+            try {
+                if (manager.abandonAudioFocusRequest(request)
+                        != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
+                    Log.w(PlayerActivity.TAG, "audio focus release refused");
+                }
+            } catch (RuntimeException ignored) {
+                Log.w(PlayerActivity.TAG, "audio focus release failed");
+            }
+        }
+        Log.i(PlayerActivity.TAG, "audio writes=" + queue.writes() + " partial=" + queue.partial()
+                + " zero=" + queue.zero() + " underruns=" + underruns
+                + " offered=" + queue.offered() + " accepted=" + queue.accepted()
+                + " peak=" + queue.peak() + " remaining=" + remaining
+                + " dropped=" + queue.dropped() + " cleared=" + queue.cleared()
+                + " capacity=" + capacity + " size=" + size + " threshold=" + start);
     }
 
     @Override public void close() {
-        retireTrack();
-        try {
-            if (manager != null) manager.abandonAudioFocusRequest(request);
-        } catch (RuntimeException ignored) {
-            Log.w(PlayerActivity.TAG, "audio focus release failed");
-        }
+        retireTrack(false);
     }
 }
