@@ -85,6 +85,8 @@ impl Packet {
         data[40] = i32::from(list.world_map());
         data[41] = i32::from(list.native_layers().is_some());
         data[45] = i32::from(list.stats().translucent > 0);
+        data[46] = i32::from(list.stats().pending_scroll);
+        data[47] = i32::from(list.stats().sprinting);
         (data[14], data[15]) = details
             .marker()
             .map_or((-1, -1), |(x, y)| (x as i32, y as i32));

@@ -4,7 +4,7 @@ package org.skyfoundation.player;
 final class PlayerClock {
     private static final long RATE = 33513982L;
     private static final long PERIOD_NUMERATOR = 560190L * 1000000000L;
-    private static final long STEP = PERIOD_NUMERATOR / RATE;
+    static final long STEP = PERIOD_NUMERATOR / RATE;
 
     private PlayerClock() { }
 

@@ -46,6 +46,7 @@ pub struct Stats {
     pub aligned: usize,
     pub extra_objects: usize,
     pub pending_scroll: bool,
+    pub sprinting: bool,
     pub translucent: usize,
 }
 
@@ -246,6 +247,7 @@ impl DisplayList {
             .map_or((0, 0), |h| (frame.x - h.visible.x, frame.y - h.visible.y));
         self.stats.kind = kind;
         self.stats.pending_scroll = matches!(&scene, Scene::Dungeon(d) if d.pending_scroll());
+        self.stats.sprinting = matches!(&scene, Scene::Dungeon(d) if d.sprinting());
         self.stats.actors = actors;
         self.width = frame.source_width().max(512).next_multiple_of(32);
         self.height = frame.source_height() + HEIGHT;

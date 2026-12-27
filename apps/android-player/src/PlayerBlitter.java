@@ -24,7 +24,8 @@ final class PlayerBlitter {
         if (view != layout) gl.resize(view.surfaceWidth, view.surfaceHeight);
         int phase;
         if (wide) {
-            boolean follows = !fresh || (epoch == f.epoch && uploaded + 1 == f.serial
+            boolean follows = !fresh || (epoch == f.epoch
+                    && (uploaded + 1 == f.serial || (f.paired && uploaded + 2 == f.serial))
                     && expanded && layout == view);
             phase = smooth && follows ? f.phase(sample) : PlayerFrame.ONE;
             if (!fresh && phase <= lastPhase) return 0;

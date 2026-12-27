@@ -81,6 +81,62 @@ public final class PlayerFeedCheck {
         }
     }
 
+    // Real cadence of the six-cell sprint. A new world texture is only
+    // consumed once its own deadline has passed. B always sees the latest.
+    private static void sprint(PlayerFeed feed) {
+        feed.reset(4);
+        int[] seen = {0, 0, 2, 2, 4, 4, 6, 6, 8, 8, 9, 10, 12};
+        for (int i = 0; i < seen.length; i++) {
+            boolean duplicate = i > 0 && i < 9 && i % 2 == 1;
+            PlayerFrame f = make(feed, i, 4, (i >= 2 && i <= 10 && !duplicate) ? 1 : 0);
+            f.data[7] = PlayerFrame.DUNGEON;
+            f.data[46] = duplicate ? 1 : 0;
+            f.data[47] = i > 0 && i <= 10 ? 1 : 0;
+            check(feed.publish(f));
+            PlayerFrame raw = feed.acquire(f.due - 1, false);
+            check(raw == f);
+            feed.release(raw);
+            if (i > 0) {
+                PlayerFrame past = feed.acquire(f.due - 2, true);
+                check(past.serial == seen[i - 1]);
+                feed.release(past);
+            }
+            for (int j = 0; j < 2; j++) {
+                long t = f.due + PlayerClock.STEP * (1 + 2 * j) / 4;
+                PlayerFrame selected = feed.acquire(t, true);
+                check(selected.serial == seen[i]);
+                int phase = selected.phase(t);
+                if (i >= 2 && i < 10) {
+                    int part = 2 * (i % 2) + j;
+                    check(selected.paired && Math.abs(phase - (8192 + part * 16384)) <= 1);
+                } else if (i == 10 || i == 11) {
+                    check(selected.delayed && Math.abs(phase - (16384 + j * 32768)) <= 1);
+                } else check(phase == PlayerFrame.ONE);
+                feed.release(selected);
+            }
+        }
+        // An absent publication, a lost step or a viewport change cannot
+        // open a pair with a stale previous camera.
+        for (int fault = 0; fault < 4; fault++) {
+            feed.reset(4);
+            for (int j = 0; j < 3; j++) {
+                PlayerFrame f = make(feed, j == 2 && fault == 0 ? 3 : j, 4, j == 2 ? 1 : 0);
+                f.data[7] = PlayerFrame.DUNGEON;
+                f.data[46] = j == 1 ? 1 : 0;
+                f.data[47] = 1;
+                if (j == 2 && fault == 1) f.data[3] = 1;
+                if (j == 2 && fault == 2) f.width++;
+                if (j == 2 && fault == 3) f.data[7] = PlayerFrame.GROUND;
+                check(feed.publish(f));
+                if (j == 2) {
+                    check(!f.continuous && !f.paired && !f.delayed);
+                    check(feed.acquire(f.due, true) == f);
+                    feed.release(f);
+                }
+            }
+        }
+    }
+
     private static void parallel(PlayerFeed feed) throws InterruptedException {
         final int count = 100000;
         feed.reset(5);
@@ -124,7 +180,8 @@ public final class PlayerFeedCheck {
     public static void main(String[] args) throws InterruptedException {
         PlayerFeed feed = new PlayerFeed();
         sequence(feed);
+        sprint(feed);
         parallel(feed);
-        System.out.println("PASS publications=100000 consumers=2 phase_checks=228975");
+        System.out.println("PASS publications=100000 consumers=2 sprint_phases=20 phase_checks=228975");
     }
 }

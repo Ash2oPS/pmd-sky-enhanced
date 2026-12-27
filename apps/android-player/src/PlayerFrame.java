@@ -19,7 +19,7 @@ final class PlayerFrame {
     final int[] data = new int[16384 + 224 * 13];
     long epoch, serial, due;
     int width, height, readers;
-    boolean continuous;
+    boolean continuous, paired, delayed;
     private int used;
 
     void recycle() {
@@ -58,7 +58,7 @@ final class PlayerFrame {
         this.epoch = generation;
         this.serial = id;
         this.due = origin + (((long) data[2] << 32) | (data[1] & 0xffffffffL));
-        continuous = false;
+        continuous = paired = delayed = false;
     }
 
     boolean fits(PlayerLayout view) {
@@ -70,6 +70,9 @@ final class PlayerFrame {
     /** Use the time of the hardware callback, never a future refresh prediction. */
     int phase(long sample) {
         if (!continuous || !moving()) return ONE;
-        return PlayerClock.phase(sample - due);
+        long age = sample - due;
+        if (paired) age /= 2;
+        if (delayed) age -= PlayerClock.STEP;
+        return PlayerClock.phase(age);
     }
 }
