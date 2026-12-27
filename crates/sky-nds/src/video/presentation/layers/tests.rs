@@ -481,3 +481,68 @@ fn a_fully_hidden_change_cannot_be_inferred_from_exact_recomposition() {
     r.scan();
     assert_eq!(r.video.screens().1[i], BLUE);
 }
+
+#[test]
+fn the_hud_mask_recovers_objects_beneath_the_readout_without_absorbing_the_menu() {
+    let mut r = Rig::new();
+    r.sprite(5, 80, 2, 2, false);
+    put(&mut r.video, OAM + 40, 0);
+    let mut dots: Vec<_> = (0..8).map(|y| (8 + y, y)).collect();
+    dots.extend([(81, 1), (150, 2)]);
+    r.gx_dots(&dots);
+    let mut out = observing();
+    r.prepare(&mut out);
+    out.layers.prepare_hud(&r.video, &r.io);
+    r.scan();
+    out.finish(&mut r.video);
+    assert!(out.layers.hud());
+    let (scene, windows) = out.native_layers().unwrap();
+    assert_eq!(out.layers.underneath(at(81, 1)), (133, MAGENTA));
+    assert_ne!(r.video.screens().1[at(81, 1)], scene[at(81, 1)]);
+    assert!(windows[..8 * WIDTH].iter().all(|&p| p == 0));
+    assert!(windows[8 * WIDTH..].iter().any(|&p| p != 0));
+    out.layers.clear();
+    assert!(!out.layers.hud());
+}
+
+#[test]
+fn a_gx_spill_or_late_change_disables_the_hud_split() {
+    let mut layers = Layers::new();
+    let mut screen = vec![GREEN; AREA];
+    let mut tags = vec![8; AREA];
+    layers.pixels[..AREA].fill(GREEN);
+    layers.sources.fill(8);
+    for y in 0..8 {
+        for x in [9, 81, 151] {
+            tags[at(x, y)] = 1;
+        }
+    }
+    // Even an equal-colored foreground still owns its pixel.
+    assert!(layers.validate_hud(&screen, &tags));
+    for (x, y) in [(7, 1), (19, 8), (255, 9)] {
+        tags[at(x, y)] = 1;
+        assert!(!layers.validate_hud(&screen, &tags));
+        tags[at(x, y)] = 8;
+    }
+    screen[at(40, 2)] = BLUE;
+    assert!(!layers.validate_hud(&screen, &tags));
+}
+
+#[test]
+fn the_window_carries_only_verified_unmixed_gx_color() {
+    for alpha in 1..31u8 {
+        for background in [0, 0x7fff, 0x1629, 0x512d, 0x03e0] {
+            let foreground = 0x1671;
+            let solid = compositor::output(foreground, 0);
+            let scene = compositor::output(background, 0);
+            let shown = compositor::output(
+                crate::video::geometry::mix(foreground, background, alpha),
+                0,
+            );
+            let projected = unmixed(foreground, alpha, scene, shown).unwrap();
+            assert_eq!(projected & 0xffffff, solid & 0xffffff);
+            assert!((1..255).contains(&(projected >> 24)));
+            assert!(unmixed(foreground, alpha, scene, shown ^ 1).is_none());
+        }
+    }
+}

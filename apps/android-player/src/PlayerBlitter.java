@@ -34,7 +34,7 @@ final class PlayerBlitter {
                 extentX = f.data[11]; extentY = f.data[12];
                 gl.upload(f.atlas, f.data[4], f.data[5]);
             }
-            if (projected > 0) gl.draw(projection.commands, projected, phase);
+            if (projected > 0) gl.draw(projection.commands, projected, phase, f.data[45] == 1);
             else gl.draw(f.commands, f.data[6], phase);
         } else {
             phase = PlayerFrame.ONE;

@@ -66,11 +66,25 @@ impl Packet {
                 data[8] = 1;
             }
         }
+        // The last command remains the window mask. Reposition only the
+        // independently proven 8-row HUD, retaining native hit coordinates.
+        if let Some((x, y)) = list.hud_anchor() {
+            let Some(n) = commands.len().checked_sub(2) else {
+                return false;
+            };
+            let hud = &mut self.commands[n * 10..n * 10 + 10];
+            if hud[0] != 264 || hud[2..4] != [248, 8] {
+                return false;
+            }
+            hud[4..8].copy_from_slice(&[x, y, x, y]);
+            data[44] = y + hud[9];
+        }
         data[9..13].copy_from_slice(&list.original_rect());
         let details = list.readout();
         data[13] = i32::from(details.map().is_some());
         data[40] = i32::from(list.world_map());
         data[41] = i32::from(list.native_layers().is_some());
+        data[45] = i32::from(list.stats().translucent > 0);
         (data[14], data[15]) = details
             .marker()
             .map_or((-1, -1), |(x, y)| (x as i32, y as i32));

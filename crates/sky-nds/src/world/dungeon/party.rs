@@ -27,6 +27,12 @@ impl Dungeon<'_> {
     pub(crate) fn party(&self) -> Option<Party> {
         self.scene.team(false)
     }
+
+    /// During a page switch the numeric cache is temporarily empty.
+    /// The display may still contain the previous live set of glyphs.
+    pub(crate) fn changing_member(&self) -> bool {
+        self.scene.targeting() && self.scene.team(true).is_some()
+    }
 }
 
 impl Scene<'_> {

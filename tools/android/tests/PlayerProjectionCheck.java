@@ -219,11 +219,71 @@ public final class PlayerProjectionCheck {
         check(view.compose(f, 1920, 1080) == 0);
     }
 
+    private void moves() {
+        for (int[] size : SIZES) {
+            for (int rows = 4; rows <= 6; rows++) {
+                reset();
+                f.data[7] = PlayerFrame.DUNGEON;
+                f.data[44] = Math.max(8, size[1] / 16);
+                window(8, 8, 120, 240, 48);
+                int p = window(14, 8, 8, 160, 112);
+                f.data[p + 33] = -2;
+                if (rows > 4) window(1, 168, 8, 80, rows * 16 + 8);
+                compose(size[0], size[1], 1);
+                int q = PREFIX * 10;
+                check(view.commands[q + 7] >= f.data[44]);
+                int s = view.commands[q + 8] / 240;
+                check(view.hit(view.commands[q+6] + 8*s, view.commands[q+7] + 28*s)
+                        == point(16, 36));
+            }
+        }
+    }
+
+    private void translucent() {
+        for (int[] size : SIZES) {
+            reset();
+            int p = window(13, 8, 128, 240, 56);
+            f.width = size[0];
+            f.height = size[1];
+            f.data[7] = PlayerFrame.DUNGEON;
+            f.data[44] = 15;
+            f.data[45] = 1;
+            check(view.compose(f, f.width, f.height) == 0); // No second plane.
+            int stride = f.data[4] = 512;
+            for (int v = 191; v >= 0; v--) {
+                int row = (PLANE + v) * stride;
+                System.arraycopy(f.atlas, pixel(0, v), f.atlas, row, 256);
+                for (int u = 0; u < 256; u++) {
+                    int original = f.atlas[row + u];
+                    f.atlas[row + 256 + u] = original == 0 ? 0 : 0x9f001234;
+                }
+            }
+            f.atlas[(PLANE + 129) * stride + 9] = 0;
+            f.atlas[(PLANE + 129) * stride + 265] = 0;
+            check(view.compose(f, f.width, f.height) == PREFIX + 1);
+            int i = PREFIX * 10;
+            int x = view.commands[i + 6], y = view.commands[i + 7];
+            int s = view.commands[i + 8] / 240;
+            check(view.commands[i] == 264 && view.commands[i + 1] == PLANE + 128);
+            check(view.hit(x + s, y + s) == -1);
+            check(view.hit(x + 2 * s, y + 3 * s) == point(10, 131));
+            check(view.hit(x + s * 240 - 1, y + s * 56 - 1) == point(247, 183));
+            f.data[45] = 0;
+            check(view.compose(f, f.width, f.height) == PREFIX + 1);
+            check(view.commands[i] == 8 && view.hit(x, y) == point(8, 128));
+            f.data[45] = 1;
+            f.data[p + 5] = 0;
+            check(view.compose(f, f.width, f.height) == 0 && view.hit(x, y) == -1);
+        }
+    }
+
     public static void main(String[] args) {
         PlayerProjectionCheck suite = new PlayerProjectionCheck();
         suite.mainMenu();
         suite.inventory();
         suite.groups();
+        suite.moves();
+        suite.translucent();
         suite.rejection();
         System.out.println("PASS sizes=" + SIZES.length + " bag_gap=4*s touch=isolated");
     }

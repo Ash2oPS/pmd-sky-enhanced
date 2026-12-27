@@ -59,8 +59,8 @@ final class PlayerGl implements AutoCloseable {
             + "  ivec2 cell = pixel - target.xy;\n"
             + "  ivec2 uv = region.xy + ((cell * 2 + 1) * region.zw) / (target.zw * 2);\n"
             + "  vec4 value = texelFetch(atlas, uv, 0);\n"
-            + "  if (value.a < 0.5) discard;\n"
-            + "  color = vec4(value.bgr, 1.0);\n"
+            + "  if (value.a == 0.0) discard;\n"
+            + "  color = value.bgra;\n"
             + "}\n";
 
     // Only the display connection is shared. Contexts and all GL objects
@@ -232,7 +232,7 @@ final class PlayerGl implements AutoCloseable {
         this.height = height;
     }
 
-    /** Source pixels are straight AARRGGBB, with alpha either 0 or 255. */
+    /** Straight AARRGGBB. Only explicitly projected plates can carry partial alpha. */
     void upload(int[] source, int width, int height) {
         requireOpen();
         if (source == null || width <= 0 || height <= 0 || width > maxTexture || height > maxTexture
@@ -265,6 +265,10 @@ final class PlayerGl implements AutoCloseable {
     }
 
     void draw(int[] commands, int count, int phaseQ16) {
+        draw(commands, count, phaseQ16, false);
+    }
+
+    void draw(int[] commands, int count, int phaseQ16, boolean composite) {
         requireOpen();
         if (count < 0 || count > LIMIT || commands == null || count * WORDS > commands.length
                 || phaseQ16 < 0 || phaseQ16 > 65536)
@@ -290,7 +294,12 @@ final class PlayerGl implements AutoCloseable {
         if (bytes != 0) {
             rectangles.flip();
             glBufferSubData(GL_ARRAY_BUFFER, 0, bytes, rectangles);
+            if (composite) {
+                glEnable(GL_BLEND);
+                glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+            }
             glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 4, bytes / STRIDE);
+            if (composite) glDisable(GL_BLEND);
         }
         checkGl("Rectangle batch");
         if (!eglSwapBuffers(display, output)) {

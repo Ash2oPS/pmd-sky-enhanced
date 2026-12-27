@@ -15,10 +15,11 @@ final class PlayerProjection {
     private final long[] opaque = new long[WIDTH * HEIGHT / 64];
     private final int[] nativeY = new int[256];
     private final int[] roots = new int[20];
-    private int first, count, windows, plane, width, height;
+    private int first, count, windows, plane, width, height, belowHud, offsetX;
 
     void clear() {
         first = count = windows = 0;
+        offsetX = 0;
         Arrays.fill(opaque, 0L);
     }
 
@@ -39,12 +40,21 @@ final class PlayerProjection {
                 || f.commands[last + 2] != WIDTH || f.commands[last + 3] != HEIGHT) return 0;
         width = w;
         height = h;
+        belowHud = d[7] == PlayerFrame.DUNGEON && d[44] > 0
+                ? Math.min(h, Math.min(h, d[44]) + scale(12)) : 0;
+        if (d[45] != 0 && d[45] != 1) return 0;
+        if (d[45] == 1) {
+            if (belowHud == 0 || stride < 2 * WIDTH) return 0;
+            offsetX = WIDTH;
+        }
         int menu = -1, bag = -1, area = -1, rank = -1, detail = -1;
-        boolean dialogue = false;
+        boolean dialogue = false, moves = false;
         for (int i = 0; i < d[19]; i++) {
             int p = PlayerFrame.HEADER + i * PlayerFrame.WINDOW;
             if (d[p + 32] == 1) continue; // B is independently presented.
             if (d[p + 32] != 0 || !valid(d, p)) return 0;
+            // The first eight rows on the right are reserved for the live HUD.
+            if (offsetX != 0 && d[p + 5] < 8) return 0;
             if (d[p + 16] != -1) {
                 // Embedded badges already occupy their own pixels in the parent.
                 if (!embedded(d, p)) return 0;
@@ -58,7 +68,9 @@ final class PlayerProjection {
                 case AREA: area = p; break;
                 case RANK: rank = p; break;
                 case TEXT: detail = p; break;
-                case DIALOGUE: dialogue = true; break;
+                case DIALOGUE:
+                case 13: dialogue = true; break;
+                case 14: moves |= d[p + 33] == -2; break;
                 default: break;
             }
         }
@@ -71,7 +83,7 @@ final class PlayerProjection {
         } else if (menu >= 0 && area >= 0 && rank >= 0 && windows == 3) {
             ok = mainMenu(d, menu, area, rank);
         } else {
-            ok = group(d, dialogue);
+            ok = group(d, dialogue && !moves);
         }
         if (!ok) clear();
         return count;
@@ -168,9 +180,10 @@ final class PlayerProjection {
             }
         }
         // Reserve room for the action menu even before opening it.
-        int s = Math.min(scale(5), Math.min(width / 244, height / 184));
+        int s = Math.min(scale(5), Math.min(width / 244, (height - belowHud) / 184));
         int x = Math.min((88 * width + 1280) / 2560, (width - 244 * s) / 2);
-        int y = Math.min(scale(55), (height - 184 * s) / 2);
+        if (s <= 0) return false;
+        int y = Math.max(belowHud, Math.min(scale(55), (height - 184 * s) / 2));
         int cut = firstBlank(f, bag, stride, start);
         int foot = y + (cut - 8) * s;
         if (!add(8, 8, 160, cut - 8, x, y, s)
@@ -221,11 +234,12 @@ final class PlayerProjection {
         int w = right - left, h = bottom - top;
         int kind = d[roots[0] + 2];
         int preferred = !dialogue && (kind == MENU || kind == TEAM) && h <= 96 ? 6 : 5;
-        int s = Math.min(scale(preferred), Math.min(width / w, height / h));
+        int s = Math.min(scale(preferred), Math.min(width / w, (height - belowHud) / h));
+        if (s <= 0) return false;
         int mx = Math.min((65 * width + 960) / 1920, (width - w * s) / 2);
-        int my = Math.min(scale(46), (height - h * s) / 2);
+        int my = Math.min(scale(46), (height - belowHud - h * s) / 2);
         int x = dialogue || kind == OPTIONS ? (width - w * s) / 2 : mx;
-        int y = dialogue ? height - my - h * s : my;
+        int y = dialogue ? height - my - h * s : Math.max(belowHud, my);
         return add(left, top, w, h, x, y, s);
     }
 
@@ -234,7 +248,7 @@ final class PlayerProjection {
         if (count >= nativeY.length || left < 0 || top < 0 || left + dw > width
                 || top + dh > height || s <= 0) return false;
         int p = count * WORDS;
-        commands[p] = x;
+        commands[p] = x + offsetX;
         commands[p + 1] = plane + y;
         commands[p + 2] = w;
         commands[p + 3] = h;
@@ -253,7 +267,7 @@ final class PlayerProjection {
             int dx = x - commands[p + 6], dy = y - commands[p + 7];
             if (dx < 0 || dy < 0 || dx >= commands[p + 8] || dy >= commands[p + 9]) continue;
             int s = commands[p + 8] / commands[p + 2];
-            int u = commands[p] + dx / s, v = commands[p + 1] - plane + dy / s;
+            int u = commands[p] - offsetX + dx / s, v = commands[p + 1] - plane + dy / s;
             if ((opaque[4 * v + u / 64] & (1L << (u & 63))) == 0) return -1;
             return u | ((nativeY[i] + dy / s) << 8);
         }

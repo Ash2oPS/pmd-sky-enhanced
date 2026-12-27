@@ -46,6 +46,7 @@ pub struct Stats {
     pub aligned: usize,
     pub extra_objects: usize,
     pub pending_scroll: bool,
+    pub translucent: usize,
 }
 
 #[derive(Clone, Copy)]
@@ -140,6 +141,18 @@ impl DisplayList {
     pub fn native_layers(&self) -> Option<(&[u32], &[u32])> {
         self.layers.pair()
     }
+    /// Origin for the isolated dungeon readout on an adaptive host.
+    /// Reference quads deliberately retain the original native coordinates.
+    pub fn hud_anchor(&self) -> Option<(i32, i32)> {
+        if self.stats.kind != Kind::Dungeon || !self.layers.hud() {
+            return None;
+        }
+        let (w, h) = self.view.target.size();
+        let s = self.view.scale;
+        let y = ((h + 20) / 40).min(self.view.original()[1].max(0));
+        Some(((w / 60).min(w - 248 * s), y))
+    }
+
     pub fn transcript(&self) -> &Transcript {
         &self.transcript
     }
@@ -250,6 +263,12 @@ impl DisplayList {
             return;
         }
         self.readout.sample(&scene, &video.memory, io);
+        if self.observe_windows
+            && (self.readout.party().is_some()
+                || matches!(&scene,Scene::Dungeon(room) if room.changing_member()))
+        {
+            self.layers.prepare_hud(video, io);
+        }
         Self::tags(video);
         self.active = true;
     }
@@ -294,11 +313,14 @@ impl DisplayList {
         let frame = self.view;
         let layers = self.layers.pair();
         let pixels = layers.map_or(video.screens().1, |(scene, _)| scene);
+        let native_tags = owners;
+        let native = video.screens().1;
         let owners = if layers.is_some() {
             self.layers.owners()
         } else {
             owners
         };
+        let hud_ready = self.layers.hud();
         let s = frame.scale;
         let width = self.width;
         let hud_y = frame.source_height();
@@ -311,8 +333,13 @@ impl DisplayList {
                 self.pixels[hud..hud + WIDTH].copy_from_slice(&windows[at..at + WIDTH]);
             }
             for x in 0..WIDTH {
-                let owner = owners[at + x];
-                let p = pixels[at + x];
+                let index = at + x;
+                let (owner, p) = if hud_ready && y < 8 && native_tags[index] == 1 {
+                    self.pixels[hud + WIDTH + x] = native[index];
+                    self.layers.underneath(index)
+                } else {
+                    (owners[index], pixels[index])
+                };
                 if owner == 0 {
                     self.abort();
                     return;
@@ -339,7 +366,7 @@ impl DisplayList {
                 }
                 // With a verified split, untracked scene objects belong to the
                 // backdrop. Otherwise retain all unsupported pixels in place.
-                if layers.is_some() {
+                if layers.is_some() || (hud_ready && y < 8) {
                     self.pixels[base + x] = p;
                 } else {
                     self.pixels[hud + x] = p;
@@ -349,6 +376,13 @@ impl DisplayList {
         if self.stats.mismatches > WIDTH * 3 {
             self.abort();
             return;
+        }
+        if hud_ready && layers.is_some() {
+            self.stats.translucent = self.layers.window_texture(
+                video,
+                &mut self.pixels[hud_y * width..(hud_y + HEIGHT) * width],
+                width,
+            );
         }
         let (sx, sy) = (frame.source_width() as i32, frame.source_height() as i32);
         let x = frame.left - frame.margin * s;
@@ -360,6 +394,24 @@ impl DisplayList {
         });
         self.commit_sprites();
         let [x, y, w, h] = frame.original();
+        if hud_ready {
+            let tx = x + 8 * s;
+            self.quads.push(Quad {
+                plane: Plane::Interface,
+                data: [
+                    WIDTH as i32 + 8,
+                    hud_y as i32,
+                    248,
+                    8,
+                    tx,
+                    y,
+                    tx,
+                    y,
+                    248 * s,
+                    8 * s,
+                ],
+            });
+        }
         self.quads.push(Quad {
             plane: Plane::Interface,
             data: [0, hud_y as i32, 256, 192, x, y, x, y, w, h],
