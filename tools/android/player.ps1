@@ -136,7 +136,7 @@ foreach ($bundle in $Art) {
 }
 $null = Invoke-SkyCommand "$buildTools/apksigner.bat" @('verify',$apk)
 $meta = Invoke-SkyCommand "$buildTools/aapt.exe" @('dump','badging',$apk)
-if (-not ($meta -like "package: name='$package' versionCode='8' versionName='0.3.3-local'*") -or
+if (-not ($meta -like "package: name='$package' versionCode='9' versionName='0.3.4-local'*") -or
     -not ($meta -eq "native-code: 'arm64-v8a'") -or ($meta -like 'uses-permission*')) {
     throw 'Wrong player package, ABI or permission.'
 }
@@ -149,8 +149,8 @@ if ($installed -notmatch '^package:(/data/app/[A-Za-z0-9._~=/+-]+/base.apk)$') {
 $digest = ((Invoke-PlayerShell @('sha256sum',$Matches[1])) -split '\s+')[0]
 if ($digest -ne (Get-FileHash -LiteralPath $apk).Hash) { throw 'Installed player differs from local APK.' }
 $info = Invoke-PlayerShell @('dumpsys','package',$package)
-if (-not ($info -match 'versionName=0\.3\.3-local(?:\s|$)')) { throw 'Wrong player version.' }
-'Verified installed Sky Player 0.3.3-local (arm64-v8a).'
+if (-not ($info -match 'versionName=0\.3\.4-local(?:\s|$)')) { throw 'Wrong player version.' }
+'Verified installed Sky Player 0.3.4-local (arm64-v8a).'
 if ($Image) {
     Assert-Available
     Invoke-Private @('mkdir','-p','files')

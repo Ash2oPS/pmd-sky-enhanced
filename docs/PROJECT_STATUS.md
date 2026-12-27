@@ -1,6 +1,6 @@
 # État au 27 décembre 2026
 
-**Sky Player 0.3.3-local sur Thor.** En affichage adaptatif, [GFX-014](experiments/EXP-0099-ambience.md) ajoute des ambiances propres aux donjons, des ombres mobiles et des éclats d’attaque. Le [relief facultatif](experiments/EXP-0086-relief.md) laisse le décor masquer un personnage qui passe derrière lui. L’installation a conservé la progression. Les rejouages sur la console utilisent des copies isolées, sans fenêtre. La cadence sur les écrans physiques et le parcours intégral restent à qualifier.
+**Sky Player 0.3.4-local sur Thor.** Le [relief facultatif](experiments/EXP-0098-places.md) s’étend aux lieux hors donjon. Les [arbres, parois et arènes](experiments/EXP-0102-scenery.md), les [escaliers](experiments/EXP-0101-flights.md) et les [ambiances](experiments/EXP-0099-ambience.md) partagent le même affichage adaptatif. La mise à jour ARM64, code 9, a été installée avec conservation des données sur la Thor en veille, API 33, pages de 4 096 octets. La signature correspond à la version précédente. L’empreinte de l’APK installé correspond au paquet compilé et les 29 fichiers privés sont inchangés. Le jeu n’a pas été lancé pendant la mise à jour. La cadence sur les deux écrans reste à qualifier.
 
 **Équilibrage expérimental sur PC.** [BAL-001](experiments/EXP-0100-balance.md) rejoue une action du meneur avec des paramètres privés temporaires. [BAL-002](experiments/EXP-0103-combat.md) vérifie la dépense de PP après refus de recrutement. [BAL-003](experiments/EXP-0103-combat.md) compare les profils défensifs et les distances. Le banc ne publie aucune espèce dans une partie. Les effets inédits et les combats prolongés restent à vérifier.
 
@@ -29,5 +29,5 @@ Le [rapport de fondation](FOUNDATION_REPORT.md) fige les résultats de la campag
 
 ## TLDR
 
-- La version expérimentale 0.3.3 du lecteur est installée sur la Thor. Les ambiances couvrent les 1 816 entrées actives de la table des étages.
+- La version expérimentale 0.3.4 du lecteur est installée sur la Thor. Le relief couvre aussi les décors hors donjon reconnus. Les sauvegardes sont inchangées.
 - Le banc vérifie les déplacements et des combats hors écran. La tenue de 120 images par seconde en jeu reste à mesurer.

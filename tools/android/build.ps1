@@ -70,7 +70,7 @@ Invoke-SkyCommand "$buildTools/apksigner.bat" @('sign','--ks',$key,'--ks-pass',$
 Invoke-SkyCommand "$buildTools/apksigner.bat" @('verify','--verbose',"$work/signed.apk")
 Invoke-SkyCommand "$buildTools/zipalign.exe" @('-c','-P','16','4',"$work/signed.apk")
 $badging = Invoke-SkyCommand "$buildTools/aapt.exe" @('dump','badging',"$work/signed.apk")
-$version = if ($BuildPlayer) { 8 } else { 1 }
+$version = if ($BuildPlayer) { 9 } else { 1 }
 if (-not ($badging -like "package: name='$package' versionCode='$version'*") -or
     -not ($badging -eq "native-code: 'arm64-v8a'") -or ($badging -like 'uses-permission*')) {
     $badging
