@@ -28,14 +28,16 @@ impl Dungeon<'_> {
             strip: None,
         };
         let now = point(self.scene.data, CAMERA + 8);
-        let pan = self.scene.targeting() && now != self.origin;
+        let partner = self.scene.partner_dialogue();
+        let pan = (self.scene.targeting() || partner) && now != self.origin;
         let (cx, cy) = point(c, 0x1c);
         let sx = source.actor.actor.x - self.origin.0 - cx;
         let sy = source.actor.actor.y - self.origin.1 - cy;
         let steps = if pan {
             // The displayed scroll is independently proven against the BG
             // tilemap and a unique party member at that location.
-            if index != 0 || (now.0 - self.origin.0, now.1 - self.origin.1) != (-24, 0) {
+            let scroll = (now.0 - self.origin.0, now.1 - self.origin.1);
+            if index != 0 || (!partner && scroll != (-24, 0)) {
                 return None;
             }
             let reset = live.queue == Queue::Cleared
@@ -44,7 +46,7 @@ impl Dungeon<'_> {
                 && half(c, 0x3c) == u16::MAX
                 && time == 0;
             let prepared = live.queue == Queue::Partial
-                && (sx, sy) == (-24, 0)
+                && (sx, sy) == scroll
                 && word(c, 0) == 0x0231_8000
                 && half(c, 0x3a) == half(c, 0x3c);
             if !reset && !prepared {

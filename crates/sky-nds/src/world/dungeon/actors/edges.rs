@@ -322,6 +322,36 @@ impl Dungeon<'_> {
             && d[m + 0x174] == 0
     }
 
+    /// On the first tick of a turn, the pixels can still be stationary.
+    /// Require a real queued change to the object list, in addition to the
+    /// adjacent reservation, before using the previous on-screen marker.
+    pub(crate) fn check_step_start(&mut self, oam: &[u8]) {
+        let d = self.scene.data;
+        let old = point(d, CAMERA + 4);
+        let at = (word(d, CAMERA + 16) - self.scene.address) as usize;
+        if old == self.scene.focus
+            || d[CAMERA + 0x2c] != 0
+            || d[CAMERA + 0x2f] != 1
+            || d[CAMERA + 0x35] != 0
+            || self.origin != point(d, CAMERA + 8)
+            || self.origin != point(d, CAMERA + 12)
+            || self.origin != (old.0 * 24 - 116, old.1 * 24 - 92)
+            || cell(old).is_none()
+            || (self.scene.focus.0 - old.0).abs() > 1
+            || (self.scene.focus.1 - old.1).abs() > 1
+            || point(d, at + 8) != old
+            || word(d, at + 12) != ((self.origin.0 + 128) << 8) as u32
+            || word(d, at + 16) != ((self.origin.1 + 108) << 8) as u32
+            || oam.len() < 1024
+        {
+            return;
+        }
+        let attrs =
+            std::array::from_fn(|i| [half(oam, i * 8), half(oam, i * 8 + 2), half(oam, i * 8 + 4)]);
+        self.awaiting_start =
+            Live::read(self.ram, &attrs, false).is_some_and(|live| live.queue == Queue::Partial);
+    }
+
     /// Return pairs in signed panel coordinates, without touching OAM. The
     /// caller independently checks overlap, palette mode and available slots.
     pub(crate) fn edge_pairs(
@@ -453,7 +483,7 @@ impl Dungeon<'_> {
                 add(pose.body, shade, None);
                 continue;
             }
-            if self.sprinting() {
+            if self.sprinting() || pending {
                 if live.graphics(&actor, &pose, size).is_none()
                     || colors(self.ram, c, &color).is_none()
                 {

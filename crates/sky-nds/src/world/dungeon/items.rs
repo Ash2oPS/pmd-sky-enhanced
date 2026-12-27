@@ -197,10 +197,12 @@ mod tests {
                 range: 2,
                 lit: true,
                 revealed: false,
+                resetting: false,
             },
             ram,
             origin: (X - 48, Y - y),
             terrain: None,
+            awaiting_start: false,
             linear_objects: true,
             slots: [0; CELL_COUNT],
         }

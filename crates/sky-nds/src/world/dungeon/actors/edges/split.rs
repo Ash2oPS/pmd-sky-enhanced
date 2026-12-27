@@ -121,7 +121,7 @@ impl<'a> Live<'a> {
                     }
                     (0, 0)
                 } else {
-                    if !stride(sx, scroll.0) || !stride(sy, scroll.1) {
+                    if !stride((sx, sy), scroll) {
                         continue;
                     }
                     (sx, sy)

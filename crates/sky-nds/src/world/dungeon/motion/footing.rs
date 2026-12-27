@@ -46,6 +46,30 @@ impl Dungeon<'_> {
         if source.animation == 2 {
             return self.packed_footing(&source, group, &byte);
         }
+        // A partner’s level-up can advance the idle control before the
+        // physical camera moves. Test the group against that control, but
+        // always keep its verified *displayed* contact for the projection.
+        if self.scene.partner_dialogue() && source.animation == 7 && strip.is_none() {
+            let origin = point(self.scene.data, CAMERA + 8);
+            let offset = point(source.actor.control, 0x1c);
+            if origin != self.origin
+                && offset
+                    == (
+                        source.actor.actor.x - origin.0,
+                        source.actor.actor.y - origin.1,
+                    )
+            {
+                let (dx, dy) = (self.origin.0 - origin.0, self.origin.1 - origin.1);
+                let logical = Group {
+                    body: shifted(body, dx, dy),
+                    ground: shifted(ground, dx, dy),
+                    strip: None,
+                };
+                let mut foot = self.verified_footing(logical, &source, &byte)?;
+                (foot.x, foot.y) = group.foot()?;
+                return Some(foot);
+            }
+        }
         self.verified_footing(group, &source, &byte)
     }
 
@@ -102,7 +126,7 @@ impl Dungeon<'_> {
                     let (gx, gy) = point(step, 8);
                     let (dx, dy) = (bx - p.body.x + ax - ox, by - p.body.y + ay - oy);
                     let reachable = if pending {
-                        stride(dx, scroll.0) && stride(dy, scroll.1)
+                        stride((dx, dy), scroll)
                     } else {
                         (dx, dy) == (0, 0)
                     };

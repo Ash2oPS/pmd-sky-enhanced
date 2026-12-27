@@ -12,6 +12,7 @@ pub const MAP_HEIGHT: usize = 128;
 
 pub struct Readout {
     party: Option<Party>,
+    prior_panel: Option<secondary::Witness>,
     marker: Option<(usize, usize)>,
     colors: Box<[u32]>,
     decor: Box<[u32]>,
@@ -26,6 +27,7 @@ impl Default for Readout {
     fn default() -> Self {
         Self {
             party: None,
+            prior_panel: None,
             marker: None,
             colors: vec![0; MAP_WIDTH * MAP_HEIGHT].into_boxed_slice(),
             map: false,
@@ -75,12 +77,19 @@ impl Readout {
         }
         self.decor_live = false;
         self.map = false;
-        self.panel = None;
+        self.prior_panel = self.panel.take().map(|p| p.witness);
         self.conditions = [None; 4];
         self.party = None;
         self.marker = None;
     }
-    pub(super) fn sample(&mut self, scene: &Scene<'_>, memory: &Memory, io: &[u8], ram: &[u8]) {
+    pub(super) fn sample(
+        &mut self,
+        scene: &Scene<'_>,
+        memory: &Memory,
+        io: &[u8],
+        ram: &[u8],
+        continuous: bool,
+    ) {
         let Scene::Dungeon(room) = scene else {
             return;
         };
@@ -92,7 +101,8 @@ impl Readout {
                 &memory.oam,
                 |at| memory.half(BG[1], at),
                 &party,
-                room.pending_scroll(),
+                room.delayed_marker(),
+                self.prior_panel.as_ref().filter(|_| continuous),
             )
         {
             self.panel = Some(panel);

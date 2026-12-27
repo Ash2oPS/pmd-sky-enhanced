@@ -310,9 +310,12 @@ impl DisplayList {
         {
             return;
         }
-        let Some(scene) = Scene::read(ram, io, |at| video.memory.half(BG[0], at)) else {
+        let Some(mut scene) = Scene::read(ram, io, |at| video.memory.half(BG[0], at)) else {
             return;
         };
+        if let Scene::Dungeon(room) = &mut scene {
+            room.check_step_start(&video.memory.oam);
+        }
         let Some(frame) = Frame::fit(&scene, target) else {
             return;
         };
@@ -332,9 +335,13 @@ impl DisplayList {
         self.current_key = key;
         self.brightness = half(io, 0x6c);
         self.near = scene.has_near();
-        let old = self.history.as_deref().filter(|h| {
-            h.key == key && h.step.checked_add(1) == Some(step) && h.visible.compatible(&frame)
+        // A genuine refocus can exceed the interpolation margin without
+        // changing floors or interrupting the secondary panel.
+        let adjacent = self.history.as_deref().filter(|h| {
+            h.key == key && h.step.checked_add(1) == Some(step) && h.visible.target == target
         });
+        let continuous = adjacent.is_some() && self.brightness & 31 == 0;
+        let old = adjacent.filter(|h| h.visible.compatible(&frame));
         self.matched = old.is_some() && self.brightness & 31 == 0;
         self.delta = old
             .filter(|_| self.matched)
@@ -361,7 +368,8 @@ impl DisplayList {
             self.abort();
             return;
         }
-        self.readout.sample(&scene, &video.memory, io, ram);
+        self.readout
+            .sample(&scene, &video.memory, io, ram, continuous);
         if self.map_on_other_surface() || (self.relief.is_some() && kind == Kind::Dungeon) {
             self.map_layer.prepare(video, io, &self.readout);
         }

@@ -228,6 +228,10 @@ impl Sample {
     }
 
     fn read_at(&self, pending_scroll: bool) -> Option<Panel> {
+        self.observed(pending_scroll, None)
+    }
+
+    fn observed(&self, pending_scroll: bool, previous: Option<&Witness>) -> Option<Panel> {
         probe(
             &self.ram,
             &self.io,
@@ -235,7 +239,26 @@ impl Sample {
             |at| half(&self.bg, at),
             &self.party,
             pending_scroll,
+            previous,
         )
+    }
+
+    fn focus(&mut self, slot: usize) {
+        for i in 0..4 {
+            let at = BASE + 0x12dcc + 184 * i;
+            put32(&mut self.ram, at, 1);
+            put16(&mut self.ram, at + 0x26, 10 + i as u16);
+            ptr(&mut self.ram, BASE + 0x12b28 + 4 * i, at);
+        }
+        put16(&mut self.ram, BASE + 0x12dcc + 4, 4);
+        put16(&mut self.ram, BASE + 0x12dcc + 6, 6);
+        ptr(
+            &mut self.ram,
+            BASE + FOCUS + 16,
+            BASE + 0x12dcc + 184 * slot,
+        );
+        self.ram[BASE + FOCUS + 0x20] = 3;
+        self.ram[BASE + FOCUS + 0x2f] = u8::from(slot == 0);
     }
 }
 
@@ -449,14 +472,47 @@ fn changed_windows_transitions_and_layer_conflicts_keep_native_b() {
 fn short_storage_and_bad_pointers_cannot_reach_the_tile_reader() {
     let mut s = Sample::new();
     let unexpected = |_| panic!("unexpected BG access");
-    assert!(probe(&s.ram[..STATUS], &s.io, &s.oam, unexpected, &s.party, false).is_none());
-    assert!(probe(&s.ram, &s.io[..0x106d], &s.oam, unexpected, &s.party, false).is_none());
-    assert!(probe(&s.ram, &s.io, &s.oam[..2047], unexpected, &s.party, false).is_none());
+    assert!(
+        probe(
+            &s.ram[..STATUS],
+            &s.io,
+            &s.oam,
+            unexpected,
+            &s.party,
+            false,
+            None
+        )
+        .is_none()
+    );
+    assert!(
+        probe(
+            &s.ram,
+            &s.io[..0x106d],
+            &s.oam,
+            unexpected,
+            &s.party,
+            false,
+            None
+        )
+        .is_none()
+    );
+    assert!(
+        probe(
+            &s.ram,
+            &s.io,
+            &s.oam[..2047],
+            unexpected,
+            &s.party,
+            false,
+            None
+        )
+        .is_none()
+    );
     for at in [STATUS, WINDOWS + 0x14] {
         let value = word(&s.ram, at);
         for address in [0, 0x0209_0001, 0x022d_cb7c, u32::MAX] {
             put32(&mut s.ram, at, address);
-            assert!(probe(&s.ram, &s.io, &s.oam, unexpected, &s.party, false).is_none());
+            assert!(probe(&s.ram, &s.io, &s.oam, unexpected, &s.party, false, None).is_none());
         }
         put32(&mut s.ram, at, value);
     }
@@ -498,4 +554,245 @@ fn sprint_accepts_a_centered_item_but_rejects_a_partial_or_shifted_one() {
         c[0].item = mask;
         assert_eq!(exchanged(&c, (6, 22)), mask == 0x0660);
     }
+}
+
+#[test]
+fn delayed_level_and_health_read_the_current_b_pixels_through_the_focus_change() {
+    let mut s = Sample::new();
+    s.focus(0);
+    let initial = s.read().unwrap();
+    s.party.members[2].as_mut().unwrap().level += 1;
+    assert!(s.read().is_none()); // No adjacent witness.
+    let mut last = s.observed(false, Some(&initial.witness)).unwrap();
+    assert!(last.rows == initial.rows && last.witness.lag == Some(Lag::Level(2)));
+    s.focus(2);
+    last = s.observed(false, Some(&last.witness)).unwrap();
+    assert!(last.rows == initial.rows);
+    s.draw([Some(2), Some(3), Some(0), Some(1)]);
+    last = s.observed(false, Some(&last.witness)).unwrap();
+    assert!(last.witness.lag.is_none() && last.witness.printed == s.party);
+    let partner = s.party.members[2].as_mut().unwrap();
+    partner.hp += 3;
+    partner.max_hp += 3;
+    for _ in 0..32 {
+        last = s.observed(false, Some(&last.witness)).unwrap();
+        assert!(last.rows == initial.rows && last.witness.lag == Some(Lag::Health(2)));
+    }
+    // The marker may blink off. A changed map or a torn text upload is
+    // never taken from the previous observation.
+    put16(&mut s.oam, 1024, 0x200);
+    assert!(s.observed(false, Some(&last.witness)).is_some());
+    s.bg[0x5000 + SAMPLE] ^= 1;
+    assert!(s.observed(false, Some(&last.witness)).is_none());
+    s.bg[0x5000 + SAMPLE] ^= 1;
+    s.bg[64] ^= 1;
+    assert!(s.observed(false, Some(&last.witness)).is_none());
+    s.draw([Some(2), Some(3), Some(0), Some(1)]);
+    assert!(s.read().unwrap().witness.printed == s.party);
+}
+
+#[test]
+fn delayed_rows_cannot_cross_identity_floor_order_or_visibility_changes() {
+    let mut s = Sample::new();
+    s.focus(0);
+    let prior = s.read().unwrap().witness;
+    let old = s.party;
+    s.party.members[2].as_mut().unwrap().level += 1;
+    let promoted = s.party;
+    for at in [
+        WINDOWS + 0xb6,
+        BASE + 0x12dcc + 2 * 184 + 0x26,
+        BASE + 0x12dcc + 0x26,
+        BASE + FOCUS + 0x20,
+        BASE + FOCUS + 0x2c,
+        BASE + FOCUS + 0x35,
+        CELL,
+    ] {
+        s.ram[at] ^= 1;
+        assert!(s.observed(false, Some(&prior)).is_none(), "{at:#x}");
+        s.ram[at] ^= 1;
+    }
+    s.party.floor += 1;
+    assert!(s.observed(false, Some(&prior)).is_none());
+    s.party = promoted;
+    s.party.members[2].as_mut().unwrap().kind += 1;
+    assert!(s.observed(false, Some(&prior)).is_none());
+    s.party = promoted;
+    s.party.members[1].as_mut().unwrap().level += 1;
+    assert!(s.observed(false, Some(&prior)).is_none());
+    s.party = promoted;
+    s.party.members[2].as_mut().unwrap().level += 1;
+    assert!(s.observed(false, Some(&prior)).is_none());
+    s.party = promoted;
+    let held = s.observed(false, Some(&prior)).unwrap().witness;
+    s.party = old;
+    s.party.members[1].as_mut().unwrap().level += 1;
+    assert!(s.observed(false, Some(&held)).is_none());
+    s.party = old;
+    s.draw([Some(3), Some(2), Some(0), Some(1)]);
+    s.party = promoted;
+    assert!(s.observed(false, Some(&prior)).is_none());
+}
+
+#[test]
+fn health_growth_needs_the_focused_nonleader_and_the_verified_pair_of_deltas() {
+    let mut s = Sample::new();
+    s.focus(0);
+    let prior = s.read().unwrap().witness;
+    let partner = s.party.members[2].as_mut().unwrap();
+    partner.hp += 3;
+    partner.max_hp += 3;
+    assert!(s.observed(false, Some(&prior)).is_none());
+    s.focus(1);
+    assert!(s.observed(false, Some(&prior)).is_none());
+    s.focus(2);
+    assert!(s.observed(false, Some(&prior)).is_some());
+    s.party.members[2].as_mut().unwrap().hp -= 1;
+    assert!(s.observed(false, Some(&prior)).is_none());
+    s.party.members[2].as_mut().unwrap().max_hp -= 1;
+    assert!(s.observed(false, Some(&prior)).is_none());
+}
+
+#[test]
+fn delayed_numbers_must_remain_unique_and_the_current_glyphs_must_decode() {
+    let mut s = Sample::new();
+    s.focus(0);
+    let mut collision = s.party.members[2].unwrap();
+    collision.level += 1;
+    s.party.members[1] = Some(collision);
+    s.draw([Some(2), Some(3), Some(0), Some(1)]);
+    let prior = s.read().unwrap().witness;
+    s.party.members[2] = Some(collision);
+    assert!(s.observed(false, Some(&prior)).is_none());
+    s.party = prior.printed;
+    s.party.members[1].as_mut().unwrap().level += 1;
+    assert!(s.observed(false, Some(&prior)).is_some());
+    let at = (113 - 32) / 8 * 64 + (113 - 32) % 8;
+    s.ram[BUFFER + at] = 0;
+    s.bg[64 + at] = 0;
+    assert!(s.observed(false, Some(&prior)).is_none());
+}
+
+#[test]
+fn leader_heal_checks_the_complete_live_window_including_the_name_column() {
+    let mut s = Sample::new();
+    s.focus(0);
+    let prior = s.read().unwrap().witness;
+    let tiles = s.bg[64..64 + TEXT_BYTES].to_vec();
+    s.party.members[0].as_mut().unwrap().hp += 1;
+    s.draw([Some(2), Some(3), Some(0), Some(1)]);
+    s.bg[64..64 + TEXT_BYTES].copy_from_slice(&tiles);
+    assert!(s.read().is_none());
+    assert!(s.observed(false, Some(&prior)).is_some());
+    s.bg[64] ^= 1;
+    assert!(s.observed(false, Some(&prior)).is_none());
+    s.bg[64] ^= 1;
+    s.party.members[0].as_mut().unwrap().hp += 1;
+    s.draw([Some(2), Some(3), Some(0), Some(1)]);
+    s.bg[64..64 + TEXT_BYTES].copy_from_slice(&tiles);
+    assert!(s.observed(false, Some(&prior)).is_none());
+}
+
+#[test]
+fn a_single_teammate_heal_can_interrupt_the_ram_redraw_for_one_step_only() {
+    let mut s = Sample::new();
+    s.focus(0);
+    let prior = s.read().unwrap().witness;
+    s.party.members[1].as_mut().unwrap().hp += 1;
+    s.ram[BUFFER + TEXT_BYTES / 2..BUFFER + TEXT_BYTES].fill(0);
+    assert!(s.read().is_none());
+    let current = s.observed(false, Some(&prior)).unwrap();
+    assert!(current.witness.lag == Some(Lag::Heal(1)));
+    assert!(s.observed(false, Some(&current.witness)).is_none());
+    s.party.members[0].as_mut().unwrap().hp += 1;
+    assert!(s.observed(false, Some(&prior)).is_none());
+    s.party.members[0].as_mut().unwrap().hp -= 1;
+    s.bg[64] ^= 1; // The name is still nonblank, but its pixels have changed.
+    assert!(s.observed(false, Some(&prior)).is_none());
+}
+
+#[test]
+fn return_to_leader_needs_the_previous_promotion_and_a_complete_queued_marker() {
+    let mut s = Sample::new();
+    s.focus(2);
+    put16(&mut s.ram, CELL + 20, 3);
+    for i in 0..16 {
+        let at = SAMPLE + (i / 4) * 8 + i % 4 + 4;
+        s.ram[BASE + MAP + at] = 14;
+        s.bg[0x5000 + at] = 14;
+    }
+    let old = s.read().unwrap().witness;
+    let partner = s.party.members[2].as_mut().unwrap();
+    partner.hp += 3;
+    partner.max_hp += 3;
+    let promoted = s.observed(false, Some(&old)).unwrap().witness;
+    s.focus(0);
+    s.ram[BASE + FOCUS + 0x3c..BASE + FOCUS + 0x44].fill(0xff);
+    s.ram[BASE + FLAGS + 1] = 1;
+    for i in 0..16 {
+        let at = SAMPLE + (i / 4) * 8 + i % 4 + 4;
+        if 0x6ff6 & (1 << i) != 0 {
+            s.ram[BASE + MAP + at] = 2;
+        }
+    }
+    assert!(s.observed(true, Some(&old)).is_none());
+    let returning = s.observed(true, Some(&promoted)).unwrap().witness;
+    s.ram[BUFFER..BUFFER + TEXT_BYTES].fill(0);
+    assert!(s.observed(true, Some(&returning)).is_some());
+    for at in [CELL + 20, BASE + FLAGS + 1, BASE + FOCUS + 0x40] {
+        s.ram[at] ^= 1;
+        assert!(s.observed(true, Some(&returning)).is_none());
+        s.ram[at] ^= 1;
+    }
+    s.ram[BASE + MAP + SAMPLE + 5] = 14;
+    assert!(s.observed(true, Some(&returning)).is_none());
+}
+
+fn column(s: &mut Sample, ys: [u16; 4]) {
+    for (i, y) in ys.iter().enumerate() {
+        let at = BASE + 0x12dcc + 184 * i;
+        let previous = word(&s.ram, at + 4);
+        put32(&mut s.ram, at + 8, previous);
+        put16(&mut s.ram, at + 4, 4);
+        put16(&mut s.ram, at + 6, *y);
+    }
+    for y in 5..=10 {
+        put16(&mut s.ram, BASE + CELLS + 20 * (y * 56 + 4) + 2, 3);
+        let base = ((y - 2) / 2 * 28 + 2) * 64 + (y % 2) * 32;
+        for i in 0..16 {
+            let at = base + (i / 4) * 8 + i % 4;
+            let present = ys[1..].contains(&(y as u16)) && 0x6ff6 & (1 << i) != 0;
+            s.ram[BASE + MAP + at] = if present { 6 } else { 14 };
+        }
+    }
+}
+
+#[test]
+fn a_distant_marker_requires_a_verified_four_member_step_and_the_exact_mask() {
+    let mut s = Sample::new();
+    s.focus(0);
+    column(&mut s, [6, 7, 8, 10]);
+    s.bg[0x5000..0xc000].copy_from_slice(&s.ram[BASE + MAP..BASE + MAP + 0x7000]);
+    let prior = s.read().unwrap().witness;
+    column(&mut s, [5, 6, 7, 9]);
+    // The camera is still on the source. It may also advance before B.
+    assert!(s.read().is_none());
+    assert!(s.observed(false, Some(&prior)).is_some());
+    put16(&mut s.ram, BASE + FOCUS + 2, 5);
+    put16(&mut s.ram, BASE + FOCUS + 4, 4);
+    put16(&mut s.ram, BASE + FOCUS + 6, 6);
+    assert!(s.observed(true, Some(&prior)).is_some());
+    for at in [
+        BASE + 0x12dcc + 3 * 184 + 10,
+        BASE + 0x12dcc + 3 * 184 + 0x26,
+        BASE + CELLS + 20 * (10 * 56 + 4) + 2,
+        BASE + FOCUS + 6,
+    ] {
+        s.ram[at] ^= 1;
+        assert!(s.observed(true, Some(&prior)).is_none());
+        s.ram[at] ^= 1;
+    }
+    let far = 0x5000 + (4 * 28 + 2) * 64;
+    s.bg.swap(far, far + 1); // The pixel count still matches.
+    assert!(s.observed(true, Some(&prior)).is_none());
 }

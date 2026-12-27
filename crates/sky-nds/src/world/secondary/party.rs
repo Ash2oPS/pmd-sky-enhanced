@@ -1,5 +1,5 @@
 //! C2SP dungeon team and discovered map on engine B (EXP-0054).
-//! Only source rectangles and verified team indices leave this reader.
+//! Only current source rectangles and verified team indices reach the host.
 #![forbid(unsafe_code)]
 
 use super::{GROUP, TOP_OPTION, half, word};
@@ -7,6 +7,7 @@ use crate::world::{
     dungeon::party::Party,
     letters::{Glyph, Letters},
 };
+use sha2::{Digest, Sha256};
 
 #[cfg(test)]
 #[path = "party/tests.rs"]
@@ -21,6 +22,16 @@ const FOCUS: usize = 0x1a21c;
 const CELLS: usize = 0x40e0;
 const TEXT_BYTES: usize = 192 * 48;
 
+fn entity(slot: usize) -> usize {
+    0x12dcc + slot * 184
+}
+
+type Tile = (usize, usize);
+
+fn point(data: &[u8], at: usize) -> Tile {
+    (usize::from(half(data, at)), usize::from(half(data, at + 2)))
+}
+
 /// Source pixels on the current, fully composited B screen. No redraw of
 /// markers, interpolation across frames, or lookup of names by entity ID.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -29,6 +40,7 @@ pub(crate) struct Panel {
     pub map: Option<[i32; 4]>,
     /// Native row order. A vacant row has neither text nor a linked slot.
     pub rows: [Option<Row>; 4],
+    pub witness: Witness,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -40,7 +52,164 @@ pub(crate) struct Row {
     pub hp: [i32; 4],
 }
 
-/// The caller supplies Dungeon::party() and Dungeon::pending_scroll() from the
+/// Numbers authenticated against the B tiles, never a name or an image.
+/// Only valid for the immediately following step on the same floor.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Witness {
+    printed: Party,
+    generations: [u16; 4],
+    order: [Option<u8>; 4],
+    positions: [Tile; 4],
+    center: Tile,
+    text_digest: [u8; 32],
+    lag: Option<Lag>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Lag {
+    Level(u8),
+    Health(u8),
+    Heal(u8),
+}
+
+impl Witness {
+    fn same_team(&self, data: &[u8], current: &Party, generations: [u16; 4]) -> bool {
+        self.printed.floor == current.floor
+            && self.generations == generations
+            && current.members.iter().enumerate().all(|(i, now)| {
+                match (self.printed.members[i], now) {
+                    (None, None) => true,
+                    (Some(a), Some(b)) => {
+                        a.kind == b.kind
+                            && a.leader == b.leader
+                            && word(data, entity(i)) == 1
+                            && generations[i] != 0
+                            && !generations[..i].contains(&generations[i])
+                    }
+                    _ => false,
+                }
+            })
+    }
+
+    // The level message can start while the leader still has focus. The HP
+    // increase follows later, with the camera already on that teammate.
+    fn lag(&self, data: &[u8], current: &Party, returning: bool) -> Option<Lag> {
+        if data[FOCUS + 0x20] != 3 || data[FOCUS + 0x2c] > 1 || data[FOCUS + 0x35] != 0 {
+            return None;
+        }
+        let mut change = None;
+        for (i, &now) in current.members.iter().enumerate() {
+            let old = self.printed.members[i];
+            if old == now {
+                continue;
+            }
+            let (a, b) = (old?, now?);
+            if change.is_some() || b.hp > b.max_hp {
+                return None;
+            }
+            // Even the new tuple must still be unique among live members.
+            if current
+                .members
+                .iter()
+                .flatten()
+                .filter(|m| (m.level, m.hp, m.max_hp) == (b.level, b.hp, b.max_hp))
+                .count()
+                != 1
+            {
+                return None;
+            }
+            let target = word(data, 0x12b28 + 4 * i);
+            let focused =
+                data[FOCUS + 0x2f] == 0 && target != 0 && word(data, FOCUS + 16) == target;
+            change = Some(
+                if data[FOCUS + 0x2f] == 1
+                    && a.level == b.level
+                    && a.hp.checked_add(1) == Some(b.hp)
+                    && a.max_hp == b.max_hp
+                    && self.lag.is_none()
+                {
+                    Lag::Heal(i as u8)
+                } else if !b.leader
+                    && data[FOCUS + 0x2c] == 0
+                    && (focused || data[FOCUS + 0x2f] == 1)
+                    && a.level.checked_add(1) == Some(b.level)
+                    && a.hp == b.hp
+                    && a.max_hp == b.max_hp
+                {
+                    Lag::Level(i as u8)
+                } else if !b.leader
+                    && data[FOCUS + 0x2c] == 0
+                    && (focused || returning)
+                    && a.level == b.level
+                    && a.hp.checked_add(3) == Some(b.hp)
+                    && a.max_hp.checked_add(3) == Some(b.max_hp)
+                {
+                    Lag::Health(i as u8)
+                } else {
+                    return None;
+                },
+            );
+        }
+        // Never chain one unchecked transition into another. A new stage
+        // requires a fresh exact match between the party and the B glyphs.
+        change.filter(|&c| self.lag.is_none_or(|previous| previous == c))
+    }
+
+    fn returning(&self, data: &[u8], positions: [Tile; 4]) -> bool {
+        matches!(self.lag, Some(Lag::Health(_)))
+            && self.positions == positions
+            && point(data, FOCUS) == self.center
+            && data[FLAGS + 1] == 1
+            && data[FOCUS + 0x2f] == 1
+            && data[FOCUS + 0x3c..FOCUS + 0x44] == [0xff; 8]
+    }
+
+    // The logical party can have reserved the destination before B is
+    // latched. Verify each moving member's previous tile independently.
+    fn movement(&self, data: &[u8], positions: [Tile; 4]) -> Option<Movement> {
+        if self.lag.is_some()
+            || data[FOCUS + 0x20] != 3
+            || data[FOCUS + 0x2f] != 1
+            || data[FOCUS + 0x35] != 0
+        {
+            return None;
+        }
+        let leader = self
+            .printed
+            .members
+            .iter()
+            .position(|m| m.is_some_and(|m| m.leader))?;
+        if self.center != self.positions[leader] || self.center == positions[leader] {
+            return None;
+        }
+        for (i, &to) in positions.iter().enumerate() {
+            if self.printed.members[i].is_none() {
+                continue;
+            }
+            let from = self.positions[i];
+            if !known(data, from.0, from.1)
+                || !known(data, to.0, to.1)
+                || from.0.abs_diff(to.0) > 1
+                || from.1.abs_diff(to.1) > 1
+                || (from != to && point(data, entity(i) + 8) != from)
+                || self.positions[..i].contains(&from)
+                || positions[..i].contains(&to)
+            {
+                return None;
+            }
+        }
+        let mut step = Movement {
+            from: self.positions,
+            to: positions,
+        };
+        // The leader is an OAM marker, not a follower on the tilemap.
+        step.from[leader] = (0, 0);
+        step.to[leader] = (0, 0);
+        Some(step)
+    }
+}
+
+/// The caller supplies Dungeon::party() and Dungeon::delayed_marker() from the
 /// same frame, plus a little-endian halfword reader at BG B byte offsets.
 /// This B layout owns a dedicated text window and map, independent of an
 /// open menu on A. A miss keeps native B.
@@ -51,6 +220,7 @@ pub(crate) fn probe(
     mut bg: impl FnMut(usize) -> u16,
     party: &Party,
     pending_scroll: bool,
+    previous: Option<&Witness>,
 ) -> Option<Panel> {
     let ram = ram.get(..0x40_0000)?;
     if word(ram, GROUP) != 14 || ram[TOP_OPTION] != 3 || !ready(io.get(..0x106e)?) {
@@ -76,17 +246,40 @@ pub(crate) fn probe(
         return None;
     }
     let text = window(ram)?;
+    let generations =
+        std::array::from_fn(|i| party.members[i].map_or(0, |_| half(data, entity(i) + 0x26)));
+    let positions =
+        std::array::from_fn(|i| party.members[i].map_or((0, 0), |_| point(data, entity(i) + 4)));
+    let previous = previous.filter(|old| old.same_team(data, party, generations));
+    let returning = previous.is_some_and(|old| old.returning(data, positions));
+    let movement = previous.and_then(|old| old.movement(data, positions));
     // The move list can focus a teammate on A. The marker on B still
     // denotes the sole leader already validated by Dungeon::party().
+    // A walking latch has the preceding tile centered in the software
+    // camera. A reservation with an uncentered camera also needs exact
+    // correspondence to the previous party footprint, not just a count.
+    let centered = i32::from(half(data, FOCUS + 8) as i16)
+        == 24 * i32::from(half(data, FOCUS + 4)) - 116
+        && i32::from(half(data, FOCUS + 10) as i16) == 24 * i32::from(half(data, FOCUS + 6)) - 92;
+    let ordinary_scroll =
+        pending_scroll && (data[FOCUS + 0x2c] == 1 || (data[FOCUS + 0x2c] == 0 && centered));
     let at = match (data[FOCUS + 0x2f], pending_scroll) {
         (1, false) => FOCUS,
-        (1, true) if data[FOCUS + 0x2c] == 1 => FOCUS + 4,
+        (1, true) if returning => FOCUS,
+        (1, true) if ordinary_scroll => FOCUS + 4,
+        (1, true)
+            if data[FOCUS + 0x2c] == 0
+                && movement.is_some()
+                && previous?.center == point(data, FOCUS + 4) =>
+        {
+            FOCUS + 4
+        }
         (0, false) => {
             let slot = party
                 .members
                 .iter()
                 .position(|m| m.is_some_and(|m| m.leader))?;
-            let entity = 0x12dcc + slot * 184;
+            let entity = entity(slot);
             if word(data, entity) != 1 {
                 return None;
             }
@@ -94,7 +287,7 @@ pub(crate) fn probe(
         }
         _ => return None,
     };
-    let center = (usize::from(half(data, at)), usize::from(half(data, at + 2)));
+    let center = point(data, at);
     if !known(data, center.0, center.1) {
         return None;
     }
@@ -102,20 +295,76 @@ pub(crate) fn probe(
     if !planes(&mut bg) {
         return None;
     }
-    let visible = discovered(data, &mut bg, center, pending_scroll)?;
+    let movement = movement.filter(|_| previous.is_some_and(|old| old.center == center));
+    let visible = discovered(
+        data,
+        &mut bg,
+        center,
+        ordinary_scroll,
+        movement.as_ref(),
+        returning,
+    )?;
     if !visible && marker {
         return None;
     }
     // Pixel rows 128..135 of the map tile range share the top frame edge.
     // They were checked transparent above. Keep the eight-pixel top margin.
     let map = visible.then_some([16, 0, 224, 128]);
-    for (i, pair) in text.as_chunks::<2>().0.iter().enumerate() {
-        if bg(64 + i * 2) != u16::from_le_bytes(*pair) {
+    let font = Letters::read(ram)?;
+    let same = text
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .enumerate()
+        .all(|(i, pair)| bg(64 + i * 2) == u16::from_le_bytes(*pair));
+    // A transfer can stop midway through blanking or redrawing the RAM
+    // buffer. Use only complete, currently displayed tiles. The digest never
+    // leaves this reader and does not replace the per-row glyph checks.
+    let mut live = [0; TEXT_BYTES];
+    let shown = if same {
+        text
+    } else {
+        previous?;
+        for (i, pair) in live.as_chunks_mut::<2>().0.iter_mut().enumerate() {
+            *pair = bg(64 + 2 * i).to_le_bytes();
+        }
+        &live
+    };
+    let text_digest = Sha256::digest(shown).into();
+    let (next, printed, lag) = if same && let Some(next) = rows(shown, &font, party) {
+        (next, *party, None)
+    } else {
+        let old = previous?;
+        if text_digest != old.text_digest {
             return None;
         }
-    }
-    let rows = rows(text, &Letters::read(ram)?, party)?;
-    Some(Panel { map, rows })
+        let lag = old.lag(data, party, returning)?;
+        match lag {
+            Lag::Heal(_) if !same => {}
+            Lag::Health(_) if returning => {}
+            Lag::Level(_) | Lag::Health(_) if same && !pending_scroll => {}
+            _ => return None,
+        }
+        let next = rows(shown, &font, &old.printed)?;
+        if next.map(|r| r.map(|r| r.slot)) != old.order {
+            return None;
+        }
+        (next, old.printed, Some(lag))
+    };
+    let witness = Witness {
+        printed,
+        generations,
+        order: next.map(|r| r.map(|r| r.slot)),
+        positions,
+        center,
+        text_digest,
+        lag,
+    };
+    Some(Panel {
+        map,
+        rows: next,
+        witness,
+    })
 }
 
 fn block(ram: &[u8], address: u32, length: usize) -> Option<&[u8]> {
@@ -242,7 +491,7 @@ fn planes(bg: &mut impl FnMut(usize) -> u16) -> bool {
     true
 }
 
-// A sprint can advance the RAM matrix one step before the BG and OAM latch.
+// A step can advance the RAM matrix one step before the BG and OAM latch.
 // Qualify just the observed balanced exchange of 12-pixel party markers
 // and whole newly discovered cells. Neither kind of change is rendered here.
 #[derive(Default, Clone, Copy)]
@@ -253,6 +502,8 @@ struct Change {
     outgoing: u8,
     added: u8,
     cleared: u16,
+    appeared: u16,
+    footprint: u16,
     item: u16,
 }
 
@@ -265,6 +516,9 @@ impl Change {
             .enumerate()
         {
             let at = 1u16 << (offset + i);
+            if a != b && (a == 6 || b == 6) {
+                self.footprint |= at;
+            }
             match (a, b) {
                 _ if a == b => continue,
                 (7 | 14, 6) => self.incoming += 1,
@@ -273,6 +527,7 @@ impl Change {
                     self.item |= at;
                 }
                 (2, 7 | 14) => self.cleared |= at,
+                (7 | 14, 2) => self.appeared |= at,
                 (6, 7 | 14) => self.outgoing += 1,
                 (0, 7 | 14) => self.added += 1,
                 (7, 14) | (14, 7) => {}
@@ -284,11 +539,11 @@ impl Change {
     }
 }
 
-fn exchanged(changes: &[Change; 4], center: (usize, usize)) -> bool {
+fn exchanged(changes: &[Change], center: (usize, usize)) -> bool {
     let mut at_center = false;
     let mut balance = 0;
     for c in changes {
-        if c.cleared != 0 || !matches!(c.item, 0 | 0x0660) {
+        if c.cleared != 0 || c.appeared != 0 || !matches!(c.item, 0 | 0x0660) {
             return false;
         }
         match (c.count, c.incoming, c.outgoing, c.added) {
@@ -305,14 +560,48 @@ fn exchanged(changes: &[Change; 4], center: (usize, usize)) -> bool {
     at_center && balance == 0
 }
 
+struct Movement {
+    from: [Tile; 4],
+    to: [Tile; 4],
+}
+
+impl Movement {
+    // Both sets exclude the leader. Common positions retain the same
+    // follower marker even if the party members occupying them have swapped.
+    fn matches(&self, changes: &[Change]) -> bool {
+        let changed =
+            |old: &[Tile; 4], new: &[Tile; 4]| old.iter().filter(|p| !new.contains(p)).count();
+        let count = changed(&self.from, &self.to) + changed(&self.to, &self.from);
+        count == changes.iter().filter(|c| c.count != 0).count()
+            && changes.iter().filter(|c| c.count != 0).all(|c| {
+                c.footprint == 0x6ff6
+                    && c.item == 0
+                    && matches!(
+                        (
+                            self.from.contains(&c.cell),
+                            self.to.contains(&c.cell),
+                            c.incoming,
+                            c.outgoing
+                        ),
+                        (false, true, 12, 0) | (true, false, 0, 12)
+                    )
+            })
+    }
+}
+
 fn discovered(
     data: &[u8],
     bg: &mut impl FnMut(usize) -> u16,
     center: (usize, usize),
     pending: bool,
+    movement: Option<&Movement>,
+    returning: bool,
 ) -> Option<bool> {
     let mut visible = false;
-    let mut changes = [Change::default(); 4];
+    let mut nearby = true;
+    // Four members can vacate four distinct tiles and enter four more.
+    // Still require a balanced exchange and a centered incoming marker.
+    let mut changes = [Change::default(); 8];
     for (n, tile) in data[MAP..MAP + 0x7000]
         .as_chunks::<64>()
         .0
@@ -332,7 +621,8 @@ fn discovered(
                 }
                 if live != next {
                     let (px, py) = center;
-                    if x.abs_diff(px) > 3 || y.abs_diff(py) > 3 {
+                    nearby &= x.abs_diff(px) <= 3 && y.abs_diff(py) <= 3;
+                    if !nearby && movement.is_none() {
                         return None;
                     }
                     let c = changes
@@ -345,16 +635,26 @@ fn discovered(
             }
         }
     }
-    if changes[0].count != 0 {
+    if changes[0].count != 0 || returning {
         let c = changes[0];
-        let valid = if pending {
+        let valid = if returning {
+            // A complete enemy marker is queued while the camera returns
+            // to the leader. Only the already visible B plane is published.
+            changes[1].count == 0
+                && c.appeared == 0x6ff6
+                && c.cleared == 0
+                && c.added == 0
+                && c.footprint == 0
+        } else if pending || movement.is_some() {
             exchanged(&changes, center)
+                && ((pending && nearby) || movement.is_some_and(|step| step.matches(&changes)))
         } else {
             // One complete 4x4 enemy marker disappears while the B plane
             // still shows its twelve pixels. Only those live pixels are used.
             data[FLAGS + 1] == 1
                 && changes[1].count == 0
                 && c.cleared == 0x6ff6
+                && c.appeared == 0
                 && c.incoming == 0
                 && c.outgoing == 0
                 && c.added == 0

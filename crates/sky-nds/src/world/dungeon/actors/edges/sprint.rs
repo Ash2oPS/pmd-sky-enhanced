@@ -2,8 +2,17 @@
 //! by the PPU. The live entity may have entered the next animation already.
 use super::{Candidate, Fragment, Live, Pose, half, heap, point, texture, word};
 
-pub(super) fn stride(delta: i32, scroll: i32) -> bool {
-    // At sprint onset both walkers can finish one two-pixel substep.
+pub(super) fn stride(delta: (i32, i32), scroll: (i32, i32)) -> bool {
+    // An ally can be moving diagonally even when the camera travels
+    // straight. Subtract the actual scroll on both axes before testing.
+    if scroll.0.abs().max(scroll.1.abs()) == 2 {
+        let step = |d: i32| matches!(d, -2 | 0 | 2);
+        return step(delta.0 - scroll.0) && step(delta.1 - scroll.1);
+    }
+    sprint_axis(delta.0, scroll.0) && sprint_axis(delta.1, scroll.1)
+}
+
+fn sprint_axis(delta: i32, scroll: i32) -> bool {
     let d = delta.abs();
     if scroll.abs() == 26 {
         d <= 52 && d % 2 == 0 && (d % 24 <= 4 || d % 24 >= 20)
@@ -119,7 +128,7 @@ impl Live<'_> {
                 }
                 let sx = (i32::from(sb) - shade.x + 256).rem_euclid(512) - 256;
                 let sy = (i32::from(sa) - shade.y + 128).rem_euclid(256) - 128;
-                if !stride(sx, scroll.0) || !stride(sy, scroll.1) {
+                if !stride((sx, sy), scroll) {
                     continue;
                 }
                 let (ox, oy) = point(c, 0x20);

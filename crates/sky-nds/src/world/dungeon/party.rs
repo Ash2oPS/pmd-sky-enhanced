@@ -29,6 +29,7 @@ impl Dungeon<'_> {
     }
 
     /// Only usable after independent validation of the current B rows.
+    /// The upload phase may follow a single point of passive healing.
     pub(crate) fn panel_party(&self) -> Option<Party> {
         self.scene.team(true)
     }
@@ -36,7 +37,7 @@ impl Dungeon<'_> {
     /// During a page switch the numeric cache is temporarily empty.
     /// The display may still contain the previous live set of glyphs.
     pub(crate) fn changing_member(&self) -> bool {
-        self.scene.targeting() && self.scene.team(true).is_some()
+        (self.scene.targeting() || self.scene.partner_dialogue()) && self.scene.team(true).is_some()
     }
 }
 
@@ -46,8 +47,9 @@ impl Scene<'_> {
     pub(super) fn team(&self, allow_switch: bool) -> Option<Party> {
         let data = self.data;
         let base = self.address;
-        let switching =
-            allow_switch && self.targeting() && data[CAMERA + 0x3c..CAMERA + 0x44] == [0xff; 8];
+        let switching = allow_switch
+            && (self.targeting() || self.partner_dialogue())
+            && data[CAMERA + 0x3c..CAMERA + 0x44] == [0xff; 8];
         let floor = if switching {
             u16::from(data[0x749])
         } else {
@@ -114,7 +116,13 @@ impl Scene<'_> {
                 if data[CAMERA + 0x2f] != u8::from(leader)
                     || (!switching
                         && (half(data, CAMERA + 0x3e) != u16::from(level)
-                            || half(data, CAMERA + 0x40) != hp
+                            || (half(data, CAMERA + 0x40) != hp
+                                && !(allow_switch
+                                    && leader
+                                    && data[CAMERA + 0x20] == 3
+                                    && data[CAMERA + 0x35] == 0
+                                    && hp > 1
+                                    && half(data, CAMERA + 0x40) == hp - 1))
                             || half(data, CAMERA + 0x42) != max_hp))
                 {
                     return None;

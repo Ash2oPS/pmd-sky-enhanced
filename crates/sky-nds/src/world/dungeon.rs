@@ -19,6 +19,8 @@ pub(crate) mod minimap;
 pub(crate) mod party;
 #[path = "dungeon/relief.rs"]
 pub(crate) mod relief;
+#[path = "dungeon/scanout.rs"]
+mod scanout;
 #[path = "dungeon/terrain.rs"]
 mod terrain;
 
@@ -85,6 +87,7 @@ struct Scene<'a> {
     range: i32,
     lit: bool,
     revealed: bool,
+    resetting: bool,
 }
 
 impl<'a> Scene<'a> {
@@ -108,8 +111,6 @@ impl<'a> Scene<'a> {
         if index >= 20 * ENTITY_SIZE
             || !index.is_multiple_of(ENTITY_SIZE)
             || word(data, entity) != 1
-            || word(data, location + 12) != target
-            || point(data, entity + 4) != focus
             || data[CAMERA + 0x22] != 0
             || data[CAMERA + 0x29] != 0
             || data[CAMERA + 0x34] != 0
@@ -136,23 +137,33 @@ impl<'a> Scene<'a> {
             range,
             lit: luminous == 1 || natural == 1,
             revealed,
+            resetting: scanout::cleared_queue(ram),
         };
+        if (word(data, location + 12) != target || point(data, entity + 4) != focus)
+            && !scene.incoming_step(entity, location)
+        {
+            return None;
+        }
         match data[CAMERA + 0x2f] {
             1 => Some(scene),
             0 if scene.targeting() && scene.team(true).is_some() => Some(scene),
-            // A level-up message can also focus a partner. This profile
-            // requires live counters, a centered camera and no pending move.
-            // Unlike a moves page, an empty numeric cache is never admitted.
-            0 if data[CAMERA + 0x20] == 3
-                && data[CAMERA + 0x35] == 0
-                && data[CAMERA + 0x2c] == 0
-                && point(data, CAMERA + 8) == (focus.0 * 24 - 116, focus.1 * 24 - 92)
-                && scene.team(false).is_some() =>
-            {
-                Some(scene)
-            }
+            // A level-up message can focus a partner. The only admitted
+            // blank interval still has the leader on the physical scanout.
+            0 if scene.partner_dialogue() && scene.team(true).is_some() => Some(scene),
             _ => None,
         }
+    }
+
+    fn partner_dialogue(&self) -> bool {
+        let d = self.data;
+        (d[CAMERA + 0x2f] == 0
+            || (self.resetting
+                && d[CAMERA + 0x2f] == 1
+                && d[CAMERA + 0x3c..CAMERA + 0x44] == [0xff; 8]))
+            && d[CAMERA + 0x20] == 3
+            && d[CAMERA + 0x35] == 0
+            && d[CAMERA + 0x2c] == 0
+            && point(d, CAMERA + 8) == (self.focus.0 * 24 - 116, self.focus.1 * 24 - 92)
     }
 
     fn targeting(&self) -> bool {
@@ -250,11 +261,12 @@ pub(crate) struct Dungeon<'a> {
     linear_objects: bool,
     terrain: Option<terrain::Terrain>,
     origin: (i32, i32),
+    awaiting_start: bool,
     slots: [u16; CELL_COUNT],
 }
 
 impl<'a> Dungeon<'a> {
-    /// While running, the next cell can be ready in RAM one VBlank before
+    /// When moving, the next cell can be ready in RAM one VBlank before
     /// the scroll registers and OAM latch it. Select the scanout time, never
     /// the future cell. Both candidates still need an exact native tile match.
     fn displayed_origin(scene: &Scene<'_>, io: &[u8]) -> Option<(i32, i32)> {
@@ -263,8 +275,10 @@ impl<'a> Dungeon<'a> {
         let matches = |(x, y): (i32, i32)| {
             half(io, 0x1c) & 511 == x as u16 & 511 && half(io, 0x1e) & 255 == y as u16 & 255
         };
+        let partner = scene.partner_dialogue();
+        let cleared = partner && data[CAMERA + 0x3c..CAMERA + 0x44] == [0xff; 8];
         if matches(now) {
-            return Some(now);
+            return (!cleared || scene.stationary_fade(io)).then_some(now);
         }
         let previous = point(data, CAMERA + 12);
         let before = point(data, CAMERA + 4);
@@ -272,17 +286,23 @@ impl<'a> Dungeon<'a> {
         // A page switch can advance both software cameras before A2/A3
         // change. Accept only the unique live party member at the actual
         // hardware scroll. Check every exposed tile again below.
-        if scene.targeting() && aligned(scene.focus) == now {
+        if (scene.targeting() || (partner && scene.lit)) && aligned(scene.focus) == now {
             let party = scene.team(true)?;
             let mut found = None;
             for (slot, member) in party.members.iter().enumerate() {
-                if member.is_none() {
-                    continue;
-                }
+                let Some(member) = member else { continue };
                 let position = point(data, ENTITIES + ENTITY_SIZE * slot + 4);
                 let candidate = aligned(position);
-                if matches(candidate) && found.replace(candidate).is_some() {
-                    return None;
+                if matches(candidate) {
+                    if partner
+                        && (member.leader == (data[CAMERA + 0x2f] == 1)
+                            || (cleared && (before != position || previous != candidate)))
+                    {
+                        return None;
+                    }
+                    if found.replace(candidate).is_some() {
+                        return None;
+                    }
                 }
             }
             return found;
@@ -291,16 +311,40 @@ impl<'a> Dungeon<'a> {
         // of the previous cell while the next run instruction is pending.
         let last = aligned(before);
         let walked = |delta: i32| matches!(delta, -2 | 0 | 2);
-        (data[CAMERA + 0x2c] == 1
-            && before != scene.focus
-            && matches(previous)
-            && cell(before).is_some()
-            && (scene.focus.0 - before.0).abs() <= 1
-            && (scene.focus.1 - before.1).abs() <= 1
-            && walked(last.0 - previous.0)
-            && walked(last.1 - previous.1)
-            && aligned(scene.focus) == now)
-            .then_some(previous)
+        if before == scene.focus
+            || !matches(previous)
+            || cell(before).is_none()
+            || (scene.focus.0 - before.0).abs() > 1
+            || (scene.focus.1 - before.1).abs() > 1
+            || !walked(last.0 - previous.0)
+            || !walked(last.1 - previous.1)
+        {
+            return None;
+        }
+        match data[CAMERA + 0x2c] {
+            1 if aligned(scene.focus) == now => Some(previous),
+            // Fast travel may finish before VBlank and clear the running
+            // flag. The saved fixed-point position still identifies the
+            // exact cell being scanned out.
+            0 if scene.final_run_step(previous) => Some(previous),
+            // Finishing a normal step can also span a VBlank. The next
+            // destination is already reserved but the leader's feet have
+            // just reached the old tile. The last two pixels (even on a
+            // turn) are still in flight. Confirm both the tile and the
+            // fixed-point position, not merely a small scroll delta.
+            0 if last == now
+                && last != previous
+                && data[CAMERA + 0x2f] == 1
+                && data[CAMERA + 0x35] == 0 =>
+            {
+                let entity = (word(data, CAMERA + 16) - scene.address) as usize;
+                (point(data, entity + 8) == before
+                    && word(data, entity + 12) == ((now.0 + 128) << 8) as u32
+                    && word(data, entity + 16) == ((now.1 + 108) << 8) as u32)
+                    .then_some(previous)
+            }
+            _ => None,
+        }
     }
 
     pub(crate) fn sprinting(&self) -> bool {
@@ -308,7 +352,17 @@ impl<'a> Dungeon<'a> {
     }
 
     pub(crate) fn pending_scroll(&self) -> bool {
-        self.sprinting() && self.origin != point(self.scene.data, CAMERA + 8)
+        !self.scene.resetting && self.delayed_marker()
+    }
+
+    pub(crate) fn delayed_marker(&self) -> bool {
+        let data = self.scene.data;
+        self.awaiting_start
+            || self.origin != point(data, CAMERA + 8)
+                && (self.sprinting()
+                    || (data[CAMERA + 0x2f] == 1
+                        && data[CAMERA + 0x35] == 0
+                        && self.origin == point(data, CAMERA + 12)))
     }
 
     /// The callback reads a little-endian halfword at a byte offset in engine A BG memory.
@@ -371,6 +425,7 @@ impl<'a> Dungeon<'a> {
             ram,
             linear_objects: display & 0x0030_1010 == 0x0020_1010,
             origin,
+            awaiting_start: false,
             slots,
         })
     }

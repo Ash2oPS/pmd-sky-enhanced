@@ -26,10 +26,20 @@ impl Dungeon<'_> {
     }
 
     fn animation(&self, slot: usize) -> Option<Candidate<'_>> {
-        self.animation_at(slot, point(self.scene.data, super::CAMERA + 8))
+        let logical = point(self.scene.data, super::CAMERA + 8);
+        if self.scene.resetting && !self.scene.targeting() {
+            return self.animation_at(slot, self.origin);
+        }
+        self.animation_at(slot, logical).or_else(|| {
+            if self.origin != logical && self.scene.partner_dialogue() {
+                self.animation_at(slot, self.origin)
+            } else {
+                None
+            }
+        })
     }
 
-    // Only a proved targeting switch can still carry the displayed camera
+    // A verified party focus switch can still carry the displayed camera
     // in the control while the logical camera is one cell ahead.
     fn animation_at(&self, slot: usize, camera: (i32, i32)) -> Option<Candidate<'_>> {
         if !self.linear_objects {
@@ -63,12 +73,14 @@ impl Dungeon<'_> {
             return None;
         }
         let control = &data[entity + 0x2c..entity + 0xa8];
+        let held = self.scene.held_actor(entity);
+        let offset = if held { 20 } else { 12 };
         let actor = Actor {
             id: half(data, entity + 0x26),
             kind: half(data, info + 4),
-            x: word(data, entity + 12) as i32 >> 8,
-            y: word(data, entity + 16) as i32 >> 8,
-            direction: data[entity + 0xb0],
+            x: word(data, entity + offset) as i32 >> 8,
+            y: word(data, entity + offset + 4) as i32 >> 8,
+            direction: data[entity + 0xb0 + usize::from(held)],
             height: word(data, entity + 0x1c) as i32 >> 8,
         };
 

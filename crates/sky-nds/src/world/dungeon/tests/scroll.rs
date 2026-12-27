@@ -1,5 +1,8 @@
 use super::*;
 
+#[path = "scroll/walk.rs"]
+mod walk;
+
 #[test]
 fn sprint_uses_the_latched_cell_even_at_a_ring_boundary() {
     for (x, y) in [(0, 1), (12, 8), (26, 14), (41, 21), (55, 31)] {

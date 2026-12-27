@@ -191,6 +191,7 @@ impl Fixture {
             range: 2,
             lit: self.data[CAMERA + 0x21] == 0,
             revealed: false,
+            resetting: false,
         };
         let grid = self.data[CAMERA + 0x35] == 1;
         let terrain = Terrain::read(&scene, &self.io, &mut |at| {
@@ -199,6 +200,7 @@ impl Fixture {
         let dungeon = Dungeon {
             scene,
             ram: &[],
+            awaiting_start: false,
             linear_objects: false,
             terrain,
             origin: self.camera,
