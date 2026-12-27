@@ -211,6 +211,39 @@ fn reject_directory_and_payload_links() {
 }
 
 #[test]
+fn restore_cannot_mask_an_unverified_head_identity() {
+    let temp = tempfile::tempdir().unwrap();
+    let mut slot = Slot::open(temp.path(), "p", "s", CONTEXT).unwrap();
+    slot.commit(&raw(1)).unwrap();
+    slot.commit(&raw(2)).unwrap();
+    let path = slot.dir.join(generation_name(2)).join(META);
+    let original = fs::read(&path).unwrap();
+    let mut cases = vec![
+        serde_json::to_vec(&serde_json::json!({"schema": 2, "extra":"x".repeat(3000)})).unwrap(),
+        original[..original.len() / 2].to_vec(),
+    ];
+    for (field, value) in [
+        ("profile", serde_json::json!("another")),
+        ("slot", serde_json::json!("other")),
+        ("generation", serde_json::json!(900)),
+    ] {
+        let mut object: serde_json::Value = serde_json::from_slice(&original).unwrap();
+        object[field] = value;
+        cases.push(serde_json::to_vec(&object).unwrap());
+    }
+    for input in cases {
+        fs::write(&path, &input).unwrap();
+        assert!(slot.restore(1).is_err());
+        assert_eq!(slot.history().unwrap(), [2, 1]);
+        assert_eq!(fs::read(&path).unwrap(), input);
+    }
+    fs::remove_file(&path).unwrap();
+    assert!(slot.restore(1).is_err());
+    assert_eq!(slot.history().unwrap(), [2, 1]);
+    assert_eq!(slot.load(1).unwrap().raw(), raw(1).raw());
+}
+
+#[test]
 fn damaged_head_requires_explicit_verified_restore() {
     let temp = tempfile::tempdir().unwrap();
     let mut slot = Slot::open(temp.path(), "p", "s", CONTEXT).unwrap();

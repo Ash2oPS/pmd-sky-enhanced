@@ -173,6 +173,9 @@ impl Slot {
     }
 
     pub fn load(&self, generation: u64) -> Result<SaveImage> {
+        if generation == 0 {
+            return Err(StoreError::Missing);
+        }
         let dir = self.dir.join(generation_name(generation));
         match check_path(&dir, true) {
             Err(StoreError::Io(e)) if e.kind() == io::ErrorKind::NotFound => {
@@ -208,9 +211,12 @@ impl Slot {
             .first()
             .copied()
             .ok_or(StoreError::Missing)?;
-        // A deliberate restore may supersede corruption, never a different
-        // compatibility identity or a newer schema we cannot interpret.
-        match self.load(head) {
+        // A deliberate restore may supersede a damaged payload only after
+        // establishing the head's schema and full compatibility identity.
+        let dir = self.dir.join(generation_name(head));
+        check_path(&dir, true)?;
+        let meta = self.read_metadata(&dir, head)?;
+        match Self::read_payload(&dir, meta) {
             Ok(_) | Err(StoreError::Corrupt) => (),
             Err(error) => return Err(error),
         }
@@ -218,6 +224,10 @@ impl Slot {
     }
 
     fn read_image(&self, dir: &Path, generation: u64) -> Result<SaveImage> {
+        Self::read_payload(dir, self.read_metadata(dir, generation)?)
+    }
+
+    fn read_metadata(&self, dir: &Path, generation: u64) -> Result<MetadataV1> {
         let bytes = read_bounded(&dir.join(META), MAX_METADATA)?;
         #[derive(Deserialize)]
         struct Version {
@@ -234,6 +244,10 @@ impl Slot {
         if meta.profile != self.profile || meta.slot != self.id || meta.generation != generation {
             return Err(StoreError::Corrupt);
         }
+        Ok(meta)
+    }
+
+    fn read_payload(dir: &Path, meta: MetadataV1) -> Result<SaveImage> {
         let mut bytes = read_bounded(&dir.join(RAW), EEPROM_BYTES)?;
         if bytes.len() != EEPROM_BYTES {
             return Err(StoreError::Corrupt);
@@ -258,7 +272,7 @@ impl Slot {
         Ok(SaveImage {
             bytes,
             format,
-            origin_context: Some(self.context),
+            origin_context: Some(meta.context_sha256),
         })
     }
 

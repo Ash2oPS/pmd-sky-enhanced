@@ -57,6 +57,12 @@ Après une chauffe, sept processus successifs donnent les durées suivantes, en 
 
 Reproduire avec `./tools/android/probes.ps1 -Serial $serial -Mode Test` puis `./tools/android/probes.ps1 -Serial $serial -Mode Saves -Repeat 8`. La console était alimentée, sans contrôle de la fréquence du processeur.
 
+## Contre-exemple trouvé à la relecture
+
+**VERIFIED.** La première version autorisait une restauration explicite après toute erreur de corruption. Une tête de version 2 avec un champ de 3 000 octets dépassait la limite de lecture avant la détection de version. Le test a reproduit la publication indue d’une version 1 plus récente, même si les octets antérieurs restaient intacts.
+
+La restauration exige maintenant de lire le schéma et de vérifier profil, slot, génération et contexte de la tête avant de tolérer une anomalie du contenu. Le test de non-régression couvre aussi métadonnées tronquées, absentes ou liées à une autre identité. Les deux générations restent en place sans troisième publication. Si le contenu seul est abîmé, une restauration explicite depuis une génération valide reste possible.
+
 ## Décision et limites
 
 **INFERRED.** Conserver une file d’écriture bornée hors de la boucle graphique. Ne confirmer la sauvegarde qu’après succès. Prévoir une relecture si la publication est incertaine. Mesurer le délai réel avec sauvegardes courtes et longues, accélération, veille et stockage chargé.
