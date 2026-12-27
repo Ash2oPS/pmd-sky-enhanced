@@ -1,5 +1,7 @@
 use super::*;
 
+#[path = "tests/edge.rs"]
+mod edge;
 #[path = "tests/scanout.rs"]
 mod scanout;
 

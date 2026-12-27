@@ -9,6 +9,9 @@ use super::{
 };
 use crate::world::Part;
 
+mod edges;
+pub(super) use edges::Edges;
+
 #[derive(Clone, Copy, PartialEq, Eq, Default)]
 pub(super) struct Pose {
     id: u64,
@@ -100,15 +103,20 @@ impl DisplayList {
         io: &[u8],
     ) -> bool {
         self.current.fill(Piece::default());
+        self.edges.now = Piece::default();
         let display = word(io, 0);
         if display & 4096 == 0 {
+            self.edges.pulse = None;
             return true;
         }
         let attrs =
             std::array::from_fn(|i| std::array::from_fn(|n| half(&memory.oam, 8 * i + n * 2)));
         let matched = correlate(&attrs, |visit| scene.parts(visit));
+        let edge = self.left_edge(scene, memory, &attrs, &matched);
+        let extra = edge.map(|(body, _)| body);
+        let shadow = edge.and_then(|(_, shadow)| shadow);
         let (mut u, mut v) = (0, self.height);
-        for (i, part) in matched.into_iter().enumerate() {
+        for (i, part) in matched.into_iter().chain([extra]).enumerate() {
             let Some(part) = part else {
                 continue;
             };
@@ -118,7 +126,7 @@ impl DisplayList {
             if a & 0x1f00 != 0
                 || a >> 14 == 3
                 || priority < 2
-                || !(-64..256).contains(&part.x)
+                || (!(-64..256).contains(&part.x) && i != MAX_PIECES && Some(part.key) != shadow)
                 || !(-64..192).contains(&part.y)
                 || a & 255 != part.y as u16 & 255
                 || b & 511 != part.x as u16 & 511
@@ -152,14 +160,24 @@ impl DisplayList {
             if part.x < 0 || part.y < 0 || part.x + w > WIDTH as i32 || part.y + h > HEIGHT as i32 {
                 self.complete_edges(&mut piece, pose, memory, display, part.attrs);
             }
-            self.current[i] = piece;
+            if i == MAX_PIECES {
+                if shadow.is_none_or(|key| {
+                    self.current
+                        .iter()
+                        .any(|p| p.visible && p.pose.is_some_and(|s| s.id == key))
+                }) {
+                    self.edges.now = piece;
+                }
+            } else {
+                self.current[i] = piece;
+            }
             u += w as usize;
         }
         true
     }
 
-    /// The hardware may still have the whole OBJ when only a sliver is on
-    /// the native screen. Extend only the exact, confirmed current fragment.
+    /// Sample only the current OBJ outside the native panel. The separate
+    /// ground exception has already checked its complete allocation.
     fn complete_edges(
         &mut self,
         piece: &mut Piece,
@@ -224,24 +242,42 @@ impl DisplayList {
         let [px, py, _, _] = history.visible.original();
         let s = self.view.scale;
         let mut next = [None; MAX_PIECES];
+        let mut next_edge = None;
         for priority in (2..=3).rev() {
-            for (i, piece) in self.current.iter().enumerate().rev() {
+            // The extra body is disjoint from every object except its own
+            // shadow. It never claims an OAM index or any native pixels.
+            for (i, piece) in self
+                .current
+                .iter()
+                .enumerate()
+                .rev()
+                .chain([(MAX_PIECES, &self.edges.now)])
+            {
                 let Some(p) = piece
                     .pose
                     .filter(|p| p.priority == priority && piece.visible)
                 else {
                     continue;
                 };
-                next[i] = Some(p);
+                if i == MAX_PIECES {
+                    next_edge = Some(p);
+                } else {
+                    next[i] = Some(p);
+                }
                 let (tx, ty) = (x + p.x * s, y + p.y * s);
                 let mut from = (tx, ty);
                 if self.matched
-                    && let Some(prev) = history.pieces.iter().flatten().find(|other| {
-                        other.id == p.id
-                            && p.w == other.w
-                            && p.h == other.h
-                            && p.priority == other.priority
-                    })
+                    && let Some(prev) = history
+                        .pieces
+                        .iter()
+                        .flatten()
+                        .chain(self.edges.prior.iter())
+                        .find(|other| {
+                            other.id == p.id
+                                && p.w == other.w
+                                && p.h == other.h
+                                && p.priority == other.priority
+                        })
                 {
                     let before = (px + prev.x * s, py + prev.y * s);
                     if (before.0 - tx).abs() <= MARGIN * s && (before.1 - ty).abs() <= MARGIN * s {
@@ -268,6 +304,7 @@ impl DisplayList {
                 });
             }
         }
+        self.edges.prior = next_edge;
         history.pieces = next;
         history.key = self.current_key;
         history.visible = self.view;

@@ -2,6 +2,8 @@
 //! The caller owns the texture, palette, composition, cutscene and visibility rules.
 #![forbid(unsafe_code)]
 
+#[path = "ground/edges.rs"]
+mod edges;
 #[path = "ground/fragments.rs"]
 mod fragments;
 #[path = "ground/shadows.rs"]
@@ -10,6 +12,7 @@ mod shadows;
 #[path = "ground/tests.rs"]
 mod tests;
 
+pub(crate) use edges::Pulse;
 use std::ops::Range;
 
 const OVERLAY_GROUP: usize = 0x000a_fad4;

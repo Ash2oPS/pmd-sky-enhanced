@@ -11,14 +11,14 @@ const SLOTS: usize = 96;
 const SLOT_SIZE: usize = 56;
 const GROUP_MAX: usize = 112;
 
-struct Tables<'a> {
-    grouped: &'a [u8],
+pub(super) struct Tables<'a> {
+    pub(super) grouped: &'a [u8],
     species: &'a [u8],
     sprites: &'a [u8],
 }
 
 impl<'a> Tables<'a> {
-    fn read(ram: &'a [u8]) -> Option<Self> {
+    pub(super) fn read(ram: &'a [u8]) -> Option<Self> {
         let control = heap(ram, word(ram, GRAPHICS), 0x68)?;
         let count = word(control, 0x40) as usize;
         if !(1..=GROUP_MAX).contains(&count)
@@ -50,6 +50,31 @@ impl<'a> Tables<'a> {
         });
         matches.next().is_some() && matches.next().is_none()
     }
+
+    // Both the animation and its optional shadow need the same live WAN slot.
+    pub(super) fn resource(&self, ram: &[u8], record: &[u8]) -> Option<(u8, u32)> {
+        let ctrl = &record[0x198..];
+        let species = usize::from(half(record, 0x0a));
+        let sprite = usize::from(half(ctrl, 0x70));
+        let md = self.species.as_chunks::<SPECIES_SIZE>().0.get(species)?;
+        let wan = self.sprites.as_chunks::<SLOT_SIZE>().0.get(sprite)?;
+        if wan[0x21] != 2
+            || half(wan, 0x22) != 2
+            || half(wan, 0x24) != half(md, 0x10)
+            || half(wan, 0x2c) as i16 <= 0
+        {
+            return None;
+        }
+        let address = word(wan, 0x30);
+        let source = heap(ram, address, 4)?;
+        let anim = heap(ram, word(source, 0), 4)?;
+        let frames = word(ctrl, 0x54);
+        if word(anim, 0) != frames {
+            return None;
+        }
+        heap(ram, frames, 4)?;
+        Some((md[0x2e], address))
+    }
 }
 
 impl Ground<'_> {
@@ -61,7 +86,7 @@ impl Ground<'_> {
             .filter_map(move |actor| self.shadow(state.as_ref()?, actor))
     }
 
-    fn shadow(&self, tables: &Tables<'_>, actor: Actor) -> Option<Fragment> {
+    pub(super) fn shadow(&self, tables: &Tables<'_>, actor: Actor) -> Option<Fragment> {
         let start = usize::from(actor.id) * ACTOR_BYTES;
         let record = &self.actors[start..start + ACTOR_BYTES];
         let ctrl = &record[0x198..];
@@ -82,29 +107,13 @@ impl Ground<'_> {
             return None;
         }
 
-        // Check the species' sprite number against the active ground WAN slot.
-        let species = usize::from(half(record, 0x0a));
+        let (size, _) = tables.resource(self.ram, record)?;
         let sprite = usize::from(half(ctrl, 0x70));
-        let md = tables.species.as_chunks::<SPECIES_SIZE>().0.get(species)?;
-        let wan = tables.sprites.as_chunks::<SLOT_SIZE>().0.get(sprite)?;
-        if wan[0x21] != 2
-            || half(wan, 0x22) != 2
-            || half(wan, 0x24) != half(md, 0x10)
-            || half(wan, 0x2c) as i16 <= 0
-        {
-            return None;
-        }
-        let source = heap(self.ram, word(wan, 0x30), 4)?;
-        let anim = heap(self.ram, word(source, 0), 4)?;
         let frames = word(ctrl, 0x54);
-        if word(anim, 0) != frames {
-            return None;
-        }
-        heap(self.ram, frames, 4)?;
 
         // The small and medium shadows are independent 8 bpp objects. They
         // have their own offsets and may remain grouped after body culling.
-        let (radius, attr0, tile) = match md[0x2e] {
+        let (radius, attr0, tile) = match size {
             0 => (4, 0x2000, 960),
             1 => (8, 0x6000, 961),
             _ => return None,
@@ -129,7 +138,7 @@ impl Ground<'_> {
             | (127_u64 << 36)
             | ((sprite as u64) << 29)
             | (u64::from((frames - 0x0200_0000) / 4) << 9)
-            | u64::from(md[0x2e]);
+            | u64::from(size);
         Some(Fragment {
             identity,
             attributes,

@@ -6,6 +6,7 @@ pub(crate) mod windows;
 
 use dungeon::Dungeon;
 use ground::Ground;
+pub(crate) use ground::Pulse;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum MapKey {

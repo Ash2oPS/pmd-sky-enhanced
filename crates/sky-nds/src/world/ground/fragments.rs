@@ -13,11 +13,11 @@ impl Ground<'_> {
     /// not persistent, nor does an actor own a palette or a tile slot forever.
     pub(crate) fn fragments(&self) -> impl Iterator<Item = Fragment> + '_ {
         self.actors()
-            .flat_map(|actor| self.candidates(actor).unwrap_or_default())
+            .flat_map(|actor| self.candidates(actor, true).unwrap_or_default())
             .flatten()
     }
 
-    fn candidates(&self, actor: Actor) -> Option<[Option<Fragment>; 2]> {
+    pub(super) fn candidates(&self, actor: Actor, clip: bool) -> Option<[Option<Fragment>; 2]> {
         let start = usize::from(actor.id) * ACTOR_BYTES;
         let record = &self.actors[start..start + ACTOR_BYTES];
         let output = half(record, 0x12a);
@@ -86,7 +86,7 @@ impl Ground<'_> {
             let top = y + signed(ctrl, 0x22) + i32::from(part[4] as i8);
             // Do not mistake a distant actor for an object at wrapped OAM
             // coordinates. The actual list may cull additional fragments.
-            if (-64..256).contains(&left) && (-64..192).contains(&top) {
+            if !clip || ((-64..256).contains(&left) && (-64..192).contains(&top)) {
                 result[index] = Some(Fragment {
                     identity: key | index as u64,
                     attributes: [
