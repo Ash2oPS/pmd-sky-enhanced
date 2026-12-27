@@ -1,6 +1,8 @@
 //! Read-only, per-frame scene views. No addresses cross the presentation boundary.
 pub(crate) mod dungeon;
 mod ground;
+pub(crate) mod letters;
+pub(crate) mod windows;
 
 use dungeon::Dungeon;
 use ground::Ground;

@@ -8,10 +8,14 @@ mod sprites;
 mod stage;
 #[cfg(test)]
 mod tests;
+mod transcript;
 use layout::Frame;
 pub use layout::{Plane, Quad, Surface};
 pub use readout::{MAP_HEIGHT, MAP_WIDTH, Member, Party, Readout};
 use sprites::{Piece, Pose};
+pub use transcript::{
+    Focus, Glyph, Kind as WindowKind, Menu, Status as TextStatus, Transcript, Window,
+};
 
 const MAX_SIDE: usize = 1024;
 const MAX_PIECES: usize = 128;
@@ -59,6 +63,8 @@ pub struct DisplayList {
     history: Option<Box<History>>,
     current: Box<[Piece; MAX_PIECES]>,
     readout: Readout,
+    transcript: Transcript,
+    observe_windows: bool,
     occupied: Box<[u8]>,
     near: bool,
     matched: bool,
@@ -88,6 +94,8 @@ impl DisplayList {
             history: None,
             current: Box::new([Piece::default(); MAX_PIECES]),
             readout: Readout::default(),
+            transcript: Transcript::new(),
+            observe_windows: false,
             occupied: vec![0; MAX_SIDE * (384 + MARGIN as usize * 2)].into_boxed_slice(),
             near: false,
             matched: false,
@@ -103,6 +111,16 @@ impl DisplayList {
     }
     pub fn readout(&self) -> &Readout {
         &self.readout
+    }
+    /// Window observation is independent of whether the current map can expand.
+    pub fn observe_windows(&mut self, enabled: bool) {
+        self.observe_windows = enabled;
+        if !enabled {
+            self.transcript.clear();
+        }
+    }
+    pub fn transcript(&self) -> &Transcript {
+        &self.transcript
     }
     pub fn atlas(&self) -> (&[u32], usize, usize) {
         (
@@ -142,6 +160,9 @@ impl DisplayList {
         self.height = 0;
         self.view = Frame::default();
         video.record = false;
+        if self.observe_windows {
+            self.transcript.sample(ram, io, &video.memory);
+        }
         if !target.can_expand()
             || io.len() < 0x106e
             || half(io, 0x304) & 0x8003 != 3
@@ -206,6 +227,7 @@ impl DisplayList {
     }
     pub(crate) fn cancel(&mut self, video: &mut Video) {
         video.record = false;
+        self.transcript.clear();
         self.abort();
     }
     fn abort(&mut self) {

@@ -2,7 +2,7 @@
 use sha2::{Digest, Sha256};
 use sky_nds::{
     machine::{Machine, Stop},
-    video::presentation::{DisplayList, Kind, ONE, Plane, Surface},
+    video::presentation::{DisplayList, Kind, ONE, Plane, Surface, TextStatus},
 };
 use std::{
     env,
@@ -19,6 +19,7 @@ pub(super) struct Probe {
     mismatches: usize,
     export: bool,
     phases: bool,
+    windows: Option<[usize; 5]>,
 }
 impl Probe {
     pub fn read() -> Result<Option<Self>, Box<dyn std::error::Error>> {
@@ -30,9 +31,13 @@ impl Probe {
         if surface.pixel_count() > 40_000_000 {
             return Err("capture over 40 MP".into());
         }
+        let observe = env::var("SKY_READ_UI").as_deref() == Ok("1");
+        let mut stage = DisplayList::new();
+        stage.observe_windows(observe);
         Ok(Some(Self {
             surface,
-            stage: DisplayList::new(),
+            stage,
+            windows: observe.then_some([0; 5]),
             samples: [0; 3],
             motion: 0,
             full: 0,
@@ -66,10 +71,26 @@ impl Probe {
                 && stats.kind != Kind::Original,
         );
         self.mismatches += stats.mismatches;
+        if let Some(counts) = &mut self.windows {
+            for w in self.stage.transcript().windows() {
+                counts[match w.status {
+                    TextStatus::Exact => 0,
+                    TextStatus::NonText => 1,
+                    TextStatus::Rejected => 2,
+                }] += 1;
+                counts[3] += usize::from(w.menu.is_some());
+                counts[4] += usize::from(w.menu.is_some() && w.status == TextStatus::Exact);
+            }
+        }
         Ok(())
     }
     pub fn report(&self) {
         let [original, ground, dungeon] = self.samples;
+        if let Some([exact, graphics, rejected, lists, decoded]) = self.windows {
+            println!(
+                "readout exact={exact} graphics={graphics} rejected={rejected} lists={lists} exact_lists={decoded}"
+            );
+        }
         println!(
             "presentation original={original} ground={ground} dungeon={dungeon} moving={} complete={} native_corrections={}",
             self.motion, self.full, self.mismatches
@@ -81,6 +102,12 @@ impl Probe {
         let [x, y, w, h] = self.stage.original_rect();
         let (width, height) = self.surface.size();
         let s = self.stage.scale();
+        for w in self.stage.transcript().windows() {
+            println!(
+                "window={index} top={} kind={:?} bounds={:?} status={:?} lines={} focus={:?} list={:?}",
+                w.top, w.kind, w.content, w.status, w.lines, w.focus, w.menu
+            );
+        }
         println!(
             "view={index} target={width}x{height} scale={s} native=[{x},{y},{w},{h}] atlas={a}x{b} quads={} {:?}",
             commands.len(),
