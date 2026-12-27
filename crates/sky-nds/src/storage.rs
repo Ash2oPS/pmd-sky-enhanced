@@ -332,9 +332,12 @@ impl NativeStore {
 }
 
 #[cfg(test)]
+mod cut_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
-    fn sample(n: u32) -> SaveImage {
+    pub(super) fn sample(n: u32) -> SaveImage {
         let mut b = vec![0; sky_saves::EEPROM_BYTES];
         b[0..4].copy_from_slice(&n.to_le_bytes());
         b[4..8].copy_from_slice(&n.to_le_bytes());
