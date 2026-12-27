@@ -6,6 +6,7 @@ members = [
     "experiments/trace-probe",
     "experiments/exec-probe",
     "experiments/gpu-probe",
+    "apps/android-lab",
 ]
 resolver = "3"
 

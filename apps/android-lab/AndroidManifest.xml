@@ -1,0 +1,11 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="org.skyfoundation.probe" android:versionCode="1" android:versionName="0.1.0-lab">
+  <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="36" />
+  <uses-feature android:name="android.hardware.vulkan.version" android:version="0x00400000" android:required="true" />
+  <application android:allowBackup="false" android:extractNativeLibs="false"
+      android:label="Sky Surface Lab" android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen">
+    <activity android:name=".LabActivity" android:screenOrientation="landscape"
+        android:exported="true" android:excludeFromRecents="true"
+        android:resizeableActivity="true" />
+  </application>
+</manifest>
