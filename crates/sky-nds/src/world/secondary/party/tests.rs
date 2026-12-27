@@ -796,3 +796,104 @@ fn a_distant_marker_requires_a_verified_four_member_step_and_the_exact_mask() {
     s.bg.swap(far, far + 1); // The pixel count still matches.
     assert!(s.observed(true, Some(&prior)).is_none());
 }
+
+#[test]
+fn ordinary_stairs_require_both_full_masks_the_occupant_and_the_previous_formation() {
+    // At (4, 5), either a follower leaves the stairs or the leader arrives.
+    const STAIRS: usize = BASE + 0x40c4 + 0x8c20;
+    const TILE: usize = BASE + CELLS + 20 * (5 * 56 + 4);
+    const PIXELS: usize = (28 + 2) * 64 + 32;
+    let paint = |tiles: &mut [u8]| {
+        for i in 0..16 {
+            tiles[PIXELS + (i / 4) * 8 + i % 4] = if 0xf99f & (1 << i) != 0 { 5 } else { 14 };
+        }
+    };
+    for leaving in [true, false] {
+        let mut s = Sample::new();
+        s.focus(0);
+        put16(&mut s.ram, STAIRS, 4);
+        put16(&mut s.ram, STAIRS + 2, 5);
+        put16(&mut s.ram, TILE, 0x201);
+        column(&mut s, if leaving { [6, 5, 7, 8] } else { [6, 7, 8, 9] });
+        if !leaving {
+            paint(&mut s.ram[BASE + MAP..]);
+        }
+        s.bg[0x5000..0xc000].copy_from_slice(&s.ram[BASE + MAP..BASE + MAP + 0x7000]);
+        let prior = s.read().unwrap().witness;
+        if leaving {
+            column(&mut s, [7, 6, 8, 9]);
+            paint(&mut s.ram[BASE + MAP..]);
+        } else {
+            column(&mut s, [5, 6, 7, 8]);
+            ptr(&mut s.ram, TILE + 12, BASE + 0x12dcc);
+        }
+        put16(&mut s.ram, BASE + FOCUS + 2, if leaving { 7 } else { 5 });
+        put16(&mut s.ram, BASE + FOCUS + 4, 4);
+        put16(&mut s.ram, BASE + FOCUS + 6, 6);
+        put16(&mut s.ram, BASE + FOCUS + 8, (-20_i16) as u16);
+        put16(&mut s.ram, BASE + FOCUS + 10, 52);
+        assert!(s.observed(true, Some(&prior)).is_some());
+        assert!(s.read_at(true).is_none());
+        assert!(s.observed(false, Some(&prior)).is_none());
+        for at in [
+            STAIRS,
+            TILE,
+            TILE + 2,
+            TILE + 12,
+            TILE + 16,
+            BASE + 0x12dcc + 184 + 0x26,
+        ] {
+            s.ram[at] ^= 1;
+            assert!(
+                s.observed(true, Some(&prior)).is_none(),
+                "{leaving} {at:#x}"
+            );
+            s.ram[at] ^= 1;
+        }
+        for i in 0..16 {
+            let at = PIXELS + (i / 4) * 8 + i % 4;
+            s.ram[BASE + MAP + at] ^= 1;
+            assert!(s.observed(true, Some(&prior)).is_none());
+            s.ram[BASE + MAP + at] ^= 1;
+            s.bg[0x5000 + at] ^= 1;
+            assert!(s.observed(true, Some(&prior)).is_none());
+            s.bg[0x5000 + at] ^= 1;
+        }
+        // A shifted 12-pixel pattern or modified negative space is invalid.
+        if leaving {
+            s.ram.swap(BASE + MAP + PIXELS, BASE + MAP + PIXELS + 9);
+        } else {
+            s.bg.swap(0x5000 + PIXELS, 0x5000 + PIXELS + 9);
+        }
+        assert!(s.observed(true, Some(&prior)).is_none());
+    }
+}
+
+#[test]
+fn a_heal_before_text_redraw_requires_the_healed_member_to_be_moving() {
+    let mut s = Sample::new();
+    s.focus(0);
+    column(&mut s, [6, 7, 8, 9]);
+    s.bg[0x5000..0xc000].copy_from_slice(&s.ram[BASE + MAP..BASE + MAP + 0x7000]);
+    let prior = s.read().unwrap().witness;
+    s.party.members[1].as_mut().unwrap().hp += 1;
+    assert!(s.observed(false, Some(&prior)).is_none());
+    column(&mut s, [5, 7, 8, 6]); // The last step is too large.
+    assert!(s.observed(false, Some(&prior)).is_none());
+    column(&mut s, [6, 7, 8, 9]);
+    column(&mut s, [5, 6, 8, 9]); // Valid exchange, but a stationary member heals.
+    s.party.members[1].as_mut().unwrap().hp -= 1;
+    s.party.members[3].as_mut().unwrap().hp += 1;
+    assert!(s.observed(false, Some(&prior)).is_none());
+    s.party.members[1].as_mut().unwrap().hp += 1;
+    s.party.members[3].as_mut().unwrap().hp -= 1;
+    column(&mut s, [6, 7, 8, 9]);
+    column(&mut s, [5, 6, 7, 8]);
+    assert!(s.read().is_none());
+    let held = s.observed(false, Some(&prior)).unwrap().witness;
+    assert!(held.lag == Some(Lag::Heal(1)));
+    assert!(s.observed(false, Some(&held)).is_none());
+    // One missing exchange pixel invalidates the reservation.
+    s.ram[BASE + MAP + SAMPLE + 1] = 14;
+    assert!(s.observed(false, Some(&prior)).is_none());
+}

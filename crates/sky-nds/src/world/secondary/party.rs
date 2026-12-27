@@ -201,6 +201,7 @@ impl Witness {
         let mut step = Movement {
             from: self.positions,
             to: positions,
+            destination: positions[leader],
         };
         // The leader is an OAM marker, not a follower on the tilemap.
         step.from[leader] = (0, 0);
@@ -296,7 +297,7 @@ pub(crate) fn probe(
         return None;
     }
     let movement = movement.filter(|_| previous.is_some_and(|old| old.center == center));
-    let visible = discovered(
+    let (visible, reserved) = discovered(
         data,
         &mut bg,
         center,
@@ -340,7 +341,14 @@ pub(crate) fn probe(
         }
         let lag = old.lag(data, party, returning)?;
         match lag {
+            // A whole-party reservation can precede even the first write
+            // to the B text buffer. Require the exact moving formation.
             Lag::Heal(_) if !same => {}
+            Lag::Heal(slot)
+                if reserved
+                    && !pending_scroll
+                    && data[FOCUS + 0x2c] == 0
+                    && old.positions[usize::from(slot)] != positions[usize::from(slot)] => {}
             Lag::Health(_) if returning => {}
             Lag::Level(_) | Lag::Health(_) if same && !pending_scroll => {}
             _ => return None,
@@ -563,9 +571,56 @@ fn exchanged(changes: &[Change], center: (usize, usize)) -> bool {
 struct Movement {
     from: [Tile; 4],
     to: [Tile; 4],
+    destination: Tile,
 }
 
 impl Movement {
+    // On the ordinary, already discovered stairs a follower covers the
+    // symbol with its marker. The leader instead leaves a plain floor under
+    // its hardware cursor. Verify all 16 pixels on BOTH sides of the latch.
+    fn stairs(&self, data: &[u8], bg: &mut impl FnMut(usize) -> u16) -> Option<Tile> {
+        let tile @ (x, y) = point(data, 0x40c4 + 0x8c20);
+        if !known(data, x, y) || self.to.contains(&tile) {
+            return None;
+        }
+        let cell = CELLS + 20 * (y * 56 + x);
+        if half(data, cell) != 0x201 || word(data, cell + 16) != 0 {
+            return None;
+        }
+        let occupant = word(data, cell + 12);
+        let leaving = self.from.contains(&tile);
+        if leaving {
+            if occupant != 0 || tile == self.destination {
+                return None;
+            }
+        } else if tile != self.destination
+            || tile != point(data, FOCUS)
+            || occupant == 0
+            || occupant != word(data, FOCUS + 16)
+        {
+            return None;
+        }
+        let at = 64 * ((y - 2) / 2 * 28 + x / 2) + 32 * (y % 2) + 4 * (x % 2);
+        for i in (0..16).step_by(2) {
+            let offset = at + (i / 4) * 8 + i % 4;
+            let live = bg(0x5000 + offset).to_le_bytes();
+            for j in 0..2 {
+                let bit = 1 << (i + j);
+                let stair = if bit & 0xf99f != 0 { 5 } else { 14 };
+                let marker = if bit & 0x6ff6 != 0 { 6 } else { 14 };
+                let expected = if leaving {
+                    (marker, stair)
+                } else {
+                    (stair, 14)
+                };
+                if (live[j], data[MAP + offset + j]) != expected {
+                    return None;
+                }
+            }
+        }
+        Some(tile)
+    }
+
     // Both sets exclude the leader. Common positions retain the same
     // follower marker even if the party members occupying them have swapped.
     fn matches(&self, changes: &[Change]) -> bool {
@@ -596,9 +651,13 @@ fn discovered(
     pending: bool,
     movement: Option<&Movement>,
     returning: bool,
-) -> Option<bool> {
+) -> Option<(bool, bool)> {
     let mut visible = false;
     let mut nearby = true;
+    let mut reserved = false;
+    let stairs = movement
+        .filter(|_| pending)
+        .and_then(|step| step.stairs(data, bg));
     // Four members can vacate four distinct tiles and enter four more.
     // Still require a balanced exchange and a centered incoming marker.
     let mut changes = [Change::default(); 8];
@@ -619,7 +678,23 @@ fn discovered(
                 if !known(data, x, y) {
                     return None;
                 }
+                visible |= live != 0;
                 if live != next {
+                    // Strip the verified staircase symbol only for counting
+                    // party exchanges. Display the unmodified B plane.
+                    let (live, next) = if stairs == Some((x, y)) {
+                        let floor = |pixels: u16| {
+                            u16::from_le_bytes(
+                                pixels.to_le_bytes().map(|p| if p == 5 { 14 } else { p }),
+                            )
+                        };
+                        (floor(live), floor(next))
+                    } else {
+                        (live, next)
+                    };
+                    if live == next {
+                        continue;
+                    }
                     let (px, py) = center;
                     nearby &= x.abs_diff(px) <= 3 && y.abs_diff(py) <= 3;
                     if !nearby && movement.is_none() {
@@ -631,11 +706,10 @@ fn discovered(
                     c.cell = (x, y);
                     c.compare(live, next, j % 4 + 4 * (j / 8 % 4))?;
                 }
-                visible |= live != 0;
             }
         }
     }
-    if changes[0].count != 0 || returning {
+    if changes[0].count != 0 || returning || stairs.is_some() {
         let c = changes[0];
         let valid = if returning {
             // A complete enemy marker is queued while the camera returns
@@ -646,8 +720,8 @@ fn discovered(
                 && c.added == 0
                 && c.footprint == 0
         } else if pending || movement.is_some() {
-            exchanged(&changes, center)
-                && ((pending && nearby) || movement.is_some_and(|step| step.matches(&changes)))
+            reserved = movement.is_some_and(|step| step.matches(&changes));
+            exchanged(&changes, center) && ((pending && nearby && stairs.is_none()) || reserved)
         } else {
             // One complete 4x4 enemy marker disappears while the B plane
             // still shows its twelve pixels. Only those live pixels are used.
@@ -663,7 +737,7 @@ fn discovered(
             return None;
         }
     }
-    Some(visible)
+    Some((visible, reserved))
 }
 
 fn rows(text: &[u8], font: &Letters<'_>, party: &Party) -> Option<[Option<Row>; 4]> {
