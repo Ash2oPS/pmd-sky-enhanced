@@ -2,6 +2,7 @@
 members = [
     "tools/sky-inspect",
     "crates/sky-saves",
+    "crates/sky-core",
 ]
 resolver = "3"
 

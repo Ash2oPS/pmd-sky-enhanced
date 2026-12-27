@@ -211,6 +211,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "sky-core"
+version = "0.1.0"
+dependencies = [
+ "sha2",
+]
+
+[[package]]
 name = "sky-inspect"
 version = "0.1.0"
 dependencies = [
