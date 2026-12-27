@@ -1,5 +1,9 @@
 //! An attachment can be unique even when several animation steps use the
 //! very same artwork. This observation never grants a replacement frame.
+#[path = "impact.rs"]
+mod impact;
+#[path = "run.rs"]
+mod run;
 use super::super::{CAMERA, sprint::stride};
 use super::{Dungeon, Fragment, Group, Motion, Sequence, Subject, half, point, shadow, shifted};
 
@@ -70,13 +74,26 @@ impl Dungeon<'_> {
                 return Some(foot);
             }
         }
-        self.verified_footing(group, &source, &byte)
+        self.verified_footing(group, &source, &byte).or_else(|| {
+            let (old, foot) = self.idle_before_hit(&source, &byte)?;
+            (strip.is_none() && old.body == body && old.ground == ground).then_some(foot)
+        })
     }
 
     pub(super) fn verified_footing(
         &self,
         group: Group,
         source: &Subject<'_>,
+        byte: &impl Fn(usize) -> u8,
+    ) -> Option<Footing> {
+        self.verify_attachment(group, source, source.animation, byte)
+    }
+
+    fn verify_attachment(
+        &self,
+        group: Group,
+        source: &Subject<'_>,
+        animation: u8,
         byte: &impl Fn(usize) -> u8,
     ) -> Option<Footing> {
         let Group {
@@ -94,15 +111,20 @@ impl Dungeon<'_> {
         let bx = i32::from(i16::try_from(body.x).ok()?);
         let by = i32::from(i16::try_from(body.y).ok()?);
         let anchor = shadow(&source.actor, body, source.size, source.member.is_some());
-        // A pending sprint is limited to the walking and idle resources.
-        // Another action cannot supply a compatible disk by coincidence.
+        // Only prior walk or idle frames are candidates. A hit can have
+        // started in RAM while the old walk remains on the hardware.
+        let prior = if pending {
+            self.prior_anchor(source)
+        } else {
+            None
+        };
         let groups = if pending {
-            if !matches!(source.animation, 0 | 7) {
+            if prior.is_none() && !matches!(source.animation, 0 | 7) {
                 return None;
             }
             &[0, 7][..]
         } else {
-            core::slice::from_ref(&source.animation)
+            core::slice::from_ref(&animation)
         };
         let directions = if pending {
             0..8
@@ -125,7 +147,10 @@ impl Dungeon<'_> {
                     let (ox, oy) = point(step, 4);
                     let (gx, gy) = point(step, 8);
                     let (dx, dy) = (bx - p.body.x + ax - ox, by - p.body.y + ay - oy);
-                    let reachable = if pending {
+                    let reachable = if let Some((x, y)) = prior {
+                        let (cx, cy) = point(c, 0x1c);
+                        run::residual((cx + dx - x, cy + dy - y))
+                    } else if pending {
                         stride((dx, dy), scroll)
                     } else {
                         (dx, dy) == (0, 0)

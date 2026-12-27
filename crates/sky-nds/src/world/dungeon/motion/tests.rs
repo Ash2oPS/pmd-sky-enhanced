@@ -408,5 +408,7 @@ fn wide_nonmember_shadow_and_body_have_independent_offsets() {
 
 #[path = "tests/footing.rs"]
 mod footing;
+#[path = "tests/impact.rs"]
+mod impact;
 #[path = "tests/resident.rs"]
 mod resident;

@@ -33,6 +33,7 @@ enum Queue {
     Normal,
     Partial,
     Cleared,
+    BeforeHit,
 }
 
 struct Live<'a> {
@@ -45,7 +46,21 @@ struct Live<'a> {
 }
 
 impl<'a> Live<'a> {
+    fn disabled(ram: &[u8], control: &[u8]) -> Option<bool> {
+        heap(ram, word(control, 0x3c), 8 * 112).map(|group| {
+            group
+                .as_chunks::<8>()
+                .0
+                .iter()
+                .all(|r| [half(r, 0), half(r, 2), half(r, 4)] == [0x200, 0, 0])
+        })
+    }
+
     fn read(ram: &'a [u8], attrs: &'a [[u16; 3]; 128], pending: bool) -> Option<Self> {
+        Self::scan(ram, attrs, pending).filter(|live| live.queue != Queue::BeforeHit)
+    }
+
+    fn scan(ram: &'a [u8], attrs: &'a [[u16; 3]; 128], pending: bool) -> Option<Self> {
         // Check the grouping stage against hardware OAM. If the list was
         // full, an absent object may have lost arbitration, not been clipped.
         let control = heap(ram, word(ram, GRAPHICS), 0x68)?;
@@ -73,14 +88,14 @@ impl<'a> Live<'a> {
                     .all(|(row, a)| [half(row, 0), half(row, 2), half(row, 4)] == *a))
         {
             Queue::Normal
-        } else if (count == 0 || count == visible)
-            && heap(ram, word(control, 0x3c), 8 * 112)?
-                .as_chunks::<8>()
-                .0
-                .iter()
-                .all(|r| [half(r, 0), half(r, 2), half(r, 4)] == [0x200, 0, 0])
+        } else if (count == 0 || count == visible || count == visible + 4)
+            && Self::disabled(ram, control)?
         {
-            Queue::Cleared
+            if count == visible + 4 {
+                Queue::BeforeHit
+            } else {
+                Queue::Cleared
+            }
         } else if count >= 2 && rows.iter().all(|row| half(row, 0) & 0x0300 != 0x0200) {
             Queue::Partial
         } else {
@@ -366,9 +381,13 @@ impl Dungeon<'_> {
             return;
         }
         let pending = self.pending_scroll();
-        let Some(live) = Live::read(self.ram, attrs, pending) else {
+        let Some(live) = Live::scan(self.ram, attrs, pending) else {
             return;
         };
+        if live.queue == Queue::BeforeHit {
+            self.impact_pairs(&live, &byte, &color, add);
+            return;
+        }
         for slot in 0..COUNT {
             let Some(actor) = self.animation(slot) else {
                 continue;
@@ -496,6 +515,11 @@ impl Dungeon<'_> {
                     continue;
                 }
                 if pending {
+                    if let Some((shown, disk)) = self.run_before_hit(&live, pose.body, shade, &byte)
+                    {
+                        add(shown, disk, None);
+                        continue;
+                    }
                     let (x, y) = point(d, e + 8);
                     let anchor = (x * 24 + 12 - self.origin.0, y * 24 + 16 - self.origin.1);
                     let Some(old) = live.previous(&actor, self.ram, shade, anchor) else {
