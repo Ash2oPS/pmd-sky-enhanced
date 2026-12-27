@@ -6283,6 +6283,39 @@
         38
       ],
       "features": []
+    },
+    {
+      "id": "BAL-001",
+      "title": "Éprouver les profils de combat sur un tour natif",
+      "description": "Mesurer une capacité existante avec des paramètres de combat privés.",
+      "objective": "Comparer cinq familles dans le même combat sans écrire dans une partie.",
+      "priority": "P2",
+      "status": "DONE",
+      "milestone": "M00",
+      "dependencies": [],
+      "domain": "Expériences",
+      "prerequisites": "Une image C2SP vérifiée et une séquence de laboratoire reproductible.",
+      "approach": "Remplacer temporairement les paramètres du meneur dans un test isolé et mesurer les changements de PV et de PP.",
+      "files": [
+        "crates/sky-nds/src/machine/tests"
+      ],
+      "complexity": "M",
+      "uncertainty": "medium",
+      "risks": "Mauvais acteur, attaque ordinaire ou blessure attribuée au partenaire.",
+      "performance": "Aucun accès ajouté au lecteur distribué.",
+      "acceptance": "Observer une dépense de PP pour chaque famille et la comparer à un témoin natif. Refuser les entrées incohérentes.",
+      "validation": "Rejouer le même tour depuis le démarrage et vérifier que les sources restent intactes.",
+      "evidence": "Contrôles sur données synthétiques et mesure locale hors écran.",
+      "proofs": [
+        "docs/experiments/EXP-0100-balance.md"
+      ],
+      "docs": [
+        "docs/PROJECT_STATUS.md"
+      ],
+      "sections": [
+        6
+      ],
+      "features": []
     }
   ]
 }

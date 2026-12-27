@@ -3,6 +3,7 @@
 use super::*;
 use crate::boot::{MAIN, Segment};
 
+mod balance;
 mod busproof_cache;
 mod busproof_order;
 mod busproof_timing;
