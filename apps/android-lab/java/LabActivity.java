@@ -58,12 +58,13 @@ public final class LabActivity extends Activity implements DisplayManager.Displa
         String run = getIntent().getStringExtra("run");
         if (run != null && run.matches("[0-9a-f]{12}")) tag += run;
         if (Build.VERSION.SDK_INT >= 27) setTurnScreenOn(true);
-        fullscreen(getWindow());
         primaryHz = getIntent().getIntExtra("primaryHz", 60) == 120 ? 120 : 60;
         secondaryHz = getIntent().getIntExtra("secondaryHz", 60) == 120 ? 120 : 60;
         displays = getSystemService(DisplayManager.class);
         primary = new Panel(this, "primary", primaryHz);
         setContentView(primary);
+        // Android 13 needs an installed DecorView before getInsetsController().
+        fullscreen(getWindow());
         int seconds = Math.max(4, Math.min(1800, getIntent().getIntExtra("seconds", 10)));
         Log.i(tag, "create seconds=" + seconds + " primaryHz=" + primaryHz + " secondaryHz=" + secondaryHz);
         main.postDelayed(() -> {
