@@ -3,7 +3,10 @@
 //! Positions and heights are in native pixels (24 per dungeon tile).
 
 pub mod batch;
+mod heights;
 mod mesh;
+#[cfg(test)]
+mod oracle;
 pub use mesh::{Face, Quad, Vertex};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -127,7 +130,6 @@ pub struct Field {
     height: usize,
     points: Vec<Point>,
     corners: Vec<f32>,
-    previous: Vec<u8>,
     relief: Vec<i16>,
 }
 
@@ -160,70 +162,42 @@ impl Field {
         if data.len() != stride * (rows + top) {
             return Err(Error::Incomplete);
         }
-        self.points.reserve(width * height);
-        self.previous.clear();
-        self.previous.resize(stride, NORTH as u8);
-        self.relief.clear();
-        self.relief.reserve(rows * stride);
-        for (y, row) in data.chunks_exact(stride).enumerate() {
-            for (d, s) in self.previous.iter_mut().zip(row) {
-                *d = if s.surface == Surface::Wall {
-                    d.saturating_add(1)
-                } else {
-                    0
-                };
-            }
-            if y < top {
-                continue;
-            }
-            // Only a preceding lane can be occluded at zero camera bearing.
-            // A lateral path is not a height constraint on the adjacent wall.
-            for &d in &self.previous {
-                self.relief.push(if d == 0 {
-                    i16::MAX
-                } else {
-                    Surface::Wall.level(d - 1)
-                });
-            }
-        }
-        // Bound the change between neighbouring wall columns. The reverse
-        // sweep prevents a vertical fold where a new column starts at a bend.
-        for line in self.relief.chunks_exact_mut(stride) {
-            for x in 1..stride {
-                if line[x] != i16::MAX {
-                    line[x] = line[x].min(line[x - 1].saturating_add(26));
-                }
-            }
-            for x in (0..stride - 1).rev() {
-                if line[x] != i16::MAX {
-                    line[x] = line[x].min(line[x + 1].saturating_add(26));
-                }
-            }
-        }
-        for i in (0..self.relief.len() - stride).rev() {
-            if self.relief[i] != i16::MAX {
-                self.relief[i] = self.relief[i].min(self.relief[i + stride].saturating_add(14));
-            }
-        }
-        for y in top..height + top {
-            let row = &data[y * stride..][..stride];
-            for x in left..width + left {
-                let s = row[x];
-                let surface = if s.floor_ink && border(data, stride, x, y, s.surface) {
+        self.heights(data, stride, top, rows);
+        self.points.resize(
+            width * height,
+            Point {
+                surface: Surface::Floor,
+                height: 0,
+                encoded_height: 32,
+            },
+        );
+        for (y, out) in self.points.chunks_exact_mut(width).enumerate() {
+            let at = (top + y) * stride + left;
+            let col = y * stride + left;
+            let line = &data[at..at + width];
+            let heights = &self.relief[col..col + width];
+            for (x, ((dst, &sample), &wall)) in out.iter_mut().zip(line).zip(heights).enumerate() {
+                let floor = sample.floor_ink
+                    && if margin {
+                        border_inside(data, stride, at + x, sample.surface)
+                    } else {
+                        border(data, stride, x, y, sample.surface)
+                    };
+                let surface = if floor {
                     Surface::Floor
                 } else {
-                    s.surface
+                    sample.surface
                 };
                 let height = if surface == Surface::Wall {
-                    self.relief[(y - top) * stride + x]
+                    wall
                 } else {
                     surface.level(0)
                 };
-                self.points.push(Point {
+                *dst = Point {
                     surface,
                     height,
                     encoded_height: ((height + 32 * UNIT + UNIT / 2) / UNIT) as u8,
-                });
+                };
             }
         }
         self.width = width;
@@ -232,31 +206,60 @@ impl Field {
         Ok(())
     }
 
-    // Sum two vertical neighbours once, then slide one column to the right.
-    // Faces and edges share the same four-way height, including the boundary.
+    // Each corner uses up to four incident walls. Sum vertical pairs
+    // first so adjacent columns share their inputs without a serial sum.
     fn join_corners(&mut self) {
-        self.corners.clear();
-        self.corners.reserve((self.width + 1) * (self.height + 1));
-        for y in 0..=self.height {
-            let top = y.saturating_sub(1) * self.width;
-            let bottom = y.min(self.height - 1) * self.width;
-            let (mut prev, mut count) = (0, 0);
-            for x in 0..=self.width {
-                let (mut sum, mut n) = (0, 0);
-                if x < self.width {
-                    for p in [self.points[top + x], self.points[bottom + x]] {
-                        if p.surface == Surface::Wall {
-                            sum += p.height;
-                            n += 1;
-                        }
-                    }
-                }
-                let h = f32::from(prev + sum) / f32::from(((count + n) * UNIT).max(1));
-                self.corners.push(h);
-                (prev, count) = (sum, n);
+        let w = self.width;
+        self.corners.resize((w + 1) * (self.height + 1), 0.);
+        // Zero sentinels at 0 and w+1 supply the missing outside columns.
+        let mut sums = [0i16; LIMIT + 2];
+        let mut weights = [0i16; LIMIT + 2];
+        for (y, out) in self.corners.chunks_exact_mut(w + 1).enumerate() {
+            let top = y.saturating_sub(1) * w;
+            let bottom = y.min(self.height - 1) * w;
+            let a = &self.points[top..top + w];
+            let b = &self.points[bottom..bottom + w];
+            let sums = &mut sums[..w + 2];
+            let weights = &mut weights[..w + 2];
+            for x in 0..w {
+                let p = a[x];
+                let q = b[x];
+                let u = i16::from(p.surface == Surface::Wall);
+                let v = i16::from(q.surface == Surface::Wall);
+                sums[x + 1] = p.height * u + q.height * v;
+                weights[x + 1] = u + v;
+            }
+            for x in 0..=w {
+                let numerator = sums[x] + sums[x + 1];
+                let denominator = (weights[x] + weights[x + 1]) * UNIT;
+                out[x] = f32::from(numerator) / f32::from(denominator.max(1));
             }
         }
     }
+}
+
+const REACH: usize = 12;
+
+// Only for an interior crop. Every direction can advance the full length
+// without crossing a row edge or leaving the validated input.
+#[inline]
+fn border_inside(data: &[Sample], stride: usize, at: usize, kind: Surface) -> bool {
+    const { assert!(SIDE >= REACH && NORTH >= REACH && SOUTH >= REACH) }
+    let s = stride as isize;
+    for step in [-s, s, 1, -1, -s - 1, s - 1, -s + 1, s + 1] {
+        let mut i = at;
+        for _ in 0..REACH {
+            i = i.wrapping_add_signed(step);
+            let p = data[i];
+            if p.surface != kind {
+                return true;
+            }
+            if !p.floor_ink {
+                break;
+            }
+        }
+    }
+    false
 }
 
 fn border(data: &[Sample], stride: usize, x: usize, y: usize, kind: Surface) -> bool {
@@ -272,7 +275,7 @@ fn border(data: &[Sample], stride: usize, x: usize, y: usize, kind: Surface) -> 
         (1, 1),
     ] {
         let (mut i, mut j) = (x, y);
-        for _ in 0..12 {
+        for _ in 0..REACH {
             i = i.wrapping_add_signed(dx);
             j = j.wrapping_add_signed(dy);
             if i >= stride || j >= rows {

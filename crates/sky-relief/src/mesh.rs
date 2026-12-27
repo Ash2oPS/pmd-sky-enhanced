@@ -30,10 +30,6 @@ fn vertex(x: usize, y: usize, z: f32) -> Vertex {
 }
 
 impl Field {
-    fn at(&self, x: usize, y: usize) -> Point {
-        self.points[y * self.width + x]
-    }
-
     fn corner(&self, x: usize, y: usize) -> f32 {
         self.corners[y * (self.width + 1) + x]
     }
@@ -62,56 +58,63 @@ impl Field {
             out.push(q);
             Some(())
         };
+        let w = self.width;
         for y in 0..self.height {
+            let at = y * w;
+            let col = y * (w + 1);
+            let row = &self.points[at..at + w];
+            // Repeating the final row emits no edge beyond the viewport.
+            let below = if y + 1 < self.height {
+                &self.points[at + w..at + 2 * w]
+            } else {
+                row
+            };
+            let upper = &self.corners[col..col + w + 1];
+            let lower = &self.corners[col + w + 1..col + 2 * (w + 1)];
             let mut x = 0;
-            while x < self.width {
-                let p = self.at(x, y);
-                let height = |i, j| {
-                    if p.surface == Surface::Wall {
-                        self.corner(i, j)
-                    } else {
-                        p.elevation()
-                    }
-                };
-                let start = height(x, y);
-                let end = height(x, y + 1);
+            while x < w {
+                let p = row[x];
                 let mut n = x + 1;
-                while n < self.width
-                    && self.at(n, y).surface == p.surface
-                    && (p.surface != Surface::Wall
-                        || (height(n, y) == start
-                            && height(n, y + 1) == end
-                            && height(n + 1, y) == start
-                            && height(n + 1, y + 1) == end))
-                {
-                    n += 1;
-                }
+                let [z0, z1, z2, z3] = if p.surface == Surface::Wall {
+                    let top = upper[x];
+                    let bottom = lower[x];
+                    // Once the first column is flat across x, every appended
+                    // column need only prove its two new corners.
+                    if upper[n] == top && lower[n] == bottom {
+                        while n < w
+                            && row[n].surface == Surface::Wall
+                            && upper[n + 1] == top
+                            && lower[n + 1] == bottom
+                        {
+                            n += 1;
+                        }
+                    }
+                    [top, upper[n], lower[n], bottom]
+                } else {
+                    while n < w && row[n].surface == p.surface {
+                        n += 1;
+                    }
+                    [p.elevation(); 4]
+                };
                 push(Quad {
                     face: Face::Cap(p.surface),
                     vertices: [
-                        vertex(x, y, start),
-                        vertex(n, y, height(n, y)),
-                        vertex(n, y + 1, height(n, y + 1)),
-                        vertex(x, y + 1, end),
+                        vertex(x, y, z0),
+                        vertex(n, y, z1),
+                        vertex(n, y + 1, z2),
+                        vertex(x, y + 1, z3),
                     ],
                 })?;
                 x = n;
             }
-            // Each interior transition belongs to the higher of its two
-            // neighbours. A pool has a bank, never a floor across its mouth.
-            for x in 0..self.width {
-                let p = self.at(x, y);
-                if x + 1 < self.width {
-                    let r = self.at(x + 1, y);
-                    if p.surface != r.surface {
-                        push(self.edge([x + 1, y], [x + 1, y + 1], p, r, [1, 0]))?;
-                    }
+            // Keep the original edge order, right then down at each pixel.
+            for x in 0..w {
+                let p = row[x];
+                if x + 1 < w && p.surface != row[x + 1].surface {
+                    push(self.edge([x + 1, y], [x + 1, y + 1], p, row[x + 1], [1, 0]))?;
                 }
-                if y + 1 < self.height {
-                    let b = self.at(x, y + 1);
-                    if p.surface != b.surface {
-                        push(self.edge([x + 1, y + 1], [x, y + 1], p, b, [0, 1]))?;
-                    }
+                if p.surface != below[x].surface {
+                    push(self.edge([x + 1, y + 1], [x, y + 1], p, below[x], [0, 1]))?;
                 }
             }
         }
