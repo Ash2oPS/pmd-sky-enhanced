@@ -30,6 +30,10 @@ fn overlaps(a: Pose, b: Pose) -> bool {
     a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y
 }
 
+fn inside(p: Pose) -> bool {
+    p.x >= 0 && p.y >= 0 && p.x + p.w <= 256 && p.y + p.h <= 192
+}
+
 // A conflicting object may use a different starting tile in the same span.
 // Do not infer the order of two unsorted bodies at an overlap.
 fn independent(body: Fragment, pose: Pose, attrs: &[[u16; 3]; MAX_PIECES]) -> bool {
@@ -101,14 +105,30 @@ impl DisplayList {
                 let (Some(pose), Some(shade)) = (bounds(body), bounds(shadow)) else {
                     return;
                 };
-                if !overlaps(pose, area) && !overlaps(shade, area) {
+                let flank = strip.and_then(bounds);
+                if !overlaps(pose, area)
+                    && !overlaps(shade, area)
+                    && !flank.is_some_and(|p| overlaps(p, area))
+                {
+                    return;
+                }
+                if (!inside(pose) || !inside(shade) || flank.is_some_and(|p| !inside(p)))
+                    && (!independent(body, pose, attrs)
+                        || strip
+                            .zip(flank)
+                            .is_some_and(|(f, p)| !independent(f, p, attrs)))
+                {
                     return;
                 }
                 if let Some(lights) = self.light.as_mut() {
                     lights.track(map, memory, body, shadow, strip);
                 }
-                let covered = overlaps(pose, center);
-                if covered {
+                // Retain hardware order even when only the strip or disk
+                // intersects the panel. Never split a triple into a pair.
+                let submitted = overlaps(pose, center)
+                    || strip.is_some()
+                    || (attrs.contains(&body.attributes) && attrs.contains(&shadow.attributes));
+                if submitted {
                     let Some(slot) = attrs.iter().position(|a| *a == body.attributes) else {
                         return;
                     };
@@ -138,11 +158,9 @@ impl DisplayList {
                     }
                     if self.current[slot].pose.is_none()
                         && (map.sprinting()
-                            || (self.light.is_some()
-                                && pose.x >= 0
-                                && pose.y >= 0
-                                && pose.x + pose.w <= 256
-                                && pose.y + pose.h <= 192))
+                            || self.light.is_some()
+                            || !inside(pose)
+                            || !inside(shade))
                         && let Some(piece) =
                             self.side_piece(map, memory, display, body, &mut cursor)
                     {
@@ -163,18 +181,17 @@ impl DisplayList {
                         }
                         return;
                     }
-                } else if !independent(body, pose, attrs)
-                    || self
-                        .current
-                        .iter()
-                        .filter_map(|piece| piece.pose)
-                        .any(|p| p.id == pose.id || overlaps(p, pose))
+                } else if self
+                    .current
+                    .iter()
+                    .filter_map(|piece| piece.pose)
+                    .any(|p| p.id == pose.id || overlaps(p, pose))
                 {
                     return;
                 }
                 // Consume only an unused suffix. The original loop draws high
                 // indexes first, so even a new body is drawn above its shadow.
-                let count = if covered { 1 } else { 2 };
+                let count = if submitted { 1 } else { 2 };
                 if next < count
                     || attrs[next - count..next]
                         .iter()
@@ -188,7 +205,7 @@ impl DisplayList {
                 let start = next - count;
                 let old = cursor;
                 let height = self.height;
-                if !covered {
+                if !submitted {
                     let Some(piece) = self.side_piece(map, memory, display, body, &mut cursor)
                     else {
                         return;
@@ -237,7 +254,7 @@ impl DisplayList {
             src: (u, v),
             ..Piece::default()
         };
-        if pose.x >= 0 && pose.y >= 0 && pose.x + pose.w <= 256 && pose.y + pose.h <= 192 {
+        if inside(pose) {
             *cursor = (u + w, v);
             return Some(piece); // Filled later from the native owner tags.
         }
@@ -303,6 +320,54 @@ mod tests {
                 ..Pose::default()
             }
         ));
+    }
+
+    #[test]
+    fn flipped_tiles_fill_only_the_three_outer_quadrants_at_each_corner() {
+        let mut display = DisplayList::new();
+        display.view =
+            Frame::place((400, 240), (1344, 768), Surface::new(1920, 1080).unwrap()).unwrap();
+        display.width = 512;
+        display.occupied.fill(3);
+        let mut memory = Memory::new();
+        memory.assign(0, 0x82);
+        memory.store(true, 0x0500_0202, 31);
+        memory.store(true, 0x0500_0205, 124);
+        for n in 0..32 {
+            memory.store(true, 0x0640_0080 + n, if n % 4 < 2 { 0x11 } else { 0x22 });
+        }
+        for (x, y) in [(-4, -4), (252, -4), (-4, 188), (252, 188)] {
+            let part = Fragment {
+                x,
+                y,
+                identity: 2,
+                attributes: [y as u16 & 255, 0x1000 | (x as u16 & 511), 0xc01],
+            };
+            let pose = bounds(part).unwrap();
+            let mut piece = Piece {
+                pose: Some(pose),
+                ..Piece::default()
+            };
+            display.pixels[..8 * display.width].fill(0);
+            display.complete_edges(&mut piece, pose, &memory, 0xc021_1f18, part.attributes);
+            assert!(piece.extra && piece.visible);
+            for j in 0..8 {
+                for i in 0..8 {
+                    let center = (0..256).contains(&(x + i)) && (0..192).contains(&(y + j));
+                    let expected = if center {
+                        0
+                    } else if i < 4 {
+                        0xff00_00ff
+                    } else {
+                        0xffff_0000
+                    };
+                    assert_eq!(
+                        display.pixels[j as usize * display.width + i as usize],
+                        expected
+                    );
+                }
+            }
+        }
     }
 
     #[test]

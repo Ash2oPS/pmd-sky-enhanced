@@ -3,6 +3,9 @@ use super::super::super::{DUNGEON_PTR, OVERLAY_GROUP, PATTERNS, POINTERS, RAM_BA
 use super::super::TABLE;
 use super::*;
 
+#[path = "tests/border.rs"]
+mod boundaries;
+
 const D: usize = 0x100000;
 const ENTITY: usize = D + ENTITIES + 4 * ENTITY_SIZE;
 const CTRL: usize = ENTITY + 0x2c;

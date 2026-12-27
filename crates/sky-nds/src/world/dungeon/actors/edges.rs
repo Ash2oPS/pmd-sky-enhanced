@@ -13,6 +13,8 @@ const SPECIES_BYTES: usize = 68;
 const SPECIES_COUNT: usize = 1155;
 const SHADOW_TILE: u16 = 464;
 
+#[path = "edges/border.rs"]
+mod border;
 #[path = "../motion.rs"]
 pub(crate) mod motion;
 #[path = "edges/split.rs"]
@@ -285,8 +287,12 @@ impl Dungeon<'_> {
     // Both observed two-piece layouts occupy six consecutive 128-byte
     // units. Check other live controls even if a body was never submitted.
     fn exclusive_parts(&self, actor: &Candidate<'_>) -> bool {
+        self.exclusive_units(actor, 6)
+    }
+
+    fn exclusive_units(&self, actor: &Candidate<'_>, units: usize) -> bool {
         let start = usize::from(half(actor.control, 0x32));
-        let end = start + 6;
+        let end = start + units;
         let d = self.scene.data;
         end <= 1024
             && (0..COUNT).all(|i| {
@@ -371,6 +377,13 @@ impl Dungeon<'_> {
                 && let Some((main, ground, side)) = self.packed_attack(pose.body, &live, &byte)
             {
                 add(main, ground, Some(side));
+                continue;
+            }
+            if (pose.split() || half(c, 0) & 0x800 != 0)
+                && let Some((main, ground, side)) =
+                    self.border_group(&live, &actor, shade, &byte, &color)
+            {
+                add(main, ground, side);
                 continue;
             }
             // The announced pose may be a single object while the resident

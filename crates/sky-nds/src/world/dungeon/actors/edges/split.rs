@@ -7,7 +7,12 @@ use super::{
 };
 
 impl<'a> Live<'a> {
-    fn side(&self, actor: &Candidate<'_>, index: usize, first: &Pose<'_>) -> Option<Pose<'a>> {
+    pub(super) fn side(
+        &self,
+        actor: &Candidate<'_>,
+        index: usize,
+        first: &Pose<'_>,
+    ) -> Option<Pose<'a>> {
         let c = actor.control;
         let table = heap(self.ram, word(c, 0x54), 4 * (index + 1))?;
         let data = heap(self.ram, word(table, 4 * index), 20)?;
