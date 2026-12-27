@@ -31,14 +31,18 @@ impl Motif {
         match self {
             Bloom => Pt((6 * a + 2 * b) / 256, (4 * c + b) / 256),
             Shade => Pt(5 * a / 256, (6 * b - 2 * c) / 256),
-            Prism | Arc => Pt(0, 0),
-            Mist | Steam => Pt(5 * b / 256, 3 * a / 256),
+            Prism => Pt(0, 0),
+            Arc => Pt(wave(3 * phase) / 128, b / 192),
+            Mist => Pt(5 * b / 256, 3 * a / 256),
+            Steam => Pt(b / 128, -a / 64),
             Ember => Pt(b / 192, a / 128),
-            Surf | Wind => Pt(7 * a / 256, b / 128),
+            Surf => Pt(7 * a / 256, b / 128),
+            Wind => Pt(8 * a / 256, (b - a) / 128),
             Snow => Pt(4 * c / 256, 6 * b / 256),
             Time => Pt(3 * c / 256, 3 * a / 256),
             Tide => Pt((5 * c + 3 * b) / 256, 4 * a / 256),
-            Dust | Pollen => Pt(7 * b / 256, 3 * c / 256),
+            Dust => Pt(7 * b / 256, 3 * c / 256),
+            Pollen => Pt((4 * a + 2 * b) / 256, (3 * c + 2 * b) / 256),
             Star => Pt(b / 128, 3 * c / 256),
             Mire => Pt(3 * a / 256, 5 * c / 256),
         }
@@ -179,24 +183,31 @@ impl Atmosphere {
 
     fn particle(&mut self, style: Style, origin: Pt, step: u64, hash: u32, age: i32) {
         let m = style.motif;
-        let half = match m {
-            Snow | Ember | Steam | Arc | Wind => 74,
-            Prism | Shade | Mist => 150,
-            _ => 106,
-        };
-        let t = turn(step, half + ((hash >> 7) & 63) as u16, hash >> 16);
-        let x = wave(turn(step, 169, hash >> 8)) / 64;
-        let y = wave(t + 256) / 85;
+        // Three lifetimes per local particle cycle. The site offset keeps the
+        // motes out of lockstep. Only wrap a path when its energy is zero.
+        let cycle = style.cycle + 36 + ((hash >> 7) & 127) as u16;
+        let t = (3 * turn(step, cycle, 0) + (hash >> 16) as i32) & 1023;
+        let sway = wave(turn(step, style.cycle, hash >> 8));
+        let side = wave(t + 256);
         let base = ((hash >> 2) & 7) as i32 - 4;
         let z = t / 64 - 8;
         let p = match m {
-            Ember | Steam | Tide | Mire => origin.at(base + x, -z),
-            Snow => origin.at(base + x / 2 + z / 3, z),
-            Dust | Wind | Mist | Pollen => origin.at(z, y + base),
             Surf => origin.at(z / 2, base - z / 2),
-            Prism | Star | Time => origin.at(base, y / 3),
-            Arc => origin.at(base + z / 3, z / 2),
-            _ => origin.at(x + base, y),
+            Tide => origin.at(base + side / 112, -z),
+            Mist => origin.at(3 * z / 4, base + sway / 128),
+            Bloom => origin.at(base + sway / 64, side / 85),
+            Wind => origin.at(z, base + side / 96 - z / 3),
+            Pollen => origin.at(z / 2 + sway / 64, base + side / 96 + z / 4),
+            Dust => origin.at(z, base + wave(2 * t) / 160),
+            Steam => origin.at(base + (8 + z) * sway / 640, -3 * z / 4),
+            Ember => origin.at(base + sway / 80, -z),
+            Arc => origin.at(base + wave(3 * t) / 125, z / 2),
+            Prism => origin.at(base, side / 115),
+            Shade => origin.at(base + sway / 96 + side / 125, -z / 2),
+            Star => origin.at(base + z / 2, side / 120 + z / 3),
+            Time => origin.at(base + sway / 52, wave(t) / 128),
+            Snow => origin.at(base + sway / 128 + z / 3, z),
+            Mire => origin.at(base + side / 80, -z / 3),
         };
         let ch = ((hash >> 12) & 1) as usize;
         let gain = (wave(t) + 256) * age * i32::from(style.power) / (42 * 100);
@@ -209,6 +220,9 @@ impl Atmosphere {
                     self.glint(p.at(i, j), ch, gain, 0);
                 }
             }
+        } else if matches!(m, Steam | Mist) {
+            // Diffuse vapour, with a much softer centre than a hot ember.
+            self.glint(p, ch, gain * 2 / 3, 2);
         } else {
             self.glint(p, ch, gain, 1);
         }
@@ -218,8 +232,56 @@ impl Atmosphere {
                 self.glint(p.at(0, 2), ch, gain / 2, 0);
             }
             Wind | Surf | Dust => self.glint(p.at(-1, 0), ch, gain / 2, 0),
-            Snow | Ember | Steam => self.glint(p.at(0, 1), ch, gain / 2, 0),
+            Snow | Ember => self.glint(p.at(0, 1), ch, gain / 2, 0),
+            Star => self.glint(p.at(-1, -1), ch, gain * 2 / 3, 0),
+            Time => self.glint(p.at(1, 0), ch, gain / 2, 0),
             _ => {}
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::video::presentation::ambience::{Crop, catalog};
+
+    #[test]
+    fn motes_travel_and_differ_even_with_the_same_period_and_brightness() {
+        let mut a = Atmosphere::new(true);
+        a.grid.tiles[0][0] = 16;
+        a.crop = Crop {
+            origin: Pt(0, 0),
+            stride: 24,
+            height: 24,
+        };
+        let mut paths = std::collections::BTreeSet::new();
+        let mut seen = Vec::new();
+        for section in 1..=191 {
+            let Some(mut style) = catalog::select(section, 0, 0) else {
+                continue;
+            };
+            if seen.contains(&style.motif) {
+                continue;
+            }
+            seen.push(style.motif);
+            style.cycle = 300;
+            style.power = 80;
+            let mut path = Vec::new();
+            for step in 0..300 {
+                a.field[..576].fill([0; 2]);
+                a.particle(style, Pt(12, 12), step, 0x439a281c, 16);
+                let peak = a.field[..576]
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, c)| c[0].max(c[1]) >= 16)
+                    .max_by_key(|(_, c)| c[0].max(c[1]))
+                    .map(|(i, _)| i);
+                path.push(peak);
+            }
+            let sites: std::collections::BTreeSet<_> = path.iter().flatten().collect();
+            assert!(sites.len() >= 4, "{:?}", style.motif);
+            assert!(paths.insert(path), "{:?}", style.motif);
+        }
+        assert_eq!(paths.len(), 16);
     }
 }

@@ -49,6 +49,37 @@ fn each_live_section_has_its_own_palette_and_unknowns_fail_closed() {
     assert_ne!(catalog::select(174, 198, 149), catalog::select(174, 198, 0));
 }
 
+#[test]
+fn palettes_and_motion_cycles_distinguish_every_authored_style() {
+    // Repeated lookups may return a fallback. Distinct profiles should
+    // differ in both their palette and their movement or its timing.
+    let mut rhythms = std::collections::BTreeMap::new();
+    let mut colors = std::collections::BTreeMap::new();
+    let mut visit = |section, theme, room| {
+        if let Some(s) = catalog::select(section, theme, room) {
+            let key = (s.motif as u8, s.cycle);
+            assert_eq!(*rhythms.entry(key).or_insert(s), s);
+            assert_eq!(*colors.entry(s.color).or_insert(s), s);
+        }
+    };
+    for section in 0..=191 {
+        for theme in 0..199 {
+            visit(section, theme, 0);
+        }
+    }
+    for (section, theme, room) in [
+        (7, 60, 111),
+        (7, 196, 112),
+        (1, 197, 112),
+        (174, 198, 149),
+        (43, 183, 74),
+    ] {
+        visit(section, theme, room);
+    }
+    assert_eq!(rhythms.len(), 234);
+    assert_eq!(colors.len(), rhythms.len());
+}
+
 // Independent pixel-center traversal. A corner touches both edge neighbors.
 fn ray(g: &Grid, s: Pt, p: Pt) -> bool {
     let Pt(dx, dy) = p.delta(s);
