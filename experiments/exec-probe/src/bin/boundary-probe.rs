@@ -11,6 +11,8 @@ mod generated;
 mod model;
 #[path = "boundary/reference.rs"]
 mod reference;
+#[path = "boundary/trace.rs"]
+mod trace;
 
 use model::{BASE, Bank, Case};
 use std::hint::black_box;
@@ -116,7 +118,11 @@ fn main() {
             generated::experiment();
             return;
         }
-        eprintln!("usage: boundary-probe [--generated]");
+        if flag == "--trace" && args.next().is_none() {
+            trace::campaign();
+            return;
+        }
+        eprintln!("usage: boundary-probe [--generated|--trace]");
         std::process::exit(2);
     }
     checks::self_test(&SCENARIOS);

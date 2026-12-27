@@ -1,5 +1,6 @@
 //! Deliberately small ARM-state model. No host memory, BIOS, system calls or
 //! hardware writes. Uninitialized registers stay unknown until a valid write.
+use sky_core::trace::{Action, Actor, Event, Mode, Stage};
 use std::fmt;
 
 pub const LINES: u32 = 263;
@@ -86,75 +87,133 @@ fn branch(pc: u32, code: u32) -> u32 {
 
 /// Polls are a controlled environment input, not a conversion to DS bus cycles.
 /// The first CP15 read is an explicit observation boundary and is never retired.
-pub fn run(image: &Image<'_>, mut video: impl FnMut(u32) -> u32) -> Result<Stop> {
+pub fn run(image: &Image<'_>, video: impl FnMut(u32) -> u32) -> Result<Stop> {
+    run_observed(image, video, |_| {})
+}
+
+pub(super) fn row(steps: u32, pc: u32, stage: Stage, action: Action, sample: Option<u32>) -> Event {
+    Event {
+        at: u64::from(steps),
+        actor: Actor::Arm9,
+        mode: Mode::Arm,
+        pc,
+        generation: 1,
+        stage,
+        action,
+        sample,
+    }
+}
+
+/// The instruction window is immutable for the lifetime of a run. Rejected
+/// instructions and waiting observations do not advance the retirement count.
+pub fn run_observed(
+    image: &Image<'_>,
+    mut video: impl FnMut(u32) -> u32,
+    mut observe: impl FnMut(Event),
+) -> Result<Stop> {
     let mut r = Registers::default();
     let mut pc = image.start;
     let (mut reads, mut writes, mut irq) = (0, 0, None);
-    for steps in 0..MAX_STEPS {
-        let code = image.fetch(pc)?;
-        let condition = match code >> 28 {
-            0 => r.zero.ok_or(Fault::UndefinedFlag)?,
-            1 => !r.zero.ok_or(Fault::UndefinedFlag)?,
-            14 => true,
-            _ => return Err(Fault::Unsupported),
-        };
-        let rn = ((code >> 16) & 15) as usize;
-        let rd = ((code >> 12) & 15) as usize;
-        let next = pc.wrapping_add(4);
-        if code & 0x0e00_0000 == 0x0a00_0000 {
-            if condition {
-                if code & (1 << 24) != 0 {
-                    r.set(14, next)?;
+    let mut steps = 0;
+    let result = (|| {
+        while steps < MAX_STEPS {
+            let code = image.fetch(pc)?;
+            let condition = match code >> 28 {
+                0 => r.zero.ok_or(Fault::UndefinedFlag)?,
+                1 => !r.zero.ok_or(Fault::UndefinedFlag)?,
+                14 => true,
+                _ => return Err(Fault::Unsupported),
+            };
+            let rn = ((code >> 16) & 15) as usize;
+            let rd = ((code >> 12) & 15) as usize;
+            let next = pc.wrapping_add(4);
+            if code & 0x0e00_0000 == 0x0a00_0000 {
+                let at = pc;
+                if condition {
+                    if code & (1 << 24) != 0 {
+                        r.set(14, next)?;
+                    }
+                    pc = branch(pc, code);
+                } else {
+                    pc = next;
                 }
-                pc = branch(pc, code);
-            } else {
-                pc = next;
+                steps += 1;
+                observe(row(steps, at, Stage::Retired, Action::Branch(pc), None));
+                if pc <= at && code >> 28 != 14 {
+                    observe(row(steps, at, Stage::Waiting, Action::Branch(pc), None));
+                }
+                continue;
             }
-            continue;
+            // The narrow model only implements predication for direct branches.
+            if code >> 28 != 14 {
+                return Err(Fault::Unsupported);
+            }
+            let mut action = Action::Compute;
+            let mut sample = None;
+            match code & 0x0ff0_0000 {
+                0x03a0_0000 if rn == 0 => r.set(rd, immediate(code))?,
+                0x0350_0000 if rd == 0 => r.zero = Some(r.read(rn)? == immediate(code)),
+                0x0580_0000 => {
+                    let address = r.read(rn)?.wrapping_add(code & 0xfff);
+                    if address != IME {
+                        return Err(Fault::Unmapped);
+                    }
+                    let mask = r.read(rd)? & 1;
+                    irq = Some(mask != 0);
+                    action = Action::Write {
+                        address: IME,
+                        width: 4,
+                    };
+                    sample = Some(mask);
+                    writes += 1;
+                }
+                0x01d0_0000 if code & 0xf0 == 0xb0 => {
+                    let offset = (code >> 4) & 0xf0 | code & 15;
+                    if r.read(rn)?.wrapping_add(offset) != VCOUNT {
+                        return Err(Fault::Unmapped);
+                    }
+                    let value = video(reads);
+                    if value >= LINES {
+                        return Err(Fault::VideoInput);
+                    }
+                    r.set(rd, value)?;
+                    action = Action::Read {
+                        address: VCOUNT,
+                        width: 2,
+                    };
+                    sample = Some(value);
+                    reads += 1;
+                }
+                _ if code & 0x0f10_0f10 == 0x0e10_0f10 => {
+                    observe(row(
+                        steps,
+                        pc,
+                        Stage::Waiting,
+                        Action::ControlRead(rn as u8),
+                        None,
+                    ));
+                    return Ok(Stop {
+                        pc,
+                        link: r.values[14],
+                        steps,
+                        reads,
+                        writes,
+                        irq_enabled: irq,
+                        cp_crn: rn as u32,
+                    });
+                }
+                _ => return Err(Fault::Unsupported),
+            }
+            steps += 1;
+            observe(row(steps, pc, Stage::Retired, action, sample));
+            pc = next;
         }
-        // The narrow model only implements predication for direct branches.
-        if code >> 28 != 14 {
-            return Err(Fault::Unsupported);
-        }
-        match code & 0x0ff0_0000 {
-            0x03a0_0000 if rn == 0 => r.set(rd, immediate(code))?,
-            0x0350_0000 if rd == 0 => r.zero = Some(r.read(rn)? == immediate(code)),
-            0x0580_0000 => {
-                let address = r.read(rn)?.wrapping_add(code & 0xfff);
-                if address != IME {
-                    return Err(Fault::Unmapped);
-                }
-                irq = Some(r.read(rd)? & 1 != 0);
-                writes += 1;
-            }
-            0x01d0_0000 if code & 0xf0 == 0xb0 => {
-                let offset = (code >> 4) & 0xf0 | code & 15;
-                if r.read(rn)?.wrapping_add(offset) != VCOUNT {
-                    return Err(Fault::Unmapped);
-                }
-                let value = video(reads);
-                if value >= LINES {
-                    return Err(Fault::VideoInput);
-                }
-                r.set(rd, value)?;
-                reads += 1;
-            }
-            _ if code & 0x0f10_0f10 == 0x0e10_0f10 => {
-                return Ok(Stop {
-                    pc,
-                    link: r.values[14],
-                    steps,
-                    reads,
-                    writes,
-                    irq_enabled: irq,
-                    cp_crn: rn as u32,
-                });
-            }
-            _ => return Err(Fault::Unsupported),
-        }
-        pc = next;
+        Err(Fault::Limit)
+    })();
+    if result.is_err() {
+        observe(row(steps, pc, Stage::Rejected, Action::Stop, None));
     }
-    Err(Fault::Limit)
+    result
 }
 
 #[cfg(test)]

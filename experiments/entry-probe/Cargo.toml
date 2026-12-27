@@ -9,4 +9,5 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+sky-core = { path = "../../crates/sky-core" }
 sky-inspect = { path = "../../tools/sky-inspect" }

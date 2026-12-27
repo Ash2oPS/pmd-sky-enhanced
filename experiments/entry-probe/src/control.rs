@@ -98,6 +98,46 @@ pub(super) struct Report {
     boundary: Boundary,
 }
 
+impl Report {
+    pub(super) fn record(&self, stop: &Stop, mut observe: impl FnMut(sky_core::trace::Event)) {
+        use sky_core::trace::{Action, Stage};
+        let mut pc = stop.pc;
+        for event in &self.events {
+            let action = match event {
+                Event::Read => Action::ControlRead(1),
+                Event::LoadLiteral => Action::Literal,
+                Event::Move => Action::Compute,
+                Event::Clear => Action::ClearBits,
+                Event::Set => Action::SetBits,
+                Event::Write => Action::ControlWrite(1),
+                Event::FlushInstructions => Action::FlushInstructions,
+                Event::FlushData => Action::FlushData,
+                Event::Drain => Action::Drain,
+            };
+            observe(crate::machine::row(
+                stop.steps,
+                pc,
+                Stage::Projected,
+                action,
+                None,
+            ));
+            pc = pc.wrapping_add(4);
+        }
+        let action = if self.rejected.is_some() {
+            Action::ControlWrite(1)
+        } else {
+            Action::Stop
+        };
+        observe(crate::machine::row(
+            stop.steps,
+            pc,
+            Stage::Rejected,
+            action,
+            None,
+        ));
+    }
+}
+
 impl fmt::Display for Report {
     fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
         let count = |op| self.events.iter().filter(|&&e| e == op).count();

@@ -129,7 +129,7 @@ impl Agenda {
     fn next(&self) -> u8 {
         self.actions.get(self.cursor).map_or(NEVER, |entry| entry.0)
     }
-    fn fire(&mut self, s: &mut State, trace: &mut Trace, case: Case) -> Result<(), Fault> {
+    fn fire(&mut self, s: &mut State, trace: &mut impl Recorder, case: Case) -> Result<(), Fault> {
         while self.next() == s.tick {
             match self.actions[self.cursor].1 {
                 Action::Actor => s.actor(trace),
@@ -142,8 +142,8 @@ impl Agenda {
     }
 }
 
-pub fn run(case: Case, trace: &mut Trace, limit: usize, injection: Injection) -> Outcome {
-    trace.clear();
+pub fn run(case: Case, trace: &mut impl Recorder, limit: usize, injection: Injection) -> Outcome {
+    trace.reset();
     if limit == 0 {
         return Err(Fault::Deadline);
     }

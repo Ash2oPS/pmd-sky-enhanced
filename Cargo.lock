@@ -215,6 +215,7 @@ dependencies = [
 name = "entry-probe"
 version = "0.1.0"
 dependencies = [
+ "sky-core",
  "sky-inspect",
 ]
 
@@ -239,6 +240,7 @@ name = "exec-probe"
 version = "0.1.0"
 dependencies = [
  "cc",
+ "sky-core",
 ]
 
 [[package]]

@@ -1,0 +1,14 @@
+{
+  "version":1,
+  "source":{"kind":"synthetic","revision":"fixture-1"},
+  "phase":"before_entry",
+  "line":3,
+  "readings":[
+    {"index":0,"field":"entry_pc","value":16384},
+    {"index":1,"field":"cpsr","value":31},
+    {"index":2,"field":"system_sp","value":32768},
+    {"index":3,"field":"control","value":0},
+    {"index":4,"field":"data_tcm","value":65546}
+  ],
+  "complete":true
+}

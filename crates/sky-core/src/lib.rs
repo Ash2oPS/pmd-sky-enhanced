@@ -3,4 +3,5 @@ pub mod achievements;
 pub mod clock;
 pub mod config;
 pub mod input;
+pub mod trace;
 pub mod vfs;

@@ -2,6 +2,7 @@
 #![forbid(unsafe_code)]
 mod control;
 mod machine;
+mod trace;
 use machine::{Fault, Image, LINES, Stop, run};
 use std::error::Error;
 use std::io::{Read, Seek, SeekFrom};
@@ -81,10 +82,20 @@ fn sample_control(image: &Image<'_>) -> machine::Result<()> {
 
 fn execute() -> Result<(), Box<dyn Error>> {
     let mut args = std::env::args_os().skip(1).peekable();
-    let control = args.next_if(|arg| arg == "--control").is_some();
+    if args.next_if(|arg| arg == "--witness").is_some() {
+        let (Some(a), Some(b), None) = (args.next(), args.next(), args.next()) else {
+            return Err("usage: entry-probe --witness <reference.json> <candidate.json>".into());
+        };
+        return trace::witness(&a, &b);
+    }
+    let trace = args.next_if(|arg| arg == "--trace").is_some();
+    if trace && args.peek().is_none() {
+        return trace::synthetic();
+    }
+    let control = !trace && args.next_if(|arg| arg == "--control").is_some();
     let path = args
         .next()
-        .ok_or("usage: entry-probe [--control] <image.nds> <expected-sha256>")?;
+        .ok_or("usage: entry-probe [--control|--trace] <image.nds> <expected-sha256>")?;
     let hash = args
         .next()
         .ok_or("the independently verified local SHA-256 is required")?;
@@ -116,7 +127,9 @@ fn execute() -> Result<(), Box<dyn Error>> {
         start: p.entry,
         window: &code,
     };
-    if control {
+    if trace {
+        trace::private(&image)?;
+    } else if control {
         sample_control(&image)?;
     } else {
         sample(&image)?;
