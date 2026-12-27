@@ -26,7 +26,7 @@ function Assert-LabIdle {
     $powerLines = @(Invoke-LabShell @('dumpsys power | grep mWakefulness='))
     if (Test-LabSleeping $powerLines ($Storage -and -not $Run)) { return }
     $resolvedHome = (Invoke-LabShell @('cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME') | Select-Object -Last 1)
-    $windows = @(Invoke-LabShell @('dumpsys window displays | grep mCurrentFocus'))
+    $windows = @(Invoke-LabShell @('dumpsys window displays | grep -e mCurrentFocus= -e mFocusedApp='))
     Assert-LabHomeFocus $resolvedHome $windows (-not $Single -and -not $Storage -and ($Run -or $CheckIdle))
 }
 if ($CheckIdle) {

@@ -21,14 +21,28 @@ function Resolve-LabComponent([string]$Component) {
 
 function Assert-LabHomeFocus([string]$Resolved, [string[]]$Windows, [bool]$Dual) {
     $primary = Resolve-LabComponent $Resolved.Trim()
-    $secondary = Resolve-LabComponent 'com.android.launcher3/.secondarydisplay.SecondaryDisplayLauncher'
-    if (!$Windows.Count -or ($Dual -and $Windows.Count -lt 2)) {
+    # This two-panel launcher does not declare SECONDARY_HOME. Bind the
+    # observed lower activity to this exact resolved HOME and two panels.
+    $pairedHome = $primary -ceq 'fr.nacre.launcher/fr.nacre.launcher.MainActivity'
+    if (!$pairedHome -and $primary.StartsWith('fr.nacre.launcher/', [StringComparison]::Ordinal)) {
+        throw 'Unrecognized home activity for the two-panel launcher.'
+    }
+    $secondary = if ($pairedHome) {
+        Resolve-LabComponent 'fr.nacre.launcher/.LowerActivity'
+    } else {
+        Resolve-LabComponent 'com.android.launcher3/.secondarydisplay.SecondaryDisplayLauncher'
+    }
+    if (!$Windows.Count -or ($Windows.Count % 2) -or ($Dual -and $Windows.Count -lt 4) -or
+        ($pairedHome -and $Windows.Count -gt 4)) {
         throw 'Missing display focus. No Activity started.'
     }
     $seen = @{}
+    $apps = @{}
     $hasPrimary = $false
-    foreach ($line in $Windows) {
-        if ($line -cnotmatch '^\s*mCurrentFocus=Window\{([0-9a-fA-F]+) u([0-9]+) ([^\s{}]+)\}\s*$') {
+    # DisplayContent prints the current window then the focused app together.
+    # ActivityRecord closes the component before the task on Android 13.
+    for ($i = 0; $i -lt $Windows.Count; $i += 2) {
+        if ($Windows[$i] -cnotmatch '^\s*mCurrentFocus=Window\{([0-9a-fA-F]+) u([0-9]+) ([^\s{}]+)\}\s*$') {
             throw 'Cannot identify focus on every display.'
         }
         $id, $userId, $component = $Matches[1], $Matches[2], $Matches[3]
@@ -38,42 +52,22 @@ function Assert-LabHomeFocus([string]$Resolved, [string[]]$Windows, [bool]$Dual)
         $owner = $userId
         $seen[$id] = $true
         $current = Resolve-LabComponent $component
-        if ($current -ceq $primary) { $hasPrimary = $true }
+        if ($Windows[$i + 1] -cnotmatch '^\s*mFocusedApp=ActivityRecord\{([0-9a-fA-F]+) u([0-9]+) ([^\s{}]+)\}? t[0-9]+\}\s*$') {
+            throw 'Cannot identify the focused activity on every display.'
+        }
+        $appId, $appUser, $activity = $Matches[1], $Matches[2], $Matches[3]
+        if ($apps.ContainsKey($appId) -or $appUser -cne $userId -or
+            (Resolve-LabComponent $activity) -cne $current) {
+            throw 'Window and activity focus are ambiguous.'
+        }
+        $apps[$appId] = $true
+        if ($current -ceq $primary) {
+            if ($pairedHome -and $hasPrimary) { throw 'Expected a distinct lower home activity.' }
+            $hasPrimary = $true
+        }
         elseif ($current -cne $secondary) { throw 'Waiting for the launcher on every display.' }
     }
     if (!$hasPrimary) { throw 'The resolved home activity is not in focus.' }
 }
 
-if ($SelfTest) {
-    $awake = '  mWakefulness=Awake'
-    $asleep = 'mWakefulness=Asleep'
-    $resolved = 'org.example.launcher/.Home'
-    $first = '  mCurrentFocus=Window{f0 u0 org.example.launcher/org.example.launcher.Home}'
-    $second = 'mCurrentFocus=Window{f1 u0 com.android.launcher3/.secondarydisplay.SecondaryDisplayLauncher}'
-    if ((Test-LabSleeping @($awake) $false) -or !(Test-LabSleeping @($asleep) $true)) {
-        throw 'Unexpected sleep policy.'
-    }
-    Assert-LabHomeFocus $resolved @($first) $false
-    Assert-LabHomeFocus $resolved @($second, $first) $true
-    Assert-LabHomeFocus $resolved @($first, "mCurrentFocus=Window{f2 u0 $resolved}") $true
-    $rejections = @(
-        { Test-LabSleeping @() $true }
-        { Test-LabSleeping @($awake, $asleep) $true }
-        { Test-LabSleeping @('mWakefulness=Dozing') $true }
-        { Test-LabSleeping @($asleep) $false }
-        { Assert-LabHomeFocus $resolved @() $false }
-        { Assert-LabHomeFocus $resolved @($first) $true }
-        { Assert-LabHomeFocus $resolved @($first, $first) $true }
-        { Assert-LabHomeFocus $resolved @($second) $false }
-        { Assert-LabHomeFocus $resolved @($first, 'mCurrentFocus=null') $false }
-        { Assert-LabHomeFocus $resolved @($first, 'mCurrentFocus=Window{fd u0 org.other/.Player}') $true }
-        { Assert-LabHomeFocus $resolved @($first, 'mCurrentFocus=Window{fd u0 com.android.launcher3/.Settings}') $true }
-        { Assert-LabHomeFocus $resolved @('mCurrentFocus=Window{fc u0 org.example.launcher/.Settings}') $false }
-        { Assert-LabHomeFocus $resolved @($first, $second.Replace('u0 ', 'u1 ')) $true }
-    )
-    foreach ($case in $rejections) {
-        try { $null = & $case } catch { continue }
-        throw "Unexpected idle authorization: $case"
-    }
-    "Idle self-test passed. 5 accepted and $($rejections.Count) rejected."
-}
+if ($SelfTest) { & "$PSScriptRoot/tests/idle.ps1" }
