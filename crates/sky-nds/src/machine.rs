@@ -370,7 +370,7 @@ impl Machine {
         Ok(())
     }
     /// Sample a host-only camera, then execute exactly one native step.
-    /// An empty list means the host must present the original two panels.
+    /// An empty list uses native pixels. The role may still route the two panels.
     pub fn frame_present(
         &mut self,
         pressed: u16,

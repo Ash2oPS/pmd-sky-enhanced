@@ -73,6 +73,7 @@ pub struct DisplayList {
     transcript: Transcript,
     observe_windows: bool,
     world_map: bool,
+    role: Kind,
     layers: layers::Layers,
     occupied: Box<[u8]>,
     near: bool,
@@ -107,6 +108,7 @@ impl DisplayList {
             transcript: Transcript::new(),
             observe_windows: false,
             world_map: false,
+            role: Kind::Original,
             layers: layers::Layers::new(),
             occupied: vec![0; MAX_SIDE * (384 + SPRINT_MARGIN as usize * 2)].into_boxed_slice(),
             near: false,
@@ -131,12 +133,18 @@ impl DisplayList {
             self.layers.clear();
             self.transcript.clear();
             self.world_map = false;
+            self.role = Kind::Original;
         }
     }
     /// True only when the complete upper panel is a recognized world map.
     /// The panel includes its own animated markers and must remain intact.
     pub fn world_map(&self) -> bool {
         self.world_map
+    }
+    /// A current screen assignment remains meaningful when exact extension
+    /// is unavailable. It never grants access to stale quads or metadata.
+    pub fn role(&self) -> Kind {
+        self.role
     }
     /// Same-size opaque background and masked native windows, in that order.
     /// No partial split is returned. Both planes expire at the next frame.
@@ -209,6 +217,30 @@ impl DisplayList {
                 Self::tags(video);
             }
         }
+        self.prepare_scene(video, ram, io, step, target);
+        self.role = if self.active {
+            self.stats.kind
+        } else if self.observe_windows {
+            use crate::world::role::{self, Role};
+            match role::detect(ram, io, &video.memory.oam, |n, at| {
+                video.memory.half(BG[n], at)
+            }) {
+                Some(Role::Ground) => Kind::Ground,
+                Some(Role::Dungeon) => Kind::Dungeon,
+                None => Kind::Original,
+            }
+        } else {
+            Kind::Original
+        };
+    }
+    fn prepare_scene(
+        &mut self,
+        video: &mut Video,
+        ram: &[u8],
+        io: &[u8],
+        step: u64,
+        target: Surface,
+    ) {
         if !target.can_expand()
             || io.len() < 0x106e
             || half(io, 0x304) & 0x8003 != 3
@@ -290,6 +322,7 @@ impl DisplayList {
         self.transcript.clear();
         self.layers.clear();
         self.world_map = false;
+        self.role = Kind::Original;
         self.abort();
     }
     fn abort(&mut self) {

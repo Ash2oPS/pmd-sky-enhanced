@@ -18,7 +18,7 @@ import static android.opengl.GLES30.*;
  * owns the Surface, its lifetime fence, the presentation clock and all input.
  * A driver failure retires this renderer. Recreate it after surface loss.
  */
-final class PlayerGl implements AutoCloseable {
+final class PlayerGl implements AutoCloseable, PlayerTarget {
     private static final int LIMIT = 256;
     private static final int WORDS = 10;
     private static final int STRIDE = 8 * 4;
@@ -221,7 +221,7 @@ final class PlayerGl implements AutoCloseable {
         checkGl("GLES initialization");
     }
 
-    void resize(int width, int height) {
+    @Override public void resize(int width, int height) {
         requireOpen();
         if (width <= 0 || height <= 0 || width > maxWidth || height > maxHeight)
             throw new IllegalArgumentException("Invalid viewport");
@@ -233,7 +233,7 @@ final class PlayerGl implements AutoCloseable {
     }
 
     /** Straight AARRGGBB. Only explicitly projected plates can carry partial alpha. */
-    void upload(int[] source, int width, int height) {
+    @Override public void upload(int[] source, int width, int height) {
         requireOpen();
         if (source == null || width <= 0 || height <= 0 || width > maxTexture || height > maxTexture
                 || width * height > MAX_TEXELS || width * height > source.length)
@@ -268,7 +268,7 @@ final class PlayerGl implements AutoCloseable {
         draw(commands, count, phaseQ16, false);
     }
 
-    void draw(int[] commands, int count, int phaseQ16, boolean composite) {
+    @Override public void draw(int[] commands, int count, int phaseQ16, boolean composite) {
         requireOpen();
         if (count < 0 || count > LIMIT || commands == null || count * WORDS > commands.length
                 || phaseQ16 < 0 || phaseQ16 > 65536)

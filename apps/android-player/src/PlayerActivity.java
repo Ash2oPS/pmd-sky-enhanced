@@ -2,6 +2,7 @@ package org.skyfoundation.player;
 
 import android.app.Activity;
 import android.app.Presentation;
+import android.content.SharedPreferences;
 import android.hardware.display.DisplayManager;
 import android.hardware.input.InputManager;
 import android.os.Build;
@@ -45,11 +46,15 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
     private volatile PlayerSurface secondary;
     private Presentation presentation;
     private boolean resumed;
+    private SharedPreferences displayOptions;
     private boolean enhanced = true, smooth = true;
     private volatile boolean running;
 
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
+        displayOptions = getSharedPreferences("display", MODE_PRIVATE);
+        enhanced = displayOptions.getBoolean("adaptive", true);
+        smooth = displayOptions.getBoolean("smooth", true);
         displays = getSystemService(DisplayManager.class);
         devices = getSystemService(InputManager.class);
         primary = new PlayerSurface(this, this, false);
@@ -156,6 +161,7 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
                 if (key == KeyEvent.KEYCODE_BUTTON_THUMBR) toggleLayout();
                 else {
                     smooth = !smooth;
+                    displayOptions.edit().putBoolean("smooth", smooth).apply();
                     primary.output(enhanced, smooth);
                     fullscreen(getWindow(), smooth);
                     Log.i(TAG, "output target " + (smooth ? 120 : 60));
@@ -170,6 +176,7 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
     void toggleLayout() {
         if (!running) return;
         enhanced = !enhanced;
+        displayOptions.edit().putBoolean("adaptive", enhanced).apply();
         primary.output(enhanced, smooth);
         if (secondary != null) secondary.output(enhanced, false);
         Log.i(TAG, enhanced ? "adaptive layout" : "native layout");

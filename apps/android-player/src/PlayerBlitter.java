@@ -2,24 +2,25 @@ package org.skyfoundation.player;
 
 /** Bound to one output and one render thread. Retains only the last texture on the GPU. */
 final class PlayerBlitter {
-    private final PlayerGl gl;
+    private final PlayerTarget gl;
     private final int[] single = new int[20];
     private final PlayerProjection projection = new PlayerProjection();
     private int projected, originX, originY, extentX, extentY;
-    private boolean sideBySide;
+    private boolean sideBySide, routed;
     private long epoch = -1, uploaded = -1;
     private PlayerLayout layout;
     private boolean expanded;
     private int lastPhase = -1;
 
-    PlayerBlitter(PlayerGl gl) {
+    PlayerBlitter(PlayerTarget gl) {
         this.gl = gl;
     }
 
     /** Returns 0 for an unchanged image, 1 for a new frame and 2 for a later phase. */
     int draw(PlayerFrame f, PlayerLayout view, boolean world, boolean smooth, long sample) {
         boolean wide = world && f.fits(view);
-        boolean fresh = uploaded != f.serial || epoch != f.epoch || layout != view || expanded != wide;
+        boolean route = world && !wide && view.rows == 192 && f.routed();
+        boolean fresh = routed != route || uploaded != f.serial || epoch != f.epoch || layout != view || expanded != wide;
         if (!fresh && (!smooth || !wide || !f.moving() || lastPhase == PlayerFrame.ONE)) return 0;
         if (view != layout) gl.resize(view.surfaceWidth, view.surfaceHeight);
         int phase;
@@ -36,10 +37,10 @@ final class PlayerBlitter {
                 gl.upload(f.atlas, f.data[4], f.data[5]);
             }
             if (projected > 0) gl.draw(projection.commands, projected, phase, f.data[45] == 1);
-            else gl.draw(f.commands, f.data[6], phase);
+            else gl.draw(f.commands, f.data[6], phase, false);
         } else {
             phase = PlayerFrame.ONE;
-            gl.upload(f.panels, 256, view.rows);
+            gl.upload(f.panels, 256, route ? 384 : view.rows);
             projected = 0;
             projection.clear();
             int s = Math.min(view.surfaceWidth / 512, view.surfaceHeight / 192);
@@ -49,12 +50,14 @@ final class PlayerBlitter {
                 int top = (view.surfaceHeight - s * 192) / 2;
                 panel(0, left, top, s * 256, s * 192, 192);
                 panel(1, left + 256 * s, top, s * 256, s * 192, 192);
-                gl.draw(single, 2, phase);
+                gl.draw(single, 2, phase, false);
             } else {
                 panel(0, view.left, view.top, view.width, view.height, view.rows);
-                gl.draw(single, 1, phase);
+                if (route) single[1] = 192;
+                gl.draw(single, 1, phase, false);
             }
         }
+        routed = route;
         expanded = wide;
         layout = view;
         lastPhase = phase;
@@ -77,6 +80,7 @@ final class PlayerBlitter {
     int hit(int x, int y) {
         if (layout == null) return -1;
         if (!expanded) {
+            if (routed) return original(x, y, single[6], single[7], single[8], single[9]);
             if (layout.rows != 384) return -1;
             return sideBySide ? original(x, y, single[16], single[17], single[18], single[19])
                     : layout.hit(x, y);

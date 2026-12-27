@@ -33,6 +33,7 @@ final class PlayerFrame {
         if (data[0] != VERSION || data[4] < 0 || data[4] > 1024 || data[5] < 0 || data[5] > 1024
                 || data[6] < 0 || data[6] > commands.length / WORDS
                 || data[7] < ORIGINAL || data[7] > DUNGEON
+                || data[43] < ORIGINAL || data[43] > DUNGEON
                 || (data[6] == 0) != (data[7] == ORIGINAL)
                 || (data[6] > 0 && (w <= 0 || h <= 0 || data[4] == 0 || data[5] == 0))
                 || data[19] < 0 || data[19] > 20) {
@@ -137,6 +138,10 @@ final class PlayerFrame {
 
     boolean fits(PlayerLayout view) {
         return data[6] > 0 && view.surfaceWidth == width && view.surfaceHeight == height;
+    }
+
+    boolean routed() {
+        return data[43] == GROUND || data[43] == DUNGEON;
     }
 
     boolean moving() { return data[8] != 0; }

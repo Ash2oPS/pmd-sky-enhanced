@@ -65,7 +65,7 @@ final class PlayerBoard {
                 boolean help = kind == 12 || (kind == 10 && heading(d, p, "Commandes"));
                 controls |= help;
                 if (help) {
-                    ink.sample(f.panels, 0, x, y, w, h, d[7] == 0, true);
+                    ink.sample(f.panels, 0, x, y, w, h, d[7] == 0 && !f.routed(), true);
                     if (heading(d, p, "CommandesDéplacer")) ink.sampleKeys(f.panels, true);
                     else if (heading(d, p, "CommandesSedéplacer") && d[7] == PlayerFrame.GROUND)
                         ink.sampleKeys(f.panels, false);
@@ -75,12 +75,12 @@ final class PlayerBoard {
                 if (d[p + 17] != 0 || d[p + 23] > 0) menu = true;
                 if (d[41] == 1 && kind == 1 && w >= 32 && h >= 24) {
                     menuAt = p;
-                    ink.sample(f.panels, SIZE, x, y, w, h, d[7] == 0, false);
+                    ink.sample(f.panels, SIZE, x, y, w, h, d[7] == 0 && !f.routed(), false);
                 }
                 if (kind == 8) detailAt = p;
             }
         }
-        if (d[7] == PlayerFrame.ORIGINAL) {
+        if (d[7] == PlayerFrame.ORIGINAL && !f.routed()) {
             if (d[42] != 0 && d[41] == 1 && bottom == 2 && menuAt >= 0 && detailAt >= 0
                     && d[menuAt + 17] == 1 && d[menuAt + 4] == 8 && d[menuAt + 5] == 8
                     && d[menuAt + 6] <= 184 && d[menuAt + 7] <= 128

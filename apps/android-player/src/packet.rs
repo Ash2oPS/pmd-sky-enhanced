@@ -88,6 +88,11 @@ impl Packet {
         data[13] = i32::from(details.map().is_some());
         data[40] = i32::from(list.world_map());
         data[41] = i32::from(list.native_layers().is_some());
+        data[43] = match list.role() {
+            Kind::Original => 0,
+            Kind::Ground => 1,
+            Kind::Dungeon => 2,
+        };
         data[45] = i32::from(list.stats().translucent > 0);
         data[46] = i32::from(list.stats().pending_scroll);
         data[47] = i32::from(list.stats().sprinting);

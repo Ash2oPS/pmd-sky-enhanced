@@ -59,7 +59,7 @@ final class PlayerSurface extends SurfaceView implements SurfaceHolder.Callback,
 
     boolean ready() { return layout != null && !released; }
     boolean showing() { return ready() && shown != null; }
-    boolean projects() { return world && !canvasOnly; }
+    boolean projects() { return world; }
     PlayerLayout requested() { return projects() ? layout : null; }
 
     /** Main-thread policy. Frequency and projection are independent requests. */
@@ -126,6 +126,7 @@ final class PlayerSurface extends SurfaceView implements SurfaceHolder.Callback,
                 worker.removeCallbacks(this);
                 synchronized (queue) { queued = false; }
                 retireGl();
+                blitter = null;
                 if (bottom) board.clear();
                 canvasOnly = false;
                 canvasEpoch = canvasSerial = -1;
@@ -160,7 +161,7 @@ final class PlayerSurface extends SurfaceView implements SurfaceHolder.Callback,
     }
 
     @Override public void run() {
-        if (!bottom && !canvasOnly) {
+        if (!bottom) {
             if (callbacks == null) callbacks = Choreographer.getInstance();
             callbacks.postFrameCallback(this);
         } else {
@@ -181,7 +182,7 @@ final class PlayerSurface extends SurfaceView implements SurfaceHolder.Callback,
 
     @Override public void doFrame(long vsync) {
         synchronized (queue) { queued = false; }
-        boolean paced = smooth && world && !canvasOnly;
+        boolean paced = smooth && world;
         long sample = paced ? vsync - PlayerFeed.LAG_NS : vsync;
         synchronized (fence) {
             PlayerLayout current = layout;
@@ -201,11 +202,14 @@ final class PlayerSurface extends SurfaceView implements SurfaceHolder.Callback,
                     } catch (RuntimeException error) {
                         retireGl();
                         canvasOnly = true;
-                        Log.w(PlayerActivity.TAG, "using original canvas after GL failure");
-                        post = canvas(f, current);
+                        Log.w(PlayerActivity.TAG, "using projection canvas after GL failure");
+                        blitter = new PlayerBlitter(new PlayerCanvas(getHolder()));
+                        post = blitter.draw(f, current, world, paced, sample);
                     }
-                } else {
+                } else if (bottom) {
                     post = canvas(f, current);
+                } else {
+                    post = blitter.draw(f, current, world, paced, sample);
                 }
                 if (post != 0) {
                     owner.submitted(bottom, post == 2);
@@ -216,7 +220,7 @@ final class PlayerSurface extends SurfaceView implements SurfaceHolder.Callback,
                 }
                 // Follow VSYNC while the engine is publishing. The next publication
                 // also wakes us after suspension or a prolonged host delay.
-                if (paced && !canvasOnly && vsync - f.due < 50000000L) offer();
+                if (paced && vsync - f.due < 50000000L) offer();
             } catch (RuntimeException unavailable) {
                 if (!failed) Log.w(PlayerActivity.TAG, "surface submission failed");
                 shown = null;

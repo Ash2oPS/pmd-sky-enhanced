@@ -43,7 +43,7 @@ $work=Join-Path $egl "replay"
 $null=New-Item -ItemType Directory -Force -Path "$work/classes","$work/dex"
 Invoke-SkyCommand "$jdk/javac.exe" @('-Xlint:all','-Werror','-encoding','UTF-8',
     '-source','8','-target','8','-bootclasspath',"$androidJar;$buildTools/core-lambda-stubs.jar",
-    '-d',"$work/classes",'apps/android-player/src/PlayerGl.java','tools/android/tests/PlayerGlCheck.java')
+    '-d',"$work/classes",'apps/android-player/src/PlayerTarget.java','apps/android-player/src/PlayerGl.java','tools/android/tests/PlayerGlCheck.java')
 Invoke-SkyCommand "$jdk/jar.exe" @('cf',"$work/classes.jar",'-C',"$work/classes",'.')
 Invoke-SkyCommand "$buildTools/d8.bat" @('--release','--min-api','26','--lib',$androidJar,
     '--output',"$work/dex","$work/classes.jar")
