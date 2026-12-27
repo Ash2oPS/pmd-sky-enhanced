@@ -181,6 +181,163 @@ fn an_incoming_turn_uses_the_previous_body_until_the_queue_is_rebuilt() {
     }
 }
 
+// The last 2 px of a normal walk and the following 24 px run are
+// committed in RAM while the controller still owns the older picture.
+fn advanced_run(dx: i32, dy: i32, direction: u8) -> Fixture {
+    let (x, y) = center(HOME);
+    let shown = (x - 2 * dx, y - 2 * dy);
+    let offset = |k| {
+        (
+            (HOME.0 as i32 + k * dx) as usize,
+            (HOME.1 as i32 + k * dy) as usize,
+        )
+    };
+    let next = offset(1);
+    let behind = offset(-1);
+    let mut f = team_fixture();
+    f.pan(shown.0, shown.1);
+    clear_queue(&mut f);
+    f.ram[CAM + 0x20] = 3;
+    f.ram[CAM + 0x24] = 1;
+    write32(&mut f.ram, CAM + 4, packed(HOME.0, HOME.1));
+    pair(&mut f, CAM + 12, (x - 4 * dx, y - 4 * dy));
+    write32(&mut f.ram, tile(EAST.0, EAST.1) + 12, 0);
+    for (actor, old, target, previous, prior) in [
+        (ACTOR, HOME, next, shown, direction),
+        (
+            PARTNER,
+            behind,
+            HOME,
+            (x - 22 * dx, y - 22 * dy),
+            direction ^ 4,
+        ),
+    ] {
+        let c = actor + 0x2c;
+        write32(
+            &mut f.ram,
+            tile(target.0, target.1) + 12,
+            RAM_BASE + actor as u32,
+        );
+        write32(&mut f.ram, actor + 4, packed(target.0, target.1));
+        write32(&mut f.ram, actor + 8, packed(old.0, old.1));
+        place(&mut f, actor + 12, center(target));
+        place(&mut f, actor + 20, previous);
+        f.ram[actor + 0x20] = 1;
+        write16(
+            &mut f.ram,
+            actor + 0x26,
+            if actor == ACTOR { 34 } else { 35 },
+        );
+        f.ram[actor + 0xb0] = direction;
+        f.ram[actor + 0xb1] = prior;
+        write32(&mut f.ram, c, 0x0231_8000);
+        write16(&mut f.ram, c + 0x1a, 0xc00);
+        pair(
+            &mut f,
+            c + 0x1c,
+            (previous.0 + 128 - shown.0, previous.1 + 108 - shown.1),
+        );
+        let frame = half(&f.ram, c + 0x3a);
+        write16(&mut f.ram, c + 0x3c, frame);
+        write16(&mut f.ram, c + 0x78, u16::from(prior));
+    }
+    f
+}
+
+#[test]
+fn a_reserved_run_keeps_the_old_feet_until_both_cameras_move() {
+    let (x, y) = center(HOME);
+    for (dx, dy, dir) in [
+        (0, 1, 0),
+        (1, 1, 1),
+        (1, 0, 2),
+        (1, -1, 3),
+        (0, -1, 4),
+        (-1, -1, 5),
+        (-1, 0, 6),
+        (-1, 1, 7),
+    ] {
+        let mut f = advanced_run(dx, dy, dir);
+        let d = f.probe().unwrap();
+        let (ox, oy) = d.camera();
+        assert_eq!((ox, oy), (x - 2 * dx, y - 2 * dy));
+        assert!(!d.delayed_marker() && !d.pending_scroll() && !d.sprinting());
+        let positions = d
+            .actors()
+            .map(|a| (a.x - ox, a.y - oy, a.direction))
+            .collect::<Vec<_>>();
+        assert_eq!(
+            positions,
+            [(128, 108, dir), (128 - 20 * dx, 108 - 20 * dy, dir ^ 4)]
+        );
+        let leader = d.fragments().next().unwrap();
+        assert_eq!((leader.x, leader.y), (112, 76));
+        let n = Fixture::index(ox + 255, oy + 191);
+        f.map[n] ^= 1;
+        assert!(f.probe().is_none());
+    }
+}
+
+#[test]
+fn a_reserved_run_rejects_an_early_or_incomplete_party_transfer() {
+    let mut f = advanced_run(0, 1, 0);
+    reject_flips(
+        &mut f,
+        &[
+            GFX + 0x40,
+            LIST + 111 * 8 + 4,
+            CAM + 4,
+            CAM + 6,
+            CAM + 8,
+            CAM + 10,
+            CAM + 12,
+            CAM + 14,
+            CAM + 0x20,
+            CAM + 0x23,
+            CAM + 0x24,
+            CAM + 0x2c,
+            CAM + 0x2f,
+            CAM + 0x35,
+            ACTOR + 4,
+            ACTOR + 8,
+            ACTOR + 12,
+            ACTOR + 16,
+            ACTOR + 20,
+            ACTOR + 24,
+            ACTOR + 0xae,
+            ACTOR + 0xb0,
+            ACTOR + 0xb1,
+            CTRL,
+            CTRL + 0x1a,
+            CTRL + 0x1c,
+            CTRL + 0x3c,
+            CTRL + 0x76,
+            CTRL + 0x78,
+            PARTNER + 8,
+            PARTNER + 12,
+            PARTNER + 20,
+            PARTNER + 24,
+            PARTNER + 0x2c + 0x1e,
+            PARTNER + 0x2c + 0x78,
+            tile(HOME.0, HOME.1) + 12,
+            tile(NORTH.0, NORTH.1) + 2,
+            tile(HOME.0, HOME.1 + 1) + 2,
+            INFO + 0x240 + 6,
+            INFO + 0x240 + 7,
+        ],
+    );
+    for offset in [1, 2, 23, 24, 25, 27] {
+        let (x, y) = center(HOME);
+        place(&mut f, ACTOR + 12, (x, y - 2 + offset));
+        // A 2 px finish is the pre-existing ordinary reservation.
+        assert_eq!(f.probe().is_some(), offset == 2);
+    }
+    let mut f = advanced_run(0, 1, 0);
+    write32(&mut f.ram, tile(HOME.0, HOME.1) + 12, 0);
+    write32(&mut f.ram, PARTNER, 0);
+    assert!(f.probe().is_none());
+}
+
 #[test]
 fn a_reset_needs_the_entire_disabled_queue_at_valid_guest_addresses() {
     let mut f = reserved(center(HOME), false);

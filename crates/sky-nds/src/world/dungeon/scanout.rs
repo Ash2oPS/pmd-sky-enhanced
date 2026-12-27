@@ -83,6 +83,70 @@ impl Scene<'_> {
             && point(d, ENTITIES + 0x2c + 0x1c) == (128, 108)
     }
 
+    // At the last two pixels of a walk the simulation can finish a whole
+    // run step before either software camera advances. Only accept that
+    // reservation when every party control still owns its old position.
+    fn reserved_run(&self, next: (i32, i32), party: &super::party::Party) -> bool {
+        const STEPS: [(i32, i32); 8] = [
+            (0, 1),
+            (1, 1),
+            (1, 0),
+            (1, -1),
+            (0, -1),
+            (-1, -1),
+            (-1, 0),
+            (-1, 1),
+        ];
+        let d = self.data;
+        let dir = d[ENTITIES + 0xb0];
+        let Some(&(dx, dy)) = STEPS.get(usize::from(dir)) else {
+            return false;
+        };
+        let (x, y) = centered(self.focus);
+        let (ox, oy) = point(d, CAMERA + 8);
+        if next != (self.focus.0 + dx, self.focus.1 + dy)
+            || point(d, CAMERA + 4) != self.focus
+            || (ox, oy) != (x - 2 * dx, y - 2 * dy)
+            || point(d, CAMERA + 12) != (x - 4 * dx, y - 4 * dy)
+            || d[CAMERA + 0x23] != 0
+            || d[CAMERA + 0x24] != 1
+            || half(d, ENTITIES + 0xae) != 0
+            || d[ENTITIES + 0xb1] != dir
+        {
+            return false;
+        }
+        let known = |p| cell(p).is_some_and(|n| half(d, CELLS + 20 * n + 2) == 3);
+        party.members.iter().enumerate().all(|(i, member)| {
+            let Some(m) = member else {
+                return true;
+            };
+            let at = ENTITIES + i * ENTITY_SIZE;
+            let c = at + 0x2c;
+            let old = point(d, at + 8);
+            let dest = point(d, at + 4);
+            let (cx, cy) = point(d, c + 0x1c);
+            let shown = (ox + cx - 128, oy + cy - 108);
+            let (px, py) = centered(old);
+            m.leader == (i == 0)
+                && self.held_actor(at)
+                && near(old, dest)
+                && known(old)
+                && known(dest)
+                && matches!(shown.0 - px, -2 | 0 | 2)
+                && matches!(shown.1 - py, -2 | 0 | 2)
+                && placed(d, at + 12, centered(dest))
+                && placed(d, at + 20, shown)
+                && word(d, c) == 0x0231_8000
+                && half(d, c + 0x1a) == 0x0c00
+                && half(d, c + 0x3a) < 1024
+                && half(d, c + 0x3a) == half(d, c + 0x3c)
+                && d[at + 0xb1] < 8
+                && d[at + 0xb0] < 8
+                && half(d, c + 0x76) == u16::from(d[at + 0xaf])
+                && half(d, c + 0x78) == u16::from(d[at + 0xb1])
+        })
+    }
+
     /// The actor has reserved a neighboring tile. The focused tile may
     /// already hold a follower, but it may never contain a foreign pointer.
     pub(super) fn incoming_step(&self, actor: usize, source: usize) -> bool {
@@ -95,7 +159,6 @@ impl Scene<'_> {
             || actor >= ENTITIES + 4 * ENTITY_SIZE
             || !near(self.focus, next)
             || point(d, actor + 8) != self.focus
-            || !placed(d, actor + 12, aligned)
             || !placed(d, actor + 20, origin)
             || !residual(origin.0 - aligned.0)
             || !residual(origin.1 - aligned.1)
@@ -110,6 +173,11 @@ impl Scene<'_> {
             return false;
         };
         let occupant = word(d, source + 12);
+        if !placed(d, actor + 12, aligned)
+            && (actor != ENTITIES || occupant == 0 || !self.reserved_run(next, &party))
+        {
+            return false;
+        }
         occupant == 0
             || party.members.iter().enumerate().any(|(i, member)| {
                 let at = ENTITIES + i * ENTITY_SIZE;
