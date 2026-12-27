@@ -28,10 +28,12 @@ final class PlayerFrame {
     long epoch, serial, due;
     int width, height, readers;
     boolean continuous, paired, delayed;
+    private boolean reliefMotion;
     private int used;
 
     void recycle() {
         reliefWords = 0;
+        reliefMotion = false;
         if (data[42] != 0) Arrays.fill(font, 0);
         Arrays.fill(data, 0, used, 0);
         used = 0;
@@ -129,6 +131,7 @@ final class PlayerFrame {
     /** Producer only, after finish() has checked all portrait positions and source ranges. */
     boolean finishRelief(int count) {
         reliefWords = 0;
+        reliefMotion = false;
         if (count == 0) return true;
         if (data[7] != DUNGEON || !validRelief(relief, count)) return false;
         if (relief[9] != 0) {
@@ -139,6 +142,14 @@ final class PlayerFrame {
             }
         }
         reliefWords = count;
+        if (data[7] == DUNGEON && !moving()) {
+            reliefMotion = relief[5] != 0 || relief[6] != 0;
+            // Each validated card stores previous minus current in floats 2 and 3.
+            int at = RELIEF_QUADS + RELIEF_WORDS * relief[1] + 2;
+            for (int i = 0; !reliefMotion && i < relief[2]; ++i, at += RELIEF_WORDS) {
+                reliefMotion = ((relief[at] | relief[at + 1]) & 0x7fffffff) != 0;
+            }
+        }
         return true;
     }
 
@@ -178,11 +189,14 @@ final class PlayerFrame {
         return data[43] == GROUND || data[43] == DUNGEON;
     }
 
+    // Sprint pairing follows the native scroll, even when a body bobs in place.
     boolean moving() { return data[8] != 0; }
+
+    boolean interpolates() { return moving() || reliefMotion; }
 
     /** Use the time of the hardware callback, never a future refresh prediction. */
     int phase(long sample) {
-        if (!continuous || !moving()) return ONE;
+        if (!continuous || !interpolates()) return ONE;
         long age = sample - due;
         if (paired) age /= 2;
         if (delayed) age -= PlayerClock.STEP;

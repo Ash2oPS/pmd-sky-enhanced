@@ -38,7 +38,7 @@ final class PlayerBlitter {
         boolean fresh = !sameMode || routed != route || uploaded != f.serial
                 || epoch != f.epoch || layout != view || expanded != wide;
         if (!needsUpload && !fresh
-                && (!smooth || !wide || !f.moving() || lastPhase == PlayerFrame.ONE)) return 0;
+                && (!smooth || !wide || !f.interpolates() || lastPhase == PlayerFrame.ONE)) return 0;
         if (needsUpload || view != layout) target.resize(view.surfaceWidth, view.surfaceHeight);
         int phase;
         boolean depth = false;

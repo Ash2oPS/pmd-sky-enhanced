@@ -27,7 +27,7 @@ public final class PlayerReliefCheck implements PlayerTarget {
     }
 
     @Override public boolean relief(int[] words, int used, int t, boolean update, int[] overlay, int n) {
-        check(width > 0 && height > 0 && used == (n == 0 ? USED : WITH_OVERLAY)
+        check(width > 0 && height > 0 && used == (n == 0 ? USED : WITH_OVERLAY) + words[2] * PlayerFrame.RELIEF_WORDS
                 && words[0] == 0x524c4631 && (words[9] == 0) == (n == 0), "relief packet");
         calls++;
         fresh = update;
@@ -354,7 +354,39 @@ public final class PlayerReliefCheck implements PlayerTarget {
         check(b.draw(f, v, true, true, 0) == 1 && t.calls == attempts + 1 && t.fresh, "retry next frame");
     }
 
+    private static void independentMotion() {
+        PlayerLayout view = new PlayerLayout(1920, 1080, false);
+        PlayerFrame f = new PlayerFrame();
+        PlayerReliefCheck t = new PlayerReliefCheck();
+        PlayerBlitter b = new PlayerBlitter(t);
+        publish(f, view, 1, PlayerFrame.DUNGEON, true);
+        check(b.draw(f, view, true, true, 0) == 1, "first relief publication");
+        publish(f, view, 2, PlayerFrame.DUNGEON, true);
+        f.data[8] = 0;
+        f.relief[5] = f.relief[6] = 0;
+        int n = USED + 2 * PlayerFrame.RELIEF_WORDS;
+        f.relief[2] = 2;
+        int end = n - PlayerFrame.RELIEF_WORDS;
+        f.relief[end + 2] = Float.floatToRawIntBits(-0.0f);
+        check(f.finishRelief(n) && !f.interpolates(), "negative zero is still");
+        f.relief[end + 3] = Float.floatToRawIntBits(2.0f);
+        check(f.finishRelief(n) && f.interpolates() && !f.moving(), "independent body");
+        check(f.phase(0) == 0 && f.phase(HALF) == ONE / 2 && f.phase(PlayerClock.STEP + 1) == ONE,
+                "body-only timeline");
+        check(b.draw(f, view, true, true, 0) == 1 && t.phase == 0, "body starts");
+        check(b.draw(f, view, true, true, HALF) == 2 && t.phase == ONE / 2 && !t.fresh,
+                "body-only motion draws a second phase without a second upload");
+        check(!f.finishRelief(n - 1) && !f.interpolates(), "truncated motion");
+        f.relief[2] = 0;
+        f.relief[5] = 2;
+        check(f.finishRelief(USED) && f.interpolates(), "independent camera");
+        check(f.finishRelief(0) && !f.interpolates(), "no relief");
+        f.recycle();
+        check(!f.interpolates(), "reset motion");
+    }
+
     public static void main(String[] args) {
+        independentMotion();
         check(PlayerFrame.RELIEF_CAPACITY == WITH_OVERLAY + (32768 - 1) * 12, "packet capacity");
         int[][] sizes = {{640,360}, {645,365}, {853,480}, {1920,1080}, {1921,1081}, {4021,2251}};
         for (int[] size : sizes) geometry(size[0], size[1]);
