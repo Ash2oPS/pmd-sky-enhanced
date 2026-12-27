@@ -5,6 +5,8 @@
 mod blocks;
 #[path = "boundary/checks.rs"]
 mod checks;
+#[path = "boundary/translation/mod.rs"]
+mod generated;
 #[path = "boundary/model.rs"]
 mod model;
 #[path = "boundary/reference.rs"]
@@ -108,6 +110,15 @@ fn bench() {
 }
 
 fn main() {
+    let mut args = std::env::args_os().skip(1);
+    if let Some(flag) = args.next() {
+        if flag == "--generated" && args.next().is_none() {
+            generated::experiment();
+            return;
+        }
+        eprintln!("usage: boundary-probe [--generated]");
+        std::process::exit(2);
+    }
     checks::self_test(&SCENARIOS);
     let totals = checks::sweep();
     println!("{totals:?}");

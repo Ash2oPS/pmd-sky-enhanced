@@ -1,5 +1,9 @@
+#[path = "src/bin/boundary/translation/emit.rs"]
+mod boundary;
 #[path = "src/isa.rs"]
 mod isa;
+#[path = "src/bin/boundary/translation/templates.rs"]
+mod templates;
 
 use isa::{C, Condition, IMAGES, Instruction, MAX_BATCH, N, Op, RAM_WORDS, V, Z};
 use std::fmt::Write as _;
@@ -49,10 +53,17 @@ fn emit(rust: &mut String, c: &mut String, instruction: Instruction) {
 }
 
 fn main() {
-    for input in ["build.rs", "src/isa.rs", "src/native.c"] {
+    for input in [
+        "build.rs",
+        "src/isa.rs",
+        "src/native.c",
+        "src/bin/boundary/translation/emit.rs",
+        "src/bin/boundary/translation/templates.rs",
+    ] {
         println!("cargo::rerun-if-changed={input}");
     }
     let out = PathBuf::from(env::var_os("OUT_DIR").expect("Cargo build directory"));
+    fs::write(out.join("boundary.rs"), boundary::render()).expect("write boundary experiment");
     let mut rust = String::from(
         "pub fn run(s: &mut State, bank: usize, count: u32) -> Result<(), Fault> {\nmatch bank {\n",
     );

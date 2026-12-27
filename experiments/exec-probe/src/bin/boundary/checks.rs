@@ -2,7 +2,7 @@ use super::blocks::{self, Injection};
 use super::model::*;
 use super::reference;
 
-fn first_difference(left: &Trace, right: &Trace) -> Option<usize> {
+pub(super) fn first_difference(left: &Trace, right: &Trace) -> Option<usize> {
     left.iter()
         .zip(right)
         .position(|(a, b)| a != b)

@@ -9,6 +9,13 @@ pub enum Bank {
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Edit {
+    Reload,
+    Patch,
+    UnknownWord,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Resident {
     pub bank: Bank,
     pub generation: u8,
@@ -103,6 +110,27 @@ pub struct Observation {
 pub type Trace = Vec<Observation>;
 pub type Outcome = Result<State, Fault>;
 
+// A monomorphized sink avoids allocating or retaining snapshots in timing runs.
+pub trait Recorder {
+    fn reset(&mut self);
+    fn observe(&mut self, row: Observation);
+}
+
+impl Recorder for Trace {
+    fn reset(&mut self) {
+        self.clear();
+    }
+
+    fn observe(&mut self, row: Observation) {
+        self.push(row);
+    }
+}
+
+impl Recorder for () {
+    fn reset(&mut self) {}
+    fn observe(&mut self, _: Observation) {}
+}
+
 impl State {
     pub fn new(case: Case) -> Self {
         Self {
@@ -122,18 +150,18 @@ impl State {
         }
     }
 
-    pub fn record(self, trace: &mut Trace, event: Event) {
-        trace.push(Observation { event, state: self });
+    pub fn record(self, trace: &mut impl Recorder, event: Event) {
+        trace.observe(Observation { event, state: self });
     }
 
     // One deterministic second actor. A read and write occur at the same tick.
-    pub fn actor(&mut self, trace: &mut Trace) {
+    pub fn actor(&mut self, trace: &mut impl Recorder) {
         let observed = self.data;
         self.data = observed.rotate_left(3) ^ 0xa5a5_a5a5;
         self.record(trace, Event::Actor { observed });
     }
 
-    pub fn reload(&mut self, trace: &mut Trace, next: Bank) -> Result<(), Fault> {
+    pub fn reload(&mut self, trace: &mut impl Recorder, next: Bank) -> Result<(), Fault> {
         let generation = self
             .resident
             .generation
@@ -147,14 +175,14 @@ impl State {
         Ok(())
     }
 
-    pub fn raise(&mut self, trace: &mut Trace) {
+    pub fn raise(&mut self, trace: &mut impl Recorder) {
         self.pending = true;
         self.record(trace, Event::IrqRaised);
     }
 
     // Zero-duration abstract handler. Resume PC, mode, registers and flags
     // are observable in the trace and kept unchanged by this service.
-    pub fn take(&mut self, trace: &mut Trace) {
+    pub fn take(&mut self, trace: &mut impl Recorder) {
         if self.pending {
             self.pending = false;
             self.data = self.data.wrapping_add(16);

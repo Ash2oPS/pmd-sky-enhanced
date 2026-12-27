@@ -12,7 +12,7 @@ pub enum Injection {
 }
 
 #[derive(Clone, Copy)]
-enum Op {
+pub(super) enum Op {
     Load,
     Store,
     LoadEntry,
@@ -69,13 +69,13 @@ impl Cache {
 }
 
 impl Op {
-    fn duration(self) -> u8 {
+    pub(super) fn duration(self) -> u8 {
         match self {
             Load | Store | LoadEntry | LoadReturn => 2,
             _ => 1,
         }
     }
-    fn execute(self, s: &mut State, indirect: u32) -> Result<(), Fault> {
+    pub(super) fn execute(self, s: &mut State, indirect: u32) -> Result<(), Fault> {
         let old = s.regs[0];
         match self {
             Load => s.regs[0] = s.data,

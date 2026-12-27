@@ -1,6 +1,6 @@
 param(
     [Parameter(Mandatory)][string]$Serial,
-    [ValidateSet('Test','Benchmark','Saves','Gpu','Atlas','Trace','Exec','Audio','Boundary','Vfs','VfsMemory','Events')][string]$Mode = 'Test',
+    [ValidateSet('Test','Benchmark','Saves','Gpu','Atlas','Trace','Exec','Audio','Boundary','Generated','Vfs','VfsMemory','Events')][string]$Mode = 'Test',
     [ValidateRange(1,100)][int]$Repeat = 1
 )
 . "$PSScriptRoot/common.ps1"
@@ -45,7 +45,7 @@ if ($Mode -eq 'Test') {
     $bins = [ordered]@{ Saves='save-probe'; Trace='trace-probe'; Exec='exec-probe'; Gpu='gpu-probe'; Audio='audio-probe'; Boundary='boundary-probe'; Vfs='vfs-probe'; Events='events-probe' }
     foreach ($key in $bins.Keys) {
         if ($Mode -in @('Benchmark',$key) -or ($Mode -eq 'VfsMemory' -and $key -eq 'Vfs') -or
-            ($Mode -eq 'Atlas' -and $key -eq 'Gpu')) {
+            ($Mode -eq 'Atlas' -and $key -eq 'Gpu') -or ($Mode -eq 'Generated' -and $key -eq 'Boundary')) {
             $bin = $bins[$key]
             $crate = switch ($key) {
                 Saves { 'sky-saves' }
@@ -103,6 +103,7 @@ done
                     continue
                 }
                 $extra = if ($Mode -eq 'Atlas') { ' --atlas' } else { '' }
+                if ($Mode -eq 'Generated') { $extra = ' --generated' }
                 if ($leaf -eq 'gpu-probe' -and ($n % 2 -eq 1)) { $extra += ' --reverse' }
                 Invoke-SkyCommand $adb @('-s',$Serial,'shell',"cd $dir && TMPDIR=$dir ./$leaf$extra")
             }
