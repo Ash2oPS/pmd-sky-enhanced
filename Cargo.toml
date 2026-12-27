@@ -1,5 +1,8 @@
 [workspace]
-members = ["tools/sky-inspect"]
+members = [
+    "tools/sky-inspect",
+    "crates/sky-saves",
+]
 resolver = "3"
 
 [workspace.package]
