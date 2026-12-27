@@ -905,6 +905,7 @@ name = "sky-nds"
 version = "0.1.0"
 dependencies = [
  "sha2",
+ "sky-core",
  "sky-inspect",
  "sky-saves",
  "tempfile",
