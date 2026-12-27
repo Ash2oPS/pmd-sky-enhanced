@@ -1,5 +1,6 @@
 [package]
 name = "exec-probe"
+default-run = "exec-probe"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
