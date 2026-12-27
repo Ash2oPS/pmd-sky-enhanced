@@ -107,6 +107,8 @@ pub struct Batch {
     data: Vec<u32>,
     count: usize,
     lava: bool,
+    fixed: crate::ground::Landscape,
+    painting: Option<u16>,
 }
 
 impl Default for Batch {
@@ -120,6 +122,8 @@ impl Default for Batch {
             data,
             count: 0,
             lava: false,
+            fixed: crate::ground::Landscape::default(),
+            painting: None,
         }
     }
 }
@@ -196,6 +200,143 @@ impl Batch {
                 *m = (*m & !0xff00) | (u32::from(index(p.surface)) << 8);
             }
         }
+        self.camera(cam);
+        Ok(())
+    }
+
+    /// One independent painted floor, followed by solid objects.
+    pub fn objects(&mut self, model: &crate::ground::Model, cam: Camera) -> Result<(), Error> {
+        self.invalidate();
+        self.cached.clear();
+        self.data.truncate(START);
+        self.count = 0;
+        if cam.delta.0.unsigned_abs() > 26 || cam.delta.1.unsigned_abs() > 26 {
+            return Err(Error::Incomplete);
+        }
+        self.count = model.emit(&mut self.data, cam.origin)?;
+        if self.count == 0 || self.count > LIMIT - CARDS {
+            return Err(Error::GeometryLimit);
+        }
+        let (w, h) = model.size();
+        self.data[12..16].copy_from_slice(&[5, 1, w.into(), h.into()]);
+        self.data[HEADER + TINT * STRIDE + 2] = 255 | (u32::from(model.mode) << 8);
+        self.camera(cam);
+        Ok(())
+    }
+
+    /// Two separately textured ground surfaces share the capacity and the
+    /// sprite/overlay format of the dungeon packet. Discard its terrain key:
+    /// even a pixel-identical floor needs rebuilding on the way back.
+    pub fn ground(&mut self, field: &crate::ground::Landscape, cam: Camera) -> Result<(), Error> {
+        self.invalidate();
+        self.cached.clear();
+        self.data.truncate(START);
+        self.count = 0;
+        if cam.delta.0.unsigned_abs() > 26 || cam.delta.1.unsigned_abs() > 26 {
+            return Err(Error::Incomplete);
+        }
+        if let Some(id) = field.summit {
+            return self.monument(id, cam, None);
+        }
+        let back = field.emit(&mut self.data, cam.origin)?;
+        self.count = (self.data.len() - START) / QUAD;
+        if self.count > LIMIT - CARDS || back == 0 || back > self.count {
+            return Err(Error::GeometryLimit);
+        }
+        let (w, h) = field.size();
+        self.data[12..16].copy_from_slice(&[1, back as u32, w.into(), h.into()]);
+        // The second half of a ground atlas is a full-colour foreground,
+        // never the four alpha channels of the dungeon map.
+        self.data[HEADER + TINT * STRIDE + 2] = 255 | (u32::from(field.water) << 8);
+        self.camera(cam);
+        Ok(())
+    }
+
+    /// The two fixed summit arenas share their painting with the field
+    /// renderer. Preserve the dungeon readout, visibility and menu channels.
+    pub fn dungeon(&mut self, theme: u16, samples: &[Sample], cam: Camera) -> Result<(), Error> {
+        if theme < 170 {
+            return self.terrain(samples, cam);
+        }
+        let pitch = WIDTH + 2 * crate::SIDE;
+        if samples.len() != pitch * (HEIGHT + crate::NORTH + crate::SOUTH)
+            || cam.delta.0.unsigned_abs() > 26
+            || cam.delta.1.unsigned_abs() > 26
+        {
+            self.invalidate();
+            return Err(Error::Incomplete);
+        }
+        match theme {
+            179 => self.monument(72, cam, Some(samples)),
+            183 => self.monument(73, cam, Some(samples)),
+            _ => self.painted_room(theme, samples, cam),
+        }
+    }
+
+    fn painted_room(&mut self, theme: u16, samples: &[Sample], cam: Camera) -> Result<(), Error> {
+        let Some((w, h)) = crate::ground::landmarks::arenas::arena(theme) else {
+            return self.terrain(samples, cam);
+        };
+        if !(0..=i32::from(w) - 256).contains(&cam.origin.0)
+            || !(0..=i32::from(h) - 192).contains(&cam.origin.1)
+        {
+            return self.terrain(samples, cam);
+        }
+        self.invalidate();
+        self.cached.clear();
+        self.data.truncate(START);
+        if self.painting != Some(theme) {
+            self.fixed.arena(theme, (w, h));
+            self.painting = Some(theme);
+        }
+        self.count = self.fixed.emit(&mut self.data, cam.origin)?;
+        if matches!(theme, 170 | 174 | 177 | 182 | 189 | 191 | 195) {
+            submerge(&mut self.data[START..], samples);
+        }
+        let materials = &mut self.data[HEADER + HEIGHT * STRIDE..][..HEIGHT * STRIDE];
+        let stride = WIDTH + 2 * crate::SIDE;
+        for (dst, src) in materials
+            .as_chunks_mut::<STRIDE>()
+            .0
+            .iter_mut()
+            .zip(samples.chunks_exact(stride).skip(crate::NORTH))
+        {
+            for (dst, s) in dst[..WIDTH].iter_mut().zip(&src[crate::SIDE..]) {
+                *dst = (*dst & !0xff00) | (u32::from(index(s.surface)) << 8);
+            }
+        }
+        self.data[12..16].copy_from_slice(&[4, self.count as u32, w.into(), h.into()]);
+        self.camera(cam);
+        Ok(())
+    }
+
+    fn monument(&mut self, id: u16, cam: Camera, arena: Option<&[Sample]>) -> Result<(), Error> {
+        self.invalidate();
+        self.cached.clear();
+        self.data.truncate(START);
+        self.count = 0;
+        if cam.delta.0.unsigned_abs() > 26
+            || cam.delta.1.unsigned_abs() > 26
+            || !(0..=552 - 256).contains(&cam.origin.0)
+            || !(0..=576 - 192).contains(&cam.origin.1)
+        {
+            return Err(Error::Incomplete);
+        }
+        let atlas = &mut self.data[HEADER..START];
+        crate::ground::landmarks::summit::prepare(atlas, id, cam.origin, arena);
+        crate::ground::landmarks::summit::emit(&mut self.data, id, cam.origin);
+        self.count = (self.data.len() - START) / QUAD;
+        if self.count == 0 || self.count > LIMIT - CARDS {
+            return Err(Error::GeometryLimit);
+        }
+        let ground = u32::from(arena.is_none());
+        self.data[12..16].copy_from_slice(&[2 + ground, u32::from(id), 552, 576]);
+        self.data[HEADER + TINT * STRIDE + 2] = 255 * ground;
+        self.camera(cam);
+        Ok(())
+    }
+
+    fn camera(&mut self, cam: Camera) {
         self.data[1..8].copy_from_slice(&[
             self.count as u32,
             0,
@@ -205,7 +346,6 @@ impl Batch {
             cam.delta.1 as u32,
             (cam.step % 3_600_000) as u32 + 1,
         ]);
-        Ok(())
     }
 
     /// Return the atlas coordinates of the top-left visible texel.
@@ -299,5 +439,37 @@ impl Batch {
         }
         self.data[0] = 0x524c4631;
         true
+    }
+}
+
+// Lower the water or the far side of the rim, preserving all four-pixel
+// seams. The shader still resolves the shore from the original palette at
+// full resolution. The tall drop on the high ridge is already in its mesh.
+fn submerge(strips: &mut [u32], samples: &[Sample]) {
+    let pitch = WIDTH + 2 * crate::SIDE;
+    for band in strips.as_chunks_mut::<QUAD>().0 {
+        let x = band[0] as usize + crate::SIDE - 4;
+        let y = (band[1] & 65535) as usize + crate::NORTH;
+        let n = (band[1] >> 16) as usize;
+        for (i, p) in band[2..2 * n + 4].iter_mut().enumerate() {
+            let center = (y - 4 * (i % 2)) * pitch + x + 4 * (i / 2);
+            let mut drop = 0;
+            for corner in [
+                center - 2 * pitch - 2,
+                center - 2 * pitch + 1,
+                center + pitch - 2,
+                center + pitch + 1,
+            ] {
+                drop += match samples[corner].surface {
+                    Surface::Water => 3,
+                    Surface::Lava => 4,
+                    Surface::Void | Surface::Recess => 5,
+                    _ => 0,
+                };
+            }
+            // Q5 elevation and projected rise. The lowest painted vertex
+            // is at -38, well within both signed ranges after submersion.
+            *p -= drop * (8 + (2 << 13));
+        }
     }
 }

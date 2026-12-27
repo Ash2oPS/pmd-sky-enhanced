@@ -6,7 +6,7 @@ import android.graphics.Paint;
 /** Lower-screen menu in the same 1240 x 1080 coordinates as PlayerBoard. */
 final class PlayerOptionsPaint {
     private static final int SUN = 0xffd64a, ICE = 0x00e7e7, WHITE = 0xffffff;
-    private static final String[] LABELS = {"Profil audio", "Affichage", "Fluidité", "Relief en donjon"};
+    private static final String[] LABELS = {"Profil audio", "Affichage", "Fluidité", "Relief 3D"};
     private static final String[] AUDIO = {"Original", "Enhanced", "Enhanced+"};
     private static final String[][] HELP = {
         {"Le son d'origine de la DS.", "Les instruments ne sont pas lissés."},
@@ -17,8 +17,8 @@ final class PlayerOptionsPaint {
         {"Affichage à 60 Hz.", "La vitesse du jeu reste la même."},
         {"Affichage jusqu'à 120 Hz.", "Les mouvements sont plus fluides."},
         {"Le relief demande le mode adaptatif.", "Change l'affichage pour l'activer."},
-        {"Les donjons restent en 2D.", "Les murs sont dessinés à plat."},
-        {"Les murs prennent du relief", "dans les donjons compatibles."}
+        {"Les décors restent en 2D.", "Les dessins d'origine sont conservés."},
+        {"Les lieux et les donjons prennent", "du relief en perspective légère."}
     };
 
     private final PlayerInk ink = new PlayerInk();

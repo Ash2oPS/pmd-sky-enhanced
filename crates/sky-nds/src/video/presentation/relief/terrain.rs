@@ -101,9 +101,8 @@ impl Inks {
                 | (174, 1 | 54..=63 | 106..=111 | 168..=175 | 184..=191)
                 | (177, 185..=191)
                 | (191, 161..=166 | 177..=182) => Surface::Water,
-                (179, 56 | 97..=111 | 167)
-                | (183, 56 | 97..=111 | 151 | 190)
-                | (189, 1..=8 | 28..=30 | 49..=62 | 65..=78 | 124 | 145..=158) => Surface::Void,
+                (179 | 183, _) if sky_relief::ground::summit_sky(theme, k) => Surface::Void,
+                (189, 1..=8 | 28..=30 | 49..=62 | 65..=78 | 124 | 145..=158) => Surface::Void,
                 (182, 172 | 173 | 181..=191) => Surface::Lava,
                 (195, 170..=175) => Surface::Recess,
                 // In 194 the animated fissures cross the playable floor.
@@ -145,6 +144,9 @@ pub(super) fn raster(
     let dark = pal.map(|c| compositor::output(veil(c), profile.brightness));
     let inks = roles(memory, profile, &pal);
     atlas[TINT * STRIDE] = inks.average;
+    if matches!(profile.theme, 179 | 183) {
+        atlas[TINT * STRIDE + 447] = colors[97];
+    }
     let (cx, cy) = map.camera();
     let x0 = cx - (LEFT + SIDE) as i32;
     let y0 = cy - (TOP + NORTH) as i32;

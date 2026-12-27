@@ -869,6 +869,46 @@
       "features": []
     },
     {
+      "id": "GFX-013",
+      "title": "Donner du relief aux lieux hors donjon à partir du décor actif",
+      "description": "Appliquer la perspective légère validée aux scènes de terrain du lecteur.",
+      "objective": "Conserver le dessin, les palettes, les personnages et les commandes pendant les déplacements et les dialogues.",
+      "priority": "P2",
+      "status": "DONE",
+      "milestone": "M00",
+      "dependencies": [
+        "GFX-012"
+      ],
+      "domain": "Rendu et composition",
+      "prerequisites": "Maquettes des quatre lieux approuvées avec la façade de la guilde corrigée. Plans EU identifiés.",
+      "approach": "Reconstruire les surfaces en volume à partir des plans actifs, ancrer les silhouettes et composer les fenêtres en dernier. Conserver un témoin 2D.",
+      "files": [
+        "crates/sky-relief",
+        "crates/sky-nds/src/world/ground.rs",
+        "crates/sky-nds/src/video/presentation/relief.rs",
+        "apps/android-player",
+        "tools/android/tests/PlayerReliefCheck.java"
+      ],
+      "complexity": "L",
+      "uncertainty": "high",
+      "risks": "Les illustrations et les lieux partagent un format. Les variantes et les palettes animées doivent conserver leur identité.",
+      "performance": "Mesurer la préparation et le coût de dessin hors écran sur PC. Garder les tampons bornés.",
+      "acceptance": "Le chemin commun fonctionne sans liste fermée de lieux et conserve l’image témoin. La couverture du catalogue et les parcours rejoués sont distingués.",
+      "validation": "Comparer la plage, le bourg, la guilde et les autres cartes, les bords, le changement de lieu, les fenêtres, le toucher et la désactivation.",
+      "evidence": "Relevé de couverture, limites par plateforme et contrôles privés de la projection et des plans.",
+      "proofs": [
+        "docs/experiments/EXP-0098-places.md"
+      ],
+      "docs": [
+        "docs/features/VISUAL_ENHANCEMENTS.md"
+      ],
+      "sections": [
+        6,
+        9
+      ],
+      "features": []
+    },
+    {
       "id": "GFX-014",
       "title": "Éclairer les donjons selon le lieu et l’étage",
       "description": "Donner à chaque secteur une ambiance et des particules assorties aux matériaux visibles.",

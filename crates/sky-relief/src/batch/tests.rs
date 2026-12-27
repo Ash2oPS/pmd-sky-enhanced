@@ -1,8 +1,102 @@
 use super::*;
-use crate::{NORTH, SIDE, SOUTH};
+use crate::{
+    NORTH, SIDE, SOUTH,
+    ground::{Landscape, Patch},
+};
 
 fn samples(surface: Surface) -> Vec<Sample> {
     vec![surface.into(); (WIDTH + 2 * SIDE) * (HEIGHT + NORTH + SOUTH)]
+}
+
+#[test]
+fn returning_from_a_painted_scene_rebuilds_even_an_identical_floor() {
+    let floor = samples(Surface::Floor);
+    let mut batch = Batch::default();
+    let cam = Camera::default();
+    batch.begin();
+    batch.terrain(&floor, cam).unwrap();
+    assert!(batch.seal());
+    let original = batch.data.clone();
+    let mut field = Landscape::default();
+    for (id, size, kind) in [(0, (264, 192), 1), (72, (552, 576), 3)] {
+        field
+            .rebuild(id, size, |_, _| {
+                Some(
+                    [Patch {
+                        coverage: 16,
+                        ..Patch::default()
+                    }; 4],
+                )
+            })
+            .unwrap();
+        batch.begin();
+        batch.ground(&field, cam).unwrap();
+        assert!(batch.seal());
+        assert_eq!(batch.data[12], kind);
+        if kind == 1 {
+            assert!(batch.data[1] > batch.data[13]);
+        }
+        assert_eq!(batch.data[HEADER + TINT * STRIDE + 2], 255);
+        batch.begin();
+        batch.terrain(&floor, cam).unwrap();
+        assert!(batch.seal());
+        assert_eq!(batch.data, original);
+    }
+}
+
+#[test]
+fn fixed_rooms_preserve_visibility_and_map_channels_in_both_pipelines() {
+    let mut batch = Batch::default();
+    let cam = Camera {
+        origin: (15, 17),
+        ..Camera::default()
+    };
+    let floor = samples(Surface::Floor);
+    let pos = HEADER + HEIGHT * STRIDE;
+    for theme in 170..=198 {
+        let summit = matches!(theme, 179 | 183);
+        batch.begin();
+        batch.data[pos] = 0x00ff00dd;
+        batch.map_pixel(0, 0, 0x77553311).unwrap();
+        batch.dungeon(theme, &floor, cam).unwrap();
+        assert!(batch.seal());
+        assert_eq!(batch.data[12], if summit { 2 } else { 4 });
+        assert_eq!(batch.data[pos] & 0xffff00ff, 0x11ff00dd);
+        assert_eq!(batch.data[pos + 224] >> 24, 0x33);
+        assert_eq!(batch.data[pos + STRIDE * 128] >> 24, 0x55);
+        assert_eq!(batch.data[pos + STRIDE * 128 + 224] >> 24, 0x77);
+        let mesh = batch.data[START..].to_vec();
+        batch.begin();
+        batch.dungeon(theme, &floor, cam).unwrap();
+        assert!(batch.seal());
+        assert_eq!(batch.data[START..], mesh);
+    }
+}
+
+#[test]
+fn a_submerged_shore_does_not_accumulate_depth_or_recolour_the_dry_floor() {
+    let mut batch = Batch::default();
+    let cam = Camera {
+        origin: (1, 3),
+        ..Camera::default()
+    };
+    let at = HEADER + HEIGHT * STRIDE;
+    let mut dry = None;
+    for (s, drop) in [
+        (Surface::Floor, 0),
+        (Surface::Water, 3),
+        (Surface::Lava, 4),
+        (Surface::Void, 5),
+        (Surface::Recess, 5),
+        (Surface::Floor, 0),
+    ] {
+        batch.begin();
+        batch.dungeon(170, &samples(s), cam).unwrap();
+        assert!(batch.seal());
+        assert_eq!(batch.data[at], u32::from(index(s)) << 8);
+        let z = batch.data[START + 2] & 8191;
+        assert_eq!(*dry.get_or_insert(z), z + drop * 32);
+    }
 }
 
 #[test]

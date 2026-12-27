@@ -117,10 +117,50 @@ final class PlayerFrame {
         continuous = paired = delayed = false;
     }
 
+    static boolean supportsRelief(int kind) {
+        return kind == GROUND || kind == DUNGEON;
+    }
+
+    boolean matchesRelief(int used) {
+        return validRelief(relief, used) && data[7] == ((relief[12] & 1) != 0 ? GROUND : DUNGEON);
+    }
+
+    // Ease toward the painted area when the camera reaches an edge. Share
+    // the exact sub-frame shift between the terrain, the actors and touch.
+    // Always retain all 256 native columns on the closest row of the floor.
+    static float panX(int[] words, float remaining) {
+        if ((words[12] & 1) == 0) return 0;
+        float left = words[3] - remaining * words[5];
+        float right = words[14] - 256 - left;
+        return .5f * (Math.max(0, 32 - right) - Math.max(0, 32 - left));
+    }
+
+    static float panY(int[] words, float remaining) {
+        if ((words[12] & 1) == 0) return 0;
+        float top = words[4] - remaining * words[6];
+        return -Math.max(0, Math.min(20, words[15] - 192) - top);
+    }
+
     static boolean validRelief(int[] words, int used) {
         if (words == null || used < RELIEF_QUADS || used > words.length || words[0] != 0x524c4631)
             return false;
         int terrain = words[1], sprites = words[2], overlay = words[9];
+        int kind = words[12];
+        if (kind < 0 || kind > 5) return false;
+        if (kind != 0) {
+            int w = words[14], h = words[15];
+            // Ground uses the second plane for the painted foreground. It
+            // must not be reinterpreted as a dungeon map, or vice versa.
+            if (((kind & 1) != 0 && words[8] != 0)
+                    || (kind == 1 && (words[13] < 1 || words[13] > terrain))
+                    || (kind == 4 && words[13] != terrain)
+                    || (kind == 5 && words[13] != 1)
+                    || ((kind == 2 || kind == 3) && (words[13] < (kind == 2 ? 72 : 69) || words[13] > 73
+                            || w != 552 || h != 576))
+                    || w < 256 || w > 1488 || h < 192 || h > 1488 || ((w | h) & 7) != 0
+                    || words[3] < 0 || words[3] > w - 256 || words[4] < 0 || words[4] > h - 192)
+                return false;
+        }
         return sprites >= 0 && sprites <= 42 && terrain >= 1 && terrain <= RELIEF_LIMIT - sprites
                 && overlay >= 0 && overlay <= 2
                 && used == RELIEF_QUADS + (terrain + sprites) * RELIEF_WORDS + (overlay == 0 ? 0 : PANEL)
@@ -133,7 +173,7 @@ final class PlayerFrame {
         reliefWords = 0;
         reliefMotion = false;
         if (count == 0) return true;
-        if (data[7] != DUNGEON || !validRelief(relief, count)) return false;
+        if (!matchesRelief(count)) return false;
         if (relief[9] != 0) {
             for (int i = 0; i < data[19]; ++i) {
                 int p = HEADER + i * WINDOW;

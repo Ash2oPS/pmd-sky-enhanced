@@ -1,7 +1,7 @@
 //! Recover the two native planes at the same instant, before any layout.
 //! The normal scanout still owns every observable pixel.
 use super::{HEIGHT, Transcript, Video, WIDTH, half, word};
-use crate::video::compositor;
+use crate::video::{compositor, memory::BG, objects};
 const AREA: usize = WIDTH * HEIGHT;
 const HUD: usize = 8 * WIDTH;
 
@@ -93,6 +93,69 @@ impl Layers {
     pub(super) fn prepare_relief(&mut self, video: &Video, io: &[u8]) {
         if !self.pending {
             self.capture(video, io, HEIGHT);
+        }
+    }
+
+    // The expanded ground view has already decoded the hardware tile maps
+    // inside its native rectangle, before any sprite or lighting pass. In
+    // this register profile BG2, BG3 and backdrop have distinct priorities.
+    // Their colours and owners can therefore be recovered without a second
+    // tile scan. A single-plane map may still have the BG2 display bit set.
+    pub(super) fn prepare_ground(
+        &mut self,
+        video: &Video,
+        io: &[u8],
+        near: bool,
+        colors: &[u32],
+        priorities: &[u8],
+        stride: usize,
+    ) {
+        if self.pending {
+            return;
+        }
+        let empty_front = || {
+            // The complete 512x256 map references a transparent tile zero.
+            let blank = |at| video.memory.tile_row(BG[0], at, true) == 0;
+            (0xe000..0xf000).step_by(8).all(blank) && (0x10000..0x10020).step_by(8).all(blank)
+        };
+        if !Self::eligible(io) || (!near && !empty_front()) {
+            self.capture(video, io, HEIGHT);
+            return;
+        }
+        for y in 0..HEIGHT {
+            let base = y * stride;
+            let priority = &priorities[base..base + WIDTH];
+            let start = y * WIDTH;
+            let under = &mut self.pixels[start..start + WIDTH];
+            let tags = &mut self.sources[start..start + WIDTH];
+            under.copy_from_slice(&colors[base..base + WIDTH]);
+            let mut sprites = [objects::Object::default(); WIDTH];
+            objects::draw::<2>(&video.memory, 0, y, io, &mut sprites, &mut [false; WIDTH]);
+            for x in 0..WIDTH {
+                let obj = sprites[x];
+                if obj.color == 0 || obj.priority > priority[x] {
+                    tags[x] = match priority[x] {
+                        2 => 4,
+                        3 => 8,
+                        _ => 32,
+                    };
+                    continue;
+                }
+                // Every possible background is a second target here. Only
+                // semi-transparent and bitmap sprites can blend over it.
+                let color = if obj.alpha == 0 {
+                    obj.color
+                } else {
+                    let a = if obj.alpha == objects::SEMI {
+                        8
+                    } else {
+                        u16::from(obj.alpha)
+                    };
+                    compositor::blend(obj.color, native_color(under[x]), a, 16 - a)
+                };
+                tags[x] = 128 + obj.index;
+                under[x] = compositor::output(color, 0);
+            }
         }
     }
 

@@ -12,6 +12,8 @@ mod dungeon;
 mod edges;
 mod effects;
 pub(super) use effects::flash;
+#[path = "relief/ground_cast/source.rs"]
+mod ground_ink;
 pub(super) mod ink;
 pub(super) mod lighting;
 pub(super) use edges::Edges;

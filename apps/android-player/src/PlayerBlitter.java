@@ -14,6 +14,7 @@ final class PlayerBlitter {
     private boolean expanded, adaptive, interpolating;
     private boolean relief, modal;
     private int scrollX, scrollY;
+    private float panX, panY;
     private final long[] readout = new long[8 * 4];
     private final long[] mapInk = new long[224 * 128 / 64];
     private boolean hasMap;
@@ -102,8 +103,7 @@ final class PlayerBlitter {
 
     private boolean drawRelief(PlayerFrame f, PlayerLayout view, int phase, boolean update) {
         // After a refusal finish this publication in 2D unless a new renderer takes over.
-        if ((!update && !relief) || f.data[7] != PlayerFrame.DUNGEON
-                || !PlayerFrame.validRelief(f.relief, f.reliefWords)) return false;
+        if ((!update && !relief) || !f.matchesRelief(f.reliefWords)) return false;
         int mode = f.relief[9], n = projected;
         if (update) {
             n = mode == 0 ? 0 : pending.composeRelief(f.data, f.relief,
@@ -112,6 +112,9 @@ final class PlayerBlitter {
         }
         int[] commands = update ? pending.commands : projection.commands;
         if (!target.relief(f.relief, f.reliefWords, phase, update, commands, n)) return false;
+        float remaining = 1f - phase / 65536f;
+        panX = PlayerFrame.panX(f.relief, remaining);
+        panY = PlayerFrame.panY(f.relief, remaining);
         if (update) {
             commit(n);
             modal = mode == 2;
@@ -160,6 +163,10 @@ final class PlayerBlitter {
         scrollX = packet[5];
         scrollY = packet[6];
         hasMap = packet[8] != 0;
+        if ((packet[12] & 1) != 0) {
+            java.util.Arrays.fill(readout, 0);
+            return;
+        }
         if (hasMap) {
             java.util.Arrays.fill(mapInk, 0);
             for (int y = 0; y < 128; ++y) {
@@ -205,8 +212,8 @@ final class PlayerBlitter {
         double dy = 180 * v - 90, f = .00135 * Math.sqrt(11) / 6;
         double q = dy / (5. / 6 + dy * f);
         double t = 1 - lastPhase / 65536.;
-        double px = 128 + (320 * u - 160) * (1 - f * q) - t * scrollX;
-        double py = 92 + q - t * scrollY;
+        double px = 128 + (320 * u - 160) * (1 - f * q) - t * scrollX - panX;
+        double py = 92 + q - t * scrollY - panY;
         if (px < 0 || px >= 256 || py < 0 || py >= 192) return -1;
         return (int)px | ((int)py << 8);
     }

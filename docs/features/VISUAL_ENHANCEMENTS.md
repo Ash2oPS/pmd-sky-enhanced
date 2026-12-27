@@ -4,7 +4,9 @@
 
 Le [rendu](../architecture/RENDERER.md) conserve les deux images de référence. Les [essais GPU](../experiments/EXP-0007-gpu.md) portent sur une mire synthétique. Les calculs de cette page sont géométriques. Aucun rendu amélioré du jeu ou gain de fluidité ne découle de ces essais.
 
-## Relief facultatif des donjons
+## Relief facultatif des lieux et des donjons
+
+Sur les [cartes hors donjon](../experiments/EXP-0098-places.md), la perspective légère respecte le dessin des façades et les zones de marche. Les bâtiments, les rochers et le mobilier des lieux les plus fréquentés ont des formes indépendantes. Les autres cartes utilisent les plans et les contours reconnus. Les dialogues passent au premier plan.
 
 En affichage adaptatif, le menu L3 + R3 permet d’activer le relief. Le raccourci est un appui long sur R3 ou F6. La [qualification hors écran](../experiments/EXP-0086-relief.md) distingue les étages observés des décors d’essai. Les menus, la carte, les chiffres et le journal ont des couches dédiées. La prochaine vérification porte sur les combats avec les deux sorties de la Thor, avec et sans relief.
 

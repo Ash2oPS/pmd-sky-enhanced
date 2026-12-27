@@ -1,8 +1,8 @@
-//! Optional dungeon relief for presentation. Input is *published* terrain, never
-//! actors, collision decisions, an unmasked map or a snapshot of guest memory.
+//! Optional relief for presentation. Only sampled scenery crosses this boundary.
 //! Positions and heights are in native pixels (24 per dungeon tile).
 
 pub mod batch;
+pub mod ground;
 mod heights;
 mod mesh;
 #[cfg(test)]

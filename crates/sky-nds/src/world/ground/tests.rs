@@ -156,6 +156,45 @@ fn one_and_two_planes_resolve_the_whole_map_and_stop_at_its_boundaries() {
 }
 
 #[test]
+fn a_verified_front_can_cover_the_back_but_an_empty_window_is_not_a_scene() {
+    for count in [1, 2] {
+        let mut f = Fixture::new(count);
+        let grid = TABLES + 0x10000 * (count - 1) + 0x8000;
+        f.ram[grid..grid + 128 * 14].fill(0);
+        let sparse = |at| if at < 0xf000 { f.vram(at) } else { 0 };
+        assert_eq!(Ground::probe(&f.ram, &f.io, sparse).is_some(), count == 2);
+        assert!(
+            Ground::probe(&f.ram, &f.io, |at| if at == 0xf000 + 4 * 64 + 16 {
+                1
+            } else {
+                sparse(at)
+            })
+            .is_none()
+        );
+    }
+}
+
+#[test]
+fn narrow_scenery_between_empty_anchors_must_also_match_vram() {
+    let mut f = Fixture::new(1);
+    let grid = TABLES + 0x8000;
+    f.ram[grid..grid + 128 * 14].fill(0);
+    write16(&mut f.ram, grid + 4 * 128 + 7 * 2, 1);
+    // World tile (21,12) maps to screen tile (9,6).
+    let tile = |at: usize| {
+        let x = (at - 0xf000) % 64 / 2;
+        let y = (at - 0xf000) % 2048 / 64;
+        if at < 0xf800 && (9..12).contains(&x) && (6..9).contains(&y) {
+            0xa800 | (1 + x - 9 + 3 * (y - 6)) as u16
+        } else {
+            0
+        }
+    };
+    assert!(Ground::probe(&f.ram, &f.io, tile).is_some());
+    assert!(Ground::probe(&f.ram, &f.io, |_| 0).is_none());
+}
+
+#[test]
 fn camera_motion_keeps_identity_but_a_new_map_variant_changes_it() {
     let mut f = Fixture::new(2);
     let id = f.probe().unwrap().identity();

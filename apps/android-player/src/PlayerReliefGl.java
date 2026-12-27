@@ -35,9 +35,13 @@ final class PlayerReliefGl {
     private final World[] patterns = new World[PlayerReliefShaders.PATTERNS];
     private World general, world;
     private int lens, lensNoMap, uploadedLens;
-    private int atlas, scene, instances, geometry, cards, fullscreen, framebuffer, depth;
+    private int scenery, camera, motion, bounds, sceneryClimate;
+    private int summit, summitFrame, summitScroll, summitClimate;
+    private int atlas, scene, instances, geometry, strips, cards, fullscreen, framebuffer, depth;
     private int allocated, uploaded, terrain;
     private boolean failed;
+    private boolean sceneryFailed;
+    private boolean summitFailed;
 
     /** A later phase reuses the GPU upload. No borrowed frame survives the call. */
     boolean draw(int[] words, int used, int width, int height, int phaseQ16, boolean fresh) {
@@ -49,6 +53,8 @@ final class PlayerReliefGl {
         }
         try {
             if (staging == null) setup();
+            if (painted(words[12]) && !prepareScenery()) return false;
+            if ((words[12] == 2 || words[12] == 3) && !prepareSummit()) return false;
             glActiveTexture(GL_TEXTURE0);
             glBindTexture(GL_TEXTURE_2D, atlas);
             int count = words[1] + words[2];
@@ -79,6 +85,43 @@ final class PlayerReliefGl {
         }
         if (failed) staging = null;
         return !failed;
+    }
+
+    // Compile the optional painted-map pass on first use. A shader refusal
+    // here must not take away dungeon relief on the same EGL surface.
+    private boolean prepareScenery() {
+        if (sceneryFailed) return false;
+        if (scenery != 0) return true;
+        try {
+            scenery = program(PlayerSceneryShaders.VERTEX, PlayerSceneryShaders.FRAGMENT);
+            camera = uniform(scenery, "frame");
+            motion = uniform(scenery, "scroll");
+            bounds = uniform(scenery, "bounds");
+            sceneryClimate = uniform(scenery, "climate");
+            return true;
+        } catch (RuntimeException failure) {
+            Log.w("SkyPlayer", "Scenery shader unavailable", failure);
+            sceneryFailed = true;
+            for (int i = 0; i < 16 && glGetError() != GL_NO_ERROR; i++) { }
+            return false;
+        }
+    }
+
+    private boolean prepareSummit() {
+        if (summitFailed) return false;
+        if (summit != 0) return true;
+        try {
+            summit = program(PlayerSummitShaders.VERTEX, PlayerSummitShaders.FRAGMENT);
+            summitFrame = uniform(summit, "frame");
+            summitScroll = uniform(summit, "scroll");
+            summitClimate = uniform(summit, "climate");
+            return true;
+        } catch (RuntimeException failure) {
+            Log.w("SkyPlayer", "Summit shader unavailable", failure);
+            summitFailed = true;
+            for (int i = 0; i < 16 && glGetError() != GL_NO_ERROR; i++) { }
+            return false;
+        }
     }
 
     private static int shader(int kind, String source, int[] status) {
@@ -159,12 +202,12 @@ final class PlayerReliefGl {
 
     private void setup() {
         preparePrograms();
-        int[] names = new int[8];
+        int[] names = new int[9];
         glGenTextures(2, names, 0);
         glGenBuffers(1, names, 2);
-        glGenVertexArrays(3, names, 3);
-        glGenFramebuffers(1, names, 6);
-        glGenRenderbuffers(1, names, 7);
+        glGenVertexArrays(4, names, 3);
+        glGenFramebuffers(1, names, 7);
+        glGenRenderbuffers(1, names, 8);
         for (int name : names)
             if (name == 0) throw new IllegalStateException("Cannot allocate relief GL objects");
         atlas = names[0];
@@ -173,27 +216,31 @@ final class PlayerReliefGl {
         geometry = names[3];
         cards = names[4];
         fullscreen = names[5];
-        framebuffer = names[6];
-        depth = names[7];
+        strips = names[6];
+        framebuffer = names[7];
+        depth = names[8];
         texture(GL_TEXTURE0, atlas, GL_NEAREST);
         glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, WIDTH, HEIGHT);
         texture(GL_TEXTURE1, scene, GL_LINEAR);
         glBindBuffer(GL_ARRAY_BUFFER, instances);
         glBufferData(GL_ARRAY_BUFFER, LIMIT * WORDS * 4, null, GL_STREAM_DRAW);
-        attributes(geometry, 0);
+        attributes(geometry, 0, false);
+        attributes(strips, 0, true);
         staging = ByteBuffer.allocateDirect(Math.max(WIDTH * HEIGHT, LIMIT * WORDS) * 4)
                 .order(ByteOrder.LITTLE_ENDIAN).asIntBuffer();
     }
 
-    // Both VAOs point into the same instance buffer. The card draw starts at instance zero.
-    private static void attributes(int vao, int first) {
+    // Three layouts share one buffer. Only the painted strips are unsigned integers.
+    private static void attributes(int vao, int first, boolean packed) {
         glBindVertexArray(vao);
         // A failed VAO bind must never redirect attribute changes to PlayerGl's default VAO.
         int error = glGetError();
         if (error != GL_NO_ERROR)
             throw new IllegalStateException("Relief setup error 0x" + Integer.toHexString(error));
         for (int i = 0; i < 3; i++) {
-            glVertexAttribPointer(i, 4, GL_FLOAT, false, WORDS * 4, first * WORDS * 4 + i * 16);
+            int offset = first * WORDS * 4 + i * 16;
+            if (packed) glVertexAttribIPointer(i, 4, GL_UNSIGNED_INT, WORDS * 4, offset);
+            else glVertexAttribPointer(i, 4, GL_FLOAT, false, WORDS * 4, offset);
             glEnableVertexAttribArray(i);
             glVertexAttribDivisor(i, 1);
         }
@@ -210,13 +257,14 @@ final class PlayerReliefGl {
         glBindBuffer(GL_ARRAY_BUFFER, instances);
         glBufferSubData(GL_ARRAY_BUFFER, 0, count * WORDS * 4, staging);
         if (words[2] > 0 && (terrain != words[1] || uploaded == terrain)) {
-            attributes(cards, words[1]);
+            attributes(cards, words[1], false);
         }
         terrain = words[1];
         uploaded = count;
-        // Match the resident atlas across interpolated phases. Only a plain
-        // dungeon with no published map pixels may skip map compositing.
-        uploadedLens = words[12] == 0 && words[8] == 0 ? lensNoMap : lens;
+        // The odd scene types use the map area for the painted foreground.
+        // Keep the selected program with its atlas between camera phases.
+        boolean ground = (words[12] & 1) != 0;
+        uploadedLens = (ground || words[12] == 0) && words[8] == 0 ? lensNoMap : lens;
         int key = PlayerReliefShaders.variant(words[12], words[SKY], words[SKY + 1], words[SKY + 2]);
         world = key < 0 ? general : patterns[key];
     }
@@ -236,6 +284,16 @@ final class PlayerReliefGl {
         allocated = scale;
     }
 
+    private static boolean painted(int kind) {
+        return kind == 1 || kind == 4 || kind == 5;
+    }
+
+    private static void lighting(int location, int[] words) {
+        // Odd packet types use a painted foreground instead of a light mask.
+        if ((words[12] & 1) != 0) glUniform3ui(location, 0, 0, 0);
+        else glUniform3ui(location, words[SKY], words[SKY + 1], words[SKY + 2]);
+    }
+
     private void drawWorld(int[] words, int phaseQ16, int scale) {
         glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
         if (allocated != scale) resize(scale);
@@ -243,14 +301,34 @@ final class PlayerReliefGl {
         glEnable(GL_DEPTH_TEST);
         glDepthFunc(GL_LEQUAL);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-        glUseProgram(world.id);
-        glUniform4f(world.frame, words[3], words[4], 1f - phaseQ16 / 65536f, words[7] / 60f);
-        glUniform2f(world.scroll, words[5], words[6]);
-        glUniform2ui(world.extensions, words[10], words[11]);
-        glUniform3ui(world.climate, words[12] == 0 ? words[SKY] : 0, words[SKY + 1], words[SKY + 2]);
-        glBindVertexArray(geometry);
-        glDrawArraysInstanced(GL_TRIANGLES, 0, 6, terrain);
+        boolean painted = painted(words[12]);
+        float remaining = 1f - phaseQ16 / 65536f;
+        float panX = PlayerFrame.panX(words, remaining);
+        float panY = PlayerFrame.panY(words, remaining);
+        if (words[12] == 0 || words[2] > 0) {
+            glUseProgram(world.id);
+            glUniform4f(world.frame, words[3], words[4], remaining, words[7] / 60f);
+            glUniform4f(world.scroll, words[5], words[6], panX, panY);
+            glUniform2ui(world.extensions, words[10], words[11]);
+            lighting(world.climate, words);
+        }
+        if (painted) {
+            glUseProgram(scenery);
+            lighting(sceneryClimate, words);
+            glUniform4f(camera, words[3], words[4], remaining, words[7] / 60f);
+            glUniform4f(motion, words[5], words[6], panX, panY);
+            glUniform4f(bounds, words[14], words[15], words[13], words[12] == 5 ? 2 : words[12] == 4 ? 1 : 0);
+        } else if (words[12] >= 2) {
+            glUseProgram(summit);
+            lighting(summitClimate, words);
+            glUniform4f(summitFrame, words[3], words[4], remaining, words[7] / 60f);
+            glUniform4f(summitScroll, words[5], words[6], panX, panY);
+        }
+        glBindVertexArray(painted ? strips : geometry);
+        if (painted) glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, words[12] == 5 ? 4 : 10, terrain);
+        else glDrawArraysInstanced(GL_TRIANGLES, 0, 6, terrain);
         if (words[2] > 0) {
+            if (words[12] != 0) glUseProgram(world.id);
             glBindVertexArray(cards);
             // Only sprite pixels carry straight alpha. Terrain alpha encodes lens metadata.
             glEnable(GL_BLEND);

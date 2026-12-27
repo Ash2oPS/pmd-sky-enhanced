@@ -8,7 +8,9 @@ use sky_relief::{
 };
 
 mod cast;
+mod ground_cast;
 mod planes;
+mod scenery;
 mod shadow;
 mod terrain;
 use cast::{Cast, Stamp};
@@ -20,6 +22,10 @@ pub(super) struct Relief {
     cast: Cast,
     last: Cast,
     planes: planes::Planes,
+    scenery: scenery::Scenery,
+    actors: ground_cast::GroundCast,
+    ground: bool,
+    theme: u16,
     stairs: Option<sky_relief::batch::Stairs>,
     camera: Option<Camera>,
     pub(super) pending: bool,
@@ -34,6 +40,10 @@ impl Default for Relief {
             cast: [None; 128],
             last: [None; 128],
             planes: planes::Planes::default(),
+            scenery: scenery::Scenery::default(),
+            actors: ground_cast::GroundCast::default(),
+            ground: false,
+            theme: 0,
             stairs: None,
             camera: None,
             pending: false,
@@ -60,6 +70,11 @@ impl DisplayList {
 
 impl Relief {
     pub(super) fn clear(&mut self) {
+        if self.ground {
+            self.actors.clear();
+            self.scenery.clear();
+            self.ground = false;
+        }
         self.pending = false;
         self.consecutive = false;
         self.batch.invalidate();
@@ -75,8 +90,33 @@ impl Relief {
     ) {
         self.pending = false;
         self.batch.invalidate();
-        let Scene::Dungeon(map) = scene else {
+        if self.ground != matches!(scene, Scene::Ground(_)) {
             self.clear();
+        }
+        let Scene::Dungeon(map) = scene else {
+            let origin = scene.camera();
+            let previous = self.camera.filter(|_| matched && self.consecutive);
+            let delta = previous
+                .map(|p| (origin.0 - p.origin.0, origin.1 - p.origin.1))
+                .filter(|(dx, dy)| dx.abs() <= 26 && dy.abs() <= 26);
+            self.ground = true;
+            self.camera = Some(Camera {
+                origin,
+                delta: delta.unwrap_or_default(),
+                step,
+            });
+            self.consecutive = false;
+            self.batch.begin();
+            if self
+                .scenery
+                .prepare(scene, memory, io, self.batch.atlas_mut())
+                .is_none()
+            {
+                self.clear();
+                return;
+            }
+            self.actors.prepare(scene, memory, delta.is_some());
+            self.pending = true;
             return;
         };
         let Some(profile) = map.relief_profile(io) else {
@@ -117,6 +157,7 @@ impl Relief {
             delta,
             step,
         });
+        self.theme = profile.theme;
         self.stairs = map.stairs();
         self.cast = cast::identify(map, memory);
         self.planes.prepare(memory);
@@ -131,7 +172,20 @@ impl Relief {
         map_ready: bool,
         moved: bool,
     ) {
-        if self.pending && self.compose(video, display, map_ready, moved).is_some() {
+        if self.pending && self.ground {
+            if let Some(camera) = self.camera
+                && self.scenery.submit(&mut self.batch, camera).is_ok()
+                && self
+                    .actors
+                    .compose(video, display, camera, &mut self.batch)
+                    .is_some()
+                && self.batch.finish(self.actors.overlay())
+            {
+                self.consecutive = true;
+            } else {
+                self.clear();
+            }
+        } else if self.pending && self.compose(video, display, map_ready, moved).is_some() {
             self.consecutive = self.batch.finish(self.planes.overlay());
             self.last = self.cast;
         } else {
@@ -158,7 +212,7 @@ impl Relief {
             &mut self.batch,
             &mut self.cast,
         )?;
-        self.batch.terrain(&self.samples, camera).ok()?;
+        self.batch.dungeon(self.theme, &self.samples, camera).ok()?;
         if let Some(stairs) = self.stairs {
             self.batch.staircase(stairs);
         }
@@ -194,7 +248,7 @@ impl Relief {
     }
 }
 
-fn previous_anchor(s: Stamp, history: &Cast) -> Option<(i32, i32)> {
+fn previous_anchor(s: Stamp, history: &[Option<Stamp>]) -> Option<(i32, i32)> {
     if s.id == u64::MAX {
         return None;
     }

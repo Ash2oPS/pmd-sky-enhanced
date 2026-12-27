@@ -289,7 +289,7 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
         depth = !enhanced || !depth;
         displayOptions.edit().putBoolean("graphics.depth", depth).apply();
         if (!enhanced) toggleLayout();
-        Log.i(TAG, depth ? "dungeon relief on" : "dungeon relief off");
+        Log.i(TAG, depth ? "scene relief on" : "scene relief off");
     }
 
     void toggleLayout() {
@@ -521,17 +521,17 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
                     target.finish(epoch, ++serial, origin, w, h);
                     // The published frame is recycled. Keep one immutable face for paused menus.
                     if (menuFont == null && target.data[42] != 0) menuFont = target.font.clone();
-                    if ((flags & PlayerFrame.RELIEF) != 0 && target.data[7] == PlayerFrame.DUNGEON) {
+                    if ((flags & PlayerFrame.RELIEF) != 0 && PlayerFrame.supportsRelief(target.data[7])) {
                         try {
                             if (target.relief == null) target.relief = new int[PlayerFrame.RELIEF_CAPACITY];
                             boolean ok = target.finishRelief(relief(handle, target.relief));
                             if (!ok && !transferFailed)
-                                Log.w(TAG, "Dungeon relief transfer failed");
+                                Log.w(TAG, "Scene relief transfer failed");
                             transferFailed = !ok;
                         } catch (OutOfMemoryError unavailable) {
                             target.reliefWords = 0;
                             depth = false;
-                            Log.w(TAG, "Insufficient memory for dungeon relief");
+                            Log.w(TAG, "Insufficient memory for scene relief");
                         }
                     } else if (!depth) {
                         target.relief = null;

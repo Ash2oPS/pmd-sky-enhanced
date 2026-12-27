@@ -6,6 +6,8 @@
 mod edges;
 #[path = "ground/fragments.rs"]
 mod fragments;
+#[path = "ground/relief.rs"]
+mod relief;
 #[path = "ground/shadows.rs"]
 mod shadows;
 #[cfg(test)]
@@ -180,7 +182,10 @@ impl<'a> Ground<'a> {
             || location == u16::MAX
             || cols > 62
             || rows > 62
-            || (cols * 3, rows * 3) != (width, height)
+            // A screen-wide corridor uses only two columns of its last
+            // three-tile chunk. Never expose the padded 33rd column.
+            || (cols * 3 != width && (width, cols) != (32, 11))
+            || rows * 3 != height
             || half(scene, 0x210) != 1
             || half(scene, 0x214) as usize != count
             || scene[0x216] != 0
@@ -196,6 +201,7 @@ impl<'a> Ground<'a> {
 
         let first = 4 - count;
         let mut layers = [Layer::default(); 2];
+        let mut visible = false;
         for (slot, index) in (first..4).enumerate() {
             let layer = Layer::read(ram, scene, slot, index, rows as usize)?;
             // 512 x 256 text plane, 4 bpp. Both the character and map bases
@@ -215,23 +221,34 @@ impl<'a> Ground<'a> {
             }
             let base = usize::from((control >> 8) & 31) * 2048;
             let mut occupied = false;
+            let mut check = |dx: i32, dy: i32| -> Option<bool> {
+                let col = ((x + dx) as usize / 8) & 63;
+                let row = ((y + dy) as usize / 8) & 31;
+                let at = base + (col / 32) * 2048 + row * 64 + col % 32 * 2;
+                let tile =
+                    layer.tile((camera.0 + dx) as usize / 8, (camera.1 + dy) as usize / 8)?;
+                (bg(at) == tile).then_some(tile & 1023 != 0)
+            };
             for dy in [0, 95, 191] {
                 for dx in [0, 127, 255] {
-                    let col = ((x + dx) as usize / 8) & 63;
-                    let row = ((y + dy) as usize / 8) & 31;
-                    let at = base + (col / 32) * 2048 + row * 64 + col % 32 * 2;
-                    let tile =
-                        layer.tile((camera.0 + dx) as usize / 8, (camera.1 + dy) as usize / 8)?;
-                    if bg(at) != tile {
-                        return None;
-                    }
-                    occupied |= tile & 1023 != 0;
+                    occupied |= check(dx, dy)?;
                 }
             }
+            // Some corners, including the damaged tower, are painted
+            // entirely on BG2. Others have only a narrow strip on BG3.
+            // Check every visible back tile when all nine anchors are empty.
             if index == 3 && !occupied {
-                return None;
+                for j in (0..PANEL.1 + (y & 7)).step_by(8) {
+                    for i in (0..PANEL.0 + (x & 7)).step_by(8) {
+                        occupied |= check((i - (x & 7)).max(0), (j - (y & 7)).max(0))?;
+                    }
+                }
             }
+            visible |= occupied;
             layers[index - 2] = layer;
+        }
+        if !visible {
+            return None;
         }
         // Distinguish variants sharing dimensions and tile counts. Never use
         // camera coordinates, palette animation, or recycled heap addresses.
@@ -269,6 +286,13 @@ impl<'a> Ground<'a> {
 
     pub(crate) fn layers(&self) -> Range<usize> {
         self.first..4
+    }
+
+    /// Resolved layout and dictionary, excluding changing tile pixels and
+    /// palette entries. A variant may replace blocks without moving the camera.
+    pub(crate) fn relief_tables(&self) -> [&[u8]; 4] {
+        let [near, far] = self.layers;
+        [near.layout, near.chunks, far.layout, far.chunks]
     }
 
     /// Raw DS text entry at world pixel (x, y). The low three position bits

@@ -216,6 +216,89 @@ fn observing() -> DisplayList {
 }
 
 #[test]
+fn ground_reuses_the_native_rectangle_without_losing_object_priority_or_alpha() {
+    let mut r = Rig::new();
+    assert!(Layers::eligible(&r.io));
+    r.sprite(0, 32, 1, 0, false); // UI sprite ahead of an actor
+    r.sprite(3, 32, 2, 2, false);
+    r.sprite(5, 64, 2, 3, false); // Hidden behind the near plane only
+    r.sprite(6, 96, 2, 2, true);
+    r.sprite(7, 128, 2, 3, true);
+    r.sprite(127, 252, 2, 2, false);
+    // Bitmap object with independent per-object alpha.
+    put(&mut r.video, OAM + 64, 32 | (3 << 10));
+    put(&mut r.video, OAM + 66, 160);
+    put(&mut r.video, OAM + 68, 3 | (2 << 10) | (4 << 12));
+    put(&mut r.video, OBJ + 48, 0x801f);
+    let mut reference = Layers::new();
+    let mut fast = Layers::new();
+    const STRIDE: usize = 512;
+    let mut colors = vec![0; STRIDE * HEIGHT];
+    let mut priorities = vec![0; STRIDE * HEIGHT];
+    for (near, back) in [(true, true), (true, false), (false, true), (false, false)] {
+        for i in 0..32 {
+            r.video.write8(true, BG + 0x10000 + i, u8::from(near));
+            r.video
+                .write8(true, BG + 0x18000 + i, if back { 0x22 } else { 0 });
+        }
+        for y in 0..HEIGHT {
+            for x in 0..WIDTH {
+                let i = y * STRIDE + x;
+                (colors[i], priorities[i]) = if near && x % 2 == 0 {
+                    (BLUE, 2)
+                } else if back {
+                    (GREEN, 3)
+                } else {
+                    (0xff00_0000, 4)
+                };
+            }
+        }
+        reference.capture(&r.video, &r.io, HEIGHT);
+        fast.prepare_ground(&r.video, &r.io, near, &colors, &priorities, STRIDE);
+        assert_eq!(fast.sources[at(32, 32)], 131);
+        assert_eq!(fast.sources[at(160, 32)], 136);
+        assert_eq!(fast.sources[at(255, 32)], 255);
+        assert!(fast.sources == reference.sources);
+        assert!(fast.pixels == reference.pixels);
+        assert!(fast.pair().is_none());
+    }
+}
+
+#[test]
+fn ground_keeps_prepared_menus_and_falls_back_on_unverified_front_or_registers() {
+    let mut r = Rig::new();
+    let mut reference = Layers::new();
+    let mut layers = Layers::new();
+    for case in 0..4 {
+        match case {
+            0 => {} // A non-transparent tile zero in an otherwise empty map.
+            1 => {
+                for i in 0..32 {
+                    r.video.write8(true, BG + 0x10000 + i, 0);
+                }
+                put(&mut r.video, BG + 0xeffe, 1);
+            }
+            2 => h(&mut r.io, 0x50, 0),
+            _ => {
+                h(&mut r.io, 0x50, 0x3e41);
+                h(&mut r.io, 0x6c, 0x4008);
+            }
+        }
+        reference.capture(&r.video, &r.io, HEIGHT);
+        layers.sources.fill(0);
+        layers.prepare_ground(&r.video, &r.io, case >= 2, &[], &[], 0);
+        assert!(layers.sources == reference.sources);
+        assert!(layers.pixels == reference.pixels);
+    }
+    layers.pending = true;
+    layers.pixels.fill(0x1234_5678);
+    layers.sources.fill(17);
+    layers.prepare_ground(&r.video, &r.io, true, &[], &[], 0);
+    assert!(layers.pixels.iter().all(|&p| p == 0x1234_5678));
+    assert!(layers.sources.iter().all(|&p| p == 17));
+}
+
+#[test]
 fn retained_and_active_lists_leave_every_hole_and_guest_byte_intact() {
     let scene = || {
         let mut r = Rig::new();

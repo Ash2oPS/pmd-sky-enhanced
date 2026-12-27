@@ -66,11 +66,12 @@ final class PlayerProjection {
         height = h;
         plane = 0;
         if (d != null && d.length >= PlayerFrame.HEADER && d[0] == PlayerFrame.VERSION
-                && d[7] == PlayerFrame.DUNGEON && d[17] == 1 && d[19] > 0 && d[19] <= roots.length
+                && PlayerFrame.supportsRelief(d[7]) && d[17] == 1 && d[19] > 0 && d[19] <= roots.length
                 && d.length >= PlayerFrame.HEADER + d[19] * PlayerFrame.WINDOW) {
             // Same physical HUD as the lens pass, including top padding on a narrow panel.
             int k = Math.min(w / 16, h / 9);
-            belowHud = d[44] > 0 ? (h - 9 * k + 1) / 2 + (67 * k + 119) / 120 + scale(12) : 0;
+            belowHud = d[7] == PlayerFrame.DUNGEON && d[44] > 0
+                    ? (h - 9 * k + 1) / 2 + (67 * k + 119) / 120 + scale(12) : 0;
             if (place(d, pixels, offset, WIDTH, true)) return count;
             clear();
         }

@@ -381,7 +381,18 @@ impl DisplayList {
         }
         if let Some(depth) = self.relief.as_mut() {
             depth.prepare(&scene, &video.memory, io, step, self.matched);
-            if depth.pending {
+            if depth.pending && kind == Kind::Ground {
+                let (x, y) = frame.native_offset();
+                let offset = y * self.width + x;
+                self.layers.prepare_ground(
+                    video,
+                    io,
+                    self.near,
+                    &self.pixels[offset..],
+                    &self.occupied[offset..],
+                    self.width,
+                );
+            } else if depth.pending {
                 self.layers.prepare_relief(video, io);
             }
         }

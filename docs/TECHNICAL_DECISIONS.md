@@ -4,6 +4,8 @@
 
 ## Conditions éliminatoires
 
+Dans les [lieux peints](experiments/EXP-0098-places.md), isoler le sol des silhouettes du premier plan. Garder les couleurs actives, les formes ancrées à la carte et les repères de caméra communs au toucher et au dessin. Une couleur seule ne détermine aucune hauteur.
+
 Pour le [relief des donjons](experiments/EXP-0086-relief.md), appliquer les transformations dans le lecteur après l’observation des plans natifs. Une fenêtre ou un effet non reconnu conserve ses pixels. Le choix graphique ne modifie ni la simulation ni les sauvegardes.
 
 Pour les [ambiances](experiments/EXP-0099-ambience.md), le lieu et l’étage règlent les couleurs et les positions. Le temps du jeu anime les particules. La visibilité locale et la profondeur priment sur la lumière. Une attaque émet seulement si son effet est effectivement dessiné. Le moteur réutilise les masques de terrain pour les phases intermédiaires et laisse les panneaux de référence intacts.

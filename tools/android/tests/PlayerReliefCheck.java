@@ -180,6 +180,51 @@ public final class PlayerReliefCheck implements PlayerTarget {
         check(b.hit(362, 102) != (8 | 8 << 8), "stale map ink");
     }
 
+    private static void paintedViews() {
+        PlayerLayout v = new PlayerLayout(1920, 1080, false);
+        for (int kind = 1; kind <= 5; ++kind) {
+            PlayerFrame f = new PlayerFrame();
+            PlayerReliefCheck t = new PlayerReliefCheck();
+            PlayerBlitter b = new PlayerBlitter(t);
+            boolean ground = (kind & 1) != 0;
+            int role = ground ? PlayerFrame.GROUND : PlayerFrame.DUNGEON;
+            publish(f, v, kind, role, true);
+            int[] d = f.relief;
+            d[5] = d[6] = 0;
+            d[12] = kind;
+            int split = kind == 2 || kind == 3 ? 72 : 1;
+            d[13] = split;
+            d[14] = 552;
+            d[15] = 576;
+            check(f.finishRelief(USED), "valid painted view");
+            check(b.draw(f, v, true, true, 0) == 1 && t.fresh && t.passes == 1, "painted view drawn");
+            double u = .5 - (ground ? 16 : 0), q = .5 - (ground ? 20 : 0);
+            double w = 1 - .00135 * q * Math.sqrt(11) / 6;
+            hit(b, (int)((160 + u / w) * 6), 1079 - (int)((90 - 5 * q / (6 * w)) * 6), 128 | 92 << 8);
+            f.data[7] = ground ? PlayerFrame.DUNGEON : PlayerFrame.GROUND;
+            check(!f.finishRelief(USED), "wrong scene type");
+            f.data[7] = role;
+            d[13] = split + 2;
+            check(!f.finishRelief(USED), "invalid split or summit");
+            d[13] = split;
+            d[14] = 551;
+            check(!f.finishRelief(USED), "invalid painted width");
+            d[14] = 552;
+            d[3] = 297;
+            check(!f.finishRelief(USED), "camera past last column");
+            d[3] = 296;
+            d[8] = 1;
+            check(f.finishRelief(USED) == !ground, "map and second plane ownership");
+            d[8] = 0;
+            d[9] = 2;
+            d[USED + 8 * 256 + 8] = 0xff000000;
+            f.serial++;
+            check(f.finishRelief(WITH_OVERLAY) && b.draw(f, v, true, true, 0) == 1
+                    && t.passes == 2 && t.pieces == 1 && t.draws == 0, "menu on painted view");
+            hit(b, 960, 540, -1);
+        }
+    }
+
     private static void routes() {
         PlayerLayout v = new PlayerLayout(1920, 1080, false);
         PlayerFrame f = new PlayerFrame();
@@ -413,6 +458,7 @@ public final class PlayerReliefCheck implements PlayerTarget {
         int[][] sizes = {{640,360}, {645,365}, {853,480}, {1920,1080}, {1921,1081}, {4021,2251}};
         for (int[] size : sizes) geometry(size[0], size[1]);
         minimap();
+        paintedViews();
         routes();
         overlays();
         bounds();
