@@ -3,6 +3,49 @@
 use super::{HEIGHT, Transcript, Video, WIDTH, half, word};
 use crate::video::compositor;
 const AREA: usize = WIDTH * HEIGHT;
+const HUD: usize = 8 * WIDTH;
+
+// BG0 may contain both the opaque readout and a translucent visibility
+// mask. Only the former may follow the host's readout anchor.
+#[derive(Default)]
+struct ReadoutMask {
+    ink: [u64; HUD / 64],
+    shaded: bool,
+}
+
+impl ReadoutMask {
+    #[inline]
+    fn contains(&self, i: usize, tag: u8) -> bool {
+        i < HUD && tag == 1 && self.ink[i / 64] & (1 << (i % 64)) != 0
+    }
+
+    // A veil may cover the entire strip, or a separate suffix to the right
+    // of the gauge. Refuse an edge through a glyph: the hidden shade there
+    // is unknowable. Read the two guard rows even under a higher BG1 map.
+    fn consistent_veil(&self, end: usize, gx: impl Fn(usize, usize) -> (u16, u8)) -> bool {
+        for y in 0..10 {
+            let mut seen = false;
+            for x in 0..WIDTH {
+                if self.contains(y * WIDTH + x, 1) {
+                    continue;
+                }
+                let (color, alpha) = gx(x, y);
+                if alpha == 16 && color & 0x7fff == 0 {
+                    if !self.shaded && x <= end {
+                        return false;
+                    }
+                    seen = true;
+                } else if self.shaded || seen || alpha != 0 {
+                    return false;
+                }
+            }
+            if !seen {
+                return false;
+            }
+        }
+        true
+    }
+}
 
 pub(super) struct Layers {
     pixels: Box<[u32]>,
@@ -11,7 +54,7 @@ pub(super) struct Layers {
     pending: bool,
     ready: bool,
     hud_pending: bool,
-    hud_ready: bool,
+    hud: Option<ReadoutMask>,
 }
 
 impl Layers {
@@ -23,14 +66,14 @@ impl Layers {
             pending: false,
             ready: false,
             hud_pending: false,
-            hud_ready: false,
+            hud: None,
         }
     }
     pub fn clear(&mut self) {
         self.pending = false;
         self.ready = false;
         self.hud_pending = false;
-        self.hud_ready = false;
+        self.hud = None;
     }
     pub fn pair(&self) -> Option<(&[u32], &[u32])> {
         self.ready.then(|| self.pixels.split_at(AREA))
@@ -120,7 +163,7 @@ impl Layers {
     // Only the eight GX rows carry the floor, level and health. Reuse an
     // existing menu underlay or sample just these rows, including hidden OBJ.
     pub fn prepare_hud(&mut self, video: &Video, io: &[u8]) {
-        if Self::eligible(io) {
+        if Self::eligible(io) && half(io, 0x10) & 511 == 0 {
             if !self.pending {
                 self.capture(video, io, 8);
             }
@@ -129,40 +172,87 @@ impl Layers {
     }
 
     pub fn hud(&self) -> bool {
-        self.hud_ready
+        self.hud.is_some()
+    }
+
+    #[inline]
+    pub fn hud_pixel(&self, index: usize, tag: u8) -> bool {
+        self.hud
+            .as_ref()
+            .is_some_and(|mask| mask.contains(index, tag))
     }
 
     pub fn underneath(&self, index: usize) -> (u8, u32) {
+        if self
+            .hud
+            .as_ref()
+            .is_some_and(|mask| mask.shaded && mask.contains(index, 1))
+        {
+            // GX still owns the dimmed pixel. It must not be compared to
+            // unshaded BG3 or become a movable actor in the host atlas.
+            return (1, dimmed(self.pixels[index]));
+        }
         (self.sources[index], self.pixels[index])
     }
 
-    fn validate_hud(&self, screen: &[u32], tags: &[u8]) -> bool {
-        if tags[8 * WIDTH..10 * WIDTH].contains(&1) {
-            return false;
-        }
+    fn validate_hud(
+        &self,
+        screen: &[u32],
+        tags: &[u8],
+        gx: impl Fn(usize, usize) -> (u16, u8),
+    ) -> Option<ReadoutMask> {
+        let mut mask = ReadoutMask::default();
         let mut row_mask = 0u8;
         let mut sections = 0u8;
-        for i in 0..8 * WIDTH {
+        let mut veiled = false;
+        let mut all_gx = true;
+        let mut gauge = 0;
+        let mut end = 0;
+        for i in 0..HUD {
             let tag = tags[i];
             if self.sources[i] == 0 {
-                return false;
+                return None;
             }
-            if tag == 1 {
-                let x = i % WIDTH;
-                if x < 8 {
-                    return false;
+            if tag != 1 {
+                all_gx = false;
+                if tag != self.sources[i] || screen[i] != self.pixels[i] {
+                    return None;
                 }
-                row_mask |= 1 << (i / WIDTH);
-                sections |= match x {
-                    8..=74 => 1,
-                    75..=143 => 2,
-                    _ => 4,
-                };
-            } else if tag != self.sources[i] || screen[i] != self.pixels[i] {
-                return false;
+                continue;
             }
+            let x = i % WIDTH;
+            let (color, alpha) = gx(x, i / WIDTH);
+            if alpha == 16 && color & 0x7fff == 0 && screen[i] == dimmed(self.pixels[i]) {
+                veiled = true;
+                continue;
+            }
+            if x < 8 || alpha != 31 || compositor::output(color, 0) != screen[i] {
+                return None;
+            }
+            mask.ink[i / 64] |= 1 << (i % 64);
+            row_mask |= 1 << (i / WIDTH);
+            sections |= match x {
+                8..=74 => 1,
+                75..=143 => 2,
+                _ => {
+                    gauge += 1;
+                    end = end.max(x + 1);
+                    4
+                }
+            };
         }
-        row_mask == 255 && sections == 7
+        if row_mask != 255 || sections != 7 {
+            return None;
+        }
+        if veiled {
+            mask.shaded = all_gx;
+            if gauge != 8 * (end - 144) || !mask.consistent_veil(end, gx) {
+                return None;
+            }
+        } else if tags[HUD..10 * WIDTH].contains(&1) {
+            return None;
+        }
+        Some(mask)
     }
 
     /// A projected window must not carry a flattened copy of its old
@@ -175,7 +265,7 @@ impl Layers {
         let Some(tags) = video.owners.as_deref() else {
             return 0;
         };
-        if !self.hud_ready || stride < 2 * WIDTH || cover[..8 * WIDTH].iter().any(|&p| p != 0) {
+        if !self.hud() || stride < 2 * WIDTH || cover[..8 * WIDTH].iter().any(|&p| p != 0) {
             return 0;
         }
         let mut transparent = 0;
@@ -209,7 +299,9 @@ impl Layers {
         let Some(tags) = video.owners.as_deref() else {
             return;
         };
-        self.hud_ready = hud && self.validate_hud(video.screens().1, tags);
+        if hud {
+            self.hud = self.validate_hud(video.screens().1, tags, |x, y| video.raster.pixel(x, y));
+        }
         self.ready = menu && self.verify(video.screens().1, tags);
     }
 
@@ -220,7 +312,11 @@ impl Layers {
             if tags[i] == 0 || self.sources[i] == 0 {
                 return false;
             }
-            if self.hud_ready && i < WIDTH * 8 && tags[i] == 1 {
+            if self
+                .hud
+                .as_ref()
+                .is_some_and(|mask| mask.contains(i, tags[i]))
+            {
                 cover[i] = 0;
             } else if self.foreground[usize::from(tags[i])] {
                 if cover[i] == 0 {
@@ -239,9 +335,20 @@ impl Layers {
     }
 }
 
-fn unmixed(color: u16, alpha: u8, underneath: u32, native: u32) -> Option<u32> {
+fn native_color(underneath: u32) -> u16 {
     let channel = |shift: u32| ((underneath >> shift) & 31) as u16;
-    let back = channel(19) | (channel(11) << 5) | (channel(3) << 10);
+    channel(19) | (channel(11) << 5) | (channel(3) << 10)
+}
+
+fn dimmed(underneath: u32) -> u32 {
+    compositor::output(
+        crate::video::geometry::mix(0, native_color(underneath), 16),
+        0,
+    )
+}
+
+fn unmixed(color: u16, alpha: u8, underneath: u32, native: u32) -> Option<u32> {
+    let back = native_color(underneath);
     let shown = crate::video::geometry::mix(color, back, alpha);
     let weight = ((u32::from(alpha) + 1) * 255 + 16) / 32;
     (compositor::output(shown, 0) == native)

@@ -518,14 +518,140 @@ fn a_gx_spill_or_late_change_disables_the_hud_split() {
         }
     }
     // Even an equal-colored foreground still owns its pixel.
-    assert!(layers.validate_hud(&screen, &tags));
+    let solid = |_, _| (0x03e0, 31);
+    assert!(layers.validate_hud(&screen, &tags, solid).is_some());
     for (x, y) in [(7, 1), (19, 8), (255, 9)] {
         tags[at(x, y)] = 1;
-        assert!(!layers.validate_hud(&screen, &tags));
+        assert!(layers.validate_hud(&screen, &tags, solid).is_none());
         tags[at(x, y)] = 8;
     }
     screen[at(40, 2)] = BLUE;
-    assert!(!layers.validate_hud(&screen, &tags));
+    assert!(layers.validate_hud(&screen, &tags, solid).is_none());
+}
+
+// Opaque quads in front of a translucent plane. The second scan omits
+// the quads so even the background under a fully hidden pixel is known.
+fn mock_strip(r: &mut Rig, edge: i32, with_ink: bool) {
+    use crate::video::gx::{Polygon, Vertex};
+    let rect = |left, right, bottom, color, alpha: u32, z| {
+        let vertex = |x, y| Vertex {
+            x: x * 16,
+            y: y * 16,
+            z,
+            w: 4096,
+            color,
+            ..Default::default()
+        };
+        Polygon {
+            count: 4,
+            vertices: [
+                vertex(left, 0),
+                vertex(right, 0),
+                vertex(right, bottom),
+                vertex(left, bottom),
+            ],
+            attr: (alpha << 16) | 0xc0,
+            ..Default::default()
+        }
+    };
+    h(&mut r.io, 0x60, 8);
+    h(&mut r.io, 0x354, 0x7fff);
+    let mut list = Vec::new();
+    if edge < 256 {
+        list.push(rect(edge, 256, 10, 0, 16, 512));
+    }
+    if with_ink {
+        list.push(rect(9, 13, 8, 0, 31, 64));
+        list.push(rect(93, 100, 8, 0x7fff, 31, 64));
+        list.push(rect(144, 181, 8, 0x03ff, 31, 64));
+    }
+    r.video.raster.latch(&list);
+    r.video.record = true;
+    r.video.owners = Some(vec![0; AREA].into_boxed_slice());
+    r.scan();
+}
+
+#[test]
+fn a_shared_gx_plane_moves_only_the_opaque_readout_and_restores_the_original_shade() {
+    let mut r = Rig::new();
+    // Hide some of the first guard row with the higher-priority BG1 map.
+    put(&mut r.video, BG + 0xd800 + 2 * (32 + 1), 32);
+    r.sprite(5, 96, 2, 2, false);
+    put(&mut r.video, OAM + 40, 0);
+    let mut layers = Layers::new();
+    for edge in [0, 210, 256] {
+        layers.clear();
+        layers.prepare_hud(&r.video, &r.io);
+        mock_strip(&mut r, edge, true);
+        let shown = r.video.screens().1.to_vec();
+        let owners = r.video.owners.clone().unwrap();
+        assert_eq!(owners[at(8, 8)], 2);
+        layers.finish(&r.video);
+        assert!(layers.hud());
+        assert_eq!(r.video.screens().1, shown);
+        assert_eq!(r.video.owners.as_deref(), Some(owners.as_ref()));
+        mock_strip(&mut r, edge, false);
+        let reference = r.video.screens().1;
+        let tags = r.video.owners.as_deref().unwrap();
+        for i in 0..AREA {
+            let ink = i < HUD && matches!(i % WIDTH, 9..=12 | 93..=99 | 144..=180);
+            assert_eq!(layers.hud_pixel(i, owners[i]), ink);
+            assert!(!layers.hud_pixel(i, 2));
+            let restored = if ink {
+                layers.underneath(i)
+            } else {
+                (owners[i], shown[i])
+            };
+            assert_eq!(restored, (tags[i], reference[i]), "edge {edge}, pixel {i}");
+        }
+    }
+    layers.clear();
+    assert!(!layers.hud_pixel(at(9, 0), 1));
+    h(&mut r.io, 0x10, 1);
+    layers.prepare_hud(&r.video, &r.io);
+    assert!(!layers.hud_pending);
+}
+
+#[test]
+fn ambiguous_shading_and_invalid_gx_samples_preserve_the_native_strip() {
+    let mut r = Rig::new();
+    let mut layers = Layers::new();
+    for edge in [0, 210] {
+        layers.clear();
+        layers.prepare_hud(&r.video, &r.io);
+        mock_strip(&mut r, edge, true);
+        let tags = r.video.owners.as_deref().unwrap();
+        let mut screen = r.video.screens().1.to_vec();
+        let gx = |x, y| r.video.raster.pixel(x, y);
+        assert!(layers.validate_hud(&screen, tags, gx).is_some());
+        for (x, y, bad) in [
+            (255, 0, (0, 15)),      // Other alpha, even on black.
+            (255, 1, (0x8001, 16)), // Tinted veil.
+            (94, 2, (0x7fff, 30)),  // Translucent glyph.
+            (94, 3, (0x7ffe, 31)),  // Opaque color disagrees with scanout.
+            (251, 8, (0, 0)),       // Hole in the dark guard row.
+            (251, 9, (0x7fff, 31)), // Other GX geometry.
+        ] {
+            let edited = |u, v| if (x, y) == (u, v) { bad } else { gx(u, v) };
+            assert!(layers.validate_hud(&screen, tags, edited).is_none());
+        }
+        screen[at(240, 2)] ^= 1;
+        assert!(layers.validate_hud(&screen, tags, gx).is_none());
+        let i = at(160, 4);
+        screen[at(240, 2)] ^= 1;
+        screen[i] = dimmed(layers.pixels[i]);
+        let hole = |x, y| if at(x, y) == i { (0, 16) } else { gx(x, y) };
+        assert!(layers.validate_hud(&screen, tags, hole).is_none());
+    }
+    // An edge touching or crossing the gauge is not evidence that the
+    // entire strip behind the opaque bar is unshaded.
+    for edge in [181, 153, 94, 9] {
+        layers.clear();
+        layers.prepare_hud(&r.video, &r.io);
+        mock_strip(&mut r, edge, true);
+        layers.finish(&r.video);
+        assert!(!layers.hud());
+    }
 }
 
 #[test]

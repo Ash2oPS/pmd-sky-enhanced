@@ -370,7 +370,7 @@ impl DisplayList {
             }
             for x in 0..WIDTH {
                 let index = at + x;
-                let (owner, p) = if hud_ready && y < 8 && native_tags[index] == 1 {
+                let (owner, p) = if hud_ready && self.layers.hud_pixel(index, native_tags[index]) {
                     self.pixels[hud + WIDTH + x] = native[index];
                     self.layers.underneath(index)
                 } else {
