@@ -1,6 +1,6 @@
 param(
     [Parameter(Mandatory)][string]$Serial,
-    [ValidateSet('Test','Benchmark','Saves','Gpu','Trace','Exec','Audio')][string]$Mode = 'Test',
+    [ValidateSet('Test','Benchmark','Saves','Gpu','Trace','Exec','Audio','Boundary','Vfs','VfsMemory')][string]$Mode = 'Test',
     [ValidateRange(1,100)][int]$Repeat = 1
 )
 . "$PSScriptRoot/common.ps1"
@@ -23,13 +23,13 @@ if ($Mode -eq 'Test') {
         }
         $messages = Invoke-SkyCommand cargo @('test','--target','aarch64-linux-android','--no-run','--locked','--release','--message-format=json-render-diagnostics',
             '-p','sky-core','-p','sky-saves','-p','sky-inspect','-p','trace-probe','-p','exec-probe','-p','audio-probe',
-            '--lib','--bin','trace-probe','--bin','exec-probe','--bin','audio-probe')
+            '--lib','--bin','trace-probe','--bin','exec-probe','--bin','audio-probe','--bin','boundary-probe','--bin','vfs-probe')
     } finally {
         foreach ($name in $previous.Keys) {
             [Environment]::SetEnvironmentVariable($name, $previous[$name], 'Process')
         }
     }
-    $runners = @('sky_core','sky_saves','sky_inspect','exec-probe','trace-probe','audio-probe')
+    $runners = @('sky_core','sky_saves','sky_inspect','exec-probe','trace-probe','audio-probe','boundary-probe','vfs-probe')
     foreach ($line in $messages) {
         if (-not $line.StartsWith('{')) { continue }
         $entry = $line | ConvertFrom-Json
@@ -41,11 +41,16 @@ if ($Mode -eq 'Test') {
     }
     if ($runners.Count) { throw "Missing test runners: $($runners -join ', ')" }
 } else {
-    $bins = [ordered]@{ Saves='save-probe'; Trace='trace-probe'; Exec='exec-probe'; Gpu='gpu-probe'; Audio='audio-probe' }
+    $bins = [ordered]@{ Saves='save-probe'; Trace='trace-probe'; Exec='exec-probe'; Gpu='gpu-probe'; Audio='audio-probe'; Boundary='boundary-probe'; Vfs='vfs-probe' }
     foreach ($key in $bins.Keys) {
-        if ($Mode -in @('Benchmark',$key)) {
+        if ($Mode -in @('Benchmark',$key) -or ($Mode -eq 'VfsMemory' -and $key -eq 'Vfs')) {
             $bin = $bins[$key]
-            $crate = if ($key -eq 'Saves') { 'sky-saves' } else { $bin }
+            $crate = switch ($key) {
+                Saves { 'sky-saves' }
+                Boundary { 'exec-probe' }
+                Vfs { 'trace-probe' }
+                default { $bin }
+            }
             Invoke-SkyNdk @('build','--release','--locked','-p',$crate,'--bin',$bin)
             $programs += Join-Path $releaseDir $bin
         }
@@ -64,6 +69,36 @@ try {
         try {
             Invoke-SkyCommand $adb @('-s',$Serial,'shell','chmod','700',$remote)
             for ($n = 0; $n -lt $Repeat; $n++) {
+                if ($Mode -eq 'VfsMemory') {
+                    # The child reports a phase and holds it for two seconds.
+                    # Observe only the PID of this invocation, on the same device.
+                    $probe = @'
+for count in 8728 65536; do
+  for width in 16 240; do
+    echo "inventory=$count width=$width"
+    ./vfs-probe --memory "$count" "$width" > phase.txt &
+    child=$!
+    last=''
+    while kill -0 "$child" 2>/dev/null; do
+      phase=$(grep '^phase=' phase.txt | tail -1)
+      if [ -n "$phase" ] && [ "$phase" != "$last" ]; then
+        last="$phase"
+        sleep 0.3
+        echo "$phase $(grep -E '^(VmRSS|VmHWM|RssAnon):' /proc/$child/status | xargs)"
+      fi
+      sleep 0.15
+    done
+    wait "$child" || exit 1
+  done
+done
+'@
+                    try {
+                        Invoke-SkyCommand $adb @('-s',$Serial,'shell',("cd $dir || exit 1`n"+$probe.Replace("`r","")))
+                    } finally {
+                        Invoke-SkyCommand $adb @('-s',$Serial,'shell','rm','-f',"$dir/phase.txt")
+                    }
+                    continue
+                }
                 $extra = if ($leaf -eq 'gpu-probe' -and ($n % 2 -eq 1)) { ' --reverse' } else { '' }
                 Invoke-SkyCommand $adb @('-s',$Serial,'shell',"cd $dir && TMPDIR=$dir ./$leaf$extra")
             }

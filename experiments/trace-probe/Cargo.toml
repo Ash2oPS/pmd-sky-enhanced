@@ -1,5 +1,6 @@
 [package]
 name = "trace-probe"
+default-run = "trace-probe"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
