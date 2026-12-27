@@ -12,6 +12,7 @@ const MAX_COUNT: usize = 20_000;
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 pub struct Form(pub u16, pub u16);
 
+#[derive(Clone)]
 pub struct Forms {
     primary: [u16; 600],
     unique: [u16; 493],

@@ -96,6 +96,11 @@ impl Packet {
         data[45] = i32::from(list.stats().translucent > 0);
         data[46] = i32::from(list.stats().pending_scroll);
         data[47] = i32::from(list.stats().sprinting);
+        let lighting = list.stats();
+        data[60] = i32::from(lighting.outlines + lighting.shadows != 0);
+        data[61] = lighting.outlines as i32;
+        data[62] = lighting.shadows as i32;
+        data[63] = lighting.ambient as i32;
         if let Some(rows) = details.team_rows() {
             data[48] = 1 + i32::from(details.secondary_map());
             data[49..53].copy_from_slice(&rows);

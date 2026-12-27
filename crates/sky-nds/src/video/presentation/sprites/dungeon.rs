@@ -104,6 +104,9 @@ impl DisplayList {
                 if !overlaps(pose, area) && !overlaps(shade, area) {
                     return;
                 }
+                if let Some(lights) = self.light.as_mut() {
+                    lights.track(map, memory, body, shadow, strip);
+                }
                 let covered = overlaps(pose, center);
                 if covered {
                     let Some(slot) = attrs.iter().position(|a| *a == body.attributes) else {
@@ -134,7 +137,12 @@ impl DisplayList {
                         return;
                     }
                     if self.current[slot].pose.is_none()
-                        && map.sprinting()
+                        && (map.sprinting()
+                            || (self.light.is_some()
+                                && pose.x >= 0
+                                && pose.y >= 0
+                                && pose.x + pose.w <= 256
+                                && pose.y + pose.h <= 192))
                         && let Some(piece) =
                             self.side_piece(map, memory, display, body, &mut cursor)
                     {
@@ -143,11 +151,13 @@ impl DisplayList {
                     if self.current[slot].pose != Some(pose) {
                         return;
                     }
-                    if let Some(i) = attrs.iter().position(|a| *a == shadow.attributes) {
-                        if i > slot
-                            && self.current[i].pose.is_none()
-                            && let Some(piece) =
-                                self.side_piece(map, memory, display, shadow, &mut cursor)
+                    if attrs.contains(&shadow.attributes) {
+                        // At an exact cell exchange two qualified disks can
+                        // share all attributes. Give each its own native slot.
+                        if let Some(i) = (slot + 1..MAX_PIECES).find(|&i| {
+                            attrs[i] == shadow.attributes && self.current[i].pose.is_none()
+                        }) && let Some(piece) =
+                            self.side_piece(map, memory, display, shadow, &mut cursor)
                         {
                             self.current[i] = piece;
                         }
@@ -198,6 +208,7 @@ impl DisplayList {
                 next = start;
             },
         );
+        self.menu_lighting(map, memory, attrs, display, &mut cursor);
     }
 
     pub(super) fn side_piece(

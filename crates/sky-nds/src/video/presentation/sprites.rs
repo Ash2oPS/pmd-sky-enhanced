@@ -11,6 +11,7 @@ use crate::world::Part;
 mod dungeon;
 mod edges;
 mod effects;
+pub(super) mod lighting;
 pub(super) use edges::Edges;
 pub(super) use effects::ItemWitnesses;
 
@@ -28,6 +29,8 @@ pub(super) struct Pose {
 pub(super) struct Piece {
     pose: Option<Pose>,
     src: (usize, usize),
+    patch: Option<lighting::Patch>,
+    anchor: Option<Pose>,
     visible: bool,
     extra: bool,
 }
@@ -269,6 +272,10 @@ impl DisplayList {
                 } else {
                     next[i] = Some(p);
                 }
+                // An optional local sheet has its own trim and foot offsets.
+                // Its motion is the submitted ground motion, never the drift
+                // of a different native animation's bounding rectangle.
+                let p = piece.anchor.unwrap_or(p);
                 let (tx, ty) = (x + p.x * s, y + p.y * s);
                 let mut from = (tx, ty);
                 if self.matched
@@ -299,19 +306,25 @@ impl DisplayList {
                     }
                 }
                 self.stats.extra_objects += usize::from(piece.extra);
+                // An outline or projected shadow changes the ink rectangle,
+                // never the original pose used to match two scene samples.
+                let (u, v, ox, oy, w, h) = piece.patch.map_or(
+                    (piece.src.0 as i32, piece.src.1 as i32, 0, 0, p.w, p.h),
+                    |r| (r.u, r.v, (r.x - p.x) * s, (r.y - p.y) * s, r.w, r.h),
+                );
                 self.quads.push(Quad {
                     plane: Plane::Actor,
                     data: [
-                        piece.src.0 as i32,
-                        piece.src.1 as i32,
-                        p.w,
-                        p.h,
-                        from.0,
-                        from.1,
-                        tx,
-                        ty,
-                        p.w * s,
-                        p.h * s,
+                        u,
+                        v,
+                        w,
+                        h,
+                        from.0 + ox,
+                        from.1 + oy,
+                        tx + ox,
+                        ty + oy,
+                        w * s,
+                        h * s,
                     ],
                 });
             }

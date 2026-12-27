@@ -4,8 +4,11 @@
 
 #[path = "dungeon/actors.rs"]
 mod actors;
+pub(crate) use actors::motion;
 #[path = "dungeon/conditions.rs"]
 pub(crate) mod conditions;
+#[path = "dungeon/contact.rs"]
+mod contact;
 #[path = "dungeon/decor.rs"]
 pub(crate) mod decor;
 #[path = "dungeon/items.rs"]

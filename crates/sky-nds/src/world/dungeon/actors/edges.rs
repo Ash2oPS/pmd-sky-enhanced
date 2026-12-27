@@ -13,6 +13,8 @@ const SPECIES_BYTES: usize = 68;
 const SPECIES_COUNT: usize = 1155;
 const SHADOW_TILE: u16 = 464;
 
+#[path = "../motion.rs"]
+pub(crate) mod motion;
 #[path = "edges/split.rs"]
 mod split;
 #[path = "edges/sprint.rs"]
@@ -22,7 +24,17 @@ mod sprint;
 #[path = "edges/tests.rs"]
 mod tests;
 
+// A frame can be captured while the game prepares its next display list.
+// A partial or cleared queue must never authorize off-panel drawing.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Queue {
+    Normal,
+    Partial,
+    Cleared,
+}
+
 struct Live<'a> {
+    queue: Queue,
     ram: &'a [u8],
     sprites: &'a [u8],
     species: &'a [u8],
@@ -37,7 +49,9 @@ impl<'a> Live<'a> {
         let control = heap(ram, word(ram, GRAPHICS), 0x68)?;
         let count = word(control, 0x40) as usize;
         let visible = attrs.iter().position(|a| a[0] & 0x0300 == 0x0200)?;
-        if !(2..112).contains(&count)
+        if count >= 112
+            || count == 1
+            || (pending && count == 0)
             || !(2..112).contains(&visible)
             || word(control, 0x20) != 112
             || word(control, 0x38) != 0x0700_0000
@@ -48,19 +62,28 @@ impl<'a> Live<'a> {
         }
         let grouped = heap(ram, word(control, 0x3c), 8 * count)?;
         let submitted = &attrs[..visible];
-        if !pending
-            && (count != visible
-                || !grouped
-                    .as_chunks::<8>()
-                    .0
+        let rows = grouped.as_chunks::<8>().0;
+        let queue = if pending
+            || (count == visible
+                && rows
                     .iter()
                     .zip(submitted)
-                    .all(|(row, a)| {
-                        a[0] & 0x0300 != 0x0200 && [half(row, 0), half(row, 2), half(row, 4)] == *a
-                    }))
+                    .all(|(row, a)| [half(row, 0), half(row, 2), half(row, 4)] == *a))
         {
+            Queue::Normal
+        } else if (count == 0 || count == visible)
+            && heap(ram, word(control, 0x3c), 8 * 112)?
+                .as_chunks::<8>()
+                .0
+                .iter()
+                .all(|r| [half(r, 0), half(r, 2), half(r, 4)] == [0x200, 0, 0])
+        {
+            Queue::Cleared
+        } else if count >= 2 && rows.iter().all(|row| half(row, 0) & 0x0300 != 0x0200) {
+            Queue::Partial
+        } else {
             return None;
-        }
+        };
         let address = word(ram, SPECIES).checked_sub(8)?;
         let md = heap(ram, address, 8 + SPECIES_COUNT * SPECIES_BYTES)?;
         if &md[..4] != b"MD\0\0" || word(md, 4) != SPECIES_COUNT as u32 {
@@ -68,6 +91,7 @@ impl<'a> Live<'a> {
         }
         let sprites = heap(ram, word(ram, WAN), 56 * 96)?;
         Some(Self {
+            queue,
             ram,
             sprites,
             species: &md[8..],
@@ -258,6 +282,40 @@ fn shadow_shape(shade: Fragment, team: bool, byte: &impl Fn(usize) -> u8) -> boo
 }
 
 impl Dungeon<'_> {
+    // Both observed two-piece layouts occupy six consecutive 128-byte
+    // units. Check other live controls even if a body was never submitted.
+    fn exclusive_parts(&self, actor: &Candidate<'_>) -> bool {
+        let start = usize::from(half(actor.control, 0x32));
+        let end = start + 6;
+        let d = self.scene.data;
+        end <= 1024
+            && (0..COUNT).all(|i| {
+                let e = ENTITIES + i * ENTITY_SIZE;
+                if word(d, e) != 1 || half(d, e + 0x26) == actor.actor.id {
+                    return true;
+                }
+                let c = e + 0x2c;
+                let position = usize::from(half(d, c + 0x32));
+                let bound = position + if d[c + 0x41] < 16 { 6 } else { 8 };
+                end <= position || start >= bound
+            })
+    }
+
+    fn grounded(&self, slot: usize) -> bool {
+        let d = self.scene.data;
+        let m = MONSTERS + slot * MONSTER_SIZE;
+        let e = ENTITIES + slot * ENTITY_SIZE;
+        d[m + 0x160] == 1
+            && d[m + 0x220] <= 1
+            && d[m + 0x165] == 0
+            && d[m + 0x10b] == 0
+            && d[m + 0x23f] == 0
+            && d[e + 0xb3] == 0
+            && word(d, e + 0x1c) == 0
+            && d[m + 0x172] == 0
+            && d[m + 0x174] == 0
+    }
+
     /// Return pairs in signed panel coordinates, without touching OAM. The
     /// caller independently checks overlap, palette mode and available slots.
     pub(crate) fn edge_pairs(
@@ -287,23 +345,75 @@ impl Dungeon<'_> {
             let m = MONSTERS + slot * MONSTER_SIZE;
             let team = d[m + 6] == 0;
             let size = d[m + 0x220];
-            if d[m + 0x160] != 1
-                || size > 1
-                || d[m + 0x165] != 0
-                || d[m + 0x10b] != 0
-                || d[m + 0x23f] != 0
-                || d[e + 0xb3] != 0
-                || word(d, e + 0x1c) != 0
-                || d[m + 0x172] != 0
-                || d[m + 0x174] != 0
-                || half(c, 0x1a) != 0xc00
-            {
+            if !self.grounded(slot) || half(c, 0x1a) != 0xc00 {
                 continue;
             }
             let mut shade = shadow(&actor, pose.body, size, team);
             let sw = if size == 0 { 8 } else { 16 };
             if !shadow_shape(shade, team, &byte) {
                 continue;
+            }
+            if slot == 0
+                && team
+                && size == 1
+                && live.submitted(shade).is_none()
+                && let Some((other, disk)) = self.crossing(&live, &byte, &color)
+            {
+                add(pose.body, shade, None);
+                add(other, disk, None);
+                continue;
+            }
+            if team
+                && size == 1
+                && d[e + 0xae] == 2
+                && self.exclusive_parts(&actor)
+                && colors(self.ram, c, &color).is_some()
+                && let Some((main, ground, side)) = self.packed_attack(pose.body, &live, &byte)
+            {
+                add(main, ground, Some(side));
+                continue;
+            }
+            // The announced pose may be a single object while the resident
+            // step still owns both a core and a strip. Require an exact
+            // uploaded clock in addition to the complete hardware triple.
+            let old_strip = team
+                && size == 0
+                && !pending
+                && !pose.split()
+                && live.queue != Queue::Partial
+                && half(c, 0) & 0x800 != 0
+                && matches!(d[e + 0xae], 0 | 7)
+                && actor
+                    .first_part(self.ram, usize::from(half(c, 0x3c)))
+                    .is_some_and(|p| p.split());
+            if old_strip
+                && self.exclusive_parts(&actor)
+                && live.graphics(&actor, &pose, size).is_some()
+                && colors(self.ram, c, &color).is_some()
+                && let Some((main, ground, side)) = live.split(&actor, shade, (0, 0), &byte)
+                && self.motion(main, ground, Some(side), &byte).is_some()
+            {
+                add(main, ground, Some(side));
+                continue;
+            }
+            // The WAN controller can already name the next frame before
+            // the previous body and disk leave the hardware object list.
+            if live.queue != Queue::Normal
+                || (!pending
+                    && half(c, 0) & 0x800 != 0
+                    && (pose.split()
+                        || live.submitted(pose.body) != Some(true)
+                        || live.submitted(shade) != Some(true)))
+            {
+                if actor.discovered
+                    && let Some((body, ground)) = self.resident_pair(pose.body, &live, &byte)
+                {
+                    add(body, ground, None);
+                    continue;
+                }
+                if live.queue != Queue::Normal {
+                    continue;
+                }
             }
             if (pose.split() || pending)
                 && team

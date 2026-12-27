@@ -7,6 +7,7 @@ use super::{
 
 #[path = "actors/edges.rs"]
 mod edges;
+pub(crate) use edges::motion;
 
 const TABLE: usize = 0x12b28;
 const COUNT: usize = 20;
@@ -25,6 +26,12 @@ impl Dungeon<'_> {
     }
 
     fn animation(&self, slot: usize) -> Option<Candidate<'_>> {
+        self.animation_at(slot, point(self.scene.data, super::CAMERA + 8))
+    }
+
+    // Only a proved targeting switch can still carry the displayed camera
+    // in the control while the logical camera is one cell ahead.
+    fn animation_at(&self, slot: usize, camera: (i32, i32)) -> Option<Candidate<'_>> {
         if !self.linear_objects {
             return None;
         }
@@ -64,7 +71,7 @@ impl Dungeon<'_> {
             direction: data[entity + 0xb0],
             height: word(data, entity + 0x1c) as i32 >> 8,
         };
-        let camera = point(data, super::CAMERA + 8);
+
         if actor.id == 0
             || !(1..2048).contains(&actor.kind)
             || actor.direction >= 8

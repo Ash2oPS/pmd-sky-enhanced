@@ -3,11 +3,14 @@
 //! outside the native method that received it.
 #![cfg(any(target_os = "android", target_os = "windows"))]
 mod library;
+mod motions;
 mod packet;
 mod portraits;
 use jni_sys::{JNIEnv, jclass, jint, jintArray, jlong, jshortArray, jstring};
 use sky_nds::pacing::Pacer;
-use sky_nds::video::presentation::{DisplayList, MAP_HEIGHT, MAP_WIDTH, MAX_PIXELS, Surface};
+use sky_nds::video::presentation::{
+    Action, DisplayList, Drawing, DungeonArt, MAP_HEIGHT, MAP_WIDTH, MAX_PIXELS, Surface,
+};
 use sky_nds::{HEIGHT, WIDTH, boot::Cartridge, machine::Machine, storage::NativeStore};
 use std::cell::RefCell;
 use std::io::Read;
@@ -23,6 +26,33 @@ const MANAGED_EXCEPTION: i32 = -3;
 const STORAGE: i32 = -4;
 const ENGINE: i32 = -5;
 const PANIC: i32 = -6;
+struct Costumes {
+    forms: library::Forms,
+    motions: motions::Motions,
+}
+
+impl DungeonArt for Costumes {
+    fn drawing(&self, a: Action) -> Option<Drawing<'_>> {
+        let p = self.motions.pose(
+            self.forms.resolve(a.kind)?,
+            motions::Request {
+                animation: a.animation,
+                direction: a.direction,
+                frame: a.frame,
+                frames: a.frames,
+                elapsed: a.elapsed,
+                duration: a.duration,
+            },
+        )?;
+        Some(Drawing {
+            width: p.width,
+            height: p.height,
+            anchor_x: p.anchor_x,
+            anchor_y: p.anchor_y,
+            pixels: p.pixels,
+        })
+    }
+}
 struct Player {
     machine: Machine,
     store: NativeStore,
@@ -67,6 +97,14 @@ fn open_at(root: &Path, profile: jint) -> Result<jlong, i32> {
         .try_update(Ordering::Relaxed, Ordering::Relaxed, |v| v.checked_add(1))
         .map_err(|_| NOT_OPEN)?;
     let art = portraits::Portraits::new(root, &machine);
+    let mut stage = DisplayList::new();
+    let drawings = motions::Motions::open(root, &art.forms).map(|motions| {
+        Box::new(Costumes {
+            forms: art.forms.clone(),
+            motions,
+        }) as Box<dyn DungeonArt>
+    });
+    stage.dungeon_lighting(true, drawings);
     let mut pacer = Pacer::new(0);
     pacer.pause(0);
     SESSION.with(|s| {
@@ -76,7 +114,7 @@ fn open_at(root: &Path, profile: jint) -> Result<jlong, i32> {
             handle,
             pacer,
             lost: 0,
-            stage: DisplayList::new(),
+            stage,
             packet: packet::Packet::default(),
             art,
         }))

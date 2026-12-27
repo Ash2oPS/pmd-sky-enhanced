@@ -1,0 +1,388 @@
+//! An invented actor and two object lists. Never store scene data in tests.
+use super::super::super::super::super::{HIDDEN, terrain::Terrain};
+use super::super::super::GRAPHICS;
+use super::*;
+
+const GFX: usize = ASSET + 0x1000;
+const LIST: usize = GFX + 0x100;
+type Commands = [[u16; 3]; 128];
+
+#[path = "resident/special.rs"]
+mod special;
+
+fn prepare(r: &mut [u8], rows: &[[u16; 3]]) {
+    write(r, GFX + 0x40, rows.len() as u32);
+    for i in 0..112 {
+        let row = rows.get(i).copied().unwrap_or([0x200, 0, 0]);
+        for (j, a) in row.into_iter().enumerate() {
+            short(r, LIST + 8 * i + 2 * j, a);
+        }
+    }
+}
+
+fn base(target: bool, enemy: bool) -> (Vec<u8>, Commands) {
+    let mut r = fixture();
+    write(&mut r, GRAPHICS, RAM_BASE + GFX as u32);
+    write(&mut r, GFX + 0x20, 112);
+    write(&mut r, GFX + 0x38, 0x0700_0000);
+    write(&mut r, GFX + 0x3c, RAM_BASE + LIST as u32);
+    write(&mut r, GFX + 0x64, 0x0640_0000);
+    r[M + 0x160] = 1;
+    if enemy {
+        short(&mut r, M + 6, 1);
+        r[C + 0x41] = 0;
+    }
+    if target {
+        short(&mut r, C + 0x1a, 0x800);
+        r[D + CAMERA + 0x35] = 1;
+        r[D + CAMERA + 0x20] = 2;
+    }
+    let mut attrs = [[0x200, 0, 0]; 128];
+    let room = map(&r);
+    let source = room.animation(0).unwrap();
+    let b = source.pose(&r).unwrap().body;
+    attrs[0] = b.attributes;
+    attrs[1] = shadow(&source, b, 0, !enemy).attributes;
+    prepare(&mut r, &attrs[..2]);
+    (r, attrs)
+}
+
+fn next_step(r: &mut [u8], same_image: bool) {
+    short(r, C, 0x8800);
+    short(r, C + 6, 4);
+    short(r, C + 12, 7);
+    write(r, C + 0x4c, RAM_BASE + CLOCK as u32 + 24);
+    let next = u16::from(!same_image);
+    short(r, C + 0x3a, next);
+    short(r, CLOCK + 14, next);
+    short(r, CLOCK + 18, 1);
+    short(r, C + 0x22, 1);
+}
+
+fn panel(r: &[u8]) -> Dungeon<'_> {
+    let mut io = [0; 0x54];
+    write(&mut io, 0, 0x0f08);
+    short(&mut io, 12, 0x4002);
+    short(&mut io, 0x50, 0x3e41);
+    short(&mut io, 0x52, 0x0808);
+    let mut d = map(r);
+    let grid = d.scene.targeting();
+    d.terrain = Terrain::read(&d.scene, &io, &mut |addr| match addr {
+        _ if !grid => 0,
+        0 => 0xf2f1,
+        1..1536 => 0xf2f0,
+        _ => 0,
+    });
+    assert!(d.terrain.is_some());
+    d
+}
+fn sample(
+    r: &[u8],
+    attrs: &Commands,
+    hidden: bool,
+    bad_pixel: bool,
+) -> Vec<(Footing, Option<Motion>)> {
+    let mut d = panel(r);
+    if hidden {
+        d.slots[cell((10, 9)).unwrap()] |= HIDDEN;
+    }
+    let team = r[M + 6] == 0;
+    let byte = |addr: usize| {
+        let at = if team { 468 * 128 } else { 464 * 128 };
+        if (at..at + 64).contains(&addr) {
+            if team && addr < at + 36 {
+                (addr % 3 + 1) as u8
+            } else if !team && addr < at + 28 {
+                1
+            } else {
+                0
+            }
+        } else if addr == 0x50 * 128 && bad_pixel {
+            0
+        } else if r[C + 0x41] & 16 != 0 {
+            3
+        } else {
+            0x33
+        }
+    };
+    let mut rows = Vec::new();
+    d.edge_pairs(
+        attrs,
+        byte,
+        |_, _| 0,
+        |b, g, extra| {
+            assert_eq!((b.attributes, g.attributes), (attrs[0], attrs[1]));
+            let m = d.motion(b, g, extra, byte);
+            if let Some(foot) = m
+                .map(Motion::footing)
+                .or_else(|| d.footing(b, g, extra, byte))
+            {
+                rows.push((foot, m));
+            }
+        },
+    );
+    d.menu_pairs(attrs, byte, |b, g, foot| {
+        assert_eq!((b.attributes, g.attributes), (attrs[0], attrs[1]));
+        rows.push((foot, None));
+    });
+    rows
+}
+
+#[test]
+fn old_body_can_share_its_picture_with_a_new_step() {
+    for repeat in [true, false] {
+        let (mut r, attrs) = base(false, false);
+        next_step(&mut r, repeat);
+        let got = sample(&r, &attrs, false, false);
+        assert_eq!(got.len(), 1);
+        let (foot, m) = got[0];
+        assert_eq!((foot.x, foot.y, foot.member), (128, 108, Some(0)));
+        assert_eq!(m.unwrap().frame, 0);
+        assert!(sample(&r, &attrs, false, true).is_empty());
+        assert!(sample(&r, &attrs, true, false).is_empty());
+        for at in [
+            E + 0x20,
+            M + 0xef,
+            M + 0x170,
+            M + 0x165,
+            C + 12,
+            C + 0x3c,
+            FILES + 0x24,
+        ] {
+            r[at] ^= 1;
+            assert!(
+                sample(&r, &attrs, false, false).is_empty(),
+                "unexpected pair after changing {at:x}"
+            );
+            r[at] ^= 1;
+        }
+    }
+}
+
+#[test]
+fn physical_pair_requires_panel_bounds_order_and_unique_ownership() {
+    let (mut r, mut attrs) = base(false, false);
+    next_step(&mut r, true);
+    attrs.swap(0, 1);
+    prepare(&mut r, &attrs[..2]);
+    assert!(sample(&r, &attrs, false, false).is_empty());
+    attrs.swap(0, 1);
+    for i in 0..2 {
+        attrs[2] = attrs[i];
+        prepare(&mut r, &attrs[..3]);
+        assert!(sample(&r, &attrs, false, false).is_empty());
+    }
+    attrs[2] = [0x200, 0, 0];
+    // Move the previous WAN body beyond the edge. Identical wrapped X
+    // and identical texture do not justify adding any off-panel pixels.
+    short(&mut r, CLOCK + 4, (-121i16) as u16);
+    attrs[0][1] = (attrs[0][1] & !511) | 511;
+    prepare(&mut r, &attrs[..2]);
+    assert!(sample(&r, &attrs, false, false).is_empty());
+}
+
+#[test]
+fn verified_reset_needs_every_disabled_row_and_both_physical_parts() {
+    let (mut r, attrs) = base(false, false);
+    prepare(&mut r, &[]);
+    for n in [0, 2] {
+        write(&mut r, GFX + 0x40, n);
+        assert_eq!(sample(&r, &attrs, false, false).len(), 1);
+        assert!(sample(&r, &attrs, false, true).is_empty());
+        assert!(sample(&r, &attrs, true, false).is_empty());
+        let last = LIST + 111 * 8 + 4;
+        r[last] = 1;
+        assert!(sample(&r, &attrs, false, false).is_empty());
+        r[last] = 0;
+        let mut missing = attrs;
+        missing[1][1] += 1;
+        assert!(sample(&r, &missing, false, false).is_empty());
+    }
+}
+
+#[test]
+fn targeting_allows_a_proved_enemy_or_a_dirty_partner_without_promoting_either() {
+    for enemy in [false, true] {
+        let (mut r, attrs) = base(true, enemy);
+        if !enemy {
+            next_step(&mut r, false);
+        }
+        let got = sample(&r, &attrs, false, false);
+        assert_eq!(got.len(), 1);
+        let (foot, m) = got[0];
+        assert!(m.is_none());
+        assert_eq!((foot.member, foot.leader), ((!enemy).then_some(0), !enemy));
+        assert!(sample(&r, &attrs, false, true).is_empty());
+        assert!(sample(&r, &attrs, true, false).is_empty());
+        r[C + 0x41] ^= 16;
+        assert!(sample(&r, &attrs, false, false).is_empty());
+    }
+}
+
+#[test]
+fn an_unrelated_queue_change_cannot_authorize_a_changed_disk() {
+    for target in [false, true] {
+        let (mut r, mut attrs) = base(target, false);
+        attrs[2] = [1, 2, 3];
+        prepare(&mut r, &attrs[..2]);
+        assert_eq!(sample(&r, &attrs, false, false).len(), 1);
+        prepare(&mut r, &attrs[..3]);
+        short(&mut r, LIST + 16, 4);
+        assert_eq!(sample(&r, &attrs, false, false).len(), 1);
+        short(&mut r, LIST + 8, 7);
+        assert!(sample(&r, &attrs, false, false).is_empty());
+        prepare(&mut r, &[attrs[1], attrs[0], attrs[2]]);
+        assert!(sample(&r, &attrs, false, false).is_empty());
+    }
+}
+
+#[test]
+fn a_new_idle_picture_in_the_queue_does_not_replace_the_old_physical_anchor() {
+    let (mut r, attrs) = base(false, false);
+    next_step(&mut r, false);
+    short(&mut r, C, 0x8000);
+    short(&mut r, C + 0x3c, 1);
+    let mut next = attrs;
+    next[0][0] += 1;
+    prepare(&mut r, &next[..2]);
+    let got = sample(&r, &attrs, false, false);
+    assert_eq!(got.len(), 1);
+    assert!(got[0].1.is_none());
+    assert!(sample(&r, &attrs, false, true).is_empty());
+    short(&mut r, C + 6, 2);
+    short(&mut r, C + 12, 9);
+    assert!(sample(&r, &attrs, false, false).is_empty());
+}
+
+#[test]
+fn grid_switch_uses_the_displayed_camera_during_reset_and_repopulation() {
+    for enemy in [false, true] {
+        let (mut r, attrs) = base(true, enemy);
+        short(&mut r, D + CAMERA + 8, 100);
+        short(&mut r, C + 12, 2);
+        short(&mut r, C + 6, 5);
+        short(&mut r, C, 0x8800);
+        short(&mut r, C + 0x3c, u16::MAX);
+        prepare(&mut r, &[]);
+        let got = sample(&r, &attrs, false, false);
+        assert_eq!(got.len(), 1);
+        assert_eq!((got[0].0.x, got[0].0.y), (128, 108));
+        assert!(sample(&r, &attrs, true, false).is_empty());
+        short(&mut r, C + 0x3c, 0);
+        assert!(sample(&r, &attrs, false, false).is_empty());
+        short(&mut r, C, 0x8000);
+        short(&mut r, C + 0x1c, 152);
+        let mut next = attrs;
+        next[0][1] += 24;
+        next[1][1] += 24;
+        prepare(&mut r, &next[..2]);
+        let got = sample(&r, &attrs, false, false);
+        assert_eq!(got.len(), 1);
+        assert_eq!((got[0].0.x, got[0].0.y), (128, 108));
+        assert!(got[0].1.is_none());
+        assert!(sample(&r, &attrs, false, true).is_empty());
+        short(&mut r, D + CAMERA + 8, 101);
+        short(&mut r, C + 0x1c, 151);
+        assert!(sample(&r, &attrs, false, false).is_empty());
+    }
+}
+
+fn attack(group: u16) -> (Vec<u8>, Commands) {
+    let (mut r, mut attrs) = base(false, false);
+    r.copy_within(FILES..FILES + 56, FILES + 56);
+    short(&mut r, FILES + 56 + 0x22, 1);
+    short(&mut r, C + 0x70, 1);
+    short(&mut r, E + 0xae, group * 0x0101);
+    r[E + 0x28] = 1;
+    short(&mut r, C + 0x76, group);
+    r.copy_within(GROUPS + 56..GROUPS + 64, GROUPS + usize::from(group) * 8);
+    r[C + 0x41] = 0;
+    attrs[0][0] &= !0x2000;
+    prepare(&mut r, &attrs[..2]);
+    next_step(&mut r, false);
+    (r, attrs)
+}
+
+#[test]
+fn a_secondary_attack_asset_needs_the_species_and_a_real_old_step() {
+    let (mut r, attrs) = attack(1);
+    let got = sample(&r, &attrs, false, false);
+    assert_eq!(got.len(), 1);
+    assert_eq!(got[0].1.unwrap().animation, 1);
+    short(&mut r, FILES + 56 + 0x24, 4);
+    assert!(sample(&r, &attrs, false, false).is_empty());
+}
+
+#[test]
+fn overlapping_four_bit_attack_exports_only_the_native_attachment() {
+    let (mut r, mut attrs) = attack(2);
+    r[M + 0x220] = 1;
+    r[MD + 8 + 37 * SPECIES_BYTES + 0x2e] = 1;
+    short(&mut r, FIRST + 6, 0x9100);
+    short(&mut r, FIRST + 10, 1);
+    short(&mut r, FIRST + 14, 0x01f0);
+    short(&mut r, FIRST + 16, 0x98ee);
+    short(&mut r, FIRST + 18, 0xc02);
+    write(&mut r, B + 4, 512);
+    r[DATA + 256..DATA + 768].fill(0x77);
+    write(&mut r, DATA + 0x400, RAM_BASE + DATA as u32 + 0x500);
+    write(&mut r, DATA + 0x404, 0x0010_0000);
+    write(&mut r, DATA + 0x408, 0x00ff_0000);
+    attrs[0] = [0x8000 | 92, 0x9000 | 128, 0xc50];
+    attrs[1] = [92, 0x9000 | 110, 0xc52];
+    attrs[2] = [0x6000 | 104, 120, 0xc00 | 469];
+    prepare(&mut r, &attrs[..3]);
+    let qualify = |r: &[u8], attrs: &Commands, corrupt: usize| {
+        let d = panel(r);
+        let byte = |at: usize| {
+            if at == corrupt {
+                return 0;
+            }
+            if (469 * 128..469 * 128 + 96).contains(&at) {
+                return (at % 3 + 1) as u8;
+            }
+            match at.checked_sub(0x50 * 128) {
+                Some(0..256) => 0x33,
+                Some(256..768) => 0x77,
+                _ => 0,
+            }
+        };
+        let mut count = 0;
+        d.edge_pairs(
+            attrs,
+            byte,
+            |_, _| 0,
+            |b, g, extra| {
+                assert_eq!(b.attributes, attrs[0]);
+                assert_eq!(extra.unwrap().attributes, attrs[1]);
+                assert_eq!(g.attributes, attrs[2]);
+                assert!(d.motion(b, g, extra, byte).is_none());
+                assert!(d.footing(b, g, None, byte).is_none());
+                let foot = d.footing(b, g, extra, byte).unwrap();
+                assert_eq!((foot.x, foot.y, foot.member), (128, 108, Some(0)));
+                count += 1;
+            },
+        );
+        count
+    };
+    assert_eq!(qualify(&r, &attrs, 0), 1);
+    for at in [0x50 * 128, 0x50 * 128 + 767] {
+        assert_eq!(qualify(&r, &attrs, at), 0);
+    }
+    for field in [
+        FIRST + 10,
+        FIRST + 16,
+        FIRST + 18,
+        LIST + 8,
+        LIST + 16,
+        E + 0x20,
+        FILES + 56 + 0x24,
+    ] {
+        r[field] ^= 1;
+        assert_eq!(qualify(&r, &attrs, 0), 0);
+        r[field] ^= 1;
+    }
+    attrs.swap(1, 2);
+    prepare(&mut r, &attrs[..3]);
+    assert_eq!(qualify(&r, &attrs, 0), 0);
+}

@@ -14,6 +14,7 @@ pub use crate::world::dialogue_faces::Request as PortraitRequest;
 use layout::Frame;
 pub use layout::{Plane, Quad, Surface};
 pub use readout::{Conditions, DECOR_LEN, MAP_HEIGHT, MAP_WIDTH, Member, Party, Readout};
+pub use sprites::lighting::{Action, Drawing, DungeonArt};
 use sprites::{Piece, Pose};
 pub use transcript::{
     Focus, Glyph, Kind as WindowKind, Menu, Status as TextStatus, Transcript, Window,
@@ -49,6 +50,10 @@ pub struct Stats {
     pub pending_scroll: bool,
     pub sprinting: bool,
     pub translucent: usize,
+    pub ambient: usize,
+    pub outlines: usize,
+    pub shadows: usize,
+    pub costumes: usize,
 }
 
 #[derive(Clone, Copy)]
@@ -70,6 +75,7 @@ pub struct DisplayList {
     current: Box<[Piece; MAX_PIECES]>,
     edges: sprites::Edges,
     floor: sprites::ItemWitnesses,
+    light: Option<Box<sprites::lighting::Lighting>>,
     readout: Readout,
     transcript: Transcript,
     observe_windows: bool,
@@ -106,6 +112,7 @@ impl DisplayList {
             current: Box::new([Piece::default(); MAX_PIECES]),
             edges: sprites::Edges::default(),
             floor: Default::default(),
+            light: None,
             readout: Readout::default(),
             transcript: Transcript::new(),
             observe_windows: false,
@@ -294,9 +301,12 @@ impl DisplayList {
         let count = self.width * self.height;
         self.pixels[..count].fill(0);
         self.occupied[..self.width * frame.source_height()].fill(0);
-        if !self.background(&scene, &video.memory, io)
-            || !self.prepare_sprites(&scene, &video.memory, io)
-        {
+        if !self.background(&scene, &video.memory, io) {
+            self.abort();
+            return;
+        }
+        self.prepare_light(&scene, &video.memory, io);
+        if !self.prepare_sprites(&scene, &video.memory, io) {
             self.abort();
             return;
         }
@@ -403,6 +413,7 @@ impl DisplayList {
                     self.stats.tagged += 1;
                     continue;
                 }
+                self.occupied[base + x] = 0;
                 // With a verified split, untracked scene objects belong to the
                 // backdrop. Otherwise retain all unsupported pixels in place.
                 if layers.is_some() || (hud_ready && y < 8) {
@@ -423,6 +434,7 @@ impl DisplayList {
                 width,
             );
         }
+        self.light_scene();
         let (sx, sy) = (frame.source_width() as i32, frame.source_height() as i32);
         let x = frame.left - frame.margin * s;
         let y = frame.top - frame.margin * s;
@@ -487,8 +499,18 @@ impl DisplayList {
                     let ix = (sx - x) / scale;
                     let p = self.pixels[row + ix as usize];
                     let end = (x + (ix + 1) * scale).min(x1);
-                    if p >> 24 != 0 {
-                        dst[start + sx as usize..start + end as usize].fill(p);
+                    let a = p >> 24;
+                    let span = &mut dst[start + sx as usize..start + end as usize];
+                    if a == 255 {
+                        span.fill(p);
+                    } else if a != 0 {
+                        for d in span {
+                            let mix = |n: u32| {
+                                ((((p >> n) & 255) * a + ((*d >> n) & 255) * (255 - a) + 127) / 255)
+                                    << n
+                            };
+                            *d = 0xff000000 | mix(16) | mix(8) | mix(0);
+                        }
                     }
                     sx = end;
                 }

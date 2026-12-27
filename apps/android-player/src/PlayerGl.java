@@ -232,7 +232,7 @@ final class PlayerGl implements AutoCloseable, PlayerTarget {
         this.height = height;
     }
 
-    /** Straight AARRGGBB. Only explicitly projected plates can carry partial alpha. */
+    /** Straight AARRGGBB. Window plates, outlines and cast shadows can carry partial alpha. */
     @Override public void upload(int[] source, int width, int height) {
         requireOpen();
         if (source == null || width <= 0 || height <= 0 || width > maxTexture || height > maxTexture
