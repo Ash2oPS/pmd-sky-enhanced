@@ -3,6 +3,7 @@ use super::super::{
     compositor,
     memory::{BG, BG_EXT, Memory},
 };
+pub use crate::world::dungeon::conditions::Conditions;
 pub use crate::world::dungeon::party::{Member, Party};
 use crate::world::{Scene, secondary::party as secondary};
 pub const MAP_WIDTH: usize = 224;
@@ -14,6 +15,7 @@ pub struct Readout {
     colors: Box<[u32]>,
     map: bool,
     panel: Option<secondary::Panel>,
+    conditions: [Option<Conditions>; 4],
 }
 impl Default for Readout {
     fn default() -> Self {
@@ -23,6 +25,7 @@ impl Default for Readout {
             colors: vec![0; MAP_WIDTH * MAP_HEIGHT].into_boxed_slice(),
             map: false,
             panel: None,
+            conditions: [None; 4],
         }
     }
 }
@@ -44,6 +47,10 @@ impl Readout {
             .map(|p| p.rows.map(|r| r.map_or(-1, |r| i32::from(r.slot))))
     }
 
+    pub fn conditions(&self) -> [Option<Conditions>; 4] {
+        self.conditions
+    }
+
     pub fn secondary_map(&self) -> bool {
         self.panel.is_some_and(|p| p.map.is_some())
     }
@@ -51,6 +58,7 @@ impl Readout {
     pub(super) fn clear(&mut self) {
         self.map = false;
         self.panel = None;
+        self.conditions = [None; 4];
         self.party = None;
         self.marker = None;
     }
@@ -71,6 +79,9 @@ impl Readout {
         {
             self.panel = Some(panel);
             self.party = Some(party);
+        }
+        if let Some(party) = self.party {
+            self.conditions = room.conditions(&party);
         }
         let Some(map) = room.minimap(io, |at| memory.half(BG[0], at)) else {
             return;

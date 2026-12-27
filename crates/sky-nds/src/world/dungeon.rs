@@ -4,6 +4,8 @@
 
 #[path = "dungeon/actors.rs"]
 mod actors;
+#[path = "dungeon/conditions.rs"]
+pub(crate) mod conditions;
 #[path = "dungeon/items.rs"]
 mod items;
 #[path = "dungeon/minimap.rs"]

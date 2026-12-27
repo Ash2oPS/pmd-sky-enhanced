@@ -13,7 +13,7 @@ mod transcript;
 pub use crate::world::dialogue_faces::Request as PortraitRequest;
 use layout::Frame;
 pub use layout::{Plane, Quad, Surface};
-pub use readout::{MAP_HEIGHT, MAP_WIDTH, Member, Party, Readout};
+pub use readout::{Conditions, MAP_HEIGHT, MAP_WIDTH, Member, Party, Readout};
 use sprites::{Piece, Pose};
 pub use transcript::{
     Focus, Glyph, Kind as WindowKind, Menu, Status as TextStatus, Transcript, Window,
