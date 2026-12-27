@@ -1,4 +1,4 @@
-//! Corroborate a submitted dungeon item against its own cell and entity.
+//! Bind a stationary dungeon item to its current cell, entity and record.
 use super::{
     CAMERA, CELLS, Dungeon, ENTITIES, ENTITY_SIZE, Fragment, RAM_BASE, cell, half, point, word,
 };
@@ -8,6 +8,9 @@ const ITEM_POINTERS: usize = 0x12b28 + 0xa0;
 const FIRST_ITEM: usize = ENTITIES + 20 * ENTITY_SIZE;
 const RECORDS: usize = 0x3e40;
 const COUNT: usize = 64;
+
+#[path = "items/witness.rs"]
+mod witness;
 
 fn rows(ram: &[u8], address: u32, length: usize) -> Option<&[u8]> {
     let start = address.checked_sub(RAM_BASE)? as usize;
@@ -21,7 +24,7 @@ fn attributes(row: &[u8; 8]) -> [u16; 3] {
     [half(row, 0), half(row, 2), half(row, 4)]
 }
 
-/// This path consumes existing hardware entries only. During sprint, validate
+/// Establish the hardware command list before using it. During sprint, validate
 /// the next *item* commands independently, never use them as displayed poses.
 impl Dungeon<'_> {
     pub(crate) fn submitted_count(&self, attrs: &[[u16; 3]; 128]) -> Option<usize> {
@@ -78,9 +81,16 @@ impl Dungeon<'_> {
             return None;
         }
         let x = ((i32::from(b) + 24) & 511) - 24;
-        let y = ((i32::from(a) + 24) & 255) - 24;
+        let y = ((i32::from(a) + 32) & 255) - 32;
+        if !in_range(x, y) {
+            return None;
+        }
+        self.item_at(x, y, c)
+    }
+
+    fn item_at(&self, x: i32, y: i32, c: u16) -> Option<Fragment> {
         let (wx, wy) = (x + self.origin.0, y + self.origin.1);
-        if !in_range(x, y) || wx.rem_euclid(24) != 4 || wy.rem_euclid(24) != 4 {
+        if wx.rem_euclid(24) != 4 || wy.rem_euclid(24) != 4 {
             return None;
         }
         let location = cell((wx.div_euclid(24), wy.div_euclid(24)))?;
@@ -115,7 +125,7 @@ impl Dungeon<'_> {
             // Actor keys have bit 63 set. Keep the floor, cell, entity slot
             // and texture stable across OAM reordering and camera movement.
             identity: (1 << 62) | ((slot as u64) << 32) | ((location as u64) << 16) | u64::from(c),
-            attributes: attrs,
+            attributes: [0x2000 | (y as u16 & 255), 0x4000 | (x as u16 & 511), c],
             x,
             y,
         })
@@ -125,7 +135,7 @@ impl Dungeon<'_> {
 // Keep a single unambiguous lift of each coordinate. In particular there
 // is no authority to turn an offscreen bottom item into a top item.
 fn in_range(x: i32, y: i32) -> bool {
-    (-24..=280).contains(&x) && (-24..=216).contains(&y)
+    (-24..=280).contains(&x) && (-32..=216).contains(&y)
 }
 
 #[cfg(test)]
@@ -191,7 +201,7 @@ mod tests {
         let ram = fixture();
         let id = map(&ram, 0).floor_item(ATTR).unwrap().identity;
         assert_eq!(id >> 62, 1);
-        for y in [-24, -4, 0, 182, 192, 216] {
+        for y in [-32, -30, -28, -26, -24, -4, 0, 182, 192, 216] {
             let a = [0x2000 | (y as u16 & 255), ATTR[1], ATTR[2]];
             let item = map(&ram, y).floor_item(a).unwrap();
             assert_eq!((item.x, item.y, item.identity), (48, y, id));
@@ -243,6 +253,71 @@ mod tests {
         for pointer in [0, u32::MAX, ADDRESS + (ENTITY + ENTITY_SIZE) as u32] {
             write(&mut ram, BASE + AT + 16, pointer);
             assert!(map(&ram, 0).floor_item(ATTR).is_none());
+        }
+    }
+
+    #[test]
+    fn a_witness_revalidates_location_visibility_record_and_allocation() {
+        let mut ram = fixture();
+        let id = map(&ram, 0).floor_item(ATTR).unwrap().identity;
+        let check = |bytes: &[u8]| {
+            let mut view = map(bytes, 192);
+            view.origin.0 = X + 120;
+            view.witnessed_item(id)
+        };
+        let (p, record) = check(&ram).unwrap();
+        assert_eq!((p.x, p.y, p.identity), (-120, 192, id));
+        assert_eq!(p.attributes, [0x20c0, 0x4188, 0xbd12]);
+        assert!(map(&ram, 0).witnessed_item(id ^ 1 << 16).is_none());
+        assert!(map(&ram, 0).witnessed_item(id ^ 1 << 32).is_none());
+        assert!(map(&ram, 0).witnessed_item(u64::MAX).is_none());
+        for at in [
+            POINTER,
+            AT + 2,
+            AT + 16,
+            ENTITY + 4,
+            ENTITY + 12,
+            ENTITY + 0x20,
+            INFO,
+        ] {
+            ram[BASE + at] ^= 1;
+            assert!(check(&ram).is_none());
+            ram[BASE + at] ^= 1;
+        }
+        ram[BASE + INFO + 5] = 1;
+        assert_ne!(check(&ram).unwrap().1, record);
+        let mut hidden = map(&ram, 0);
+        hidden.slots[CELL] |= HIDDEN;
+        assert!(hidden.witnessed_item(id).is_none());
+        write(&mut ram, BASE + ENTITIES, 1);
+        let c = BASE + ENTITIES + 0x2c;
+        write(&mut ram, c + 0x32, 0x10e);
+        assert!(check(&ram).is_some());
+        // A wide allocation reaches the item from a lower starting tile.
+        ram[c + 0x41] = 16;
+        assert!(check(&ram).is_none());
+    }
+
+    #[test]
+    fn artificial_reveal_or_hidden_display_never_licenses_a_missing_item() {
+        use super::super::terrain::Terrain;
+        let mut ram = fixture();
+        let source = |ram: &[u8]| {
+            let mut view = map(ram, 0);
+            let mut io = [0; 0x54];
+            write(&mut io, 0, 0x0f08);
+            write(&mut io, 12, 0x4002);
+            write(&mut io, 0x50, 0x0808_3e41);
+            view.terrain = Terrain::read(&view.scene, &io, &mut |_| 0);
+            view.item_source()
+        };
+        assert_eq!(source(&ram), None);
+        ram[BASE + CAMERA + 0x24] = 1;
+        assert_eq!(source(&ram), Some((ADDRESS, false)));
+        for offset in [0x14, 0x18, 0x1c, 0x21, 0x23, 0x2d, 0x31, 0x35] {
+            ram[BASE + CAMERA + offset] = 1;
+            assert_eq!(source(&ram), None);
+            ram[BASE + CAMERA + offset] = 0;
         }
     }
 

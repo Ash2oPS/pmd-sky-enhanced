@@ -12,6 +12,7 @@ mod dungeon;
 mod edges;
 mod effects;
 pub(super) use edges::Edges;
+pub(super) use effects::ItemWitnesses;
 
 #[derive(Clone, Copy, PartialEq, Eq, Default)]
 pub(super) struct Pose {

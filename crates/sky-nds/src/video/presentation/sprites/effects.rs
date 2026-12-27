@@ -1,4 +1,4 @@
-//! Retain only qualified, currently submitted dungeon objects and effects.
+//! Qualify native effects and stationary items against the live floor.
 use super::super::stage::veil;
 use super::{
     DisplayList, MAX_PIECES, MAX_SIDE, Memory, Piece, Pose, SIZES, Scene, compositor, word,
@@ -9,6 +9,9 @@ use crate::{
 };
 
 type Attr = [u16; 3];
+
+mod floor;
+pub(crate) use floor::ItemWitnesses;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Kind {
@@ -171,12 +174,16 @@ impl DisplayList {
         io: &[u8],
         attrs: &[[u16; 3]; MAX_PIECES],
     ) {
-        let Scene::Dungeon(map) = scene else { return };
+        let Scene::Dungeon(map) = scene else {
+            self.floor = ItemWitnesses::default();
+            return;
+        };
+        self.floor.begin(map, self.step);
         let display = word(io, 0);
         if self.brightness & 31 != 0
             || display != 0xc021_1f18
             || io.get(0x245..=0x246) != Some(&[0x83, 0x85][..])
-            || !attrs.iter().any(|&a| profile(a).is_some())
+            || (self.floor.empty() && !attrs.iter().any(|&a| profile(a).is_some()))
         {
             return;
         }
@@ -197,6 +204,7 @@ impl DisplayList {
                     && texture(memory, a, p)
                     && let Some(piece) = self.side_piece(map, memory, display, item, &mut cursor)
                 {
+                    self.floor.observe(map, memory, item, active);
                     self.current[i] = piece;
                 }
                 continue;
@@ -234,6 +242,9 @@ impl DisplayList {
                 self.current[i] = piece;
                 cursor = (0, self.height);
             }
+        }
+        if !self.floor.empty() {
+            self.extend_items(map, memory, io, active);
         }
     }
 

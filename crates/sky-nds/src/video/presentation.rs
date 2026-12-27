@@ -69,6 +69,7 @@ pub struct DisplayList {
     history: Option<Box<History>>,
     current: Box<[Piece; MAX_PIECES]>,
     edges: sprites::Edges,
+    floor: sprites::ItemWitnesses,
     readout: Readout,
     transcript: Transcript,
     observe_windows: bool,
@@ -104,6 +105,7 @@ impl DisplayList {
             history: None,
             current: Box::new([Piece::default(); MAX_PIECES]),
             edges: sprites::Edges::default(),
+            floor: Default::default(),
             readout: Readout::default(),
             transcript: Transcript::new(),
             observe_windows: false,
@@ -183,6 +185,7 @@ impl DisplayList {
         self.view.scale
     }
     pub fn discontinuity(&mut self) {
+        self.floor = Default::default();
         if let Some(h) = &mut self.history {
             h.step = u64::MAX;
         }
