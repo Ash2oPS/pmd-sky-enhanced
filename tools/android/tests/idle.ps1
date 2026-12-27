@@ -28,7 +28,15 @@ $lower = @(
     '  mFocusedApp=ActivityRecord{a4 u0 fr.nacre.launcher/.LowerActivity} t13}'
 )
 $both = $lower + $upper
+$opaqueMain = $upper[0].Replace('mCurrentFocus=', 'mTopFullscreenOpaqueWindowState=')
+$opaqueLower = $lower[0].Replace('mCurrentFocus=', 'mTopFullscreenOpaqueWindowState=')
+$lowerNoFocus = @('mCurrentFocus=null', $lower[1], $opaqueLower)
+$mainFocused = $upper + $opaqueMain
+$report = $lowerNoFocus + $mainFocused
+$resumed = @($upper[1], $lower[1]).Replace('mFocusedApp=', 'topResumedActivity=')
 $accepted = @(
+    { Assert-LabPairedHome $main $report $resumed }
+    { Assert-LabPairedHome $main ($mainFocused + $lowerNoFocus) $resumed }
     { if (Test-LabSleeping @($awake) $false) { throw 'Awake bypassed the launcher.' } }
     { if (Test-LabSleeping @($awake) $true) { throw 'Awake storage bypassed the launcher.' } }
     { if (!(Test-LabSleeping @($asleep) $true)) { throw 'Sleeping storage was rejected.' } }
@@ -43,6 +51,18 @@ $accepted = @(
 foreach ($case in $accepted) { & $case }
 
 $rejections = @(
+    { Assert-LabPairedHome $resolved $report $resumed }
+    { Assert-LabPairedHome $main $report @() }
+    { Assert-LabPairedHome $main $report $resumed.Replace('a3 ', 'a7 ') }
+    { Assert-LabPairedHome $main $report $resumed.Replace('a4 ', 'a7 ') }
+    { Assert-LabPairedHome $main $report.Replace('LowerActivity', 'Settings') $resumed }
+    { Assert-LabPairedHome $main $report.Replace('f4 u0', 'f4 u1') $resumed }
+    { Assert-LabPairedHome $main $report.Replace('f4 u0', 'f3 u0') $resumed }
+    { Assert-LabPairedHome $main $report.Replace('t13}', 't12}') $resumed.Replace('t13}', 't12}') }
+    { Assert-LabPairedHome $main ($report + $other) $resumed }
+    { Assert-LabPairedHome $main ($lowerNoFocus + @('mCurrentFocus=null', $upper[1], $opaqueMain)) $resumed }
+    { Assert-LabPairedHome $main ($lowerNoFocus + @($upper[0], $upper[1], $opaqueLower)) $resumed }
+    { Assert-LabPairedHome $main @('mCurrentFocus=null', $lower[1], $opaqueMain, $upper[0], $upper[1], $opaqueMain) $resumed }
     { Test-LabSleeping @() $true }
     { Test-LabSleeping @($awake, $asleep) $true }
     { Test-LabSleeping @('mWakefulness=Dozing') $true }

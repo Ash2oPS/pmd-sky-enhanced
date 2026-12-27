@@ -70,4 +70,41 @@ function Assert-LabHomeFocus([string]$Resolved, [string[]]$Windows, [bool]$Dual)
     if (!$hasPrimary) { throw 'The resolved home activity is not in focus.' }
 }
 
+# Android 13 may report no keyboard focus on a secondary display. Only
+# accept that mode when the exact opaque home windows and both distinct
+# resumed tasks independently agree with the focused Activity records.
+function Assert-LabPairedHome([string]$Resolved, [string[]]$Report, [string[]]$Resumed) {
+    if ((Resolve-LabComponent $Resolved.Trim()) -cne 'fr.nacre.launcher/fr.nacre.launcher.MainActivity' -or
+        $Report.Count -ne 6 -or $Resumed.Count -ne 2) {
+        throw 'Missing full-screen home evidence.'
+    }
+    $pairs = @()
+    $unfocused = 0
+    $tasks = @{}
+    foreach ($offset in 0,3) {
+        $focus = $Report[$offset].Trim()
+        $activity = $Report[$offset + 1].Trim()
+        $cover = $Report[$offset + 2].Trim()
+        if ($activity -cnotmatch '^mFocusedApp=ActivityRecord\{[a-fA-F0-9]+ u\d+ fr\.nacre\.launcher/\.(MainActivity|LowerActivity)\} t(\d+)\}$' -or
+            $tasks.ContainsKey($Matches[2])) {
+            throw 'Unexpected focused task.'
+        }
+        $tasks[$Matches[2]] = $true
+        $role = $Matches[1]
+        if (@($Resumed | Where-Object { $_.Trim() -ceq $activity.Replace('mFocusedApp=', 'topResumedActivity=') }).Count -ne 1 -or
+            !$cover.StartsWith('mTopFullscreenOpaqueWindowState=Window{', [StringComparison]::Ordinal)) {
+            throw 'Missing opaque or resumed home.'
+        }
+        $opaque = $cover.Replace('mTopFullscreenOpaqueWindowState=', 'mCurrentFocus=')
+        if ($focus -ceq 'mCurrentFocus=null' -and $role -ceq 'LowerActivity') {
+            $unfocused++
+        } elseif ($focus -cne $opaque) {
+            throw 'The primary home must hold focus.'
+        }
+        $pairs += @($opaque, $activity)
+    }
+    if ($unfocused -ne 1) { throw 'Expected a single unfocused lower home.' }
+    Assert-LabHomeFocus $Resolved $pairs $true
+}
+
 if ($SelfTest) { & "$PSScriptRoot/tests/idle.ps1" }
