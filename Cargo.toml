@@ -3,6 +3,7 @@ members = [
     "tools/sky-inspect",
     "crates/sky-saves",
     "crates/sky-core",
+    "experiments/trace-probe",
 ]
 resolver = "3"
 
