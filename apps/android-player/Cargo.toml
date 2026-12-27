@@ -8,9 +8,12 @@ publish.workspace = true
 [lib]
 crate-type = ["cdylib"]
 
-[target.'cfg(target_os = "android")'.dependencies]
+[target.'cfg(any(target_os = "android", target_os = "windows"))'.dependencies]
 sky-nds = { path = "../../crates/sky-nds" }
 jni-sys = "0.3.1"
+
+[dev-dependencies]
+sky-nds = { path = "../../crates/sky-nds" }
 
 [lints.rust]
 unsafe_op_in_unsafe_fn = "deny"

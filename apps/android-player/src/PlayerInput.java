@@ -24,7 +24,7 @@ final class PlayerInput implements InputManager.InputDeviceListener {
 
     private final SparseArray<Pad> pads = new SparseArray<>();
     private long epoch;
-    private int touch, tap;
+    private int touch, tap, virtualHeld, virtualTap;
     private int stylusDevice = Integer.MIN_VALUE;
 
     private Pad pad(int id) {
@@ -111,17 +111,28 @@ final class PlayerInput implements InputManager.InputDeviceListener {
         if (first) tap = touch;
     }
 
+    // Touch capabilities are independent of every physical controller. Keep
+    // short taps until the next guest step, just like quick physical presses.
+    synchronized void virtualKey(int device, int bit) {
+        if (bit != 1 && bit != 2 && bit != 1024) return;
+        stylusDevice = device;
+        virtualHeld = bit;
+        virtualTap |= bit;
+    }
+
     synchronized void release(boolean cancel) {
         stylusDevice = Integer.MIN_VALUE;
         touch = 0;
-        if (cancel) tap = 0;
+        virtualHeld = 0;
+        if (cancel) tap = virtualTap = 0;
     }
 
     static int x(int state) { return ((state >>> 12) & 511) - 1; }
     static int y(int state) { return ((state >>> 21) & 255) - 1; }
 
     synchronized int sample() {
-        int keys = 0;
+        int keys = virtualHeld | virtualTap;
+        virtualTap = 0;
         for (int i = 0; i < pads.size(); i++) {
             Pad pad = pads.valueAt(i);
             keys |= pad.keys | pad.hat | pad.stick | pad.pulse;

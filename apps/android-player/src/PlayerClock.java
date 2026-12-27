@@ -1,24 +1,22 @@
 package org.skyfoundation.player;
 
-/** Integer host deadlines. A late host may run slowly, never skip guest steps. */
+/** Only Rust schedules game steps. This class converts completed timestamps into display weights. */
 final class PlayerClock {
-    private static final long PERIOD_NUMERATOR = 560190L * 1000000000L;
     private static final long RATE = 33513982L;
+    private static final long PERIOD_NUMERATOR = 560190L * 1000000000L;
     private static final long STEP = PERIOD_NUMERATOR / RATE;
-    private long deadline, remainder;
 
-    PlayerClock(long now) { deadline = now; }
+    private PlayerClock() { }
 
-    long remaining(long now) { return deadline - now; }
+    static boolean adjacent(long before, long next) {
+        long distance = next - before;
+        return distance == STEP || distance == STEP + 1;
+    }
 
-    void next(long now) {
-        deadline += STEP;
-        remainder += PERIOD_NUMERATOR % RATE;
-        if (remainder >= RATE) {
-            deadline++;
-            remainder -= RATE;
-        }
-        // A stall cannot create an unlimited burst of work on resumption.
-        if (now - deadline > STEP * 2) deadline = now;
+    static int phase(long age) {
+        if (age <= 0) return 0;
+        if (age > STEP) return PlayerFrame.ONE;
+        // Reduce both factors by 64 so the product fits a signed long.
+        return (int) (age * RATE * (PlayerFrame.ONE / 64) / (PERIOD_NUMERATOR / 64));
     }
 }

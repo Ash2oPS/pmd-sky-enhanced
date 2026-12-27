@@ -1,0 +1,230 @@
+package org.skyfoundation.player;
+
+import java.util.Arrays;
+
+/** Host-only synthetic checks. No Android, renderer, game files or screenshots. */
+public final class PlayerProjectionCheck {
+    private static final int PLANE = 31, STRIDE = 352, PREFIX = 2;
+    private static final int[][] SIZES = {
+        {256,192}, {390,820}, {853,480}, {1280,720}, {1392,1080}, {1920,1080},
+        {2560,1080}, {3840,2160}, {5120,2160}, {7680,2160}
+    };
+    private final PlayerFrame f = new PlayerFrame();
+    private final PlayerProjection view = new PlayerProjection();
+
+    private static void check(boolean ok) {
+        if (!ok) throw new AssertionError("Projection invariant failed");
+    }
+
+    private void reset() {
+        Arrays.fill(f.data, 0);
+        Arrays.fill(f.atlas, 0, STRIDE * (PLANE + 192), 0);
+        Arrays.fill(f.commands, 0);
+        f.data[0] = f.data[17] = f.data[41] = 1;
+        f.data[4] = STRIDE;
+        f.data[5] = PLANE + 192;
+        f.data[6] = PREFIX + 1;
+        f.data[7] = PlayerFrame.GROUND;
+        for (int i = 0; i < PREFIX * 10; i++) f.commands[i] = 13 * i;
+        f.commands[PREFIX * 10 + 1] = PLANE;
+        f.commands[PREFIX * 10 + 2] = 256;
+        f.commands[PREFIX * 10 + 3] = 192;
+    }
+
+    private static int pixel(int x, int y) { return (y + PLANE) * STRIDE + x; }
+    private static int point(int x, int y) { return x | (y << 8); }
+
+    private int window(int kind, int x, int y, int w, int h) {
+        int i = f.data[19]++;
+        int p = PlayerFrame.HEADER + i * PlayerFrame.WINDOW;
+        f.data[p] = i;
+        f.data[p + 2] = kind;
+        f.data[p + 4] = x;
+        f.data[p + 5] = y;
+        f.data[p + 6] = w;
+        f.data[p + 7] = h;
+        f.data[p + 16] = -1;
+        for (int v = y; v < y + h; v++) {
+            for (int u = x; u < x + w; u++) f.atlas[pixel(u, v)] = 0xff000000 | point(u, v);
+        }
+        return p;
+    }
+
+    private void compose(int w, int h, int pieces) {
+        f.width = w;
+        f.height = h;
+        int n = view.compose(f, w, h);
+        check(n == PREFIX + pieces);
+        int[] a = view.commands;
+        for (int i = 0; i < PREFIX * 10; i++) check(a[i] == 13 * i);
+        for (int i = PREFIX * 10; i < n * 10; i += 10) {
+            int x = a[i + 6], y = a[i + 7], dw = a[i + 8], dh = a[i + 9];
+            check(x == a[i + 4] && y == a[i + 5]);
+            check(x >= 0 && y >= 0 && x + dw <= w && y + dh <= h);
+            check(a[i] >= 0 && a[i + 1] >= PLANE && a[i] + a[i + 2] <= 256
+                    && a[i + 1] + a[i + 3] <= PLANE + 192);
+            check(dw > 0 && dh > 0 && dw % a[i + 2] == 0 && dw * a[i + 3] == dh * a[i + 2]);
+            for (int j = PREFIX * 10; j < i; j += 10) {
+                check(x + dw <= a[j + 6] || y + dh <= a[j + 7]
+                        || x >= a[j + 6] + a[j + 8] || y >= a[j + 7] + a[j + 9]);
+            }
+            int s = dw / a[i + 2], piece = i / 10 - PREFIX;
+            boolean shared = pieces >= 5 && (piece == 2 || piece == 3);
+            for (int v = 0; v < a[i + 3]; v++) {
+                for (int u = 0; u < a[i + 2]; u++) {
+                    int source = a[i] + u, row = a[i + 1] + v - PLANE;
+                    int expected = (f.atlas[pixel(source, row)] >>> 24) == 0
+                            ? -1 : point(source, shared ? 152 + v : row);
+                    check(view.hit(x + u * s, y + v * s) == expected);
+                    check(view.hit(x + (u + 1) * s - 1, y + (v + 1) * s - 1) == expected);
+                }
+            }
+        }
+    }
+
+    private void destination(int piece, int x, int y, int w, int h) {
+        int i = (PREFIX + piece) * 10;
+        int[] a = view.commands;
+        check(a[i + 6] == x && a[i + 7] == y && a[i + 8] == w && a[i + 9] == h);
+    }
+
+    private void mainMenu() {
+        reset();
+        window(1, 8, 8, 72, 88);
+        window(11, 96, 24, 152, 32);
+        int parent = window(15, 8, 128, 240, 56);
+        f.data[window(10, 24, 144, 32, 32) + 16] = f.data[parent];
+        f.data[window(12, 8, 8, 32, 32) + 32] = 1;
+        f.atlas[pixel(8, 8)] = 0;
+        for (int[] size : SIZES) compose(size[0], size[1], 3);
+        compose(1920, 1080, 3);
+        destination(0, 65, 46, 432, 528);
+        destination(1, 1095, 46, 760, 160);
+        destination(2, 895, 810, 960, 224);
+        check(view.hit(65, 46) == -1 && view.hit(70, 51) == -1);
+        check(view.hit(71, 46) == point(9, 8));
+        check(view.hit(496, 573) == point(79, 95) && view.hit(497, 573) == -1);
+        check(view.hit(895 + 16 * 4, 810 + 16 * 4) == point(24, 144));
+        check(view.hit(1854, 1033) == point(247, 183));
+        // The producer can immediately recycle its slot.
+        Arrays.fill(f.data, 0);
+        Arrays.fill(f.commands, 0);
+        Arrays.fill(f.atlas, 0);
+        check(view.hit(496, 573) == point(79, 95));
+        view.clear();
+        check(view.hit(496, 573) == -1);
+    }
+
+    private int bag(boolean paged, boolean actions) {
+        reset();
+        int p = window(5, 8, 8, 160, 152);
+        window(10, 8, 152, 160, 32);
+        f.data[p + 17] = actions ? 2 : 1;
+        f.data[p + 19] = 45;
+        if (actions) {
+            int q = window(1, 168, 8, 80, 72);
+            f.data[q + 17] = 1;
+        }
+        for (int y = 152; y < 160; y++) {
+            for (int x = 8; x < 168; x++) {
+                f.atlas[pixel(x, y)] = f.atlas[pixel(x, (x & 1) == 0 ? y - 144 : y + 24)];
+            }
+        }
+        for (int y = 56; y < 136; y++) Arrays.fill(f.atlas, pixel(8, y), pixel(168, y), 0xff555555);
+        if (paged) {
+            f.data[p + 20] = 16;
+            f.data[p + 21] = 13 * 256;
+            f.data[p + 23] = f.data[p + 24] = 8;
+            f.data[p + 25] = 1;
+            f.data[p + 26] = 24;
+        }
+        return p;
+    }
+
+    private void inventory() {
+        for (boolean paged : new boolean[]{false, true}) {
+            int cut = paged ? 136 : 58;
+            for (boolean actions : new boolean[]{false, true}) {
+                bag(paged, actions);
+                for (int[] size : SIZES) {
+                    compose(size[0], size[1], actions ? 6 : 5);
+                    int p = PREFIX * 10;
+                    int x = view.commands[p + 6], y = view.commands[p + 7];
+                    int s = view.commands[p + 8] / 160;
+                    destination(0, x, y, 160 * s, (cut - 8) * s);
+                    destination(1, x, y + (cut - 8) * s, 160 * s, 16 * s);
+                    destination(3, x, y + (cut + 16) * s, 160 * s, 8 * s);
+                    check(view.hit(x + s, y + (cut - 8) * s) == point(9, 136));
+                    check(view.hit(x + 10 * s, y + (cut + 24) * s) == point(18, 160));
+                    if (actions) {
+                        destination(5, x + 164 * s, y, 80 * s, 72 * s);
+                        check(view.hit(x + 163 * s, y) == -1);
+                        check(view.hit(x + 164 * s, y) == point(168, 8));
+                    }
+                    if (size[0] == 2560) check(x == 88 && y == 55 && s == 5);
+                    if (size[0] == 5120) check(x == 176 && y == 110 && s == 10);
+                }
+            }
+        }
+        bag(false, true);
+        // Unexplained marks at the end of the body must not disappear.
+        f.atlas[pixel(151, 134)] ^= 7;
+        compose(2560, 1080, 6);
+        destination(0, 88, 55, 800, 640);
+        f.atlas[pixel(41, 154)] = 0xffabcdef;
+        check(view.compose(f, f.width, f.height) == 0 && view.hit(88, 55) == -1);
+    }
+
+    private void groups() {
+        for (int[] spec : new int[][]{{1,144,80}, {1,72,96}, {4,216,176}, {6,144,80}}) {
+            reset();
+            window(spec[0], 8, 8, spec[1], spec[2]);
+            for (int[] size : SIZES) compose(size[0], size[1], 1);
+        }
+        reset();
+        window(9, 8, 24, 56, 56);
+        window(8, 8, 128, 240, 56);
+        for (int[] size : SIZES) compose(size[0], size[1], 1);
+        compose(1920, 1080, 1);
+        destination(0, 360, 234, 1200, 800);
+        check(view.hit(360, 234) == point(8, 24));
+        check(view.hit(360, 624) == -1);
+        check(view.hit(1559, 1033) == point(247, 183));
+    }
+
+    private void rejection() {
+        bag(false, true);
+        compose(1920, 1080, 6);
+        for (int i : new int[]{0, 4, 5, 6, 7, 17, 19, 41}) {
+            int old = f.data[i];
+            f.data[i] = 0;
+            check(view.compose(f, f.width, f.height) == 0);
+            f.data[i] = old;
+        }
+        f.data[7] = Integer.MAX_VALUE;
+        check(view.compose(f, f.width, f.height) == 0);
+        f.data[7] = PlayerFrame.DUNGEON;
+        compose(1920, 1080, 6);
+        check(view.compose(f, 1921, 1080) == 0);
+        f.atlas[pixel(255, 191)] = 0xffffffff;
+        check(view.compose(f, 1920, 1080) == 0);
+        f.atlas[pixel(255, 191)] = 0;
+        f.atlas[pixel(10, 12)] = 0x7fabcdef;
+        check(view.compose(f, 1920, 1080) == 0);
+        bag(false, true);
+        f.data[6] = 256;
+        System.arraycopy(f.commands, PREFIX * 10, f.commands, 2550, 10);
+        check(view.compose(f, 1920, 1080) == 0 && view.hit(66, 55) == -1);
+        f.commands[2551] = Integer.MAX_VALUE;
+        check(view.compose(f, 1920, 1080) == 0);
+    }
+
+    public static void main(String[] args) {
+        PlayerProjectionCheck suite = new PlayerProjectionCheck();
+        suite.mainMenu();
+        suite.inventory();
+        suite.groups();
+        suite.rejection();
+        System.out.println("PASS sizes=" + SIZES.length + " bag_gap=4*s touch=isolated");
+    }
+}

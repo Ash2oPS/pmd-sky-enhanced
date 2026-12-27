@@ -70,7 +70,7 @@ Invoke-SkyCommand "$buildTools/apksigner.bat" @('sign','--ks',$key,'--ks-pass',$
 Invoke-SkyCommand "$buildTools/apksigner.bat" @('verify','--verbose',"$work/signed.apk")
 Invoke-SkyCommand "$buildTools/zipalign.exe" @('-c','-P','16','4',"$work/signed.apk")
 $badging = Invoke-SkyCommand "$buildTools/aapt.exe" @('dump','badging',"$work/signed.apk")
-$version = if ($BuildPlayer) { 3 } else { 1 }
+$version = if ($BuildPlayer) { 4 } else { 1 }
 if (-not ($badging -like "package: name='$package' versionCode='$version'*") -or
     -not ($badging -eq "native-code: 'arm64-v8a'") -or ($badging -like 'uses-permission*')) {
     $badging
@@ -85,7 +85,7 @@ if ($BuildPlayer) {
         throw 'Unexpected player manifest.'
     }
     $exports = Invoke-SkyCommand "$llvm/llvm-nm.exe" @('-D','--defined-only',$lib)
-    foreach ($method in 'open','frame','flush','close') {
+    foreach ($method in 'open','poll','frame','flush','close') {
         if (-not ($exports -match "Java_org_skyfoundation_player_PlayerActivity_$method$")) {
             throw "JNI export missing for $method"
         }

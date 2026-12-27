@@ -81,6 +81,12 @@ Les [appels par région](https://developer.android.com/ndk/guides/jni-tips) évi
 3. Vérifier séparément le Rust pur et l’intégration réelle avec le compilateur natif. Prévoir des essais instrumentés pour les dépassements, fuites et usages après libération, puis vérifier les erreurs sur Android avec les diagnostics JNI adaptés. Aucune couverture par ces instruments n’est revendiquée ici.
 4. Si l’interface C grandit, comparer génération d’en-têtes par `cbindgen` et import d’un en-tête C par `bindgen`. Choisir une seule définition de référence et vérifier les différences en intégration. Pour deux fonctions privées, les signatures et assertions actuelles évitent une chaîne supplémentaire.
 
+## Lecteur de jeu
+
+[Le lecteur de développement](../../apps/android-player/src/lib.rs) possède son propre adaptateur. Seul le fil du moteur reçoit un identifiant numérique valable sur ce fil. Le démarrage lit un dossier privé et vérifie l’image avant de sélectionner un historique de sauvegarde. La [planification](../experiments/EXP-0036-pacing.md) réserve les pas. Chaque appel de jeu écrit les images, le son et les métadonnées dans des tableaux Java préalloués. Les contrôles de taille et d’état précèdent l’exécution. Les exceptions et erreurs sont vérifiées après chaque copie. Un arrêt après mutation invalide la session. Une fermeture périmée ne libère jamais une session plus récente.
+
+[EXP-0045](../experiments/EXP-0045-display-clock.md) décrit le contrat de propriété des tampons, les tests de rejet, les mesures sur le GPU et les limites de la preuve. Aucune adresse de la machine ou de la VM ne traverse les files entre fils. Le code de rendu ne détient pas l’état de jeu.
+
 ## Références techniques
 
 Consultées le 27 décembre 2026. La [représentation des types Rust](https://doc.rust-lang.org/reference/type-layout.html) décrit `repr(C)`. Le [guide de l’édition 2024](https://doc.rust-lang.org/edition-guide/rust-2024/unsafe-extern.html) précise la responsabilité des signatures externes. Le [Rustonomicon](https://doc.rust-lang.org/nomicon/ffi.html#ffi-and-unwinding) détaille les risques du déroulement de pile. Les [conseils JNI Android](https://developer.android.com/ndk/guides/jni-tips), le [cycle de vie de SurfaceHolder](https://developer.android.com/reference/android/view/SurfaceHolder.Callback) et les [ABI du NDK](https://developer.android.com/ndk/guides/abis) encadrent la partie mobile.
@@ -91,4 +97,4 @@ Consultées le 27 décembre 2026. La [représentation des types Rust](https://do
 
 - Le C sert à une mesure isolée. L’application Android passe par JNI pour ses surfaces, son horloge et l’essai de stockage privé.
 - Chaque appel garantit qui possède les données et combien de temps elles restent valides.
-- Ces essais ne valident pas encore une interface native de jeu. Tout élargissement requiert un besoin mesuré et des vérifications sur les deux hôtes.
+- La frontière du lecteur est testée sur ARM64 avec les deux panneaux et la sortie audio en mémoire. La qualification des fenêtres et du son physiques est séparée.

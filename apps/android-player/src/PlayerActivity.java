@@ -25,15 +25,19 @@ import java.util.concurrent.locks.LockSupport;
 public final class PlayerActivity extends Activity implements DisplayManager.DisplayListener {
     static final String TAG = "SkyPlayer";
     private static final Object SESSION = new Object();
-    private static native long open(String filesDir);
-    private static native int frame(long handle, int keys, int touchX, int touchY,
-                                    int[] pixels, short[] samples);
-    private static native int flush(long handle);
-    private static native void close(long handle);
+    static native long open(String filesDir);
+    static native int poll(long handle, long elapsed);
+    static native int frame(long handle, int keys, int touchX, int touchY,
+            int width, int height, int flags, int[] pixels, short[] samples,
+            int[] atlas, int[] commands, int[] map, int[] data);
+    static native int flush(long handle, long elapsed);
+    static native void close(long handle);
 
     private final PlayerInput input = new PlayerInput();
     private final AtomicLong primaryPosts = new AtomicLong(), secondaryPosts = new AtomicLong();
+    private final AtomicLong phases = new AtomicLong();
     private final Handler main = new Handler(Looper.getMainLooper());
+    final PlayerFeed feed = new PlayerFeed();
     private final Engine engine = new Engine();
     private DisplayManager displays;
     private InputManager devices;
@@ -41,6 +45,7 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
     private volatile PlayerSurface secondary;
     private Presentation presentation;
     private boolean resumed;
+    private boolean enhanced = true, smooth = true;
     private volatile boolean running;
 
     @Override public void onCreate(Bundle saved) {
@@ -48,8 +53,9 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
         displays = getSystemService(DisplayManager.class);
         devices = getSystemService(InputManager.class);
         primary = new PlayerSurface(this, this, false);
+        primary.output(enhanced, smooth);
         setContentView(primary);
-        fullscreen(getWindow());
+        fullscreen(getWindow(), smooth);
         if (Build.VERSION.SDK_INT >= 33) {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
                     OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::finishAndRemoveTask);
@@ -63,10 +69,10 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
     }
 
     @SuppressWarnings("deprecation") // Immersive mode on API 26..29 and edge-to-edge on 30..34.
-    private static void fullscreen(Window window) {
+    private static void fullscreen(Window window, boolean high) {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         WindowManager.LayoutParams params = window.getAttributes();
-        params.preferredRefreshRate = 60f;
+        params.preferredRefreshRate = high ? 120f : 60f;
         window.setAttributes(params);
         if (Build.VERSION.SDK_INT >= 30) {
             if (Build.VERSION.SDK_INT < 35) window.setDecorFitsSystemWindows(false);
@@ -92,7 +98,7 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
     @Override public void onWindowFocusChanged(boolean focused) {
         super.onWindowFocusChanged(focused);
         if (focused && primary != null) {
-            fullscreen(getWindow());
+            fullscreen(getWindow(), smooth);
             refreshDisplay();
         }
         updateSession();
@@ -130,7 +136,8 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
         if (panel == primary) updateSession();
     }
 
-    void submitted(boolean bottom) {
+    void submitted(boolean bottom, boolean intermediate) {
+        if (intermediate) phases.incrementAndGet();
         (bottom ? secondaryPosts : primaryPosts).incrementAndGet();
     }
 
@@ -141,9 +148,34 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
     PlayerInput input() { return input; }
 
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
+        int key = event.getKeyCode();
+        if (running && (key == KeyEvent.KEYCODE_BUTTON_THUMBR
+                || key == KeyEvent.KEYCODE_BUTTON_THUMBL)) {
+            if (event.getAction() == KeyEvent.ACTION_DOWN && !event.isCanceled()
+                    && event.getRepeatCount() == 0) {
+                if (key == KeyEvent.KEYCODE_BUTTON_THUMBR) toggleLayout();
+                else {
+                    smooth = !smooth;
+                    primary.output(enhanced, smooth);
+                    fullscreen(getWindow(), smooth);
+                    Log.i(TAG, "output target " + (smooth ? 120 : 60));
+                }
+            }
+            return true;
+        }
         // Leave Back, Home, volume and other system actions to Android.
         return (running && input.key(event)) || super.dispatchKeyEvent(event);
     }
+
+    void toggleLayout() {
+        if (!running) return;
+        enhanced = !enhanced;
+        primary.output(enhanced, smooth);
+        if (secondary != null) secondary.output(enhanced, false);
+        Log.i(TAG, enhanced ? "adaptive layout" : "native layout");
+    }
+
+    boolean adaptive() { return primary.projects(); }
 
     @Override public boolean dispatchGenericMotionEvent(MotionEvent event) {
         return (running && input.axes(event)) || super.dispatchGenericMotionEvent(event);
@@ -193,15 +225,17 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
                     android.R.style.Theme_Material_NoActionBar_Fullscreen);
             presentation = current;
             Window window = current.getWindow();
+            window.setTitle("org.skyfoundation.player/Secondary");
             window.addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
             secondary = new PlayerSurface(current.getContext(), this, true);
+            secondary.output(enhanced, false);
             current.setContentView(secondary);
             current.setOnDismissListener(ignored -> {
                 if (current == presentation) dropSecondary();
             });
             current.show();
             window.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT);
-            fullscreen(window);
+            fullscreen(window, false);
         } catch (WindowManager.InvalidDisplayException | WindowManager.BadTokenException
                 | SecurityException unavailable) {
             Log.w(TAG, "secondary unavailable");
@@ -215,14 +249,21 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
         private volatile boolean done;
         // Even generations are suspended. A quick pause/resume still ends the old epoch.
         private volatile long generation;
+        private volatile long pausedAt;
         private volatile PlayerAudio output;
-        private final int[] pixels = new int[256 * 192 * 2];
+        private final long origin = System.nanoTime();
+        private long serial;
         private final short[] samples = new short[2048];
 
         Engine() { super("SkyEngine"); }
 
         void activate(boolean active) {
-            if (active != ((generation & 1) != 0)) generation++;
+            if (active != ((generation & 1) != 0)) {
+                if (!active) pausedAt = System.nanoTime() - origin;
+                long next = generation + 1;
+                feed.reset(next);
+                generation = next;
+            }
             LockSupport.unpark(this);
             PlayerAudio audio = output;
             if (!active && audio != null) audio.suspend();
@@ -274,7 +315,8 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
                         play(handle, epoch, audio);
                     } finally {
                         output = null;
-                        if (flush(handle) < 0) Log.e(TAG, "flush failed");
+                        long stop = generation != epoch ? pausedAt : System.nanoTime() - origin;
+                        if (flush(handle, stop) < 0) Log.e(TAG, "flush failed");
                     }
                 }
             } finally {
@@ -284,40 +326,65 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
 
         private void play(long handle, long epoch, PlayerAudio audio) {
             long start = System.nanoTime();
-            PlayerClock clock = new PlayerClock(start);
             long first = primaryPosts.get(), second = secondaryPosts.get();
+            long subframes = phases.get();
+            long lost = 0, peak = 0, batch = 0, extended = 0, moving = 0;
             int count = 0;
             while (!done && generation == epoch) {
-                long wait = clock.remaining(System.nanoTime());
-                if (wait > 0) {
-                    LockSupport.parkNanos(wait);
-                    continue;
-                }
-                if (count == 300) {
-                    // Report complete guest periods and accepted canvas posts separately.
-                    long now = System.nanoTime();
-                    long a = primaryPosts.get(), b = secondaryPosts.get();
-                    Log.i(TAG, "frames=300 elapsed_ns=" + (now - start)
-                            + " primary_posts=" + (a - first) + " secondary_posts=" + (b - second));
-                    start = now;
-                    first = a;
-                    second = b;
-                    count = 0;
-                }
-                int state = input.sample();
-                int frames = frame(handle, state & 4095, PlayerInput.x(state), PlayerInput.y(state),
-                        pixels, samples);
-                if (frames < 0 || frames > samples.length / 2) {
-                    fail("frame failed");
+                int plan = poll(handle, System.nanoTime() - origin);
+                if (plan < 0) {
+                    fail("clock failure");
                     return;
                 }
-                if (done || generation != epoch) return;
-                audio.submit(samples, frames);
-                primary.offer(pixels);
-                PlayerSurface other = secondary;
-                if (other != null) other.offer(pixels);
-                clock.next(System.nanoTime());
-                count++;
+                int due = plan & 3;
+                if (due == 0) {
+                    LockSupport.parkNanos(plan >>> 2);
+                    continue;
+                }
+                if (due > 1) batch++;
+                for (int step = 0; step < due; step++) {
+                    if (done || generation != epoch) return;
+                    PlayerFrame target = feed.writer();
+                    PlayerLayout view = primary.requested();
+                    int w = view == null ? 0 : view.surfaceWidth;
+                    int h = view == null ? 0 : view.surfaceHeight;
+                    int flags = view == null ? 0 : PlayerFrame.EXTEND | PlayerFrame.READ_WINDOWS;
+                    long before = System.nanoTime();
+                    int state = input.sample();
+                    int frames = frame(handle, state & 4095, PlayerInput.x(state), PlayerInput.y(state),
+                            w, h, flags, target.panels, samples, target.atlas, target.commands,
+                            target.map, target.data);
+                    if (frames < 0 || frames > samples.length / 2) {
+                        fail("frame failed");
+                        return;
+                    }
+                    if (done || generation != epoch) return;
+                    audio.submit(samples, frames);
+                    target.finish(epoch, ++serial, origin, w, h);
+                    if (!feed.publish(target)) return;
+                    primary.offer();
+                    PlayerSurface other = secondary;
+                    if (other != null) other.offer();
+                    long now = System.nanoTime();
+                    peak = Math.max(peak, now - before);
+                    lost += target.data[3];
+                    if (target.data[6] != 0) extended++;
+                    if (target.moving()) moving++;
+                    if (++count == 300) {
+                        long a = primaryPosts.get(), b = secondaryPosts.get();
+                        Log.i(TAG, "frames=300 elapsed_ns=" + (now - start)
+                                + " primary_posts=" + (a - first) + " secondary_posts=" + (b - second)
+                                + " peak_ns=" + peak + " batches=" + batch + " lost=" + lost
+                                + " extended=" + extended + " moving=" + moving
+                                + " intermediate=" + (phases.get() - subframes));
+                        subframes = phases.get();
+                        start = now;
+                        first = a;
+                        second = b;
+                        count = 0;
+                        lost = peak = batch = extended = moving = 0;
+                    }
+                }
             }
         }
     }
