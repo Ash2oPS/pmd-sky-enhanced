@@ -1,0 +1,28 @@
+# EXP-0001 · Reconnaître la cartouche sans l’extraire
+
+**VERIFIED · 27 décembre 2026 · Windows 11 x64.** Un seul fichier de jeu était présent au départ. Aucun dépôt, projet, patch ou fichier de sauvegarde existant. L’entrée reste hors de Git. Les noms internes, octets et chemins privés ne font pas partie des résultats versionnés.
+
+**Question.** Peut-on confirmer l’édition et borner les lectures sans émuler la DS ni charger l’image entière en mémoire ?
+
+## Protocole reproductible
+
+1. Choisir explicitement le chemin local. Mesurer sa taille et son SHA-256 avec un outil indépendant, par exemple `Get-FileHash -Algorithm SHA256 -LiteralPath $image`. Conserver la valeur en privé. Comparer aussi le SHA-1 au [manifeste européen pret, 0952645](https://github.com/pret/pmd-sky/blob/0952645cc9ef21b19945f9c1fd36499704dabd81/pmdsky.eu/rom.sha1). C’est un identifiant de comparaison.
+2. Exécuter `cargo test --locked -p sky-inspect` sans image. Puis `cargo run --locked --release -p sky-inspect -- "$image" "$sha256"`. Le deuxième argument est facultatif. Un désaccord doit rendre un code non nul.
+3. Relire le SHA-256 de façon indépendante. Ne jamais déposer une sortie brute ou le fichier source dans le dépôt. Répéter en local après toute évolution du lecteur.
+
+## Observations
+
+| Vérification | Résultat observé |
+|---|---|
+| Région | C2SP, révision 0, SHA-1 égal au manifeste EU. Le code à lui seul ne prouve pas l’absence de mod. |
+| Fichier | 134 217 728 octets, dont 129 720 243 déclarés utilisés. CRC de l’en-tête valide. SHA-256 identique avant et après. Une empreinte volontairement erronée provoque un échec. |
+| ARM9 | 752 952 octets à 0x4000, RAM 0x02000000, entrée 0x02000800. 36 modules superposables, aucun marqué compressé, seulement six bases distinctes. |
+| ARM7 | 159 872 octets à 0x28DC00, RAM et entrée 0x02380000, zéro module dans sa table. |
+| NitroFS | 8 764 entrées d’allocation, 346 répertoires, 8 728 noms. Les 36 premiers identifiants sont pris par les modules. 3 760 SSB, 1 275 SSA, 533 WAN, 465 BMA et 5 STR entre autres. Comptage par extension, sans déduction de validité sémantique. |
+| Coût initial | Rust 1.100.1, release MSVC, Ryzen 7 7745HX. Sept processus consécutifs chronométrés avec Measure-Command, lecture, SHA-256 et JSON compris. Médiane 222 ms, plage 212–236 ms, cache du système déjà sollicité. Exécutable 220 672 octets lors de ce relevé. |
+
+**Décision.** Une adresse seule est ambiguë. Les modules 11, 29 et 34 partagent 0x022DCB80, dix-sept autres partagent 0x0238AC80. Identifier processeur, jeu d’instructions, module chargé, génération de chargement et adresse. Ne pas importer de tables américaines par décalage global.
+
+**Limites.** Profil NTR strict pour le matériel fourni, tables bornées à 8 Mio chacune, image de 512 Mio au plus. Aucun déchiffrement, aucune extraction, aucun lancement. Le lecteur ne garantit ni l’absence de chevauchements arbitraires ni l’intégrité du contenu de chaque ressource. L’entrée ne doit pas changer pendant l’inspection. Le test de mutation parcourt les 1 024 positions d’une image synthétique et toutes ses troncatures. Le corpus de ROM modifiées reste à établir.
+
+**Sources de format.** [GBATEK, DS Cartridge Header et NitroROM](https://problemkaputt.de/gbatek.htm#dscartridgenitroromandnitroarcfilesystems), [structure de libnds](https://github.com/devkitPro/libnds/blob/master/include/nds/memory.h), [ndspy 4.2, identifiants non nommés](https://ndspy.readthedocs.io/en/latest/api/fnt.html), consultés le 27 décembre 2026. Implémentation locale en Rust sûr, sans dépendance d’exécution à ces projets.
