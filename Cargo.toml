@@ -1,6 +1,7 @@
 [workspace]
 members = [
     "tools/sky-inspect",
+    "tools/xtask",
     "crates/sky-saves",
     "crates/sky-core",
     "experiments/trace-probe",
