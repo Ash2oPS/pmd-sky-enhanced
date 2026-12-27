@@ -8,18 +8,18 @@ Ce document est produit à partir de [backlog.json](backlog.json), source de vé
 
 | Priorité | BACKLOG | READY | IN_PROGRESS | BLOCKED | REVIEW | DONE | Total |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| P0 | 40 | 10 | 0 | 0 | 0 | 18 | 68 |
-| P1 | 45 | 3 | 0 | 2 | 2 | 9 | 61 |
+| P0 | 40 | 0 | 10 | 0 | 0 | 18 | 68 |
+| P1 | 45 | 2 | 1 | 2 | 2 | 9 | 61 |
 | P2 | 17 | 0 | 0 | 0 | 0 | 8 | 25 |
 | P3 | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| Total | 103 | 13 | 0 | 2 | 2 | 35 | 155 |
+| Total | 103 | 2 | 11 | 2 | 2 | 35 | 155 |
 
 ## Progression
 
 | Jalon | Terminées | Prêtes | Bloquées explicitement | Total | Sortie attendue |
 |---|---:|---:|---:|---:|---|
 | M00 · Fondation vérifiable | 35 | 0 | 0 | 37 | L’audit, les expériences bornées, les outils et la reprise autonome sont vérifiés dans le dépôt. |
-| M01 · Référence et bus européen | 0 | 13 | 0 | 17 | Les deux processeurs, les accès et les échéances ont un contrat testable avec première divergence localisée. |
+| M01 · Référence et bus européen | 0 | 2 | 0 | 17 | Les deux processeurs, les accès et les échéances ont un contrat testable avec première divergence localisée. |
 | M02 · Démarrage reproductible | 0 | 0 | 0 | 8 | Le démarrage local EU rejoint une boucle vidéo sans attente factice, avec trace comparable sur PC. |
 | M03 · Menu d’origine sur PC | 0 | 0 | 0 | 7 | Le menu répond en français, les deux images et les commandes concordent avec la référence. |
 | M04 · Nouvelle partie et sauvegarde native | 0 | 0 | 0 | 6 | Une nouvelle partie atteint la première sauvegarde normale et la recharge sur PC. |
@@ -848,7 +848,7 @@ Croiser niveaux, types, résistances et portée pendant une action.
 
 ### EXEC-004
 
-**P0 · READY · Exécution invitée** — Définir la trace commune de démarrage
+**P0 · IN_PROGRESS · Exécution invitée** — Définir la trace commune de démarrage
 
 Remplacer les diagnostics distincts des deux sondes par un format de comparaison versionné.
 
@@ -867,7 +867,7 @@ Remplacer les diagnostics distincts des deux sondes par un format de comparaison
 
 ### MEM-002
 
-**P0 · READY · Bus, mémoire et modules** — Créer la carte du bus ARM9 à accès contrôlés
+**P0 · IN_PROGRESS · Bus, mémoire et modules** — Créer la carte du bus ARM9 à accès contrôlés
 
 Remplacer la seule fenêtre de lecture expérimentale par des zones identifiées avec droits et miroirs modélisés.
 
@@ -886,7 +886,7 @@ Remplacer la seule fenêtre de lecture expérimentale par des zones identifiées
 
 ### TIME-002
 
-**P0 · READY · Simulation et échéances** — Faire avancer VCOUNT sans affichage
+**P0 · IN_PROGRESS · Simulation et échéances** — Faire avancer VCOUNT sans affichage
 
 Remplacer le maintien artificiel d’une ligne pendant un nombre de lectures par des échéances vidéo.
 
@@ -905,7 +905,7 @@ Remplacer le maintien artificiel d’une ligne pendant un nombre de lectures par
 
 ### CORE-001
 
-**P0 · READY · Exécution invitée** — Constituer les vecteurs ARM et Thumb indépendants
+**P0 · IN_PROGRESS · Exécution invitée** — Constituer les vecteurs ARM et Thumb indépendants
 
 Élargir les opérations arithmétiques, conditions, drapeaux et changements de mode utiles au démarrage.
 
@@ -924,7 +924,7 @@ Remplacer le maintien artificiel d’une ligne pendant un nombre de lectures par
 
 ### ROM-002
 
-**P0 · READY · Image et ressources EU** — Relier les programmes EU à leurs plages de chargement
+**P0 · IN_PROGRESS · Image et ressources EU** — Relier les programmes EU à leurs plages de chargement
 
 Établir un manifeste local des sections et des zones effectivement utilisables pour l’analyse.
 
@@ -943,7 +943,7 @@ Remplacer le maintien artificiel d’une ligne pendant un nombre de lectures par
 
 ### TEST-002
 
-**P0 · READY · Vérification et reprise** — Définir un témoin indépendant du premier démarrage
+**P0 · IN_PROGRESS · Vérification et reprise** — Définir un témoin indépendant du premier démarrage
 
 Déterminer les observations nécessaires à l’entrée ARM9 et à la remise en main par le micrologiciel.
 
@@ -962,7 +962,7 @@ Déterminer les observations nécessaires à l’entrée ARM9 et à la remise en
 
 ### EXEC-005
 
-**P0 · READY · Exécution invitée** — Caractériser l’entrée ARM7 séparément
+**P0 · IN_PROGRESS · Exécution invitée** — Caractériser l’entrée ARM7 séparément
 
 Étudier le second programme sans supposer la sémantique du processeur principal.
 
@@ -981,7 +981,7 @@ Déterminer les observations nécessaires à l’entrée ARM9 et à la remise en
 
 ### SIM-002
 
-**P0 · READY · Simulation et échéances** — Ordonner deux processeurs et leurs événements
+**P0 · IN_PROGRESS · Simulation et échéances** — Ordonner deux processeurs et leurs événements
 
 Faire progresser deux producteurs de travail sur une chronologie commune en demi-cycles de bus.
 
@@ -1000,7 +1000,7 @@ Faire progresser deux producteurs de travail sur une chronologie commune en demi
 
 ### MEM-003
 
-**P0 · READY · Bus, mémoire et modules** — Indexer les pages modifiables et invalider les blocs
+**P0 · IN_PROGRESS · Bus, mémoire et modules** — Indexer les pages modifiables et invalider les blocs
 
 Couvrir deux blocs sur une même page, un bloc sur deux pages et deux variantes au même emplacement.
 
@@ -1019,7 +1019,7 @@ Couvrir deux blocs sur une même page, un bloc sur deux pages et deux variantes 
 
 ### SAVE-003
 
-**P0 · READY · Sauvegardes et slots** — Éprouver le protocole de mémoire de sauvegarde
+**P0 · IN_PROGRESS · Sauvegardes et slots** — Éprouver le protocole de mémoire de sauvegarde
 
 Définir un périphérique synthétique entre bus invité et image de 128 Kio.
 
@@ -1038,7 +1038,7 @@ Définir un périphérique synthétique entre bus invité et image de 128 Kio.
 
 ### GFX-003
 
-**P1 · READY · Rendu et composition** — Calculer deux images de référence DS sur PC
+**P1 · IN_PROGRESS · Rendu et composition** — Calculer deux images de référence DS sur PC
 
 Établir une composition logicielle exacte avant l’extension du rendu.
 

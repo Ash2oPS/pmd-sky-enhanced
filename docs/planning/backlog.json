@@ -1499,7 +1499,7 @@
       "description": "Remplacer les diagnostics distincts des deux sondes par un format de comparaison versionné.",
       "objective": "Localiser le premier désaccord de processeur, d’accès ou d’échéance.",
       "priority": "P0",
-      "status": "READY",
+      "status": "IN_PROGRESS",
       "milestone": "M01",
       "dependencies": [
         "EXEC-002",
@@ -1545,7 +1545,7 @@
       "description": "Remplacer la seule fenêtre de lecture expérimentale par des zones identifiées avec droits et miroirs modélisés.",
       "objective": "Éviter une traduction directe des adresses invitées en pointeurs hôtes.",
       "priority": "P0",
-      "status": "READY",
+      "status": "IN_PROGRESS",
       "milestone": "M01",
       "dependencies": [
         "MEM-001",
@@ -1588,7 +1588,7 @@
       "description": "Remplacer le maintien artificiel d’une ligne pendant un nombre de lectures par des échéances vidéo.",
       "objective": "Sortir d’une attente selon le temps invité et détecter tout blocage.",
       "priority": "P0",
-      "status": "READY",
+      "status": "IN_PROGRESS",
       "milestone": "M01",
       "dependencies": [
         "TIME-001",
@@ -1632,7 +1632,7 @@
       "description": "Élargir les opérations arithmétiques, conditions, drapeaux et changements de mode utiles au démarrage.",
       "objective": "Empêcher un défaut partagé par les trois variantes actuelles.",
       "priority": "P0",
-      "status": "READY",
+      "status": "IN_PROGRESS",
       "milestone": "M01",
       "dependencies": [
         "EXEC-001",
@@ -1675,7 +1675,7 @@
       "description": "Établir un manifeste local des sections et des zones effectivement utilisables pour l’analyse.",
       "objective": "Séparer les constantes, modules chargés et trous avant élargissement de la vue ARM9.",
       "priority": "P0",
-      "status": "READY",
+      "status": "IN_PROGRESS",
       "milestone": "M01",
       "dependencies": [
         "ROM-001",
@@ -1718,7 +1718,7 @@
       "description": "Déterminer les observations nécessaires à l’entrée ARM9 et à la remise en main par le micrologiciel.",
       "objective": "Séparer valeur documentée, observation privée et valeur encore inconnue de CP15.",
       "priority": "P0",
-      "status": "READY",
+      "status": "IN_PROGRESS",
       "milestone": "M01",
       "dependencies": [
         "EXEC-002",
@@ -1762,7 +1762,7 @@
       "description": "Étudier le second programme sans supposer la sémantique du processeur principal.",
       "objective": "Identifier l’origine du premier échange entre processeurs.",
       "priority": "P0",
-      "status": "READY",
+      "status": "IN_PROGRESS",
       "milestone": "M01",
       "dependencies": [
         "ROM-001",
@@ -1806,7 +1806,7 @@
       "description": "Faire progresser deux producteurs de travail sur une chronologie commune en demi-cycles de bus.",
       "objective": "Détecter toute priorité implicite issue de l’ordre des fils hôtes.",
       "priority": "P0",
-      "status": "READY",
+      "status": "IN_PROGRESS",
       "milestone": "M01",
       "dependencies": [
         "SIM-001",
@@ -1850,7 +1850,7 @@
       "description": "Couvrir deux blocs sur une même page, un bloc sur deux pages et deux variantes au même emplacement.",
       "objective": "Empêcher un saut vers une traduction devenue obsolète.",
       "priority": "P0",
-      "status": "READY",
+      "status": "IN_PROGRESS",
       "milestone": "M01",
       "dependencies": [
         "MEM-001",
@@ -1893,7 +1893,7 @@
       "description": "Définir un périphérique synthétique entre bus invité et image de 128 Kio.",
       "objective": "Distinguer une suite de commandes partielle d’une sauvegarde normale terminée.",
       "priority": "P0",
-      "status": "READY",
+      "status": "IN_PROGRESS",
       "milestone": "M01",
       "dependencies": [
         "SAVE-001"
@@ -1936,7 +1936,7 @@
       "description": "Établir une composition logicielle exacte avant l’extension du rendu.",
       "objective": "Distinguer erreurs d’ordre de couches, de palette, d’arrondi et de mise à l’échelle.",
       "priority": "P1",
-      "status": "READY",
+      "status": "IN_PROGRESS",
       "milestone": "M01",
       "dependencies": [
         "GFX-002",

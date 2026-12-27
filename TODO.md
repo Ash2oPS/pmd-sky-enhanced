@@ -4,12 +4,7 @@
 
 Les tâches sont classées par priorité, jalon puis ordre technique du [registre](docs/planning/backlog.json). `cargo xtask next ID` affiche la fiche. Après toute modification du registre, lancer `cargo xtask plan --write` puis `cargo xtask plan`.
 
-## À vérifier
-
-- **P1 · M00** [AUDIO-006](docs/planning/BACKLOG.md#audio-006) — Proposer trois profils de rendu sonore. Original conserve les vecteurs initiaux. Les deux autres produisent 48 000 paires par seconde et respectent les registres et la taille des blocs.
-- **P1 · M00** [UI-004](docs/planning/BACKLOG.md#ui-004) — Régler les options Enhanced en pause sur Thor. Les choix sont réversibles avant validation. Les raccourcis isolés restent disponibles. Le son change sans recharger la machine.
-
-## Dix prochaines tâches disponibles
+## À reprendre
 
 - **P0 · M01** [EXEC-004](docs/planning/BACKLOG.md#exec-004) — Définir la trace commune de démarrage. Un doublon, une inversion, une instruction non terminée et une génération périmée sont distingués au bon indice, même à état final égal.
 - **P0 · M01** [MEM-002](docs/planning/BACKLOG.md#mem-002) — Créer la carte du bus ARM9 à accès contrôlés. Les bornes, débordements, alignements et accès chevauchants sont testés. Aucun accès refusé ne modifie la mémoire.
@@ -21,6 +16,17 @@ Les tâches sont classées par priorité, jalon puis ordre technique du [registr
 - **P0 · M01** [SIM-002](docs/planning/BACKLOG.md#sim-002) — Ordonner deux processeurs et leurs événements. Le premier ordre indéterminé est signalé, les ordres établis reproduisent la référence à chaque tranche et aucune dette ne disparaît.
 - **P0 · M01** [MEM-003](docs/planning/BACKLOG.md#mem-003) — Indexer les pages modifiables et invalider les blocs. La prochaine instruction après mutation utilise la bonne génération ou rend la main. Aucun effet de l’ancienne génération ne survit.
 - **P0 · M01** [SAVE-003](docs/planning/BACKLOG.md#save-003) — Éprouver le protocole de mémoire de sauvegarde. Une commande tronquée ou hors plage préserve la version publiée. Une séquence valide est relue à l’octet près sans toucher un fichier personnel.
+- **P1 · M01** [GFX-003](docs/planning/BACKLOG.md#gfx-003) — Calculer deux images de référence DS sur PC. Les deux images complètes sont identiques au témoin scalaire sur toutes les configurations annoncées. Les variantes non prises en charge échouent explicitement.
+
+## À vérifier
+
+- **P1 · M00** [AUDIO-006](docs/planning/BACKLOG.md#audio-006) — Proposer trois profils de rendu sonore. Original conserve les vecteurs initiaux. Les deux autres produisent 48 000 paires par seconde et respectent les registres et la taille des blocs.
+- **P1 · M00** [UI-004](docs/planning/BACKLOG.md#ui-004) — Régler les options Enhanced en pause sur Thor. Les choix sont réversibles avant validation. Les raccourcis isolés restent disponibles. Le son change sans recharger la machine.
+
+## Dix prochaines tâches disponibles
+
+- **P1 · M01** [AUDIO-002](docs/planning/BACKLOG.md#audio-002) — Éprouver une sortie silencieuse native. Déconnexion, perte de focus et redémarrage ne laissent pas de file ancienne. Les fonctionnalités refusées par le pilote sont signalées.
+- **P1 · M01** [ROM-003](docs/planning/BACKLOG.md#rom-003) — Muter systématiquement les parseurs. Aucun plantage ni allocation proportionnelle à une taille non vérifiée. Chaque erreur reproductible a un test minimal.
 
 ## Blocages explicites
 
