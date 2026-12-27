@@ -1,4 +1,5 @@
 //! Small, explicit developer entry point. Never discovers or copies personal files.
+mod audit;
 mod features;
 mod measurements;
 
@@ -16,6 +17,7 @@ cargo xtask setup [--android]      Fetch the lock, optionally add the ARM64 targ
             build-android          Build and check an offline, signed lab APK
             test [--release]       Run workspace tests without game files
             lint                   Check formatting and Clippy
+            docs                   Check the document set, links and public files
             flags [--write]        Check or refresh the feature register
             run                    Replay seven deterministic synthetic scenarios
             benchmark [--gpu]      Measure CPU, optionally also offscreen Vulkan
@@ -132,6 +134,7 @@ fn dispatch(args: &[String]) -> Result {
         ]))?,
         Some("build-android") if args.len() == 1 => pwsh("tools/android/build.ps1")?,
         Some("lint") if args.len() == 1 => lint()?,
+        Some("docs") if args.len() == 1 => audit::check()?,
         Some("flags") if flag("--write") => features::check(matches("--write"))?,
         Some("test") if flag("--release") => test(matches("--release"))?,
         Some("run") if args.len() == 1 => execute(&mut cargo(&[
