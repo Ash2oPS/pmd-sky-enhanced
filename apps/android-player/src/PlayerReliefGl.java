@@ -16,7 +16,8 @@ final class PlayerReliefGl {
     private static final int[] DISCARD_DEPTH = { GL_DEPTH_ATTACHMENT };
 
     private IntBuffer staging;
-    private int world, lens, frame, scroll, extensions;
+    private static final int SKY = HEADER + 649 * WIDTH + 3;
+    private int world, lens, frame, scroll, extensions, climate;
     private int atlas, scene, instances, geometry, cards, fullscreen, framebuffer, depth;
     private int allocated, uploaded, terrain;
     private boolean failed;
@@ -111,6 +112,7 @@ final class PlayerReliefGl {
         frame = uniform(world, "frame");
         scroll = uniform(world, "scroll");
         extensions = uniform(world, "extensions");
+        climate = uniform(world, "climate");
         lens = program(PlayerReliefShaders.LENS_VERTEX, PlayerReliefShaders.LENS_FRAGMENT);
         glUniform1i(uniform(lens, "scene"), 1);
 
@@ -197,6 +199,7 @@ final class PlayerReliefGl {
         glUniform4f(frame, words[3], words[4], 1f - phaseQ16 / 65536f, words[7] / 60f);
         glUniform2f(scroll, words[5], words[6]);
         glUniform2ui(extensions, words[10], words[11]);
+            glUniform3ui(climate, words[12] == 0 ? words[SKY] : 0, words[SKY + 1], words[SKY + 2]);
         glBindVertexArray(geometry);
         glDrawArraysInstanced(GL_TRIANGLES, 0, 6, terrain);
         if (words[2] > 0) {

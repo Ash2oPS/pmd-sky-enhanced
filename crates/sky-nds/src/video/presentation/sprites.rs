@@ -11,6 +11,7 @@ use crate::world::Part;
 mod dungeon;
 mod edges;
 mod effects;
+pub(super) use effects::flash;
 pub(super) mod ink;
 pub(super) mod lighting;
 pub(super) use edges::Edges;

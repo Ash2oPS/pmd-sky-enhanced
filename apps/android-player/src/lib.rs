@@ -110,6 +110,7 @@ fn open_at(root: &Path, profile: jint) -> Result<jlong, i32> {
         }) as Box<dyn DungeonArt>
     });
     stage.dungeon_lighting(true, drawings);
+    stage.dungeon_atmosphere(true, true);
     let mut pacer = Pacer::new(0);
     pacer.pause(0);
     SESSION.with(|s| {

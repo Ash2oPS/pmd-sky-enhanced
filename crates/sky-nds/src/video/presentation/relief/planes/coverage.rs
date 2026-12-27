@@ -1,7 +1,7 @@
 //! Combine only this step's qualified exterior with the current native
 //! ownership plane. A whole silhouette replaces its constituent slots at
 //! once. The normal native path remains available on any failed preflight.
-use super::{ALPHA, Batch, Card, Cast, Layer, Planes, STRIDE, Stamp, shade};
+use super::{ALPHA, Batch, Card, Cast, Layer, Planes, STRIDE, Shadow, Stamp};
 use crate::video::presentation::{DisplayList, sprites::ink::Ink};
 use sky_relief::batch::{CARDS, HEIGHT, LEFT, TOP, WIDTH};
 
@@ -97,6 +97,7 @@ impl Coverage {
         batch: &mut Batch,
         s: Stamp,
         previous: (i32, i32),
+        shadow: Shadow,
     ) -> Option<()> {
         let [l, t, r, b] = s.bounds;
         let (x, y) = s.anchor;
@@ -118,7 +119,7 @@ impl Coverage {
                 // Outlines and luminous impacts must never create a second
                 // silhouette. The floor takes its occlusion from solid ink.
                 if matches!(s.layer, Layer::Body | Layer::Item) && p >> 24 == 255 {
-                    shade(atlas, col, row, y);
+                    shadow.cast(atlas, col, row, y);
                 }
             }
         }

@@ -1,0 +1,62 @@
+# EXP-0099 · Lumière des donjons, profondeur et impacts
+
+Ce contrôle complète les [essais du relief](EXP-0086-relief.md) et la [stabilité des changements d’étage](EXP-0097-arrival.md). Il utilise uniquement le support européen fourni et des copies privées des entrées de test. Aucune image, séquence de jeu ou donnée de sauvegarde n’accompagne ce document.
+
+## Lieu et mouvement
+
+Le [catalogue](../../crates/sky-nds/src/video/presentation/ambience/catalog.rs) est écrit pour ce moteur. La section choisit le climat, le thème le nuance à l’intérieur d’un parcours et la salle fixe distingue quelques substitutions. L’étage intervient dans le placement. Les bits de placement de l’arrivée et de la sortie sont exclus. L’inventaire privé a croisé la [définition des étages](https://wiki.skytemple.org/Dungeon_Floor) et celle des [salles fixes](https://wiki.skytemple.org/Fixed_Room) avec les tables de l’exemplaire fourni.
+
+| Contrôle | Résultat |
+|---|---|
+| 1 816 rangs actifs du catalogue européen | 174 sections, 223 couples section et thème. Chaque couple possède sa propre palette. |
+| 5 variantes de salle ou de parcours | 228 vues comparables au total. |
+| 34 rangs de démonstration | 6 profils supplémentaires, hors galerie principale. |
+| Identifiants de section de 0 à 255 et thèmes 0, 1, 198, 199, 65 535 | Les 1 280 combinaisons respectent les domaines admis. |
+
+La couverture décrit des entrées de table. Elle ne démontre ni l’accès à tous les étages ni leur ordre dans le scénario. La galerie privée utilise des salles témoins et des plans fixes. Les [seize familles de mouvement](../../crates/sky-nds/src/video/presentation/ambience/motion.rs) incluent des lucioles qui dérivent, des braises qui montent, du pollen, des filaments de brume, des cristaux et des éclats de surface. Une cellule de cinq cases de côté limite la densité. L’animation avance avec les pas du jeu. Un second affichage du même pas ne déplace aucune source.
+
+## Relief et visibilité
+
+Le [masque de terrain](../../crates/sky-nds/src/world/dungeon/terrain.rs) exige un sol, de l’eau ou de la lave entièrement reconnus et éclairés. Il vérifie la découverte et les quatre coins. Les deux portées courtes gardent leur portée logique respective. Les contrôles en mémoire volatile donnent le même voile graphique pour les rayons un et deux. Le modèle conservateur laisse au plus 14 pixels de plus dans l’ombre par quadrant de couloir et 4 par coin de salle sur les formes mesurées. Le voile prime sur toute couleur de l’ambiance. Les conditions de lumière naturelle et forcée ont été vérifiées séparément.
+
+Comme pour les [intervalles de visibilité](https://www.redblobgames.com/articles/visibility/), les [rangées éclairées](../../crates/sky-nds/src/video/presentation/ambience/occlusion.rs) excluent les obstacles. Ici, le calcul se limite à 103 lignes de 103 bits par source, en pixels logiques. La somme des contributions dirige les ombres. Le [cache de projection](../../crates/sky-nds/src/video/presentation/relief/shadow.rs) accompagne les corps entre deux pas. Il accepte 12 masques de 64 × 24 pixels, quatre par zone de 16 × 16. Un mouvement incohérent ou un dépassement conserve la projection statique.
+
+Le dessin du corps participe au test de profondeur. Le bonus de priorité de 64 unités ne concerne plus que le repère des objets. Sur la vue de forêt signalée à 960 × 540, le premier plan masque 78 pixels opaques. Le contrôle initial de 1 135 phases donne 233 vues avec recouvrement par la végétation, sans trou, corps entièrement perdu, objet ni effet supprimé. Comparaison séparée des ombres mobiles sur 317 projections, dont 23 déplacements rapides. La projection finale est identique à la référence à la phase entière.
+
+## Éclats des attaques
+
+Le [lecteur de combat](../../crates/sky-nds/src/world/dungeon/emission.rs) compare l’action, la capacité, le type, l’animation et la phase. Les [descriptions d’effets](https://github.com/UsernameFodder/pmdsky-debug/blob/bc253325e1803e543df1049ff6c0f08d24cc901e/headers/types/common/common.h#L1685-L1775) et les [énumérations](https://github.com/UsernameFodder/pmdsky-debug/blob/bc253325e1803e543df1049ff6c0f08d24cc901e/headers/types/common/enums.h#L2172-L2564) ont guidé les sondes. La décision repose sur les observations locales. Une information de dégâts ancienne ne suffit jamais.
+
+Le [témoin des effets](../../crates/sky-nds/src/video/presentation/sprites/effects/flash.rs) valide le groupe et sa texture avant le balayage. Après le balayage, il ne retient que les pixels lumineux attribués aux objets de ce groupe. Attendre la fin pour examiner les textures perdait des impacts lors du recyclage des banques. Une capacité incertaine garde la couleur mesurée. Le poison et les coups simples peuvent partager la même image. La coloration violette demande un état et un décompte vérifiés sur la cible.
+
+Le [halo](../../crates/sky-nds/src/video/presentation/ambience/bloom.rs) est local. Il reprend le principe de [sélection des hautes lumières](https://learnopengl.com/Advanced-Lighting/Bloom) et calcule une enveloppe par effet, sans flou global. Deux masques de 96 × 96 pixels partagent les lignes libres de la texture existante. Leur persistance courte est annulée sur rupture de séquence ou changement d’étage. Une colonne de Lance-Boue peut traverser le panneau en entier. La position de la bande validée identifie l’effet, tandis que les pixels de sa pointe visible déterminent le centre de la lueur.
+
+- Quatre parcours PC de 3 666 pas donnent 98 impacts, 8 traînées, 13 anneaux et 20 jets admissibles avant filtrage du terrain. Le premier lecteur n’en retenait que 55. Neuf présentations sous une fenêtre ou trop faibles ne déclenchent rien sur le trajet témoin.
+- Sur 6 163 pas de deux parcours, 211 occurrences d’animation apparaissent dans la mémoire, dont 185 avec un témoin de dessin indépendant. Le lecteur retrouve ces 185 occurrences. Plusieurs peuvent être présentes dans une seule image. Ces chiffres ne comptent pas les lampes.
+- Écume, Charge, Lance-Boue, les coups simples et le poison sont les cas vérifiés en combat. Le [choix des profils](../../crates/sky-nds/src/video/presentation/ambience/spectrum.rs) prévoit d’autres éléments. Une animation sans famille graphique qualifiée n’ajoute aucune source. Les chiffres de dégâts, le journal et les fenêtres ne sont jamais traités comme des lampes.
+
+## Mesures
+
+Le [passage 2D](../../crates/sky-nds/src/video/presentation/ambience/paint.rs) ne modifie que le fond qualifié. En relief, les deux puissances occupent six bits chacune dans les métadonnées existantes. La couleur, les ombres de mouvement et les halos n’ajoutent ni texture, ni surface, ni envoi JNI. Les tests comparent les masques de découverte, les canaux voisins et les messages. Les deux images natives ne changent pas.
+
+Sur la Thor, neuf scènes de 1 920 × 1 080 ont été mesurées hors écran avec 20 tours de chauffe, puis 50 tours alternés chacune. Le banc isole le monde et la lentille. Les plans de fenêtres sont contrôlés séparément. La géométrie et les pixels du journal restent identiques. La version sans lumière reproduit exactement les 18 662 400 pixels du témoin précédent sur le même terrain.
+
+| Première passe GPU sur Adreno 740 | Médiane | 95e centile |
+|---|---:|---:|
+| Ancien programme, données déjà chargées | 5,647 ms | 6,629 ms |
+| Nouveau programme inactif, données déjà chargées | 6,506 ms | 7,454 ms |
+| Ambiance active, données déjà chargées | 7,333 ms | 8,228 ms |
+| Ancien programme avec transfert | 6,588 ms | 7,709 ms |
+| Nouveau programme inactif avec transfert | 7,452 ms | 8,294 ms |
+| Ambiance active avec transfert | 8,197 ms | 9,210 ms |
+
+Sur le rejeu PC de 4 400 pas avec changement d’étage, les 3 430 pas de donjon conservent le relief et les 3 370 pas hors fondu conservent aussi les fiches du panneau inférieur. Les 141 pas de chargement gardent les images natives. Les mesures graphiques excluent l’exécution du jeu, le second écran et la composition Android. Elles ne démontrent pas 120 images par seconde sur écran physique.
+
+---
+
+## TLDR
+
+- Les 1 816 entrées actives ont un profil. Les essais en jeu portent sur un sous-ensemble.
+- Les lumières suivent les zones découvertes et les attaques effectivement visibles.
+- Les ombres suivent les déplacements entre deux pas. Le feuillage passe devant les personnages situés derrière lui.
+- Le coût complet sur la console reste à distinguer du temps de rendu isolé.

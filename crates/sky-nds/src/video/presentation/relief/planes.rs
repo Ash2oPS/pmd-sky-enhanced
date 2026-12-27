@@ -2,8 +2,8 @@
 //! transient hit effects, and the final interactive window plane. No pixel or
 //! cursor from a previous frame is used to cover a missing observation.
 use super::{
-    Batch, Card, Cast, HEIGHT, HUD, LEFT, Layer, Layers, MapLayer, Memory, STRIDE, Stamp, TOP,
-    Transcript, Video, shade, terrain,
+    Batch, Card, Cast, HEIGHT, HUD, LEFT, Layer, Layers, MapLayer, Memory, STRIDE, Shadow, Stamp,
+    TOP, Transcript, Video, terrain,
 };
 use crate::video::{half, presentation::layers};
 use sky_relief::batch::PANEL;
@@ -261,13 +261,20 @@ impl Planes {
                 if s.visible() {
                     let [x0, y0, x1, y1] = s.bounds;
                     s.anchor = ((x0 + x1) / 2, (y0 + y1) / 2);
-                    self.emit(batch, s, 0, s.anchor);
+                    self.emit(batch, s, 0, s.anchor, Shadow::fixed((53, 29)));
                 }
             }
         }
     }
 
-    pub fn emit(&mut self, batch: &mut Batch, s: Stamp, owner: u8, previous: (i32, i32)) {
+    pub fn emit(
+        &mut self,
+        batch: &mut Batch,
+        s: Stamp,
+        owner: u8,
+        previous: (i32, i32),
+        shadow: Shadow,
+    ) {
         let [x0, y0, x1, y1] = s.bounds;
         let (x, y) = s.anchor;
         let card = batch.card(Card {
@@ -295,7 +302,7 @@ impl Planes {
                 if let Some((u, v)) = card {
                     atlas[(v + (j - y0) as usize) * STRIDE + u + (k - x0) as usize] = c;
                     if s.layer != Layer::Shadow && !s.marker && owner != 0 {
-                        shade(atlas, k, j, y);
+                        shadow.cast(atlas, k, j, y);
                     }
                 } else if self.front[i] == 0 {
                     self.front[i] = c;
@@ -366,7 +373,13 @@ mod tests {
         effect.add(52, 50);
         effect.add(99, 55);
         planes.scene[50 * 256 + 52] = 0x80554433;
-        planes.emit(&mut batch, effect, 128, effect.anchor);
+        planes.emit(
+            &mut batch,
+            effect,
+            128,
+            effect.anchor,
+            Shadow::fixed((53, 29)),
+        );
         let (plate, modal) = planes.overlay().unwrap();
         assert!(!modal);
         assert_eq!(plate[50 * 256 + 52], 0xff554433);

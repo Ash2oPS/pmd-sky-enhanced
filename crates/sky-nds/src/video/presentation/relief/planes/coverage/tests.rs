@@ -56,7 +56,14 @@ fn a_joined_card_preserves_both_owners_and_the_rim_but_never_copies_the_disk_or_
     let samples = vec![Surface::Floor.into(); (WIDTH + 2 * SIDE) * (HEIGHT + NORTH + SOUTH)];
     batch.terrain(&samples, Camera::default()).unwrap();
     coverage
-        .emit(&planes, &list, &mut batch, s, s.anchor)
+        .emit(
+            &planes,
+            &list,
+            &mut batch,
+            s,
+            s.anchor,
+            super::Shadow::fixed((53, 29)),
+        )
         .unwrap();
     assert!(batch.seal());
     let packet = batch.packet().unwrap();

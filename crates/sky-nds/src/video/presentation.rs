@@ -2,6 +2,7 @@
 //! The screen-space commands and their pixels are immutable until the next sample.
 use super::{HEIGHT, Video, WIDTH, half, memory::BG, word};
 use crate::world::{MapKey, Scene};
+mod ambience;
 mod layers;
 mod layout;
 mod map_layer;
@@ -79,6 +80,7 @@ pub struct DisplayList {
     edges: sprites::Edges,
     floor: sprites::ItemWitnesses,
     light: Option<Box<sprites::lighting::Lighting>>,
+    ambience: Option<Box<ambience::Atmosphere>>,
     readout: Readout,
     transcript: Transcript,
     relief: Option<Box<relief::Relief>>,
@@ -119,6 +121,7 @@ impl DisplayList {
             edges: sprites::Edges::default(),
             floor: Default::default(),
             light: None,
+            ambience: None,
             readout: Readout::default(),
             transcript: Transcript::new(),
             relief: None,
@@ -364,6 +367,9 @@ impl DisplayList {
             return;
         }
         self.prepare_light(&scene, &video.memory, io);
+        if let Some(light) = self.ambience.as_mut() {
+            light.prepare(&scene, frame, self.relief.is_some(), step, self.brightness);
+        }
         if !self.prepare_sprites(&scene, &video.memory, io) {
             self.abort();
             return;
@@ -507,6 +513,8 @@ impl DisplayList {
                 width,
             );
         }
+        self.verify_effects(video);
+        self.verify_lights(video);
         self.light_scene();
         let (sx, sy) = (frame.source_width() as i32, frame.source_height() as i32);
         let x = frame.left - frame.margin * s;
@@ -516,11 +524,11 @@ impl DisplayList {
             plane: Plane::World,
             data: [0, 0, sx, sy, x + dx * s, y + dy * s, x, y, sx * s, sy * s],
         });
-        self.verify_effects(video);
         if let Some(mut depth) = self.relief.take() {
             depth.finish(video, self, map_ready, move_map);
             self.relief = Some(depth);
         }
+        self.paint_atmosphere();
         self.commit_sprites();
         let [x, y, w, h] = frame.original();
         if hud_ready {

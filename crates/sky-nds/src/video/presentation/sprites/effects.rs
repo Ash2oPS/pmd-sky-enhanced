@@ -11,6 +11,7 @@ use crate::{
 type Attr = [u16; 3];
 
 mod cuts;
+pub(crate) mod flash;
 mod floor;
 pub(crate) use floor::ItemWitnesses;
 
@@ -219,7 +220,10 @@ impl DisplayList {
         if self.brightness & 31 != 0
             || display != 0xc021_1f18
             || io.get(0x245..=0x246) != Some(&[0x83, 0x85][..])
-            || (self.floor.empty() && !attrs.iter().any(|&a| profile(a).is_some()))
+            || (self.floor.empty()
+                && !attrs.iter().any(|&a| {
+                    profile(a).is_some() || (self.ambience.is_some() && flash::candidate(a))
+                }))
         {
             return;
         }
@@ -228,6 +232,12 @@ impl DisplayList {
         };
         let active = &attrs[..count];
         let impacts = impact_prefix(active).unwrap_or(0);
+        if let Some(light) = &mut self.ambience {
+            light.flash = flash::observe(active, memory);
+            if light.flash.is_some() {
+                light.sources = map.emissions();
+            }
+        }
         // Defer extra cases until all previously retained pieces, including
         // floor witnesses, have their atlas space and reservations.
         let mut later = [0u64; 2];

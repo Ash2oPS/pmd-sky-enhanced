@@ -9,8 +9,10 @@ use sky_relief::{
 
 mod cast;
 mod planes;
+mod shadow;
 mod terrain;
 use cast::{Cast, Stamp};
+use shadow::Shadow;
 
 pub(super) struct Relief {
     pub batch: Batch,
@@ -154,6 +156,9 @@ impl Relief {
             &mut self.cast,
         )?;
         self.batch.terrain(&self.samples, camera).ok()?;
+        if let Some(lights) = &display.ambience {
+            lights.project(self.batch.atlas_mut());
+        }
         let coverage = self.planes.extend(display, &mut self.cast);
         cast::separate(&mut self.cast);
         // Every submitted sprite is cut from this frame. If something exceeds
@@ -167,11 +172,14 @@ impl Relief {
                 let (x, y) = s.anchor;
                 let previous = previous_anchor(s, &self.last)
                     .unwrap_or((x + camera.delta.0, y + camera.delta.1));
+                let slope = display.shadow_vector(x, y, (53, 29));
+                let shadow =
+                    Shadow::for_card(self.batch.atlas_mut(), s, previous, camera.delta, slope);
                 if let Some(ink) = coverage[i] {
-                    ink.emit(&self.planes, display, &mut self.batch, s, previous)?;
+                    ink.emit(&self.planes, display, &mut self.batch, s, previous, shadow)?;
                 } else {
                     self.planes
-                        .emit(&mut self.batch, s, (128 + i) as u8, previous);
+                        .emit(&mut self.batch, s, (128 + i) as u8, previous, shadow);
                 }
             }
         }
@@ -193,21 +201,4 @@ fn previous_anchor(s: Stamp, history: &Cast) -> Option<(i32, i32)> {
         && p.0.abs_diff(s.anchor.0) <= 52
         && p.1.abs_diff(s.anchor.1) <= 52)
         .then_some(p)
-}
-
-fn shade(atlas: &mut [u32], x: i32, y: i32, foot: i32) {
-    let h = (foot - y).clamp(0, 40);
-    let sx = LEFT as i32 + x + (53 * h + 50) / 100;
-    let sy = TOP as i32 + foot + (29 * h + 50) / 100;
-    for j in -3..=3 {
-        for i in -3..=3 {
-            if !(0..WIDTH as i32).contains(&(sx + i)) || !(0..HEIGHT as i32).contains(&(sy + j)) {
-                continue;
-            }
-            let at = (HEIGHT + (sy + j) as usize) * STRIDE + (sx + i) as usize;
-            let a = (1000 - 95 * (i * i + j * j)).max(0);
-            let b = (240 * a * (1000 - 23 * h) / 1_000_000) as u32;
-            atlas[at] = (atlas[at] & !255) | (atlas[at] & 255).max(b);
-        }
-    }
 }

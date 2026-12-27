@@ -11,6 +11,8 @@ pub(crate) mod conditions;
 mod contact;
 #[path = "dungeon/decor.rs"]
 pub(crate) mod decor;
+#[path = "dungeon/emission.rs"]
+pub(crate) mod emission;
 #[path = "dungeon/items.rs"]
 mod items;
 #[path = "dungeon/minimap.rs"]

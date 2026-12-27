@@ -8,6 +8,12 @@ Le [rendu](../architecture/RENDERER.md) conserve les deux images de référence.
 
 En affichage adaptatif, le menu L3 + R3 permet d’activer le relief. Le raccourci est un appui long sur R3 ou F6. La [qualification hors écran](../experiments/EXP-0086-relief.md) distingue les étages observés des décors d’essai. Les menus, la carte, les chiffres et le journal ont des couches dédiées. La prochaine vérification porte sur les combats avec les deux sorties de la Thor, avec et sans relief.
 
+## Ambiances des donjons
+
+La [passe de lumière](../experiments/EXP-0099-ambience.md) règle la couleur et les mouvements de chaque lieu dès que le décor est reconnu en mode adaptatif. En 2D, elle s’applique au fond et oriente les ombres. En relief, les éclairages colorent aussi les surfaces et le bord des personnages. Les sources sont fixées à l’étage et respectent les murs et le voile d’obscurité. Le masquage d’un corps derrière un obstacle dépend de la profondeur. Les chiffres et les fenêtres restent lisibles.
+
+Les effets vérifiés émettent brièvement selon leur intensité, le type et la phase de la capacité. Les cas de test en combat comprennent Écume, Charge, Lance-Boue, les coups ordinaires et les dégâts de poison. Le catalogue des lieux et la reconnaissance des animations ont des couvertures distinctes. Les réglages graphiques fins décrits ci-dessous restent une cible de conception.
+
 ## Quatre grandeurs indépendantes
 
 - **Image du jeu.** La référence de chaque écran mesure 256 × 192 pixels. Toute donnée vidéo consultable par la logique reste fidèle au moteur invité.

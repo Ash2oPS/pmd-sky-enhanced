@@ -98,9 +98,13 @@ impl Terrain {
             return None;
         }
         let light = match (scene.lit, data[CAMERA + 0x21], scene.room) {
-            (true, 0, _) => Light::Full,
-            (false, 2, 0xff) => Light::Corridor,
-            (false, 2, room) if room < data[0xeee4] && data[0xeee4] <= 32 => {
+            // A confirmed natural or luminous override also removes
+            // the veil on the two ordinary reduced-visibility ranges.
+            (true, 0..=2, _) => Light::Full,
+            // Radius one and two share the same measured graphic veil.
+            // Actor eligibility still uses the original logical radius.
+            (false, 1 | 2, 0xff) => Light::Corridor,
+            (false, 1 | 2, room) if room < data[0xeee4] && data[0xeee4] <= 32 => {
                 let at = ROOMS + 28 * usize::from(room);
                 let (x0, y0) = point(data, at + 2);
                 let (x1, y1) = point(data, at + 6);
@@ -164,6 +168,45 @@ impl Terrain {
 }
 
 impl Dungeon<'_> {
+    /// Only fully discovered, fully lit tiles transmit a decorative glow.
+    /// The visibility shapes are convex, so the four corners suffice. No
+    /// occupant, special graphic, stair flag or item participates in the mask.
+    pub(crate) fn light_tile(&self, x: i32, y: i32) -> Option<bool> {
+        let terrain = self.terrain.as_ref()?;
+        let n = self.index(x, y)?;
+        let at = CELLS + 20 * n;
+        if self.slots[n] & HIDDEN != 0 || half(self.scene.data, at + 2) != 3 {
+            return None;
+        }
+        if !matches!(terrain.light, Light::Full)
+            && [(0, 0), (23, 0), (0, 23), (23, 23)]
+                .into_iter()
+                .any(|(i, j)| terrain.shade(x + i, y + j, self.origin))
+        {
+            return None;
+        }
+        match half(self.scene.data, at) & 3 {
+            1 => Some(false),
+            2 if matches!(
+                self.ram.get(
+                    super::relief::SECONDARY
+                        + usize::from(half(self.scene.data, super::GEN + 0x10))
+                ),
+                Some(0 | 1)
+            ) =>
+            {
+                Some(true)
+            }
+            _ => None,
+        }
+    }
+
+    pub(crate) fn full_skylight(&self) -> bool {
+        self.terrain
+            .as_ref()
+            .is_some_and(|t| matches!(t.light, Light::Full))
+    }
+
     /// World pixels. With a true flag multiply each RGB5 channel by 15/32
     /// channel before master brightness. Never use this for minimap or actors.
     #[inline]

@@ -250,9 +250,84 @@ fn opaque_or_unqualified_secondary_planes_refuse_the_extension_only() {
 }
 
 #[test]
+fn short_sight_keeps_the_veil_without_expanding_actor_visibility() {
+    let mut f = Fixture::new(23, 12);
+    for x in 20..=27 {
+        write16(&mut f.ram, tile(x, 12), 1);
+    }
+    let near = 24 * 24;
+    let far = 25 * 24;
+    let row = 12 * 24;
+    for range in [1, 2] {
+        f.ram[START + CAMERA + 0x21] = range;
+        let view = f.terrain();
+        assert_eq!(view.light_tile(near, row), Some(false));
+        assert_eq!(view.light_tile(far, row), None);
+        assert!(view.scene.in_sight(12 * 56 + 24));
+        assert_eq!(view.scene.in_sight(12 * 56 + 25), range == 2);
+        let (x, y) = view.camera();
+        assert!(!view.extension(x + 128, y + 96).unwrap().1);
+        assert!(view.extension(x + 176, y + 96).unwrap().1);
+        assert!(!view.full_skylight());
+    }
+    f.ram[START + CAMERA + 0x21] = 1;
+    f.ram[START + 0xeee4] = 1;
+    f.ram[tile(23, 12) + 7] = 0;
+    write32(&mut f.ram, START + 0xeee8 + 2, packed(21, 10));
+    write32(&mut f.ram, START + 0xeee8 + 6, packed(26, 15));
+    let view = f.terrain();
+    assert_eq!(view.light_tile(far, row), Some(false));
+    assert_eq!(view.light_tile(27 * 24, row), None);
+}
+
+#[test]
+fn only_discovered_lit_floor_water_and_lava_can_emit() {
+    let mut f = Fixture::new(23, 12);
+    f.ram[START + CAMERA + 0x24] = 1;
+    let at = tile(24, 12);
+    let at_pixel = |f: &Fixture| f.terrain().light_tile(24 * 24, 12 * 24);
+    assert!(f.terrain().full_skylight());
+    for (class, expected) in [(0, None), (1, Some(false)), (2, Some(true)), (3, None)] {
+        write16(&mut f.ram, at, class);
+        assert_eq!(at_pixel(&f), expected);
+    }
+    write16(&mut f.ram, at, 2);
+    for (material, expected) in [(0, Some(true)), (1, Some(true)), (2, None), (3, None)] {
+        f.ram[super::relief::SECONDARY] = material;
+        assert_eq!(at_pixel(&f), expected);
+    }
+    write16(&mut f.ram, at, 1);
+    for hidden in [0, 1, 2] {
+        write16(&mut f.ram, at + 2, hidden);
+        assert_eq!(at_pixel(&f), None);
+    }
+    assert_eq!(f.terrain().light_tile(-24, 0), None);
+}
+
+#[test]
+fn full_visibility_overrides_only_the_three_qualified_ranges() {
+    let mut f = Fixture::new(23, 12);
+    let at = tile(28, 12);
+    write16(&mut f.ram, at, 1);
+    for flag in [0x23, 0x24] {
+        f.ram[START + CAMERA + flag] = 1;
+        for range in 0..=4 {
+            f.ram[START + CAMERA + 0x21] = range;
+            let v = f.terrain();
+            assert_eq!(v.full_skylight(), range <= 2);
+            assert_eq!(
+                v.light_tile(28 * 24, 12 * 24),
+                (range <= 2).then_some(false)
+            );
+        }
+        f.ram[START + CAMERA + flag] = 0;
+    }
+}
+
+#[test]
 fn no_light_is_inferred_from_unsupported_range_or_broken_room() {
     let mut f = Fixture::new(23, 12);
-    for range in [0, 1, 3, 4] {
+    for range in [0, 3, 4] {
         f.ram[START + CAMERA + 0x21] = range;
         assert_eq!(f.terrain().extension(0, 0), None);
     }

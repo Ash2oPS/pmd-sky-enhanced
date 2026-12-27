@@ -4,7 +4,7 @@ use super::{CAMERA, CELLS, Dungeon, GEN, PATTERNS, half, word};
 use sky_relief::{Cell, Secondary, Surface, Wall};
 
 const RULES: usize = 0x12162;
-const SECONDARY: usize = 0xa206c;
+pub(super) const SECONDARY: usize = 0xa206c;
 
 pub(crate) struct Profile {
     pub theme: u16,

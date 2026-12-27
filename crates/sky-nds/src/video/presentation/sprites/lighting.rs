@@ -18,7 +18,7 @@ const AMBIENT: [u8; 7] = [112, 85, 62, 40, 24, 13, 6];
 const GROUND: u8 = 128;
 const LEADER: u32 = 0xa6ffc442;
 const ALLY: u32 = 0xa656e5f4;
-// A 128-pixel sheet can project 81 pixels beyond its right edge.
+// A 128-pixel sheet can project 82 pixels to either side.
 const MAX_SPAN: usize = 240;
 
 /// Source pixels may vary with animation, but movement still uses the
@@ -553,10 +553,21 @@ impl Lighting {
         let gx = foot.x;
         let gy = foot.y;
         let depth = (gy - body.y).max(0);
-        let left = (gx - 11).min(body.x - 2);
-        let right = (gx + 12).max(body.x + body.w + 2 + (depth * 63 + 50) / 100);
-        let height = (gy - body.y).max(0) * 34 / 100 + 10;
-        let dst = reserve(&mut self.cursor, list, left, gy - 5, right - left, height)?;
+        use super::super::ambience::offset;
+        let (sx, sy) = list.shadow_vector(gx, gy, (63, 34));
+        let end = offset(sx, depth);
+        let left = (gx - 11).min(body.x - 2 + end.min(0));
+        let right = (gx + 12).max(body.x + body.w + 2 + end.max(0));
+        let up = -offset(sy, depth).min(0);
+        let height = depth * sy.abs() / 100 + 10;
+        let dst = reserve(
+            &mut self.cursor,
+            list,
+            left,
+            gy - 5 - up,
+            right - left,
+            height,
+        )?;
         let w = dst.w as usize;
         let h = dst.h as usize;
         let shadow = &mut self.shade[..w * h];
@@ -566,8 +577,8 @@ impl Lighting {
         for y in 0..body.h {
             let row = body.at(list.width, 0, y);
             let d = (gy - body.y - y).max(0);
-            let v = 5 + (d * 34 + 50) / 100;
-            let dx = (d * 63 + 50) / 100;
+            let v = 5 + up + offset(sy, d);
+            let dx = offset(sx, d);
             let strength = ((1173 * (1000 - 11 * d).max(0) + 5000) / 10000) as u8;
             for x in 0..body.w {
                 if list.pixels[row + x as usize] >> 24 != 255 {
@@ -586,7 +597,7 @@ impl Lighting {
         let radius = ((hi - lo + 1) as f32 * 0.49).clamp(5.5, 9.5);
         let width2 = radius * radius;
         for y in 1..h - 1 {
-            let j = y as i32 - 5;
+            let j = y as i32 - 5 - up;
             for x in 1..w - 1 {
                 let i = left + x as i32 - gx;
                 let k = y * w + x;
