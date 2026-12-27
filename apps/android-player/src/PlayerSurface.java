@@ -177,7 +177,6 @@ final class PlayerSurface extends SurfaceView implements SurfaceHolder.Callback,
             Log.w(PlayerActivity.TAG, "GL retirement failed");
         }
         gl = null;
-        blitter = null;
     }
 
     @Override public void doFrame(long vsync) {
@@ -201,9 +200,11 @@ final class PlayerSurface extends SurfaceView implements SurfaceHolder.Callback,
                         post = blitter.draw(f, current, world, paced, sample);
                     } catch (RuntimeException error) {
                         retireGl();
-                        canvasOnly = true;
                         Log.w(PlayerActivity.TAG, "using projection canvas after GL failure");
-                        blitter = new PlayerBlitter(new PlayerCanvas(getHolder()));
+                        PlayerCanvas fallback = new PlayerCanvas(getHolder());
+                        if (blitter == null) blitter = new PlayerBlitter(fallback);
+                        else blitter.replaceTarget(fallback);
+                        canvasOnly = true;
                         post = blitter.draw(f, current, world, paced, sample);
                     }
                 } else if (bottom) {
