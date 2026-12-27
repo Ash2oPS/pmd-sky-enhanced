@@ -1,26 +1,37 @@
-//! Narrow C2SP exception to the OBJ submission boundary (EXP-0043).
-//! Only the current guest's live texture can pass. Never store any pixel or
-//! synthesize a pose from a previously seen native object.
-use super::{ACTOR_BYTES, Fragment, Ground, half, heap, heap_halfwords, shadows::Tables, word};
+//! Narrow C2SP exceptions to the OBJ submission boundary (EXP-0043, EXP-0053).
+//! The texture, pose and actor always come from the current guest. A stopped
+//! screen coordinate alone cannot authorize an actor outside the active area.
+use super::{
+    ACTOR_BYTES, Actor, Fragment, Ground, half, heap, heap_halfwords, shadows::Tables, word,
+};
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Pulse {
     key: u64,
-    world: (i32, i32),
+    collision: [u32; 4],
+    boundary: bool,
+    direction: u8,
+    species: u16,
     ticks: u16,
     remaining: u16,
     frame: u16,
 }
 
 impl Pulse {
+    pub(crate) fn at_boundary(self) -> bool {
+        self.boundary
+    }
+
     pub(crate) fn follows(self, old: Self) -> bool {
         self.key == old.key
-            && self.world == old.world
+            && self.collision == old.collision
+            && self.direction == old.direction
+            && self.species == old.species
             && old.ticks.checked_add(1) == Some(self.ticks)
             && if old.remaining == 1 {
                 self.remaining == 16 && self.frame != old.frame
             } else {
-                self.remaining + 1 == old.remaining && self.frame == old.frame
+                self.remaining.checked_add(1) == Some(old.remaining) && self.frame == old.frame
             }
     }
 }
@@ -123,27 +134,28 @@ impl Ground<'_> {
         color: impl Fn(usize) -> u16,
     ) -> Option<Edge> {
         let mut candidate = None;
-        let mut party = 0;
-        for actor in self.actors() {
+        for actor in self.actors().filter(|a| a.id >= 2) {
             let start = usize::from(actor.id) * ACTOR_BYTES;
             let record = &self.actors[start..start + ACTOR_BYTES];
-            if actor.id < 2 {
-                let mode = [0x0300_0743, 0x0300_0002][usize::from(actor.id)];
-                if word(record, 0x128) != mode {
-                    return None;
-                }
-                party += 1;
-            } else if (-64..-32).contains(&(actor.x - self.camera.0))
+            if (-64..-32).contains(&(actor.x - self.camera.0))
                 && ordinary(record)
-                && candidate.replace((actor, record)).is_some()
+                && candidate.replace(actor).is_some()
             {
                 return None;
             }
         }
-        let (actor, record) = candidate?;
-        if party != 2 {
+        let actor = candidate?;
+        let tables = self.edge_scene(attrs)?;
+        let edge = self.edge_pose(&tables, actor, None, pixel, color)?;
+        // The last submitted shadowless pose seeds the clock, but the
+        // ordinary OAM path still draws it. Never add a second copy.
+        if edge.body.x == -64 && (edge.shadow.is_some() || !attrs.contains(&edge.body.attributes)) {
             return None;
         }
+        Some(edge)
+    }
+
+    fn edge_scene(&self, attrs: &[[u16; 3]; 128]) -> Option<Tables<'_>> {
         let tables = Tables::read(self.ram)?;
         let grouped = tables.grouped.as_chunks::<8>().0;
         if grouped.len() >= 112
@@ -156,7 +168,12 @@ impl Ground<'_> {
         {
             return None;
         }
-        for player in self.actors().take(2) {
+        let mut players = self.actors();
+        for (id, mode) in [0x0300_0743, 0x0300_0002].into_iter().enumerate() {
+            let player = players.next()?;
+            if usize::from(player.id) != id || word(self.actors, id * ACTOR_BYTES + 0x128) != mode {
+                return None;
+            }
             let [Some(body), None] = self.candidates(player, true)? else {
                 return None;
             };
@@ -167,12 +184,66 @@ impl Ground<'_> {
                 return None;
             }
         }
-        let [Some(body), None] = self.candidates(actor, false)? else {
+        Some(tables)
+    }
+
+    /// Only after observing the active boundary in this same presentation
+    /// sequence. The actor must not move, change pose or resume its clock.
+    pub(crate) fn held_edge(
+        &self,
+        pulse: Pulse,
+        shadowed: bool,
+        attrs: &[[u16; 3]; 128],
+        pixel: impl Fn(usize) -> u8,
+        color: impl Fn(usize) -> u16,
+    ) -> Option<Fragment> {
+        let id = (pulse.key >> 43 & 31) as u16;
+        if !pulse.at_boundary() || id < 2 {
+            return None;
+        }
+        let actor = self.actors().find(|a| a.id == id)?;
+        let start = usize::from(id) * ACTOR_BYTES;
+        let x = actor.x - self.camera.0;
+        if !(-128..-64).contains(&x) || !ordinary(&self.actors[start..start + ACTOR_BYTES]) {
+            return None;
+        }
+        let tables = self.edge_scene(attrs)?;
+        let edge = self.edge_pose(&tables, actor, Some(shadowed), pixel, color)?;
+        if edge.pulse != pulse {
+            return None;
+        }
+        let mut body = edge.body;
+        body.x += x + 64;
+        body.attributes[1] = (body.attributes[1] & !511) | (body.x as u16 & 511);
+        Some(body)
+    }
+
+    fn edge_pose(
+        &self,
+        tables: &Tables<'_>,
+        actor: Actor,
+        held: Option<bool>,
+        pixel: impl Fn(usize) -> u8,
+        color: impl Fn(usize) -> u16,
+    ) -> Option<Edge> {
+        let start = usize::from(actor.id) * ACTOR_BYTES;
+        let record = &self.actors[start..start + ACTOR_BYTES];
+        // Re-read the current layout at the exact screen coordinate the
+        // guest latched. Never infer a different animation or a Y offset.
+        let anchor = if held.is_some() {
+            Actor {
+                x: self.camera.0 - 64,
+                ..actor
+            }
+        } else {
+            actor
+        };
+        let [Some(body), None] = self.candidates(anchor, false)? else {
             return None;
         };
         // The entire verified interval starts at the game's group boundary.
         // Do not admit distant coordinates through the nine-bit OBJ wrap.
-        if !(-84..-64).contains(&body.x) || body.y < 0 {
+        if !(-84..=-64).contains(&body.x) || body.y < 0 {
             return None;
         }
         let c = &record[0x198..];
@@ -184,6 +255,8 @@ impl Ground<'_> {
             || half(c, 0x1a) != 0x0800
             || word(c, 0x20) != 0
             || word(c, 0x24) != 0
+            || word(c, 0x28) != 0
+            || word(c, 0x2c) != 0
             || word(c, 0x6c) != 0
             || half(c, 0x3c) != s
             || ticks == 0
@@ -203,33 +276,35 @@ impl Ground<'_> {
         {
             return None;
         }
-        let shadow = self.shadow(&tables, actor);
+        let shadow = self.shadow(tables, actor);
         let shape = (half(frame, 4) & 0xff00, half(frame, 6) & 0xfe00);
         // Neither the shadow nor the animation clock is interchangeable
         // between these two observed formats.
-        let (duration, height) = match (shape, shadow.is_some()) {
+        let (duration, height) = match (shape, held.unwrap_or(shadow.is_some())) {
             ((0x0100, 0x9800), true) => (40, 32),
             ((0x4100, 0x8800), false) => (16, 16),
             _ => return None,
         };
         if body.y + height > 192
-            || !(body.x..body.x + 32).contains(&(actor.x - self.camera.0))
+            || !(body.x..body.x + 32).contains(&(anchor.x - self.camera.0))
             || !(body.y..body.y + height).contains(&(actor.y - self.camera.1))
             || half(frame, 8) != 0x0c00
             || remaining > duration
-            || (u32::from(ticks) + u32::from(remaining)) % u32::from(duration) != 0
             || !clock_matches(self.ram, c, duration, s)?
         {
             return None;
         }
         let tile = half(c, 0x32);
-        // A live but unsubmitted actor can still own the same allocation.
+        // A live but unsubmitted actor can still own the same allocation,
+        // including a fragment which starts below this tile and crosses it.
         let tiles = tile..tile + height as u16 / 8;
-        if self.actors().any(|other| {
-            let at = usize::from(other.id) * ACTOR_BYTES + 0x198 + 0x32;
-            other.id != actor.id && tiles.contains(&half(self.actors, at))
-        }) {
+        if tiles.end > 960 {
             return None;
+        }
+        for other in self.actors().filter(|a| a.id != actor.id) {
+            if self.aliases(other, &tiles)? {
+                return None;
+            }
         }
         pixels_match(
             self.ram,
@@ -242,7 +317,10 @@ impl Ground<'_> {
         colors_match(self.ram, image, c[0x41], color)?;
         let pulse = Pulse {
             key: body.identity,
-            world: (actor.x, actor.y),
+            collision: std::array::from_fn(|i| word(record, 0x15c + 4 * i)),
+            boundary: anchor.x - self.camera.0 == -64,
+            direction: actor.direction,
+            species: half(record, 0x0a),
             ticks,
             remaining,
             frame: s,
@@ -252,6 +330,39 @@ impl Ground<'_> {
             shadow,
             pulse,
         })
+    }
+
+    fn aliases(&self, actor: Actor, tiles: &std::ops::Range<u16>) -> Option<bool> {
+        let at = usize::from(actor.id) * ACTOR_BYTES + 0x198;
+        let start = half(self.actors, at + 0x32);
+        if start >= tiles.end {
+            return Some(false);
+        }
+        if start >= tiles.start {
+            return Some(true);
+        }
+        // The stale origin is safe for this negative test only. Even a
+        // wholly invisible sprite can prevent someone else using its bytes.
+        let owner = Actor {
+            x: self.camera.0 + i32::from(half(self.actors, at + 0x1c) as i16),
+            y: self.camera.1 + actor.height + i32::from(half(self.actors, at + 0x1e) as i16),
+            ..actor
+        };
+        for part in self.candidates(owner, false)?.into_iter().flatten() {
+            let [a, b, c] = part.attributes;
+            let first = c & 1023;
+            // 4 bpp, 128-byte units, rounded up. Both non-square shapes
+            // have the same area for each size field.
+            let units = if a >> 14 == 0 {
+                [1, 1, 4, 16]
+            } else {
+                [1, 1, 2, 8]
+            };
+            if first < tiles.end && first + units[usize::from(b >> 14)] > tiles.start {
+                return Some(true);
+            }
+        }
+        Some(false)
     }
 }
 
@@ -268,11 +379,32 @@ fn clock_matches(ram: &[u8], c: &[u8], duration: u16, frame: u16) -> Option<bool
     if !matches!(advance, 12 | 24) {
         return None;
     }
-    let slot = heap_halfwords(ram, next.checked_sub(12)?, 12)?;
-    Some(
-        u16::from(slot[0]) == duration
-            && half(slot, 2) == frame
-            && word(slot, 4) == word(c, 0x20)
-            && word(slot, 8) == word(c, 0x24),
-    )
+    let active = heap_halfwords(ram, next.checked_sub(12)?, 12)?;
+    if u16::from(active[0]) != duration
+        || half(active, 2) != frame
+        || word(active, 4) != word(c, 0x20)
+        || word(active, 8) != word(c, 0x24)
+    {
+        return None;
+    }
+    // The active duration is not the period. Shorter poses can follow the
+    // current one. Stop at the first sentinel, including for a one-pose loop.
+    let mut period = 0;
+    let mut end = None;
+    for offset in (0..=8 * 12).step_by(12) {
+        let phase = heap_halfwords(ram, first.checked_add(offset)?, 12)?;
+        if phase[0] == 0 {
+            let elapsed = u32::from(half(c, 12)) + u32::from(half(c, 6));
+            let delta = elapsed.checked_sub(end?)?;
+            return Some(phase == [0; 12] && period > 0 && delta.is_multiple_of(period));
+        }
+        if phase[1] != 0 || half(phase, 2) >= 1024 {
+            return None;
+        }
+        period += u32::from(phase[0]);
+        if offset + 12 == advance {
+            end = Some(period);
+        }
+    }
+    None
 }

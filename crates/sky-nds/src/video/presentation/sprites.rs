@@ -173,6 +173,7 @@ impl DisplayList {
             }
             u += w as usize;
         }
+        self.ground_edges(scene, memory, &attrs, &matched, display);
         true
     }
 

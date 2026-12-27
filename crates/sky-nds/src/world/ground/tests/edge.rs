@@ -352,3 +352,224 @@ fn transparent_shadow_gives_no_render_permission() {
     lab.sample(&mut list, &mut video, 0);
     assert_eq!(list.stats().extra_objects, 0);
 }
+
+#[test]
+fn clock_uses_the_entire_loop_and_rejects_an_unterminated_or_shifted_sequence() {
+    let mut lab = Lab::new(true);
+    // A long pose plus two brief poses. Elapsed 49 is one cycle of 45
+    // followed by four ticks of the first pose. It is not a multiple of 40.
+    for (at, value) in [
+        (PHASE + 12, 3),
+        (PHASE + 14, 2),
+        (PHASE + 24, 2),
+        (PHASE + 26, 3),
+        (C + 12, 49),
+        (C + 6, 36),
+    ] {
+        write16(&mut lab.fixture.ram, at, value);
+    }
+    assert!(lab.edge().is_some());
+    for (offset, value) in [
+        (PHASE + 12, 4),
+        (PHASE + 12, 0x103),
+        (PHASE + 14, 1024),
+        (C + 12, 44),
+        (C + 6, 35),
+    ] {
+        let old = half(&lab.fixture.ram, offset);
+        write16(&mut lab.fixture.ram, offset, value);
+        assert!(lab.edge().is_none(), "offset {offset:x}");
+        write16(&mut lab.fixture.ram, offset, old);
+    }
+    write16(&mut lab.fixture.ram, C + 12, 4);
+    for i in 3..=8 {
+        write16(&mut lab.fixture.ram, PHASE + i * 12, 1);
+    }
+    assert!(lab.edge().is_none());
+}
+
+#[test]
+fn an_unsubmitted_lower_tile_can_still_cover_the_verified_allocation() {
+    let mut lab = Lab::new(true);
+    assert!(lab.edge().is_some());
+    let data = &mut lab.fixture.ram;
+    let other = NPC + ACTOR_BYTES;
+    data.copy_within(NPC..other, other);
+    write16(data, other, 3);
+    write16(data, other + 0x42, 3);
+    write32(data, other + 0x3c, ptr(other));
+    write32(data, other + 0x15c, 10 * 256);
+    write32(data, other + 0x164, 26 * 256);
+    write16(data, other + 0x198 + 0x32, 1);
+    assert!(lab.edge().is_none());
+    write16(&mut lab.fixture.ram, other + 0x198 + 0x32, 6);
+    assert!(lab.edge().is_some());
+}
+
+impl Lab {
+    // Keep the NPC at world X=53. The party walks right with the camera.
+    // After X=-64, the engine stops updating both the screen X and clock.
+    fn walk(&mut self, x: i16, tick: u16, shadow: bool) {
+        let camera = (53 - i32::from(x)) as u32;
+        self.fixture.pan(camera, 58);
+        let scroll = 16 + (camera & 7);
+        write16(&mut self.fixture.io, 0x1c, scroll as u16);
+        let data = &mut self.fixture.ram;
+        write32(data, START + 0x25c, scroll);
+        for (i, wx) in [camera + 76, camera + 112, 53].into_iter().enumerate() {
+            let actor = PEOPLE + i * ACTOR_BYTES;
+            write32(data, actor + 0x15c, (wx - 8) * 256);
+            write32(data, actor + 0x164, (wx + 8) * 256);
+        }
+        write16(data, C + 0x1c, x.max(-64) as u16);
+        write16(data, C + 12, tick);
+        write16(data, C + 6, (if shadow { 40 } else { 16 }) - tick);
+        self.attrs[2..].fill([0x200, 0, 0]);
+        let mut count = 2;
+        if shadow {
+            // A second live actor uses this shadow tile even when the NPC
+            // has just crossed the submission boundary.
+            write16(data, CTRL + 0x70, 0);
+            self.attrs[count] = [0x6038, 68, 0xbc1];
+            count += 1;
+            if x >= -64 {
+                self.attrs[count] = [0x6038, (x - 8) as u16 & 511, 0xbc1];
+                count += 1;
+            }
+        }
+        if x >= -48 {
+            self.attrs[count] = [0x4030, 0x8000 | ((x - 16) as u16 & 511), 0x5802];
+            count += 1;
+        }
+        write32(data, GRAPHICS + 0x40, count as u32);
+        for (i, entry) in self.attrs[..count].iter().enumerate() {
+            for (j, v) in entry.iter().enumerate() {
+                write16(data, GROUP + i * 8 + j * 2, *v);
+            }
+        }
+    }
+
+    fn show(&self, list: &mut DisplayList, step: u64) -> usize {
+        self.sample(list, &mut self.video(), step);
+        list.stats().extra_objects
+    }
+}
+
+#[test]
+fn last_real_submission_authorizes_the_first_missing_pose_but_never_a_duplicate() {
+    let mut lab = Lab::new(false);
+    let mut list = DisplayList::new();
+    for (step, x) in [-48, -49, -50, -49, -48].into_iter().enumerate() {
+        lab.walk(x, step as u16 + 1, false);
+        assert_eq!(lab.show(&mut list, step as u64), 1, "x={x}");
+        let [left, ..] = list.original_rect();
+        let actors = list
+            .quads()
+            .iter()
+            .filter(|q| q.plane == Plane::Actor && q.data[6] < left);
+        assert_eq!(actors.count(), 1);
+    }
+    lab.walk(-49, 2, false);
+    assert_eq!(lab.show(&mut DisplayList::new(), 1), 0);
+}
+
+#[test]
+fn held_body_uses_the_current_texture_and_resumes_at_the_boundary() {
+    let mut lab = Lab::new(false);
+    let mut list = DisplayList::new();
+    for (step, (x, tick, count)) in [
+        (-63, 1, 0),
+        (-64, 2, 1),
+        (-65, 2, 1),
+        (-66, 2, 1),
+        (-66, 2, 1),
+        (-65, 2, 1),
+        (-64, 3, 1),
+        (-63, 4, 1),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        lab.walk(x, tick, false);
+        assert_eq!(lab.show(&mut list, step as u64), count, "step={step}");
+        if count > 0 {
+            let [left, ..] = list.original_rect();
+            let body = list
+                .quads()
+                .iter()
+                .find(|q| q.plane == Plane::Actor && q.data[6] < left)
+                .unwrap();
+            assert_eq!(body.data[6], left + (i32::from(x) - 16) * list.scale());
+        }
+    }
+}
+
+#[test]
+fn held_pair_is_atomic_and_uses_a_live_shadow_tile_below_the_body() {
+    let mut lab = Lab::new(true);
+    let mut list = DisplayList::new();
+    lab.walk(-64, 8, true);
+    assert_eq!(lab.show(&mut list, 4), 2);
+    lab.walk(-65, 8, true);
+    let ram_before = lab.fixture.ram.clone();
+    assert_eq!(lab.show(&mut list, 5), 2);
+    assert_eq!(lab.fixture.ram, ram_before);
+    let [left, ..] = list.original_rect();
+    let widths = list
+        .quads()
+        .iter()
+        .filter(|q| q.plane == Plane::Actor && q.data[6] < left)
+        .map(|q| q.data[2])
+        .collect::<Vec<_>>();
+    assert_eq!(widths, [16, 32]);
+    // A live but completely transparent shared shadow is not enough.
+    let mut v = lab.video();
+    for at in 0..128 {
+        v.write8(true, 0x0640_0000 + 961 * 128 + at, 0);
+    }
+    lab.sample(&mut list, &mut v, 6);
+    assert_eq!(list.stats().extra_objects, 0);
+    assert_eq!(lab.show(&mut list, 7), 0);
+}
+
+#[test]
+fn stopped_clocks_cannot_bootstrap_or_survive_a_gap_or_invalidated_state() {
+    for scenario in 0..17 {
+        let mut lab = Lab::new(true);
+        let mut list = DisplayList::new();
+        if scenario != 0 {
+            lab.walk(-64, 9, true);
+            assert_eq!(lab.show(&mut list, 0), 2);
+        }
+        lab.walk(-65, 9, true);
+        let mut v = lab.video();
+        let data = &mut lab.fixture.ram;
+        match scenario {
+            0 | 1 => {}
+            2 => list.discontinuity(),
+            3 => write16(data, C + 0x1c, (-63_i16) as u16),
+            4 => write16(data, NPC + 0x12a, 0x380),
+            5 => write16(data, NPC + 2, 12),
+            6 => write16(data, NPC + 0x15a, 1),
+            7 => {
+                write16(data, C + 12, 10);
+                write16(data, C + 6, 30);
+            }
+            8 => {
+                lab.attrs[2] = [0x200, 0, 0];
+                write32(data, GRAPHICS + 0x40, 2);
+            }
+            9 => lab.attrs[112] = [0, 0, 0],
+            10 => v.write8(true, 0x0640_0000 + 623, 0),
+            11 => register(&mut v, 0x0500_0200 + 82 * 2, 31),
+            12 => write16(data, NPC + 0x184, 1),
+            13 => write32(data, NPC + 0x15c, 47 * 256),
+            14 => write32(data, NPC + 0x15c, 45 * 256 + 1),
+            15 => write16(data, C + 0x28, 1),
+            16 => write16(data, C + 0x2c, 1),
+            _ => unreachable!(),
+        }
+        lab.sample(&mut list, &mut v, if scenario == 1 { 2 } else { 1 });
+        assert_eq!(list.stats().extra_objects, 0, "scenario {scenario}");
+    }
+}
