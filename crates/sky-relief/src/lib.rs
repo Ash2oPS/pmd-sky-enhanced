@@ -150,6 +150,17 @@ impl Field {
         height: usize,
         margin: bool,
     ) -> Result<(), Error> {
+        self.build(data, width, height, margin, false)
+    }
+
+    fn build(
+        &mut self,
+        data: &[Sample],
+        width: usize,
+        height: usize,
+        margin: bool,
+        grove: bool,
+    ) -> Result<(), Error> {
         self.points.clear();
         self.width = 0;
         self.height = 0;
@@ -162,7 +173,14 @@ impl Field {
         if data.len() != stride * (rows + top) {
             return Err(Error::Incomplete);
         }
-        self.heights(data, stride, top, rows);
+        if grove {
+            // A low continuous bank supports separate tree crowns. There
+            // is no cliff profile or corner interpolation to solve here.
+            self.relief.clear();
+            self.relief.resize(stride, 2 * UNIT);
+        } else {
+            self.heights(data, stride, top, rows);
+        }
         self.points.resize(
             width * height,
             Point {
@@ -173,7 +191,7 @@ impl Field {
         );
         for (y, out) in self.points.chunks_exact_mut(width).enumerate() {
             let at = (top + y) * stride + left;
-            let col = y * stride + left;
+            let col = if grove { left } else { y * stride + left };
             let line = &data[at..at + width];
             let heights = &self.relief[col..col + width];
             for (x, ((dst, &sample), &wall)) in out.iter_mut().zip(line).zip(heights).enumerate() {
@@ -202,7 +220,12 @@ impl Field {
         }
         self.width = width;
         self.height = height;
-        self.join_corners();
+        if grove {
+            self.corners.clear();
+            self.corners.resize((width + 1) * (height + 1), 2.);
+        } else {
+            self.join_corners();
+        }
         Ok(())
     }
 

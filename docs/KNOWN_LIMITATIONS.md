@@ -4,6 +4,8 @@
 
 Le [relief des lieux](experiments/EXP-0098-places.md) a été vérifié sur le catalogue avec des cadrages de test. Parmi les 465 fonds assez grands, 51 disposent d’objets en volume et cinq d’une architecture dédiée au Pinacle. Sur les autres, un dessin sans séparation fiable peut rester plat. Les illustrations sans acteur, les transitions indéterminées et les six petits fonds restent en 2D.
 
+Les [essais en donjon](experiments/EXP-0102-scenery.md) couvrent les motifs et des parcours enregistrés. Une partie des observations du Bois aux Pommes manque d’un plan graphique. La visibilité des personnages en jeu prolongé et le coût complet sur la Thor restent à vérifier.
+
 La [version 0.3.3](experiments/EXP-0099-ambience.md) dispose de 228 ambiances hors démonstration. Des lieux peuvent partager une famille de particules et se distinguer par leurs couleurs et leur rythme. La couverture des tables est complète pour le support fourni. Les essais de combat portent sur quelques parcours. Un effet non reconnu reste visible sans éclairage supplémentaire. La fréquence simulée du banc hors écran ne mesure ni les écrans physiques ni la latence des commandes.
 
 ## Laboratoire de fondation

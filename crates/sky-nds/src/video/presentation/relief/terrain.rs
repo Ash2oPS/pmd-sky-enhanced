@@ -144,6 +144,24 @@ pub(super) fn raster(
     let dark = pal.map(|c| compositor::output(veil(c), profile.brightness));
     let inks = roles(memory, profile, &pal);
     atlas[TINT * STRIDE] = inks.average;
+    let vegetation = sky_relief::batch::tree_ground(profile.theme);
+    if let Some(slot) = vegetation {
+        atlas[TINT * STRIDE + 446] = colors[slot];
+        // The two alternate centre motifs supply shadowed undergrowth.
+        // Only read ordinary tiles from the publicly loaded tileset.
+        for variant in 0..2 {
+            for y in 0..24 {
+                let dst = (sky_relief::batch::HUD + y) * STRIDE + 256 + 24 * variant;
+                for col in 0..3 {
+                    let tile = profile.patterns[0][9 * (1 + variant) + 3 * (y / 8) + col];
+                    let bits = row(memory, tile, y);
+                    for x in 0..8 {
+                        atlas[dst + col * 8 + x] = colors[ink(tile, bits, x)];
+                    }
+                }
+            }
+        }
+    }
     if matches!(profile.theme, 179 | 183) {
         atlas[TINT * STRIDE + 447] = colors[97];
     }
@@ -199,12 +217,18 @@ pub(super) fn raster(
                     atlas[dst + HEIGHT * STRIDE..dst + HEIGHT * STRIDE + size].fill(0xff0000);
                 }
                 let samples = &mut samples[pos..pos + size];
-                for (j, pixel) in atlas[dst..dst + size].iter_mut().enumerate() {
+                let (paint, meta) = atlas.split_at_mut(HEIGHT * STRIDE);
+                for (j, pixel) in paint[dst..dst + size].iter_mut().enumerate() {
                     let k = ink(tile, bits, wx as usize + j);
                     if k.is_multiple_of(16) {
                         return None;
                     }
                     samples[j] = inks.sample(profile.theme, samples[j].surface, k);
+                    // This byte is replaced with the terrain kind after the
+                    // tree silhouettes have been separated from the ground.
+                    if vegetation.is_some() && samples[j].surface == Surface::Wall {
+                        meta[dst + j] |= (k as u32) << 8;
+                    }
                     *pixel = palette[k];
                 }
             }

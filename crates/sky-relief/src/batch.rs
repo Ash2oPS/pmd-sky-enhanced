@@ -2,9 +2,12 @@
 //! All offsets count 32-bit words. No host pointers occur in a submission.
 
 use crate::{Error, Face, Field, Quad, Sample, Surface};
+mod grove;
 mod stairs;
 #[cfg(test)]
 mod tests;
+mod walls;
+pub use grove::tree_ground;
 pub use stairs::{Direction, Stairs};
 
 // Guard the far lip at z = -28 and a 26 px sprint in either direction.
@@ -107,6 +110,8 @@ pub struct Batch {
     data: Vec<u32>,
     count: usize,
     lava: bool,
+    stencil: Vec<u8>,
+    layout: (u16, (i32, i32)),
     fixed: crate::ground::Landscape,
     painting: Option<u16>,
 }
@@ -122,6 +127,8 @@ impl Default for Batch {
             data,
             count: 0,
             lava: false,
+            stencil: Vec::new(),
+            layout: (0, (0, 0)),
             fixed: crate::ground::Landscape::default(),
             painting: None,
         }
@@ -162,27 +169,49 @@ impl Batch {
         Some(())
     }
     pub fn terrain(&mut self, samples: &[Sample], cam: Camera) -> Result<(), Error> {
+        self.tiles(samples, cam, 0)
+    }
+
+    fn tiles(&mut self, samples: &[Sample], cam: Camera, theme: u16) -> Result<(), Error> {
         self.invalidate();
         if samples.is_empty() || cam.delta.0.unsigned_abs() > 26 || cam.delta.1.unsigned_abs() > 26
         {
             return Err(Error::Incomplete);
         }
-        let base = START + self.count * QUAD;
-        self.data.truncate(base);
-        if self.cached != samples {
+        let trees = tree_ground(theme).is_some();
+        let layout = (theme, if theme == 0 { (0, 0) } else { cam.origin });
+        let dirty = trees && grove::changed(&mut self.stencil, &self.data);
+        if dirty || self.layout != layout || self.cached != samples {
             self.cached.clear();
-            self.field.rebuild(samples, WIDTH, HEIGHT, true)?;
+            self.field.build(samples, WIDTH, HEIGHT, true, trees)?;
             self.field.mesh(&mut self.faces, LIMIT - CARDS)?;
             self.data.truncate(START);
-            for q in &self.faces {
-                self.data.extend_from_slice(&encode(q));
+            if let Some(style) = walls::finish(theme) {
+                walls::emit(&mut self.data, &mut self.field, &self.faces, style, cam);
+            } else {
+                for q in &self.faces {
+                    self.data.extend_from_slice(&encode(q));
+                }
             }
-            self.count = self.faces.len();
+            if trees {
+                grove::crowns(
+                    &mut self.data,
+                    theme,
+                    cam,
+                    samples,
+                    &mut self.field,
+                    &self.stencil,
+                );
+            }
+            self.count = (self.data.len() - START) / QUAD;
+            self.layout = layout;
             self.lava = self
                 .faces
                 .iter()
                 .any(|q| q.face == Face::Cap(Surface::Lava));
             self.cached.extend_from_slice(samples);
+        } else {
+            self.data.truncate(START + self.count * QUAD);
         }
         self.data[HEADER + TINT * STRIDE + 1] = if self.lava { 255 } else { 0 };
         let (colors, meta) = self.data[HEADER..START].split_at_mut(HEIGHT * STRIDE);
@@ -256,7 +285,7 @@ impl Batch {
     /// renderer. Preserve the dungeon readout, visibility and menu channels.
     pub fn dungeon(&mut self, theme: u16, samples: &[Sample], cam: Camera) -> Result<(), Error> {
         if theme < 170 {
-            return self.terrain(samples, cam);
+            return self.tiles(samples, cam, theme);
         }
         let pitch = WIDTH + 2 * crate::SIDE;
         if samples.len() != pitch * (HEIGHT + crate::NORTH + crate::SOUTH)
@@ -275,12 +304,12 @@ impl Batch {
 
     fn painted_room(&mut self, theme: u16, samples: &[Sample], cam: Camera) -> Result<(), Error> {
         let Some((w, h)) = crate::ground::landmarks::arenas::arena(theme) else {
-            return self.terrain(samples, cam);
+            return self.tiles(samples, cam, theme);
         };
         if !(0..=i32::from(w) - 256).contains(&cam.origin.0)
             || !(0..=i32::from(h) - 192).contains(&cam.origin.1)
         {
-            return self.terrain(samples, cam);
+            return self.tiles(samples, cam, theme);
         }
         self.invalidate();
         self.cached.clear();

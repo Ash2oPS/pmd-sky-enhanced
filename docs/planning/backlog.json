@@ -950,6 +950,44 @@
       ]
     },
     {
+      "id": "GFX-015",
+      "title": "Modeler les parois, les arbres et les arènes de donjon",
+      "description": "Distinguer le feuillage du Bois aux Pommes, le bâti, les formations naturelles et les salles peintes dont le Pinacle du Temps.",
+      "objective": "Rendre le volume fidèle aux encres de la carte, stable au déplacement, sans masquer les personnages ni ajouter de matière sur les creux.",
+      "priority": "P2",
+      "status": "DONE",
+      "milestone": "M00",
+      "dependencies": [
+        "GFX-012"
+      ],
+      "domain": "Rendu et composition",
+      "prerequisites": "Relief des donjons. Vérifier les thèmes et les variantes dans les tables européennes, y compris les fonds fixes.",
+      "approach": "Employer les surfaces déjà reconnues et les raccords des tuiles. Moduler la forme sans altérer la texture source. Partager les volumes vérifiés entre le scénario et le combat.",
+      "files": [
+        "crates/sky-relief",
+        "crates/sky-nds/src/video/presentation/relief",
+        "apps/android-player"
+      ],
+      "complexity": "L",
+      "uncertainty": "high",
+      "risks": "Confondre une fosse et un mur. Déformer une silhouette. Perdre la cohérence entre deux vues, une carte et une arène, ou dépasser le budget mobile.",
+      "performance": "Mesurer les chemins fréquents, les transferts et le dessin. Conserver des bornes indépendantes du nombre de thèmes.",
+      "acceptance": "Raccords et variations contrôlés sur le catalogue. Volume du Bois aux Pommes et de la Tour du Temps vérifié. Conserver les fenêtres, les mouvements, les masques de visibilité et le secours 2D.",
+      "validation": "Tests de géométrie, relectures de combats et mesures hors écran. Distinguer les essais de catalogue, les observations en jeu et les mesures sur console.",
+      "evidence": "Comparaisons des familles et des vues spéciales, couverture du catalogue et coûts mesurés.",
+      "proofs": [
+        "docs/experiments/EXP-0102-scenery.md"
+      ],
+      "docs": [
+        "docs/features/VISUAL_ENHANCEMENTS.md"
+      ],
+      "sections": [
+        6,
+        9
+      ],
+      "features": []
+    },
+    {
       "id": "GFX-016",
       "title": "Donner du volume aux escaliers visibles dans les deux sens",
       "description": "Distinguer la volée montante et la cage descendante des étages.",
