@@ -119,8 +119,23 @@ Sur la Thor Android 13, exécuter le [lanceur ARM64](../../tools/android/probes.
 ./tools/android/probes.ps1 -Serial $serial -Mode VfsMemory
 ```
 
+## Correction après mesure
+
+**VERIFIED.** Après la mesure initiale, `MountBudget` compte les octets de données, les octets des chemins et le nombre de déclarations cumulées. Le contrôle parcourt les descripteurs avant de construire l’index, de normaliser les noms ou de lire les contenus. Les remplacements consomment aussi le budget. Les limites de laboratoire sont 16 Mio de noms et 131 072 déclarations par empilement en plus du plafond de données fourni par l’appelant. Elles admettent le plus grand cas du protocole et un remplacement. Elles restent à calibrer sur des packs fournis. Le chemin en minuscules est désormais emprunté lors d’une recherche.
+
+Nouvelle série sans changement du générateur ou des critères, mêmes sept mesures sous Windows et sur Thor. Temps médians en millisecondes. Le PC exécutait d’autres travaux. Les plages très dispersées ne sont pas un test de débit soutenu.
+
+| Fichiers × largeur | Refus Thor avant | Refus Thor après | Montage valide Thor après | Refus PC après |
+|---|---:|---:|---:|---:|
+| 8 728 × 16 | 3,427 | 0,0072 | 2,860 | 0,0160 |
+| 8 728 × 240 | 15,947 | 0,0078 | 15,077 | 0,0162 |
+| 65 536 × 16 | 27,640 | 0,0848 | 24,446 | 0,1227 |
+| 65 536 × 240 | 126,217 | 0,0977 | 127,010 | 0,0980 |
+
+Une déclaration de trop ou un seul octet excédentaire, dans les chemins ou les données, produit un refus sans masquer la vue existante. Les vecteurs indépendants restent identiques. Le montage valide maximal valait initialement 121,969 ms sur la Thor. Cette passe de vérification ne réduit pas la mémoire d’une vue admise. Une entrée d’archive devra borner ses allocations **avant** de construire les descripteurs.
+
 ## Suites proposées
 
-1. **Avant allocation.** Additionner avec contrôle de dépassement les contenus, le nombre total de déclarations et les longueurs de noms. Prévoir un budget de métadonnées dès la lecture du manifeste. Comparer la latence du refus tardif à celle du contrôle anticipé sur les quatre formats.
+1. **Dès le manifeste.** Transposer les compteurs d’admission en amont de la décompression et de l’allocation des descripteurs. Mesurer les tampons temporaires et l’amplification des archives.
 2. **Lors du chargement.** Résoudre les ressources fréquemment utilisées vers des identifiants associés à leur vue immuable. Tester qu’un identifiant périmé est refusé après échange de vue. Mesurer la préparation réelle pour le sous-ensemble utilisé dans une scène.
 3. **Lors d’une substitution.** Mesurer une base partagée et un index de différences face au remontage complet. Exiger la même clé, le même propriétaire, les mêmes refus et la même visibilité des anciennes tranches. Vérifier les doublons en fin de couche, le remplacement répété et le retour au profil initial avant de retenir cette optimisation.

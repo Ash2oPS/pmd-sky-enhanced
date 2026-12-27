@@ -1,6 +1,7 @@
 //! A read-only, in-memory overlay experiment. Never resolve a virtual path on the host.
 //! The caller classifies resources from a trusted inventory, not from a mod manifest.
 use sha2::{Digest, Sha256};
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
@@ -76,7 +77,7 @@ impl fmt::Debug for Profile<'_> {
     }
 }
 
-fn canonical(path: &str) -> Result<String, MountError> {
+fn canonical(path: &str) -> Result<Cow<'_, str>, MountError> {
     if path.len() > 240
         || path.split('/').any(|part| {
             part.is_empty()
@@ -89,7 +90,61 @@ fn canonical(path: &str) -> Result<String, MountError> {
     {
         return Err(MountError::BadPath);
     }
-    Ok(path.to_ascii_lowercase())
+    if path.bytes().any(|b| b.is_ascii_uppercase()) {
+        Ok(Cow::Owned(path.to_ascii_lowercase()))
+    } else {
+        Ok(Cow::Borrowed(path))
+    }
+}
+
+/// Admission limits for the whole stack, including entries shadowed later.
+/// These are separate counters, not a byte-accurate model of allocator RSS.
+#[derive(Clone, Copy, Debug)]
+pub struct MountBudget {
+    pub payload_bytes: usize,
+    pub path_bytes: usize,
+    pub declarations: usize,
+}
+
+impl MountBudget {
+    pub fn for_payload(payload_bytes: usize) -> Self {
+        Self {
+            payload_bytes,
+            path_bytes: 16 << 20,
+            declarations: 131_072,
+        }
+    }
+
+    fn admit(mut self, layers: &[Layer<'_>]) -> Result<(), MountError> {
+        // Walk descriptors only. No indexing, strings, payload reads or hashing
+        // before we know that the aggregate declarations fit.
+        for layer in layers {
+            if layer.assets.len() > 65536 || layer.requires.len() > 128 {
+                return Err(MountError::BadLayer);
+            }
+            self.declarations = self
+                .declarations
+                .checked_sub(layer.assets.len())
+                .ok_or(MountError::TooLarge)?;
+            for asset in layer.assets {
+                if asset.path.len() > 240 {
+                    return Err(MountError::BadPath);
+                }
+                if asset.payload.is_empty() || asset.payload.len() > (16 << 20) {
+                    return Err(MountError::TooLarge);
+                }
+                self.path_bytes = self
+                    .path_bytes
+                    .checked_sub(asset.path.len())
+                    .ok_or(MountError::TooLarge)?;
+                self.payload_bytes = self
+                    .payload_bytes
+                    .checked_sub(asset.payload.len())
+                    .ok_or(MountError::TooLarge)?;
+            }
+        }
+        Ok(())
+    }
 }
 
 fn feed(hash: &mut Sha256, data: &[u8]) {
@@ -102,12 +157,19 @@ impl<'a> Profile<'a> {
     /// Layer 0 is the trusted base. This experiment permits replacement of
     /// existing graphics and data only, never promotion across resource types.
     pub fn mount(layers: &[Layer<'a>], max_bytes: usize) -> Result<Self, MountError> {
+        Self::mount_with_budget(layers, MountBudget::for_payload(max_bytes))
+    }
+
+    pub fn mount_with_budget(
+        layers: &[Layer<'a>],
+        budget: MountBudget,
+    ) -> Result<Self, MountError> {
         if layers.first().map(|l| l.id) != Some("base") || layers.len() > 128 {
             return Err(MountError::BadLayer);
         }
+        budget.admit(layers)?;
         let mut files: BTreeMap<String, Entry<'a>> = BTreeMap::new();
         let mut versions = BTreeMap::new();
-        let mut left = max_bytes;
         let mut hash = Sha256::new();
         hash.update(b"sky-vfs-v1");
         for layer in layers {
@@ -118,8 +180,6 @@ impl<'a> Profile<'a> {
                     .bytes()
                     .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-')
                 || versions.contains_key(layer.id)
-                || layer.requires.len() > 128
-                || layer.assets.len() > 65536
             {
                 return Err(MountError::BadLayer);
             }
@@ -137,13 +197,7 @@ impl<'a> Profile<'a> {
             versions.insert(layer.id, layer.version);
             hash.update((layer.assets.len() as u32).to_le_bytes());
             for a in layer.assets {
-                let key = canonical(a.path)?;
-                if a.payload.is_empty() || a.payload.len() > (16 << 20) {
-                    return Err(MountError::TooLarge);
-                }
-                left = left
-                    .checked_sub(a.payload.len())
-                    .ok_or(MountError::TooLarge)?;
+                let key = canonical(a.path)?.into_owned();
                 match files.get(&key) {
                     Some(old)
                         if old.owner == layer.id
@@ -180,7 +234,10 @@ impl<'a> Profile<'a> {
     }
 
     pub fn get(&self, path: &str) -> Result<Option<&'a [u8]>, MountError> {
-        Ok(self.files.get(&canonical(path)?).map(|entry| entry.bytes))
+        Ok(self
+            .files
+            .get(canonical(path)?.as_ref())
+            .map(|entry| entry.bytes))
     }
 
     pub fn cache_key(&self) -> [u8; 32] {
@@ -198,6 +255,47 @@ mod tests {
             requires: &[],
             assets,
         }
+    }
+
+    #[test]
+    fn reject_aggregate_limits_before_building_or_hiding_any_entry() {
+        let assets = [Asset {
+            path: "a/b",
+            payload: b"0",
+            kind: Kind::Graphics,
+        }];
+        let stack = [layer("base", &assets), layer("overlay", &assets)];
+        let exact = MountBudget {
+            payload_bytes: 2,
+            path_bytes: 6,
+            declarations: 2,
+        };
+        let accepted = Profile::mount_with_budget(&stack, exact).unwrap();
+        assert_eq!(
+            accepted.cache_key(),
+            Profile::mount(&stack, 2).unwrap().cache_key()
+        );
+        for insufficient in [
+            MountBudget {
+                payload_bytes: 1,
+                ..exact
+            },
+            MountBudget {
+                path_bytes: 5,
+                ..exact
+            },
+            MountBudget {
+                declarations: 1,
+                ..exact
+            },
+        ] {
+            assert_eq!(
+                Profile::mount_with_budget(&stack, insufficient).unwrap_err(),
+                MountError::TooLarge
+            );
+            assert_eq!(accepted.get("A/B").unwrap(), Some(&b"0"[..]));
+        }
+        assert!(matches!(canonical("a/b"), Ok(Cow::Borrowed(_))));
     }
 
     #[test]
