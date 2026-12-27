@@ -1,6 +1,44 @@
 use super::*;
 use sky_relief::Surface;
 
+#[test]
+fn stairs_require_visible_ink_in_the_current_light_and_accessory_slot() {
+    use sky_relief::batch::{Direction, Stairs};
+    for (graphic, direction) in [(27, Direction::Down), (28, Direction::Up)] {
+        let (mut f, _) = inputs();
+        write16(&mut f.ram, tile(23, 12), 0x201);
+        write16(&mut f.ram, START + GEN + 20, graphic);
+        write32(&mut f.ram, START + GEN + 0x8c20, packed(23, 12));
+        f.pattern(400 + usize::from(graphic), 0x9c60);
+        for i in 0..9 {
+            let k = Fixture::index(23 * 24 + 8 * (i % 3), 12 * 24 + 8 * (i / 3));
+            f.map[k] = 0x9c60 + i as u16;
+        }
+        assert_eq!(
+            f.terrain().stairs(),
+            Some(Stairs {
+                origin: (23 * 24, 12 * 24),
+                direction
+            })
+        );
+
+        for (x, flags) in [(24, 0), (30, 3)] {
+            let (mut f, _) = inputs();
+            write16(&mut f.ram, tile(x, 12), 0x201);
+            write16(&mut f.ram, tile(x, 12) + 2, flags);
+            write16(&mut f.ram, START + GEN + 20, graphic);
+            write32(&mut f.ram, START + GEN + 0x8c20, packed(x, 12));
+            f.pattern(400 + usize::from(graphic), 0x9c60);
+            // Even the hidden tile can have all nine descriptors in VRAM.
+            for i in 0..9 {
+                let k = Fixture::index(x as i32 * 24 + 8 * (i % 3), 12 * 24 + 8 * (i / 3));
+                f.map[k] = 0x9c60 + i as u16;
+            }
+            assert!(f.terrain().stairs().is_none());
+        }
+    }
+}
+
 fn inputs() -> (Fixture, [u8; 0x6e]) {
     let mut f = Fixture::new(23, 12);
     f.ram[START + CAMERA + 0x24] = 1;

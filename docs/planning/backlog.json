@@ -869,6 +869,44 @@
       "features": []
     },
     {
+      "id": "GFX-016",
+      "title": "Donner du volume aux escaliers visibles dans les deux sens",
+      "description": "Distinguer la volée montante et la cage descendante des étages.",
+      "objective": "Conserver le dessin et la direction du motif, le déplacement de l’équipe et les marches sous les pieds.",
+      "priority": "P2",
+      "status": "DONE",
+      "milestone": "M00",
+      "dependencies": [
+        "GFX-012"
+      ],
+      "domain": "Rendu et composition",
+      "prerequisites": "Un escalier réellement affiché et les neuf tuiles de son dessin public.",
+      "approach": "Lire le motif que la présentation a validé. Séparer marches, contremarches et flancs. Découper uniquement une ouverture descendante vérifiée.",
+      "files": [
+        "crates/sky-nds/src/world/dungeon",
+        "crates/sky-relief/src/batch",
+        "apps/android-player"
+      ],
+      "complexity": "M",
+      "uncertainty": "medium",
+      "risks": "Révéler une sortie cachée, inverser le sens dans un même thème, laisser un trou dans le sol ou éloigner les pieds de leur ombre.",
+      "performance": "Insérer les marches dans le même lot que le sol. Aucune allocation par marche.",
+      "acceptance": "Les deux directions ont un relief distinct, cadré sur les tuiles originales. Aucune sortie cachée révélée. Les personnages et fenêtres restent lisibles.",
+      "validation": "Tests des deux volées, d’une sortie masquée, de la caméra et du passage sur la case.",
+      "evidence": "Relectures avec et sans personnage et vérification de la couverture des pixels.",
+      "proofs": [
+        "docs/experiments/EXP-0101-flights.md"
+      ],
+      "docs": [
+        "docs/features/VISUAL_ENHANCEMENTS.md"
+      ],
+      "sections": [
+        6,
+        9
+      ],
+      "features": []
+    },
+    {
       "id": "AUDIO-001",
       "title": "Tester les retours à la vitesse normale sans sortie sonore",
       "description": "Comparer des politiques de file à l’aide de marqueurs synthétiques.",

@@ -23,6 +23,8 @@ pub(crate) mod party;
 pub(crate) mod relief;
 #[path = "dungeon/scanout.rs"]
 mod scanout;
+#[path = "dungeon/stairs.rs"]
+mod stairs;
 #[path = "dungeon/terrain.rs"]
 mod terrain;
 

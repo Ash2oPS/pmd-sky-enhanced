@@ -20,6 +20,7 @@ pub(super) struct Relief {
     cast: Cast,
     last: Cast,
     planes: planes::Planes,
+    stairs: Option<sky_relief::batch::Stairs>,
     camera: Option<Camera>,
     pub(super) pending: bool,
     consecutive: bool,
@@ -33,6 +34,7 @@ impl Default for Relief {
             cast: [None; 128],
             last: [None; 128],
             planes: planes::Planes::default(),
+            stairs: None,
             camera: None,
             pending: false,
             consecutive: false,
@@ -115,6 +117,7 @@ impl Relief {
             delta,
             step,
         });
+        self.stairs = map.stairs();
         self.cast = cast::identify(map, memory);
         self.planes.prepare(memory);
         self.pending = true;
@@ -156,6 +159,9 @@ impl Relief {
             &mut self.cast,
         )?;
         self.batch.terrain(&self.samples, camera).ok()?;
+        if let Some(stairs) = self.stairs {
+            self.batch.staircase(stairs);
+        }
         if let Some(lights) = &display.ambience {
             lights.project(self.batch.atlas_mut());
         }

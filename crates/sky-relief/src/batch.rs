@@ -2,6 +2,10 @@
 //! All offsets count 32-bit words. No host pointers occur in a submission.
 
 use crate::{Error, Face, Field, Quad, Sample, Surface};
+mod stairs;
+#[cfg(test)]
+mod tests;
+pub use stairs::{Direction, Stairs};
 
 // Guard the far lip at z = -28 and a 26 px sprint in either direction.
 // The optical axis is at (LEFT + 128, TOP + 92) in this crop.
@@ -281,7 +285,7 @@ impl Batch {
     pub fn finish(&mut self, overlay: Option<(&[u32], bool)>) -> bool {
         if self.data[0] != 0
             || self.data[1] == 0
-            || self.data.len() != START + (self.count + self.data[2] as usize) * QUAD
+            || self.data.len() != START + (self.data[1] as usize + self.data[2] as usize) * QUAD
         {
             return false;
         }
