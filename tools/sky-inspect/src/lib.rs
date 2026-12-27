@@ -233,12 +233,23 @@ fn names(fnt: &[u8], files: usize, taken: &mut BTreeSet<usize>) -> io::Result<Di
     })
 }
 
+fn fingerprint(source: &mut (impl Read + Seek), bytes: u64) -> io::Result<[u8; 32]> {
+    source.rewind()?;
+    let mut hash = Sha256::new();
+    let n = io::copy(&mut source.take(bytes + 1), &mut hash)?;
+    check(n == bytes, "image length changed during read")?;
+    Ok(hash.finalize().into())
+}
+
+/// Inventory a stable source. The CLI also denies concurrent writers on Windows.
+/// Two equal readings are a guard against accidental changes, not a snapshot.
 pub fn inspect(source: &mut (impl Read + Seek)) -> io::Result<Inventory> {
     let bytes = source.seek(SeekFrom::End(0))?;
     check(
         (HEADER as u64..=MAX_SIZE).contains(&bytes),
         "image size outside supported range",
     )?;
+    let before = fingerprint(source, bytes)?;
     source.rewind()?;
     let mut h = [0; HEADER];
     source.read_exact(&mut h)?;
@@ -295,12 +306,12 @@ pub fn inspect(source: &mut (impl Read + Seek)) -> io::Result<Inventory> {
     } else {
         None
     };
-    source.rewind()?;
-    let mut hash = Sha256::new();
-    let n = io::copy(&mut source.take(bytes + 1), &mut hash)?;
-    check(n == bytes, "image length changed during read")?;
+    check(
+        fingerprint(source, bytes)? == before,
+        "image changed during inventory",
+    )?;
     Ok(Inventory {
-        sha256: format!("{:x}", hash.finalize()),
+        sha256: before.iter().map(|b| format!("{b:02x}")).collect(),
         game_code: String::from_utf8_lossy(&h[12..16]).into_owned(),
         revision: h[0x1e],
         bytes,

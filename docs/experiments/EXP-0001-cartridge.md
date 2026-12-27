@@ -36,3 +36,11 @@
 Les 3 760 scripts concordent avec ce profil, dont 2 706 contiennent des entrées textuelles. Les cinq langues ont chacune 92 436 positions dans leurs tables. Le bloc français représente 5 458 540 octets cumulés, tables et alignements inclus. Cela ne mesure ni les phrases uniques, ni leur langue effective, ni leur affichage. Aucun texte n’est décodé ou écrit. Le marqueur ARM9 attendu est reconnu.
 
 La nouvelle mesure complète sur PC donne 266 ms en médiane sur sept passages, plage 251–287 ms. L’analyse supplémentaire reste réservée à l’outil d’inventaire. Une structure non reconnue incrémente le compteur d’incohérences sans supprimer un fichier ni attribuer une région à un mod. Le contrôle limite chaque script à 1 Mio et la lecture cumulée aux octets déclarés utilisés.
+
+## Contre-exemples et contrôle renforcé
+
+**VERIFIED.** Deux tests négatifs échouaient avec le lecteur initial. Un flux modifié à taille constante au deuxième retour au début mélangeait inventaire et empreinte. Un script de 22 octets annonçant une routine sans emplacement était accepté. Comparer les lectures SHA-256 avant et après inventaire, puis borner les entrées de six octets avant la table des constantes, corrige ces deux cas. Voir le [format de routine](https://github.com/SkyTemple/skytemple-files/blob/6b5a243c9c68a9d4487e853b238e813a92bd927a/skytemple_files/script/ssb/writer.py#L111-L116) et [son compteur](https://github.com/SkyTemple/skytemple-files/blob/6b5a243c9c68a9d4487e853b238e813a92bd927a/skytemple_files/script/ssb/writer.py#L250-L252).
+
+La commande limite le [partage du fichier Windows](https://doc.rust-lang.org/stable/std/os/windows/fs/trait.OpenOptionsExt.html#tymethod.share_mode) à la lecture. Sous Unix le verrou partagé est coopératif. Ne jamais travailler pendant une modification. La comparaison ne remplace pas un instantané contre une modification transitoire. Les tests couvrent un profil générique valide et deux variantes C2SP avec et sans marqueur.
+
+La ROM fournie donne toujours 3 760 scripts cohérents, aucune anomalie de structure, même empreinte. Avec la deuxième lecture complète, sept passages consécutifs sur le poste alors chargé donnent 793 ms en médiane, plage 707–962 ms. Le surcoût observé inclut la variation de charge du poste. Ce contrôle reste hors du démarrage normal et de la simulation.

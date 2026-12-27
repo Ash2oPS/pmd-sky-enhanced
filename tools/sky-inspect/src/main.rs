@@ -9,10 +9,20 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     if args.next().is_some() {
         return Err("unexpected argument".into());
     }
-    let mut source = File::open(path)?;
+    let mut options = File::options();
+    options.read(true);
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        // FILE_SHARE_READ denies normal write/delete handles until inspection ends.
+        options.share_mode(1);
+    }
+    let mut source = options.open(path)?;
     if !source.metadata()?.is_file() {
         return Err("expected a regular file".into());
     }
+    #[cfg(unix)]
+    source.try_lock_shared()?;
     let report = sky_inspect::inspect(&mut source)?;
     if let Some(expected) = expected
         && !report

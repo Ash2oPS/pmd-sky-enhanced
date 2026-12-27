@@ -39,6 +39,59 @@ fn synthetic() -> Vec<u8> {
     image
 }
 #[test]
+fn region_selects_the_layout_but_marker_is_checked_separately() {
+    let mut image = synthetic();
+    assert!(
+        inspect(&mut Cursor::new(&image))
+            .unwrap()
+            .eu_tables
+            .is_none()
+    );
+    image[12..16].copy_from_slice(b"C2SP");
+    put(&mut image, 0x20, 640);
+    put(&mut image, 0x2c, 16);
+    seal(&mut image);
+    for (marker, expected) in [(0u16, false), (0x64af, true)] {
+        image[654..656].copy_from_slice(&marker.to_le_bytes());
+        let report = inspect(&mut Cursor::new(&image))
+            .unwrap()
+            .eu_tables
+            .unwrap();
+        assert_eq!(report.known_cartridge_marker, expected);
+        assert_eq!(report.consistent_scripts, 0);
+    }
+}
+
+#[test]
+fn same_length_source_change_is_not_a_valid_inventory() {
+    struct Changing {
+        data: Cursor<Vec<u8>>,
+        rewinds: u8,
+    }
+    impl Read for Changing {
+        fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+            self.data.read(buf)
+        }
+    }
+    impl Seek for Changing {
+        fn seek(&mut self, how: SeekFrom) -> io::Result<u64> {
+            if how == SeekFrom::Start(0) {
+                self.rewinds += 1;
+                if self.rewinds == 2 {
+                    self.data.get_mut()[999] ^= 1;
+                }
+            }
+            self.data.seek(how)
+        }
+    }
+    let mut source = Changing {
+        data: Cursor::new(synthetic()),
+        rewinds: 0,
+    };
+    assert!(inspect(&mut source).is_err());
+}
+
+#[test]
 fn accepts_layout_and_reports_metadata_only() {
     assert_eq!(crc16(b"123456789"), 0x4b37);
     let sample = synthetic();

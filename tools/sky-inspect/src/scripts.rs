@@ -65,7 +65,8 @@ fn layout(data: &[u8]) -> Option<(usize, usize)> {
     let directory = 18 + 2 * half(data, 18);
     let start = 18 + 2 * half(data, 4);
     let base = start + 2 * half(data, 6);
-    if directory < 22 || start != directory + 2 * constants || base > data.len() {
+    let routines_end = 22 + 6 * half(data, 20);
+    if directory < routines_end || start != directory + 2 * constants || base > data.len() {
         return None;
     }
     let mut cursor = base;
@@ -121,11 +122,18 @@ mod tests {
     }
 
     #[test]
-    fn header_only_script_and_unknown_region_do_not_invent_translations() {
+    fn routine_directory_must_fit_before_constants() {
         let mut empty = vec![0; 22];
         empty[4] = 2;
         empty[18] = 2;
         assert_eq!(layout(&empty), Some((0, 0)));
-        assert!(super::super::inspect(&mut std::io::Cursor::new([0; 512])).is_err());
+        empty[20] = 1;
+        assert!(layout(&empty).is_none());
+        empty.resize(28, 0);
+        empty[4] = 5;
+        empty[18] = 5;
+        assert_eq!(layout(&empty), Some((0, 0)));
+        empty[20] = 2;
+        assert!(layout(&empty).is_none());
     }
 }
