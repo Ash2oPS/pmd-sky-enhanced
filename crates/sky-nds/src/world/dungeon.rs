@@ -99,7 +99,6 @@ impl<'a> Scene<'a> {
             || word(data, entity) != 1
             || word(data, location + 12) != target
             || point(data, entity + 4) != focus
-            || data[CAMERA + 0x2f] != 1
             || data[CAMERA + 0x22] != 0
             || data[CAMERA + 0x29] != 0
             || data[CAMERA + 0x34] != 0
@@ -118,7 +117,7 @@ impl<'a> Scene<'a> {
         }
         let revealed =
             luminous == 1 && (0..CELL_COUNT).all(|n| half(data, CELLS + 20 * n + 2) & 1 != 0);
-        Some(Self {
+        let scene = Self {
             data,
             address,
             focus,
@@ -126,7 +125,16 @@ impl<'a> Scene<'a> {
             range,
             lit: luminous == 1 || natural == 1,
             revealed,
-        })
+        };
+        match data[CAMERA + 0x2f] {
+            1 => Some(scene),
+            0 if scene.targeting() && scene.team(true).is_some() => Some(scene),
+            _ => None,
+        }
+    }
+
+    fn targeting(&self) -> bool {
+        self.data[CAMERA + 0x35] == 1 && self.data[CAMERA + 0x20] == 2
     }
 
     fn in_sight(&self, n: usize) -> bool {
@@ -224,6 +232,63 @@ pub(crate) struct Dungeon<'a> {
 }
 
 impl<'a> Dungeon<'a> {
+    /// While running, the next cell can be ready in RAM one VBlank before
+    /// the scroll registers and OAM latch it. Select the scanout time, never
+    /// the future cell. Both candidates still need an exact native tile match.
+    fn displayed_origin(scene: &Scene<'_>, io: &[u8]) -> Option<(i32, i32)> {
+        let data = scene.data;
+        let now = point(data, CAMERA + 8);
+        let matches = |(x, y): (i32, i32)| {
+            half(io, 0x1c) & 511 == x as u16 & 511 && half(io, 0x1e) & 255 == y as u16 & 255
+        };
+        if matches(now) {
+            return Some(now);
+        }
+        let previous = point(data, CAMERA + 12);
+        let before = point(data, CAMERA + 4);
+        let aligned = |(x, y): (i32, i32)| (24 * x - 116, 24 * y - 92);
+        // A page switch can advance both software cameras before A2/A3
+        // change. Accept only the unique live party member at the actual
+        // hardware scroll. Check every exposed tile again below.
+        if scene.targeting() && aligned(scene.focus) == now {
+            let party = scene.team(true)?;
+            let mut found = None;
+            for (slot, member) in party.members.iter().enumerate() {
+                if member.is_none() {
+                    continue;
+                }
+                let position = point(data, ENTITIES + ENTITY_SIZE * slot + 4);
+                let candidate = aligned(position);
+                if matches(candidate) && found.replace(candidate).is_some() {
+                    return None;
+                }
+            }
+            return found;
+        }
+        // The last walking tick can still be displayed two pixels short
+        // of the previous cell while the next run instruction is pending.
+        let last = aligned(before);
+        let walked = |delta: i32| matches!(delta, -2 | 0 | 2);
+        (data[CAMERA + 0x2c] == 1
+            && before != scene.focus
+            && matches(previous)
+            && cell(before).is_some()
+            && (scene.focus.0 - before.0).abs() <= 1
+            && (scene.focus.1 - before.1).abs() <= 1
+            && walked(last.0 - previous.0)
+            && walked(last.1 - previous.1)
+            && aligned(scene.focus) == now)
+            .then_some(previous)
+    }
+
+    pub(crate) fn sprinting(&self) -> bool {
+        self.scene.data[CAMERA + 0x2c] == 1
+    }
+
+    pub(crate) fn pending_scroll(&self) -> bool {
+        self.sprinting() && self.origin != point(self.scene.data, CAMERA + 8)
+    }
+
     /// The callback reads a little-endian halfword at a byte offset in engine A BG memory.
     pub(crate) fn probe(
         ram: &'a [u8],
@@ -232,8 +297,9 @@ impl<'a> Dungeon<'a> {
     ) -> Option<Self> {
         let scene = Scene::read(ram)?;
         let data = scene.data;
-        let origin = point(data, CAMERA + 8);
         io.get(..0x20)?;
+        let origin = Self::displayed_origin(&scene, io)?;
+        let logical = point(data, CAMERA + 8);
         let display = word(io, 0);
         let ctrl = usize::from(half(io, 0x0e));
         let map = ((display as usize >> 27) & 7) * 65536 + ((ctrl >> 8) & 31) * 2048;
@@ -243,10 +309,8 @@ impl<'a> Dungeon<'a> {
             || ctrl & 0xc0c0 != 0x4000
             || map + 4096 > 0x80000
             || chars + 32768 > 0x80000
-            || half(io, 0x1c) & 511 != origin.0 as u16 & 511
-            || half(io, 0x1e) & 255 != origin.1 as u16 & 255
-            || (scene.focus.0 * 24 - 116 - origin.0).abs() > 24
-            || (scene.focus.1 * 24 - 92 - origin.1).abs() > 24
+            || (scene.focus.0 * 24 - 116 - logical.0).abs() > 24
+            || (scene.focus.1 * 24 - 92 - logical.1).abs() > 24
         {
             return None;
         }

@@ -1,6 +1,9 @@
 //! Arbitrary descriptors authored for these tests. No cartridge or capture required.
 use super::*;
 
+#[path = "tests/scroll.rs"]
+mod scroll;
+
 const START: usize = 0x10_0000;
 const BASE: u32 = RAM_BASE + START as u32;
 const MAP: usize = 0x1_1800;

@@ -24,6 +24,7 @@ pub const MAX_QUADS: usize = 256;
 pub const MAX_PIXELS: usize = MAX_SIDE * MAX_SIDE;
 pub const ONE: u32 = 65536;
 const MARGIN: i32 = 12;
+const SPRINT_MARGIN: i32 = 26;
 
 #[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
 pub enum Kind {
@@ -44,6 +45,7 @@ pub struct Stats {
     pub moving: usize,
     pub aligned: usize,
     pub extra_objects: usize,
+    pub pending_scroll: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -103,7 +105,7 @@ impl DisplayList {
             observe_windows: false,
             world_map: false,
             layers: layers::Layers::new(),
-            occupied: vec![0; MAX_SIDE * (384 + MARGIN as usize * 2)].into_boxed_slice(),
+            occupied: vec![0; MAX_SIDE * (384 + SPRINT_MARGIN as usize * 2)].into_boxed_slice(),
             near: false,
             matched: false,
             active: false,
@@ -230,6 +232,7 @@ impl DisplayList {
             .filter(|_| self.matched)
             .map_or((0, 0), |h| (frame.x - h.visible.x, frame.y - h.visible.y));
         self.stats.kind = kind;
+        self.stats.pending_scroll = matches!(&scene, Scene::Dungeon(d) if d.pending_scroll());
         self.stats.actors = actors;
         self.width = frame.source_width().max(512).next_multiple_of(32);
         self.height = frame.source_height() + HEIGHT;
@@ -348,8 +351,8 @@ impl DisplayList {
             return;
         }
         let (sx, sy) = (frame.source_width() as i32, frame.source_height() as i32);
-        let x = frame.left - MARGIN * s;
-        let y = frame.top - MARGIN * s;
+        let x = frame.left - frame.margin * s;
+        let y = frame.top - frame.margin * s;
         let (dx, dy) = self.delta;
         self.quads.push(Quad {
             plane: Plane::World,

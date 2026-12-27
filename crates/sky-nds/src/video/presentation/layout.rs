@@ -61,6 +61,7 @@ pub(super) struct Frame {
     pub left: i32,
     pub top: i32,
     pub camera: (i32, i32),
+    pub margin: i32,
     width: i32,
     height: i32,
 }
@@ -86,7 +87,15 @@ fn axis(target: i32, scale: i32, origin: i32, native: i32, limit: i32) -> (i32, 
 impl Frame {
     pub fn fit(scene: &Scene<'_>, target: Surface) -> Option<Self> {
         let mut frame = Self::place(scene.camera(), scene.size(), target)?;
-        if matches!(scene, Scene::Dungeon(_)) {
+        if let Scene::Dungeon(dungeon) = scene {
+            // Reserve a full tile only for the running path. Ordinary walks
+            // and warps keep the conservative discontinuity threshold.
+            if dungeon.sprinting() {
+                frame.margin = super::SPRINT_MARGIN;
+                if frame.source_width() > MAX_SIDE {
+                    return None;
+                }
+            }
             // Dungeon exterior is real wall terrain. Keep the leader in
             // place, including at the native negative camera origin.
             frame.x = frame.camera.0 - (frame.width - WIDTH as i32) / 2;
@@ -126,20 +135,21 @@ impl Frame {
             left,
             top,
             camera,
+            margin: MARGIN,
             width,
             height,
         })
     }
     pub fn source_width(self) -> usize {
-        (self.width + MARGIN * 2) as usize
+        (self.width + self.margin * 2) as usize
     }
     pub fn source_height(self) -> usize {
-        (self.height + MARGIN * 2) as usize
+        (self.height + self.margin * 2) as usize
     }
     pub fn native_offset(self) -> (usize, usize) {
         (
-            (self.camera.0 - self.x + MARGIN) as usize,
-            (self.camera.1 - self.y + MARGIN) as usize,
+            (self.camera.0 - self.x + self.margin) as usize,
+            (self.camera.1 - self.y + self.margin) as usize,
         )
     }
     pub fn original(self) -> [i32; 4] {
@@ -154,9 +164,9 @@ impl Frame {
     pub fn compatible(self, next: &Self) -> bool {
         self.target == next.target
             && self.scale == next.scale
-            && (self.camera.0 - next.camera.0).abs() <= MARGIN
-            && (self.camera.1 - next.camera.1).abs() <= MARGIN
-            && (self.x - next.x).abs() <= MARGIN
-            && (self.y - next.y).abs() <= MARGIN
+            && (self.camera.0 - next.camera.0).abs() <= next.margin
+            && (self.camera.1 - next.camera.1).abs() <= next.margin
+            && (self.x - next.x).abs() <= next.margin
+            && (self.y - next.y).abs() <= next.margin
     }
 }

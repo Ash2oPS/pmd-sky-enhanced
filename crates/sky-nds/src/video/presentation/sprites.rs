@@ -4,8 +4,7 @@ use super::super::{
     objects::{SIZES, Sprite},
 };
 use super::{
-    DisplayList, HEIGHT, History, MARGIN, MAX_PIECES, MAX_SIDE, Plane, Quad, Scene, WIDTH, half,
-    word,
+    DisplayList, HEIGHT, History, MAX_PIECES, MAX_SIDE, Plane, Quad, Scene, WIDTH, half, word,
 };
 use crate::world::Part;
 
@@ -281,7 +280,14 @@ impl DisplayList {
                         })
                 {
                     let before = (px + prev.x * s, py + prev.y * s);
-                    if (before.0 - tx).abs() <= MARGIN * s && (before.1 - ty).abs() <= MARGIN * s {
+                    // An enemy and the camera may travel one cell in
+                    // opposite directions. Bound that motion in world space.
+                    let within = |screen: i32, pan: i32| {
+                        screen.abs() <= self.view.margin * s
+                            || (self.view.margin == super::SPRINT_MARGIN
+                                && (screen - pan * s).abs() <= self.view.margin * s)
+                    };
+                    if within(before.0 - tx, self.delta.0) && within(before.1 - ty, self.delta.1) {
                         from = before;
                         self.stats.aligned += 1;
                         self.stats.moving += usize::from(from != (tx, ty));

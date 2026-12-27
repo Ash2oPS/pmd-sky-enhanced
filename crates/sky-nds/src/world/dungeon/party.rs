@@ -1,5 +1,5 @@
 //! Live team values only when the native dungeon HUD publishes matching numbers.
-use super::{CAMERA, CELLS, Dungeon, ENTITIES, ENTITY_SIZE, cell, half, point, word};
+use super::{CAMERA, CELLS, Dungeon, ENTITIES, ENTITY_SIZE, Scene, cell, half, point, word};
 
 const TABLE: usize = 0x12b28;
 const INFO: usize = 0x7f4;
@@ -25,14 +25,29 @@ impl Dungeon<'_> {
     /// Require one live leader, a consistent team order and an active numeric HUD.
     /// No guest pointers, names, world positions or inactive slots leave this reader.
     pub(crate) fn party(&self) -> Option<Party> {
-        let data = self.scene.data;
-        let base = self.scene.address;
-        let floor = half(data, CAMERA + 0x3c);
+        self.scene.team(false)
+    }
+}
+
+impl Scene<'_> {
+    // When viewing another member's moves, the onscreen numbers follow
+    // that member. The leader flag and the team order remain independent.
+    pub(super) fn team(&self, allow_switch: bool) -> Option<Party> {
+        let data = self.data;
+        let base = self.address;
+        let switching =
+            allow_switch && self.targeting() && data[CAMERA + 0x3c..CAMERA + 0x44] == [0xff; 8];
+        let floor = if switching {
+            u16::from(data[0x749])
+        } else {
+            half(data, CAMERA + 0x3c)
+        };
         if floor == 0 || floor != u16::from(data[0x749]) || data[CAMERA + 0x31] != 0 {
             return None;
         }
         let mut members = [None; 4];
         let mut leader_seen = false;
+        let mut focus_seen = false;
         for (slot, member) in members.iter_mut().enumerate() {
             let at = ENTITIES + slot * ENTITY_SIZE;
             match word(data, at) {
@@ -80,16 +95,20 @@ impl Dungeon<'_> {
                 return None;
             }
             let leader = data[info + 7] != 0;
-            if leader {
-                if leader_seen
-                    || word(data, CAMERA + 16) != pointer
-                    || half(data, CAMERA + 0x3e) != u16::from(level)
-                    || half(data, CAMERA + 0x40) != hp
-                    || half(data, CAMERA + 0x42) != max_hp
+            if leader && leader_seen {
+                return None;
+            }
+            leader_seen |= leader;
+            if word(data, CAMERA + 16) == pointer {
+                if data[CAMERA + 0x2f] != u8::from(leader)
+                    || (!switching
+                        && (half(data, CAMERA + 0x3e) != u16::from(level)
+                            || half(data, CAMERA + 0x40) != hp
+                            || half(data, CAMERA + 0x42) != max_hp))
                 {
                     return None;
                 }
-                leader_seen = true;
+                focus_seen = true;
             }
             *member = Some(Member {
                 kind,
@@ -99,6 +118,6 @@ impl Dungeon<'_> {
                 max_hp,
             });
         }
-        leader_seen.then_some(Party { floor, members })
+        (leader_seen && focus_seen).then_some(Party { floor, members })
     }
 }

@@ -3,7 +3,7 @@ use super::super::{
     compositor,
     memory::{BG, Memory},
 };
-use super::{DisplayList, HEIGHT, MARGIN, Scene, WIDTH, half, word};
+use super::{DisplayList, HEIGHT, Scene, WIDTH, half, word};
 
 #[inline]
 pub(super) fn veil(color: u16) -> u16 {
@@ -62,8 +62,8 @@ impl DisplayList {
         let backdrop = memory.color(0, false, 0);
         let dark = compositor::output(0, self.brightness);
         let start = frame.native_offset();
-        let (x0, y0) = (frame.x - MARGIN, frame.y - MARGIN);
-        let visible = MARGIN as usize;
+        let (x0, y0) = (frame.x - frame.margin, frame.y - frame.margin);
+        let visible = frame.margin as usize;
         let height = frame.source_height();
         for row in 0..height {
             let wy = y0 + row as i32;

@@ -24,15 +24,12 @@ pub(super) struct Terrain {
     exterior: Option<u16>,
 }
 
-// During some transitions a second BG covers the playfield. Require a zero
-// screen block in the native window and a fully transparent character zero.
-fn clear_overlay(io: &[u8], bg: &mut impl FnMut(usize) -> u16) -> bool {
+// Distinguish the transparent and the targeting planes from scene transitions.
+fn qualified_overlay(io: &[u8], grid: u8, bg: &mut impl FnMut(usize) -> u16) -> bool {
     let display = word(io, 0) as usize;
     let control = usize::from(half(io, 0x0c));
     if display & 0xef0f != 0x0f08
         || control & 0xc0c3 != 0x4002
-        || half(io, 0x18) & 511 != 0
-        || half(io, 0x1a) & 255 != 0
         || half(io, 0x50) != 0x3e41
         || half(io, 0x52) != 0x0808
     {
@@ -40,9 +37,38 @@ fn clear_overlay(io: &[u8], bg: &mut impl FnMut(usize) -> u16) -> bool {
     }
     let map = ((display >> 27) & 7) * 65536 + ((control >> 8) & 31) * 2048;
     let chars = ((display >> 24) & 7) * 65536 + ((control >> 2) & 15) * 16384;
-    chars + 32 <= 0x80000
-        && (0..16).all(|n| bg(chars + 2 * n) == 0)
-        && (0..32 * 24).all(|n| bg(map + 2 * n) == 0)
+    let sx = usize::from(half(io, 0x18) & 511);
+    let sy = usize::from(half(io, 0x1a) & 255);
+    if grid == 0 {
+        return sx == 0
+            && sy == 0
+            && chars + 32 <= 0x80000
+            && (0..16).all(|n| bg(chars + 2 * n) == 0)
+            && (0..32 * 24).all(|n| bg(map + 2 * n) == 0);
+    }
+    // A targeting overlay scrolls with the terrain. Its blank tile is not
+    // character zero. The active 3x3 patterns stay on their native plane.
+    if grid != 1
+        || sx != usize::from(half(io, 0x1c) & 511)
+        || sy != usize::from(half(io, 0x1e) & 255)
+        || chars + 0x303 * 32 > 0x80000
+        || map + 4096 > 0x80000
+        || !(0..16).all(|n| bg(chars + 0x2f0 * 32 + 2 * n) == 0)
+    {
+        return false;
+    }
+    let mut selected = false;
+    for y in sy / 8..=(sy + 191) / 8 {
+        for x in sx / 8..=(sx + 255) / 8 {
+            let at = map + ((x & 32) << 6) + (y & 31) * 64 + (x & 31) * 2;
+            match bg(at) {
+                0xf2f0 => (),
+                0xf2f1..=0xf302 => selected = true,
+                _ => return false,
+            }
+        }
+    }
+    selected
 }
 
 fn exterior(data: &[u8]) -> Option<u16> {
@@ -68,7 +94,7 @@ impl Terrain {
         bg: &mut impl FnMut(usize) -> u16,
     ) -> Option<Self> {
         let data = scene.data;
-        if data[CAMERA + 0x35] != 0 || !clear_overlay(io.get(..0x54)?, bg) {
+        if !qualified_overlay(io.get(..0x54)?, data[CAMERA + 0x35], bg) {
             return None;
         }
         let light = match (scene.lit, data[CAMERA + 0x21], scene.room) {
