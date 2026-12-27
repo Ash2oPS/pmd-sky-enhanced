@@ -5,6 +5,8 @@ use crate::video::compositor;
 const AREA: usize = WIDTH * HEIGHT;
 const HUD: usize = 8 * WIDTH;
 
+mod floating;
+
 // BG0 may contain both the opaque readout and a translucent visibility
 // mask. Only the former may follow the host's readout anchor.
 #[derive(Default)]
@@ -55,6 +57,7 @@ pub(super) struct Layers {
     ready: bool,
     hud_pending: bool,
     hud: Option<ReadoutMask>,
+    numbers: floating::Numbers,
 }
 
 impl Layers {
@@ -67,6 +70,7 @@ impl Layers {
             ready: false,
             hud_pending: false,
             hud: None,
+            numbers: floating::Numbers::default(),
         }
     }
     pub fn clear(&mut self) {
@@ -74,6 +78,7 @@ impl Layers {
         self.ready = false;
         self.hud_pending = false;
         self.hud = None;
+        self.numbers.clear();
     }
     pub fn pair(&self) -> Option<(&[u32], &[u32])> {
         self.ready.then(|| self.pixels.split_at(AREA))
@@ -170,11 +175,12 @@ impl Layers {
     }
 
     // Only the eight GX rows carry the floor, level and health. Reuse an
-    // existing menu underlay or sample just these rows, including hidden OBJ.
+    // existing menu underlay or include the two guard rows for rising damage.
     pub fn prepare_hud(&mut self, video: &Video, io: &[u8]) {
         if Self::eligible(io) && half(io, 0x10) & 511 == 0 {
+            self.numbers.prepare(video.raster.commands());
             if !self.pending {
-                self.capture(video, io, 8);
+                self.capture(video, io, 10);
             }
             self.hud_pending = true;
         }
@@ -189,6 +195,10 @@ impl Layers {
         self.hud
             .as_ref()
             .is_some_and(|mask| mask.contains(index, tag))
+    }
+
+    pub(super) fn floating(&self, index: usize) -> bool {
+        self.numbers.owns(index)
     }
 
     pub fn underneath(&self, index: usize) -> (u8, u32) {
@@ -229,6 +239,9 @@ impl Layers {
                 }
                 continue;
             }
+            if self.numbers.owns(i) {
+                continue;
+            }
             let x = i % WIDTH;
             let (color, alpha) = gx(x, i / WIDTH);
             if alpha == 16 && color & 0x7fff == 0 && screen[i] == dimmed(self.pixels[i]) {
@@ -258,7 +271,7 @@ impl Layers {
             if gauge != 8 * (end - 144) || !mask.consistent_veil(end, gx) {
                 return None;
             }
-        } else if tags[HUD..10 * WIDTH].contains(&1) {
+        } else if (HUD..10 * WIDTH).any(|i| tags[i] == 1 && !self.numbers.owns(i)) {
             return None;
         }
         Some(mask)
@@ -309,6 +322,7 @@ impl Layers {
             return;
         };
         if hud {
+            self.numbers.finish(video, tags, &self.pixels);
             self.hud = self.validate_hud(video.screens().1, tags, |x, y| video.raster.pixel(x, y));
         }
         self.ready = menu && self.verify(video.screens().1, tags);

@@ -672,3 +672,6 @@ fn the_window_carries_only_verified_unmixed_gx_color() {
         }
     }
 }
+
+#[path = "tests/rising.rs"]
+mod rising;

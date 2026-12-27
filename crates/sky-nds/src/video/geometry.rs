@@ -48,6 +48,17 @@ impl Raster {
         self.front.extend_from_slice(&list[..list.len().min(2048)]);
     }
 
+    /// Inspect before scanout. At VBlank this list can already be replaced
+    /// while the pixels below still belong to the completed image.
+    pub(super) fn commands(&self) -> &[Polygon] {
+        &self.front
+    }
+
+    pub(super) fn provenance(&self, i: usize) -> (u32, u8) {
+        let p = self.pixels[i];
+        (p.depth, p.translucent_id)
+    }
+
     pub fn render(&mut self, memory: &Memory, regs: &[u8]) {
         let control = half(regs, 0x60);
         let color = word(regs, 0x350);

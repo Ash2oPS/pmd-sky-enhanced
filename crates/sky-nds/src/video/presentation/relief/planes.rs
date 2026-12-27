@@ -137,8 +137,9 @@ impl Planes {
             let (color, alpha) = if gx { video.raster.pixel(x, y) } else { (0, 0) };
             let veil = gx && alpha == 16 && color & 0x7fff == 0;
             let on_map = (8..232).contains(&x) && (8..136).contains(&y);
+            let floating = gx && layers.floating(i);
             if layers.hud_pixel(i, tag)
-                || (gx && !veil && alpha == 31 && y < 8 && x >= 8 && !in_window)
+                || (gx && !floating && !veil && alpha == 31 && y < 8 && x >= 8 && !in_window)
             {
                 batch.atlas_mut()[(HUD + y) * STRIDE + x] = native[i];
                 pixel = layers.underneath(i);
@@ -167,8 +168,12 @@ impl Planes {
                 pixel = layers.underneath(i);
             } else if gx || tag == 2 || matches!(role, Some(Role::Screen | Role::Marker)) {
                 pixel = layers.underneath(i);
-                if gx && !in_window && !opening && y >= 8 {
-                    self.glyphs[i] = native[i];
+                if gx && !in_window && !opening && (y >= 8 || floating) {
+                    self.glyphs[i] = if floating && alpha < 31 {
+                        layers::unmixed(color, alpha, pixel.1, native[i]).unwrap_or(native[i])
+                    } else {
+                        native[i]
+                    };
                     self.bounds.add(x as i32, y as i32);
                 } else {
                     self.front[i] = if gx && (1..31).contains(&alpha) {
