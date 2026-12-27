@@ -447,6 +447,7 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
                         continue;
                     }
                     if (handle == 0) {
+                        if (depth) primary.warmRelief();
                         System.loadLibrary("sky_player");
                         handle = open(getFilesDir().getAbsolutePath(), audioProfile);
                         if (handle == 0) {

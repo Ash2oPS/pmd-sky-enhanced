@@ -62,6 +62,14 @@ Les quatre combinaisons courantes avec ou sans projection mobile et avec ou sans
 
 Sur le rejeu PC de 4 400 pas avec changement d’étage, les 3 430 pas de donjon conservent le relief et les 3 370 pas hors fondu conservent aussi les fiches du panneau inférieur. Les 141 pas de chargement gardent les images natives. Les mesures graphiques excluent l’exécution du jeu, le second écran et la composition Android. Elles ne démontrent pas 120 images par seconde sur écran physique.
 
+## Premier dessin sur Thor
+
+La [préparation des programmes](../../apps/android-player/src/PlayerReliefGl.java) s’effectue sur le fil de la surface principale, pendant que le moteur ouvre ses entrées, si le relief et la vue adaptative sont demandés. Elle ne publie aucune image, ne retient aucune trame et ne crée aucun contexte partagé. La surface garde son contexte et le premier dessin garde l’allocation des textures. La préparation tardive reste disponible pour un changement d’option ou de surface. Cette adaptation du [principe de précompilation pendant un chargement](https://docs.unity3d.com/Manual/shader-prewarm.html) utilise directement OpenGL ES.
+
+Sur une surface hors écran de 1 920 × 1 080, deux processus ont dessiné les mêmes neuf paquets à trois phases. Le premier dessin a pris 332,013 ms à froid et 15,029 ms après 315,838 ms de préparation. Un second appel de préparation a pris 1 µs. Les 27 signatures de lecture RGBA concordent et le dessin 2D avant et après préparation reste identique. Ce déplacement du travail ne supprime pas le coût de compilation. Le recouvrement exact avec l’ouverture du jeu dépend du démarrage.
+
+Sur le même type de surface, les 189 comparaisons du banc complet donnent des pixels identiques avant et après flou. Une première comparaison entre deux cibles différentes avait donné jusqu’à un niveau sur 255 d’écart. Changer la seule destination de la même texture reproduit cette différence. Les neuf scènes ont été reprises avec une destination identique, sans tolérance. La passe de relief du lecteur, transfert inclus, donne 7,996 ms en médiane et 8,305 ms au 95ᵉ centile. La même passe avec les données déjà présentes sur la carte graphique donne 6,993 et 7,222 ms. Le banc exclut le moteur, le dessin des fenêtres et les écrans physiques.
+
 ---
 
 ## TLDR

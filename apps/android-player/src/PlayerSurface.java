@@ -179,6 +179,31 @@ final class PlayerSurface extends SurfaceView implements SurfaceHolder.Callback,
         gl = null;
     }
 
+    private void connectGl(PlayerLayout current) {
+        if (gl != null) return;
+        gl = new PlayerGl(getHolder().getSurface(), current.surfaceWidth, current.surfaceHeight);
+        blitter = new PlayerBlitter(gl);
+    }
+
+    // Queue before the first publication. As for draw, detach waits for
+    // this worker before the holder can invalidate its window. Never hold
+    // the UI fence or a frame from the feed during shader compilation.
+    void warmRelief() {
+        if (bottom || !world || canvasOnly) return;
+        worker.post(() -> {
+            PlayerLayout current = layout;
+            if (current == null || !world || canvasOnly || gl != null) return;
+            try {
+                connectGl(current);
+                gl.warmRelief();
+            } catch (RuntimeException | OutOfMemoryError error) {
+                retireGl();
+                blitter = null;
+                Log.w(PlayerActivity.TAG, "Deferring relief setup to the first scene", error);
+            }
+        });
+    }
+
     @Override public void doFrame(long vsync) {
         synchronized (queue) { queued = false; }
         boolean paced = smooth && world;
@@ -192,11 +217,7 @@ final class PlayerSurface extends SurfaceView implements SurfaceHolder.Callback,
                 int post;
                 if (!bottom && !canvasOnly) {
                     try {
-                        if (gl == null) {
-                            gl = new PlayerGl(getHolder().getSurface(), current.surfaceWidth,
-                                    current.surfaceHeight);
-                            blitter = new PlayerBlitter(gl);
-                        }
+                        connectGl(current);
                         post = blitter.draw(f, current, world, paced, sample);
                     } catch (RuntimeException error) {
                         retireGl();

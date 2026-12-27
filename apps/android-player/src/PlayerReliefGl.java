@@ -133,7 +133,10 @@ final class PlayerReliefGl {
         return id;
     }
 
-    private void setup() {
+    // Only programs and their uniforms. Do not bind vertex arrays, buffers
+    // or textures here. The first dungeon still allocates its own surfaces.
+    void preparePrograms() {
+        if (lens != 0) return;
         general = new World(PlayerReliefShaders.WORLD_FRAGMENT);
         for (int i = 0; i < patterns.length; ++i) {
             try {
@@ -152,7 +155,10 @@ final class PlayerReliefGl {
             Log.w("SkyPlayer", "Using the standard lens for all scenes", failure);
             for (int i = 0; i < 16 && glGetError() != GL_NO_ERROR; i++) { }
         }
+    }
 
+    private void setup() {
+        preparePrograms();
         int[] names = new int[8];
         glGenTextures(2, names, 0);
         glGenBuffers(1, names, 2);

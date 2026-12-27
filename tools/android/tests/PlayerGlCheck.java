@@ -177,6 +177,13 @@ public final class PlayerGlCheck {
         try (PlayerGl gl = renderer) {
             String[] first = run(gl, w, h, atlas, 8, 6, commands, 10);
             verify(!first[0].equals(first[1]) && !first[1].equals(first[2]));
+            // The early shader preparation must preserve the main program,
+            // the uploaded rectangle texture and the image already drawn.
+            gl.warmRelief();
+            gl.warmRelief();
+            verify(first[2].equals(readback(w, h, reference(w, h, atlas, 8, commands, 10, 65536))));
+            gl.draw(commands, 10, 65536);
+            verify(first[2].equals(readback(w, h, reference(w, h, atlas, 8, commands, 10, 65536))));
             for (int i = 0; i < PHASES.length; i++)
                 System.out.println("rgba_" + PHASES[i] + "=" + first[i]);
             rejected(() -> PlayerGl.pbuffer(3, 3));
@@ -211,6 +218,7 @@ public final class PlayerGlCheck {
         }
         renderer.close();
         rejected(() -> renderer.draw(commands, 1, 0));
+        rejected(renderer::warmRelief);
         try (PlayerGl gl = PlayerGl.pbuffer(13, 9)) {
             run(gl, 13, 9, pattern(), 8, 6, commands, 10);
         }

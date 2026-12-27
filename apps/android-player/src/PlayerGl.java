@@ -318,6 +318,20 @@ final class PlayerGl implements AutoCloseable, PlayerTarget {
         checkGl("Rectangle batch");
     }
 
+    /** Called on the GL owner while the engine opens its inputs. No draw or swap. */
+    void warmRelief() {
+        requireOpen();
+        if (relief != null) return;
+        PlayerReliefGl prepared = new PlayerReliefGl();
+        try {
+            prepared.preparePrograms();
+        } finally {
+            glUseProgram(rectanglesProgram);
+        }
+        checkGl("Relief warm-up");
+        relief = prepared;
+    }
+
     @Override public boolean relief(int[] words, int used, int phase, boolean fresh, int[] overlay, int count) {
         requireOpen();
         if (!PlayerFrame.validRelief(words, used) || (words[9] == 0) != (count == 0)
