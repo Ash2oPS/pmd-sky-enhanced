@@ -21,6 +21,8 @@
 | NitroFS | 8 764 entrées d’allocation, 346 répertoires, 8 728 noms. Les 36 premiers identifiants sont pris par les modules. 3 760 SSB, 1 275 SSA, 533 WAN, 465 BMA et 5 STR entre autres. Comptage par extension, sans déduction de validité sémantique. |
 | Coût initial | Rust 1.100.1, release MSVC, Ryzen 7 7745HX. Sept processus consécutifs chronométrés avec Measure-Command, lecture, SHA-256 et JSON compris. Médiane 222 ms, plage 212–236 ms, cache du système déjà sollicité. Exécutable 220 672 octets lors de ce relevé. |
 
+**Recoupement local.** Une lecture indépendante d’un entier de 16 bits en petit-boutiste à ARM9 + 14 donne 0x64AF, conforme au profil EoS_EU de SkyTemple Files. Les seules entrées de 32 octets de la table ARM9, identifiants 12, 32, 33 et 35, pointent bien sur 32 zéros chacune dans la table d’allocation. Cela explique que des outils puissent n’analyser que 32 modules. Garder les 36 identifiants, y compris si un mod remplit un emplacement libre.
+
 **Décision.** Une adresse seule est ambiguë. Les modules 11, 29 et 34 partagent 0x022DCB80, dix-sept autres partagent 0x0238AC80. Identifier processeur, jeu d’instructions, module chargé, génération de chargement et adresse. Ne pas importer de tables américaines par décalage global.
 
 **Limites.** Profil NTR strict pour le matériel fourni, tables bornées à 8 Mio chacune, image de 512 Mio au plus. Aucun déchiffrement, aucune extraction, aucun lancement. Le lecteur ne garantit ni l’absence de chevauchements arbitraires ni l’intégrité du contenu de chaque ressource. L’entrée ne doit pas changer pendant l’inspection. Le test de mutation parcourt les 1 024 positions d’une image synthétique et toutes ses troncatures. Le corpus de ROM modifiées reste à établir.
