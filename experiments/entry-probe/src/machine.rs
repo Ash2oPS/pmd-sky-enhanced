@@ -31,7 +31,7 @@ pub struct Image<'a> {
 }
 
 impl Image<'_> {
-    fn fetch(&self, pc: u32) -> Result<u32> {
+    pub(super) fn fetch(&self, pc: u32) -> Result<u32> {
         if !pc.is_multiple_of(4) {
             return Err(Fault::Unmapped);
         }
@@ -75,7 +75,7 @@ pub struct Stop {
     pub cp_crn: u32,
 }
 
-fn immediate(code: u32) -> u32 {
+pub(super) fn immediate(code: u32) -> u32 {
     (code & 255).rotate_right(((code >> 8) & 15) * 2)
 }
 

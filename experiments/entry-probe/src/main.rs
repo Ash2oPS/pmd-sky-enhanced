@@ -1,13 +1,17 @@
 //! Opt-in, local, read-only ARM9 entry experiment. Stores no code or register dump.
 #![forbid(unsafe_code)]
+mod control;
 mod machine;
-use machine::{Fault, Image, LINES, run};
+use machine::{Fault, Image, LINES, Stop, run};
 use std::error::Error;
 use std::io::{Read, Seek, SeekFrom};
 
 const WINDOW: usize = 4096;
 
-fn sample(image: &Image<'_>) -> machine::Result<()> {
+fn sweep(
+    image: &Image<'_>,
+    mut observe: impl FnMut(&Stop) -> machine::Result<()>,
+) -> machine::Result<Stop> {
     let first = run(image, |_| 0)?;
     if first.steps != 6
         || first.writes != 1
@@ -35,6 +39,7 @@ fn sample(image: &Image<'_>) -> machine::Result<()> {
             {
                 return Err(Fault::Inconsistent);
             }
+            observe(&stop)?;
             total += u64::from(stop.steps);
             max_steps = max_steps.max(stop.steps);
         }
@@ -43,6 +48,11 @@ fn sample(image: &Image<'_>) -> machine::Result<()> {
             first.steps
         );
     }
+    Ok(first)
+}
+
+fn sample(image: &Image<'_>) -> machine::Result<()> {
+    let first = sweep(image, |_| Ok(()))?;
     println!(
         "fixed_nonzero=bounded fixed_zero=passes ime_disabled=true stop=cp15_read crn={} stop_pc={:#010x} link={:#010x}",
         first.cp_crn,
@@ -52,11 +62,29 @@ fn sample(image: &Image<'_>) -> machine::Result<()> {
     Ok(())
 }
 
+fn sample_control(image: &Image<'_>) -> machine::Result<()> {
+    let mut baseline = None;
+    let mut cases = 0u32;
+    sweep(image, |stop| {
+        let report = control::observe(image, stop)?;
+        if baseline.as_ref().is_some_and(|first| first != &report) {
+            return Err(Fault::Inconsistent);
+        }
+        baseline.get_or_insert(report);
+        cases += 1;
+        Ok(())
+    })?;
+    let report = baseline.ok_or(Fault::Inconsistent)?;
+    println!("control_cases={cases} identical_abstract_traces=true {report}");
+    Ok(())
+}
+
 fn execute() -> Result<(), Box<dyn Error>> {
-    let mut args = std::env::args_os().skip(1);
+    let mut args = std::env::args_os().skip(1).peekable();
+    let control = args.next_if(|arg| arg == "--control").is_some();
     let path = args
         .next()
-        .ok_or("usage: entry-probe <image.nds> <expected-sha256>")?;
+        .ok_or("usage: entry-probe [--control] <image.nds> <expected-sha256>")?;
     let hash = args
         .next()
         .ok_or("the independently verified local SHA-256 is required")?;
@@ -84,10 +112,15 @@ fn execute() -> Result<(), Box<dyn Error>> {
     file.seek(SeekFrom::Start((p.offset + offset) as u64))?;
     let mut code = [0; WINDOW];
     file.read_exact(&mut code)?;
-    sample(&Image {
+    let image = Image {
         start: p.entry,
         window: &code,
-    })?;
+    };
+    if control {
+        sample_control(&image)?;
+    } else {
+        sample(&image)?;
+    }
     Ok(())
 }
 
