@@ -68,11 +68,13 @@ Les deux chemins générés groupés sont très proches sur ARM64. Les écarts x
 
 ## Interprétation et décision
 
-**INFERRED.** Les contrôles se recouvrent. Attribuer l’écart entre les blocs C et Rust au seul passage de la frontière serait injustifié. Le lot réduit les validations et appels. Il laisse aussi le compilateur simplifier les écritures et les calculs entre itérations. Le résultat très bas du Rust groupé mérite un contrôle avec des interruptions et des accès observables avant toute projection.
+**INFERRED.** Les plages des médianes des témoins se recouvrent sur PC. Sur la Thor, leurs médianes sont séparées de moins de 0,05 ns. Attribuer l’écart entre les blocs C et Rust au seul passage de la frontière serait injustifié. Le lot réduit les validations et appels. Il laisse aussi le compilateur simplifier les écritures et les calculs entre itérations. Le résultat très bas du Rust groupé mérite un contrôle avec des interruptions et des accès observables avant toute projection.
 
-**UNKNOWN.** La machine effectuait d’autres travaux. Les fréquences, la température et les interruptions du système n’étaient pas contrôlées. Les mesures excluent le décodage, les changements de module, le rendu et les périphériques. Les P99 et P99,9 de durée d’image, la consommation et l’endurance ne se déduisent pas de ces moyennes. Aucun test de cette série n’exécute les instructions sur les processeurs d’une DS ou d’une Thor.
+**UNKNOWN.** La machine effectuait d’autres travaux. Les fréquences, la température et les interruptions du système n’étaient pas contrôlées. Les mesures excluent le décodage, les changements de module, le rendu et les périphériques. Les P99 et P99,9 de durée d’image, la consommation et l’endurance ne se déduisent pas de ces moyennes. Aucune séquence n’a été exécutée directement sur les processeurs d’une DS.
 
 **HYPOTHESIS.** Conserver l’interprétation comme référence de développement. Étendre l’essai à des transferts indirects, une échéance d’interruption au milieu d’un bloc et une mémoire modifiable par un autre acteur. Comparer les traces à une source indépendante. Mesurer aussi la taille et la compilation de deux sorties séparées, sur des corpus croissants, avant de préférer un générateur. L’activation de l’exécution native reste conditionnée à l’absence d’écart observé sur le périmètre retenu.
+
+**Suite expérimentale.** [EXP-0008](EXP-0008-scale.md) mesure les objets compilés. [EXP-0011](EXP-0011-boundaries.md) puis [EXP-0020](EXP-0020-generated.md) testent les échéances et la reprise, y compris sur une sortie Rust générée. Les traces expliquent une partie du coût et détectent des écarts invisibles en fin de parcours.
 
 Repères de sémantique consultés le 27 décembre 2026 auprès d’[Arm, ARM7TDMI DDI 0210C](https://documentation-service.arm.com/static/5f4786a179ff4c392c0ff819#page=42), [Arm, opérations arithmétiques](https://documentation-service.arm.com/static/6a43e2f40dbd565e822f3880#page=21) et [GBATEK, ARM et Thumb](https://problemkaputt.de/gbatek.htm). Le modèle n’inclut aucun branchement, changement de mode par instruction, registre de contrôle, chronométrage matériel ou comportement non défini.
 
