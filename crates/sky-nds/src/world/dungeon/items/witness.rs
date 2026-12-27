@@ -29,7 +29,7 @@ impl Dungeon<'_> {
         let slot = (id >> 32) as usize & 0x3fff_ffff;
         let location = usize::from((id >> 16) as u16);
         let c = id as u16;
-        if slot >= COUNT || location >= CELL_COUNT || !matches!(c, 0xbd12 | 0x1d28 | 0x3d1c) {
+        if slot >= COUNT || location >= CELL_COUNT {
             return None;
         }
         let x = (location % WIDTH) as i32 * 24 + 4;

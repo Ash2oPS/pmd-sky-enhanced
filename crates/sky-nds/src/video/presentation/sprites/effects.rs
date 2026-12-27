@@ -37,6 +37,7 @@ fn profile([a, b, c]: Attr) -> Option<Profile> {
         0xbd12 => (Item, 16, 16, 86, 5),
         0x1d28 => (Item, 16, 16, 136, 11),
         0x3d1c => (Item, 16, 16, 126, 5),
+        0x6d32 => (Item, 16, 16, 91, 5),
         0x0e00 => (Impact, 8, 8, 41, 3),
         0x0e37 => (Impact, 16, 8, 40, 3),
         0x5e38 => (Impact, 8, 8, 4, 2),

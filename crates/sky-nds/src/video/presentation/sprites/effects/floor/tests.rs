@@ -78,6 +78,50 @@ fn command_aliases_include_wrapped_positions_and_overlapping_tile_spans() {
 }
 
 #[test]
+fn the_native_guard_never_fills_an_omitted_interior_command() {
+    for x in [-32, -24, -1, 0, 240, 256, 280, 286, 287] {
+        for y in [-32, -24, -1, 0, 176, 192, 216, 223] {
+            assert!(!clipped(x, y));
+        }
+    }
+    for x in [-33, 72, 288] {
+        for y in [-33, 72, 224] {
+            assert_eq!(clipped(x, y), (x, y) != (72, 72));
+        }
+    }
+}
+
+#[test]
+fn item_122_needs_its_own_population_and_current_extended_colors() {
+    use super::super::{profile, texture};
+    let mut memory = Memory::new();
+    memory.assign(1, 0x82);
+    memory.assign(6, 0x80);
+    for i in 1..=4 {
+        memory.store(true, 0x0689_4000 + 6 * 512 + 2 * i, i as u8);
+    }
+    memory.assign(6, 0x85);
+    let graphics = 0x0640_0000 + 0x132 * 128;
+    let attrs = [0x2048, 0x40ea, 0x6d32];
+    let p = profile(attrs).unwrap();
+    // Invented pattern. The fifth nonzero index has a black palette entry.
+    for i in 0..91 {
+        memory.store(true, graphics + i, 1 + (i % 5) as u8);
+    }
+    assert!(texture(&memory, attrs, p));
+    memory.store(true, graphics + 91, 1);
+    assert!(!texture(&memory, attrs, p));
+    memory.store(true, graphics + 91, 0);
+    memory.store(true, graphics, 6);
+    assert!(!texture(&memory, attrs, p));
+    memory.store(true, graphics, 1);
+    memory.assign(6, 0x80);
+    memory.store(true, 0x0689_4000 + 6 * 512 + 2, 0);
+    memory.assign(6, 0x85);
+    assert!(!texture(&memory, attrs, p));
+}
+
+#[test]
 fn grid_must_be_transparent_across_the_whole_item_including_a_wrap() {
     let mut memory = Memory::new();
     memory.assign(0, 0x81);

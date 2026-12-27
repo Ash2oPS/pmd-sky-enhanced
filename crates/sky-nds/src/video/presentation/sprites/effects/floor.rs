@@ -1,6 +1,6 @@
 //! C2SP clips stationary floor commands before the widened viewport ends.
 //! A native submission binds a descriptor to one item on the current floor.
-//! Neither its pixels nor the previous panel are kept (EXP-0072).
+//! Neither its pixels nor the previous panel are kept (EXP-0072, EXP-0084).
 use super::{Attr, DisplayList, Fragment, Memory, OBJ, OBJ_EXT, SIZES};
 use crate::{
     video::{half, memory::BG},
@@ -22,7 +22,7 @@ struct Witness {
 pub(crate) struct ItemWitnesses {
     key: Option<(u64, u32)>,
     step: u64,
-    slots: [Option<Witness>; 3],
+    slots: [Option<Witness>; 4],
 }
 
 fn signature(memory: &Memory, descriptor: u16, record: [u8; 6]) -> [u8; 32] {
@@ -48,6 +48,13 @@ impl ItemWitnesses {
             map.item_source().map(|(base, _)| (map.identity(), base)),
             step,
         );
+        // A pickup can happen even while the display list is incomplete or
+        // faded. A reused slot must acquire its own new visible command.
+        for entry in &mut self.slots {
+            if entry.is_some_and(|seen| map.witnessed_item(seen.id).is_none()) {
+                *entry = None;
+            }
+        }
     }
 
     fn advance(&mut self, key: Option<(u64, u32)>, step: u64) {
@@ -82,6 +89,7 @@ impl ItemWitnesses {
             0xbd12 => 0,
             0x1d28 => 1,
             0x3d1c => 2,
+            0x6d32 => 3,
             _ => return,
         };
         if active.iter().filter(|a| a[2] & 1023 == c & 1023).count() != 1 {
@@ -147,6 +155,12 @@ fn clear_of_commands(active: &[Attr], item: Fragment) -> bool {
     })
 }
 
+// The native list can extend at least to x=286 and y=-32. Reserve a full
+// 32-pixel guard on every side. A gap inside it never proves clipping.
+fn clipped(x: i32, y: i32) -> bool {
+    !(-32..288).contains(&x) || !(-32..224).contains(&y)
+}
+
 impl DisplayList {
     pub(super) fn extend_items(
         &mut self,
@@ -168,9 +182,10 @@ impl DisplayList {
                 continue;
             };
             let (x, y) = (item.x, item.y);
-            // The observed cutoff is on the left. Never fill in a missing
-            // command within normal submission range, or draw over the panel.
-            if !(-128..=-33).contains(&x) || !(-32..=216).contains(&y) {
+            if !clipped(x, y) {
+                if !map.pending_scroll() && !active.contains(&item.attributes) {
+                    self.floor.slots[index] = None;
+                }
                 continue;
             }
             if map.pending_scroll()
@@ -183,6 +198,7 @@ impl DisplayList {
             }
             let (left, top) = self.view.native_offset();
             if x + 16 + left as i32 <= 0
+                || x + left as i32 >= self.view.source_width() as i32
                 || y + 16 + top as i32 <= 0
                 || y + top as i32 >= self.view.source_height() as i32
             {

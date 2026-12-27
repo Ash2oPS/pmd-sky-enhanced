@@ -77,7 +77,7 @@ impl Dungeon<'_> {
     /// its top-left inset is four pixels. Y=192..216 really is the bottom.
     pub(crate) fn floor_item(&self, attrs: [u16; 3]) -> Option<Fragment> {
         let [a, b, c] = attrs;
-        if a & 0xff00 != 0x2000 || b & 0xfe00 != 0x4000 || !matches!(c, 0xbd12 | 0x1d28 | 0x3d1c) {
+        if a & 0xff00 != 0x2000 || b & 0xfe00 != 0x4000 {
             return None;
         }
         let x = ((i32::from(b) + 24) & 511) - 24;
@@ -89,6 +89,14 @@ impl Dungeon<'_> {
     }
 
     fn item_at(&self, x: i32, y: i32, c: u16) -> Option<Fragment> {
+        // A reused graphic must match the six-byte record still on this cell.
+        let kind = match c {
+            0xbd12 => 8,
+            0x1d28 => 99,
+            0x6d32 => 122,
+            0x3d1c => 183,
+            _ => return None,
+        };
         let (wx, wy) = (x + self.origin.0, y + self.origin.1);
         if wx.rem_euclid(24) != 4 || wy.rem_euclid(24) != 4 {
             return None;
@@ -118,6 +126,7 @@ impl Dungeon<'_> {
             || half(data, entity + 0x26) != 0
             || word(data, entity + 0xb4) != self.scene.address + record as u32
             || data[record] != 1
+            || half(data, record + 4) != kind
         {
             return None;
         }
@@ -135,7 +144,7 @@ impl Dungeon<'_> {
 // Keep a single unambiguous lift of each coordinate. In particular there
 // is no authority to turn an offscreen bottom item into a top item.
 fn in_range(x: i32, y: i32) -> bool {
-    (-24..=280).contains(&x) && (-32..=216).contains(&y)
+    (-24..=286).contains(&x) && (-32..=216).contains(&y)
 }
 
 #[cfg(test)]
@@ -174,6 +183,7 @@ mod tests {
         data[ENTITY + 0x20] = 1;
         write(data, ENTITY + 0xb4, ADDRESS + INFO as u32);
         data[INFO] = 1;
+        data[INFO + 4] = 8;
         ram
     }
 
@@ -213,12 +223,62 @@ mod tests {
             assert!(room.floor_item([ATTR[0] ^ bit, ATTR[1], ATTR[2]]).is_none());
         }
         assert!(room.floor_item([ATTR[0], ATTR[1], 0xbd11]).is_none());
-        assert_ne!(
-            room.floor_item([ATTR[0], ATTR[1], 0x3d1c])
-                .unwrap()
-                .identity,
-            id
-        );
+        assert!(room.floor_item([ATTR[0], ATTR[1], 0x3d1c]).is_none());
+    }
+
+    #[test]
+    fn each_item_descriptor_requires_its_own_discovered_live_record() {
+        let mut ram = fixture();
+        let pairs = [(8, 0xbd12), (99, 0x1d28), (122, 0x6d32), (183, 0x3d1c)];
+        for (kind, c) in pairs {
+            ram[BASE + INFO + 4] = kind;
+            let mut view = map(&ram, 72);
+            view.origin.0 = X - 286;
+            let at = [0x2048, 0x411e, c];
+            let seen = view.floor_item(at).unwrap();
+            assert_eq!(seen.x, 286);
+            for (other, tile) in pairs {
+                assert_eq!(
+                    view.floor_item([at[0], at[1], tile]).is_some(),
+                    other == kind
+                );
+            }
+            view.slots[CELL] |= HIDDEN;
+            assert!(view.floor_item(at).is_none());
+            assert!(view.witnessed_item(seen.identity).is_none());
+            for offset in [
+                ENTITY,
+                ENTITY + 32,
+                AT + 16,
+                POINTER,
+                INFO,
+                INFO + 4,
+                INFO + 5,
+            ] {
+                ram[BASE + offset] ^= 1;
+                let view = map(&ram, 72);
+                assert!(view.witnessed_item(seen.identity).is_none());
+                ram[BASE + offset] ^= 1;
+            }
+        }
+    }
+
+    #[test]
+    fn signed_item_anchor_never_wraps_to_the_opposite_edge() {
+        let ram = fixture();
+        let id = map(&ram, 0).floor_item(ATTR).unwrap().identity;
+        for x in [-48, 48, 304] {
+            for y in [-48, 72, 240] {
+                let mut view = map(&ram, y);
+                view.origin.0 = X - x;
+                let (item, _) = view.witnessed_item(id).unwrap();
+                assert_eq!((item.x, item.y), (x, y));
+                assert_eq!(
+                    view.floor_item(item.attributes).is_some(),
+                    (x, y) == (48, 72)
+                );
+            }
+        }
     }
 
     #[test]
@@ -284,7 +344,7 @@ mod tests {
             assert!(check(&ram).is_none());
             ram[BASE + at] ^= 1;
         }
-        ram[BASE + INFO + 5] = 1;
+        ram[BASE + INFO + 3] = 1;
         assert_ne!(check(&ram).unwrap().1, record);
         let mut hidden = map(&ram, 0);
         hidden.slots[CELL] |= HIDDEN;
