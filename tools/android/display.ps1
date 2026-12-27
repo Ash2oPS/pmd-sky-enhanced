@@ -7,7 +7,7 @@ param(
     [switch]$Single,
     [switch]$Cycle,
     [switch]$Recreate,
-    [switch]$IfIdle,
+    [switch]$IfIdle, # Kept for older commands. Readiness is always checked.
     [switch]$CheckIdle,
     [switch]$SampleMemory,
     [ValidateSet(60,120)][int]$PrimaryHz = 60,
@@ -16,23 +16,18 @@ param(
 )
 . "$PSScriptRoot/common.ps1"
 . "$PSScriptRoot/compositor.ps1"
+. "$PSScriptRoot/idle.ps1"
 Assert-SkyDevice $Serial
 if ($Single -and $Cycle) { throw 'A secondary lifecycle test needs two displays.' }
 function Invoke-LabShell([string[]]$Arguments) {
     Invoke-SkyCommand $adb (@('-s',$Serial,'shell') + $Arguments)
 }
 function Assert-LabIdle {
-    $state = Invoke-LabShell @('dumpsys power | grep mWakefulness=')
-    # The explicit private storage receiver never starts an Activity.
-    if ($Storage -and -not $Run -and $state -match 'mWakefulness=Asleep') { return }
-    if ($state -notmatch 'mWakefulness=Awake') { throw 'Waiting for the launcher while awake. No Activity started.' }
+    $powerLines = @(Invoke-LabShell @('dumpsys power | grep mWakefulness='))
+    if (Test-LabSleeping $powerLines ($Storage -and -not $Run)) { return }
     $resolvedHome = (Invoke-LabShell @('cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME') | Select-Object -Last 1)
-    if ($resolvedHome -notmatch '^([a-zA-Z0-9._]+)/') { throw 'Cannot identify home package.' }
-    $launcher = [regex]::Escape($Matches[1])
     $windows = @(Invoke-LabShell @('dumpsys window displays | grep mCurrentFocus'))
-    if (-not $windows.Count -or ($windows -notmatch ("\s(" + $launcher + '|com\.android\.launcher3)/'))) {
-        throw 'Waiting for the launcher. No Activity started.'
-    }
+    Assert-LabHomeFocus $resolvedHome $windows (-not $Single -and -not $Storage -and ($Run -or $CheckIdle))
 }
 if ($CheckIdle) {
     Assert-LabIdle
@@ -51,7 +46,7 @@ if (-not ($identity -like "package: name='$package' versionCode='1'*") -or
     throw 'Unexpected lab package.'
 }
 if ($Install) {
-    if ($IfIdle) { Assert-LabIdle }
+    Assert-LabIdle
     Invoke-SkyCommand $adb @('-s',$Serial,'install','-r',$apk)
 }
 $installed = Invoke-LabShell @('pm','path',$package)
@@ -65,7 +60,7 @@ Write-Host "Verified $package 0.1.0-lab SHA-256 $remoteHash"
 if ($Storage) {
     # No Activity, app data path, input file or caller-supplied payload.
     for ($i = 1; $i -le $Repeat; $i++) {
-        if ($IfIdle) { Assert-LabIdle }
+        Assert-LabIdle
         $response = Invoke-LabShell @('am','broadcast','--user','current','--include-stopped-packages',
             '-n',"$package/.SaveProbeReceiver")
         $result = @($response -match '^Broadcast completed: result=')
@@ -80,7 +75,7 @@ if ($Storage) {
 if (-not $Run) { return }
 $runId = [guid]::NewGuid().ToString('N').Substring(0,12)
 $tag = "SkyLab$runId"
-if ($IfIdle) { Assert-LabIdle }
+Assert-LabIdle
 # The Activity handles only synthetic input and removes its own task at the end.
 Invoke-LabShell @('am','start','-W','-n',"$package/.LabActivity",
     '--es','run',$runId,'--ei','seconds',"$Seconds",'--ei','primaryHz',"$PrimaryHz",'--ei','secondaryHz',"$SecondaryHz",

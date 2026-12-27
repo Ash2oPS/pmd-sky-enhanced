@@ -47,7 +47,7 @@ Le [script de construction](../../tools/android/build.ps1) inclut les deux class
 
 ## Reproduction sur la Thor
 
-Appliquer les [prérequis du dépôt](../BUILD.md). Choisir l’identifiant de la Thor autorisée localement dans `$serial`. Attendre l’accueil ou, pour ce test sans fenêtre, la mise en veille. Le [script de diagnostic](../../tools/android/display.ps1) vérifie la disponibilité avant installation puis avant chaque appel avec `-IfIdle`. Ne pas interrompre une session active.
+Appliquer les [prérequis du dépôt](../BUILD.md). Choisir l’identifiant de la Thor autorisée localement dans `$serial`. Attendre l’accueil ou, pour ce test sans fenêtre, la mise en veille. Le [script de diagnostic](../../tools/android/display.ps1) vérifie la disponibilité avant installation puis avant chaque appel même sans `-IfIdle`. Ne pas interrompre une session active.
 
 ```powershell
 cargo xtask build-android

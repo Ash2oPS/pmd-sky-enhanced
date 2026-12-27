@@ -22,7 +22,9 @@ Les binaires de test en espace shell sont indépendants de l’APK. Leurs mesure
 
 Deux surfaces Vulkan partageant un périphérique doivent pouvoir présenter à des cadences différentes et tolérer la disparition de l’une sans doubler l’horloge. [LabActivity](../../apps/android-lab/java/LabActivity.java) ouvre la sortie de l’activité et une seule `Presentation` admissible. Chaque `SurfaceView` a son fil de rendu et une génération. [JNI](../../apps/android-lab/src/lib.rs) conserve une référence native par fenêtre. Les soumissions et reconfigurations se sérialisent. La grille procédurale est un témoin géométrique sans ressource de jeu.
 
-Sous PowerShell 7 sur Windows, choisir une Thor autorisée. Vérifier la disponibilité avant chaque lancement. La version révisée attend l’accueil sur une console éveillée avec `-IfIdle`. Elle ne modifie aucun réglage système et termine sa propre activité. La toucher sur l’un ou l’autre écran ou appuyer sur un bouton reconnu de manette demande l’arrêt du test.
+Sous PowerShell 7 sur Windows, choisir une Thor autorisée. Vérifier la disponibilité avant chaque lancement. Le contrôle d’accueil sur console éveillée est désormais obligatoire, même sans `-IfIdle`. Elle ne modifie aucun réglage système et termine sa propre activité. La toucher sur l’un ou l’autre écran ou appuyer sur un bouton reconnu de manette demande l’arrêt du test.
+
+**Durcissement après la mesure.** [idle.ps1](../../tools/android/idle.ps1) compare la classe d’accueil résolue et accepte également le [composant secondaire Android](https://android.googlesource.com/platform/packages/apps/Launcher3/%2B/refs/heads/main/AndroidManifest-common.xml). Fenêtre ambiguë, focus nul, réglages d’un lanceur ou une seule sortie identifiée pour le mode double entraînent un refus. Les 18 cas de `./tools/android/idle.ps1 -SelfTest` passent. Sur la console, une observation sans focus sur une dalle a bien été refusée sans lancement. Requalifier le cas positif sur les deux fenêtres du constructeur. Un changement de focus entre contrôle et lancement reste possible.
 
 ```powershell
 ./tools/android/compositor.ps1 -SelfTest
