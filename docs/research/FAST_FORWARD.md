@@ -2,6 +2,8 @@
 
 Recherche du 27 décembre 2026. **INFERRED** — Viser la vitesse native à ×1. Le multiplicateur s’applique au temps virtuel du jeu. Le rendu peut omettre certaines compositions et la sortie audio peut être atténuée. Les effets logiques, les interruptions et les écritures restent obligatoires à toutes les vitesses. La compatibilité avec une partie existante s’évalue à progression simulée égale.
 
+**M01.** Le [test à ×1 et ×8](../experiments/EXP-0047-display-time.md) retrouve les mêmes événements des deux processeurs sur huit trames avec ou sans rendu. Le rattrapage de la dette en simulation ne garantit pas le débit en temps réel.
+
 **VERIFIED, synthétique** — [EXP-0005](../experiments/EXP-0005-time.md) vérifie sur Windows et sur Thor la concordance de sept parcours de 60 000 étapes. [L’horloge Rust](../../crates/sky-core/src/clock.rs) conserve le crédit acquis et borne le travail à chaque appel. La file audio modélisée de 2 400 échantillons ne produit aucun son. Le calcul à 1 920 trames stéréo plus bas illustre un autre dimensionnement. Les deux valeurs sont expérimentales.
 
 ## À quelle vitesse tourne une DS ?

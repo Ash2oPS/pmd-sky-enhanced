@@ -231,14 +231,11 @@ fn compare_streams(
             pending.extend_from_slice(arrivals);
             input[p] = rest;
             // Do not publish a time until both producers have advanced past it.
-            let frontier = input
-                .iter()
-                .filter_map(|s| s.first().map(|op| op.at))
-                .min()
-                .unwrap_or(u64::MAX);
+            let frontier = input.iter().filter_map(|s| s.first().map(|op| op.at)).min();
+            let ready = |op: &Op| frontier.is_none_or(|next| op.at < next);
             // The source is only a display key for commuting effects.
             pending.sort_by_key(|op| (op.at, op.source, op.sequence));
-            while let Some(&first) = pending.first().filter(|op| op.at < frontier) {
+            while let Some(&first) = pending.first().filter(|op| ready(op)) {
                 let size = pending.partition_point(|op| op.at == first.at);
                 let mut writes = std::collections::BTreeMap::new();
                 for &op in &pending[..size] {
@@ -266,11 +263,38 @@ fn compare_streams(
                 published += size;
                 pending.drain(..size);
             }
-            assert_eq!(published, reference.partition_point(|op| op.at < frontier));
+            assert_eq!(published, reference.partition_point(ready));
         }
     }
     assert!(pending.is_empty());
     (published, None)
+}
+
+#[test]
+fn last_half_cycle_is_a_valid_deadline_even_when_both_sources_end() {
+    let tail = Op {
+        at: u64::MAX,
+        source: 0,
+        sequence: 0,
+        action: Action::Store(SHARED, 1),
+    };
+    let peer = Op { source: 1, ..tail };
+    for reverse in [false, true] {
+        assert_eq!(
+            compare_streams([&[tail], &[]], &[tail], 1, reverse),
+            (1, None)
+        );
+        assert_eq!(
+            compare_streams([&[tail], &[peer]], &[], 1, reverse),
+            (
+                0,
+                Some(Ambiguity::Contention {
+                    at: u64::MAX,
+                    physical: SHARED
+                })
+            )
+        );
+    }
 }
 
 #[test]

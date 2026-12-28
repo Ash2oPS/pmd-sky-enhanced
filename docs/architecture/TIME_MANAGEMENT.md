@@ -2,6 +2,8 @@
 
 **Contrat proposé · [ADR-0004](../decisions/ADR-0004-time.md).** L’horloge de l’hôte indique combien de temps le jeu pourrait avancer. La [simulation](SIMULATION.md) rend compte du temps qu’elle a effectivement parcouru. Une image présentée, une lecture de registre et une instruction exécutée ne sont pas des unités de temps interchangeables.
 
+**M01.** Le [balayage du moteur](../experiments/EXP-0047-display-time.md) suit les cycles invités même sans rendu. Le maintien pendant un nombre de lectures décrit plus bas reste propre à la sonde d’entrée. Les [écarts de minuterie](../experiments/EXP-0030-bus.md) limitent la précision du modèle.
+
 ## Horloge existante
 
 **VERIFIED.** [`sky_core::clock`](../../crates/sky-core/src/clock.rs) contient `Clock`, `Speed` et `Presentation`. [EXP-0005](../experiments/EXP-0005-time.md) valide le calcul en nombres entiers sur des transitions fictives. Un appel de `due(elapsed, speed, limit)` crédite les durées actives et retire immédiatement le coût des trames nominales rendues à l’appelant. `pending()` compte les trames entières qui restent après ce retrait. Ni l’une ni l’autre fonction n’observe l’exécution du programme.

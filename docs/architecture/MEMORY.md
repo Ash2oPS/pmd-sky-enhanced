@@ -2,6 +2,8 @@
 
 **Proposition.** Le bus traduit une adresse invitée selon le processeur, le type d’accès et la configuration active. La simulation possède les mémoires physiques. Les lecteurs, les périphériques et les blocs générés n’obtiennent aucun pointeur durable dans ces mémoires.
 
+**M01.** Le [catalogue et les tests du bus](../experiments/M01-memory.md) distinguent les destinations alternatives des modules et les miroirs d’une page physique. La vue stricte est réservée aux tests. Les [écritures simultanées](../experiments/M01-timing.md) sur deux miroirs du même mot exigent un arbitrage.
+
 ## Pourquoi l’adresse seule échoue
 
 **VERIFIED · observation locale.** [EXP-0001](../experiments/EXP-0001-cartridge.md) relève 36 entrées de modules pour six adresses de base. Les modules 11, 29 et 34 partagent la même base. Dix-sept autres en partagent une deuxième. Les quatre entrées de 32 octets nuls existent réellement. Le fait de pouvoir les ignorer pour une image ne justifie pas de les réserver définitivement.

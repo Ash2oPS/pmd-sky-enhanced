@@ -2,6 +2,8 @@
 
 **But.** Redémarrer depuis une origine connue, appliquer les mêmes actions dans le même ordre et trouver la première différence observable. Un journal de rejeu ne contient aucun état restaurable du moteur. Il ne permet ni chargement instantané en cours de partie, ni retour arrière par capture de mémoire.
 
+**M01.** La [trace v1](../experiments/EXP-0029-trace.md) compare des observations en mémoire et indique le premier écart. Elle distingue une instruction terminée, une attente, une projection et un refus. Le format de rejeu d’une partie reste à définir.
+
 ## Ce qui a été démontré
 
 **VERIFIED.** [EXP-0005](../experiments/EXP-0005-time.md) rejoue sur Windows et sur Thor sept parcours de 60 000 étapes fictives. [Le banc Rust](../../experiments/trace-probe/src/main.rs) calcule une trajectoire en mémoire depuis la graine 70 019. Il compare chaque transition au même calcul soumis à d’autres cadences. Un test inverse un bit d’inventaire à la seule étape 103. La comparaison échoue à cette étape, même si les étapes suivantes redeviennent identiques. La trajectoire de contrôle est jetée. Aucun fichier persistant n’a été produit.

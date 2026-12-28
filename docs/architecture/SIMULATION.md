@@ -2,6 +2,8 @@
 
 **Proposition.** Une seule session modifie la partie. Elle ordonne les commandes, les effets du programme et les réponses externes. Le rendu, l’interface et les observateurs consomment des résultats déjà établis. La disparition d’un écran ne crée ni ne supprime un tour.
 
+**M01.** Le [témoin de fusion](../experiments/M01-timing.md) compare le préfixe publiable après chaque tranche. Une collision bloque le groupe entier au premier instant ambigu. La priorité ARM9 du moteur reste une hypothèse.
+
 ## Ce qui existe
 
 | Preuve | Portée exacte |

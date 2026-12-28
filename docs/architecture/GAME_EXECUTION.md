@@ -2,6 +2,8 @@
 
 **Proposition · [ADR-0002](../decisions/ADR-0002-execution.md).** Commencer par une référence interprétée en Rust. Ajouter des blocs générés ou des remplacements fonctionnels uniquement sur des entrées reconnues et vérifiées. Garder les mêmes règles de mémoire, de temps et d’erreur pour chaque chemin.
 
+**M01.** La [trace commune](../experiments/M01-timing.md) compare les effets dans leur ordre d’exécution. Les [sondes séparées](../experiments/M01-cpu.md) bornent le diagnostic à la première écriture IME sur ARM7 et à la lecture de CP15 sur ARM9.
+
 Le programme invité désigne ce qui s’exécute dans le modèle de la DS. L’hôte est le PC ou la console Android. Le mode ARM ou Thumb de l’invité reste indépendant de l’architecture x64 ou ARM64 de l’hôte. L’[audit de recompilation](../research/RECOMPILATION.md) expose les alternatives et leurs dépendances.
 
 ## État vérifié
