@@ -2,6 +2,8 @@
 
 **Deux portages ciblent directement le jeu. Un seul des deux prévoit l’édition européenne dans le parcours inspecté.** D’autres projets démontrent des composants utiles en Rust ou sur ARM64. Aucun résultat externe examiné ne valide ensemble C2SP en français, les mods SkyTemple, les deux écrans physiques de la Thor Base et les sauvegardes du projet.
 
+**M01.** La [comparaison des contextes de démarrage](../experiments/EXP-0029-trace.md) relève des piles différentes selon la source. Le témoin exige une phase explicite et conserve les champs CP15 inconnus à la remise en main.
+
 ## Méthode et limites de l’audit
 
 Consultation le **27 décembre 2026**. Les liens de code fixent la révision examinée. Les dates de commit suivent l’horodatage de chaque dépôt. L’activité se rapporte à la branche relevée, sans engagement sur son entretien futur. Vérification des références distantes avec `git ls-remote`, des arborescences publiques, des fichiers ciblés à révision fixe, des sous-modules, des tickets et des publications liés. Aucun clone, import de code, lancement d’un binaire tiers ou transmission du matériel privé. Les workflows de construction ont été lus sans relancer leurs tâches.

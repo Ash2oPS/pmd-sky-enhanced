@@ -24,13 +24,13 @@ if ($Mode -eq 'Test') {
         $messages = Invoke-SkyCommand cargo @('test','--target','aarch64-linux-android','--no-run','--locked','--release','--message-format=json-render-diagnostics',
             '-p','sky-core','-p','sky-saves','-p','sky-nds','-p','sky-inspect','-p','trace-probe','-p','exec-probe','-p','audio-probe',
             '-p','entry-probe','-p','gpu-probe','--lib','--bin','gpu-probe','--bin','trace-probe','--bin','exec-probe','--bin','audio-probe',
-            '--bin','boundary-probe','--bin','vfs-probe','--bin','entry-probe','--bin','events-probe')
+            '--bin','boundary-probe','--bin','vfs-probe','--bin','entry-probe','--bin','arm7-entry','--bin','events-probe')
     } finally {
         foreach ($name in $previous.Keys) {
             [Environment]::SetEnvironmentVariable($name, $previous[$name], 'Process')
         }
     }
-    $runners = @('sky_core','sky_saves','sky_nds','sky_inspect','exec-probe','trace-probe','audio-probe','boundary-probe','vfs-probe','entry-probe','gpu-probe','events-probe')
+    $runners = @('sky_core','sky_saves','sky_nds','sky_inspect','exec-probe','trace-probe','audio-probe','boundary-probe','vfs-probe','entry-probe','arm7-entry','gpu-probe','events-probe')
     foreach ($line in $messages) {
         if (-not $line.StartsWith('{')) { continue }
         $entry = $line | ConvertFrom-Json

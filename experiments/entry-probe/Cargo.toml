@@ -1,5 +1,6 @@
 [package]
 name = "entry-probe"
+default-run = "entry-probe"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

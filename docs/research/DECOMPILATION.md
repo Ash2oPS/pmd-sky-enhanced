@@ -2,6 +2,8 @@
 
 **Le décalage d’adresse entre les éditions américaine et européenne varie à l’intérieur même d’un module.** Une table américaine simplement décalée sélectionnerait de mauvaises fonctions. La décompilation aide à comprendre les comportements à tester. Le projet garde son code indépendant des reconstitutions externes.
 
+**M01.** Le [manifeste EU](../experiments/M01-memory.md) délimite les programmes et leurs modules. Une adresse commune à plusieurs modules ne suffit pas à identifier une fonction. Les [vecteurs ARM et Thumb](../experiments/M01-cpu.md) contrôlent le décodage séparément.
+
 Audit du 27 décembre 2026. Pour les dates, les licences et la portée des différents outils, voir aussi l’[inventaire des projets](EXISTING_PROJECTS.md). Le [relevé de la cartouche](../experiments/EXP-0001-cartridge.md) représente les observations locales. Les mesures sur les sources publiques ci-dessous ne nécessitent aucune ROM.
 
 ## Trois résultats à distinguer
