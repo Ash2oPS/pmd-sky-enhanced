@@ -1,5 +1,7 @@
 # Améliorations visuelles à valider
 
+Le [menu de référence](../experiments/M03-video.md) sert de témoin au rendu sans transformation. Une substitution visuelle doit conserver la priorité du curseur, le texte et les pixels des plans non modifiés.
+
 **Spécification fonctionnelle.** Le joueur ouvre les réglages graphiques depuis les paramètres généraux ou le menu de pause. Il choisit le panneau à régler, examine le résultat à la taille réelle, compare à l’original, puis applique ou annule. Les options non compatibles indiquent la raison et le cadrage de repli. La préparation d’une autre scène ou d’un pack attend une transition sûre. Les parcours restent à maqueter et à valider avant réalisation.
 
 **M01.** La [référence native](../experiments/EXP-0031-native-video.md) vérifie la composition des deux écrans sur des motifs synthétiques. L’équivalence d’un effet Enhanced demande encore une comparaison en situation.

@@ -1,5 +1,7 @@
 # Rendu de référence et composition sur deux surfaces
 
+Le [menu EU à trois instants](../experiments/M03-video.md) vérifie séparément les deux surfaces complètes, le curseur, la couche de géométrie et les priorités. La prédiction scalaire part des polygones projetés. La projection initiale n’est pas validée par ce test.
+
 **Orientation de travail · [ADR-0003](../decisions/ADR-0003-rendering.md).** Partager un moteur Rust avec wgpu 31.0.1 et le backend Vulkan sur les deux cibles de la fondation. Préserver une référence native indépendante des options graphiques. Les [alternatives et leurs limites](../research/RENDERING.md) restent documentées pour réexaminer cette décision si la compatibilité ou la latence l’impose.
 
 **M01.** Le [contrôle intégral hors écran](../experiments/M01-graphics.md) compare les deux images de 256 × 192 au témoin scalaire après rendu CPU, transfert ou composition Vulkan. La cadence de présentation relève d’un essai distinct.

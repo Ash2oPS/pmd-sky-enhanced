@@ -12,6 +12,9 @@ mod geometry;
 mod gx;
 #[path = "video/memory.rs"]
 mod memory;
+#[cfg(test)]
+#[path = "video/menu_layers.rs"]
+mod menu_layers;
 #[path = "video/objects.rs"]
 mod objects;
 pub mod presentation;

@@ -16,6 +16,7 @@ mod busproof_control;
 mod busproof_order;
 mod busproof_registers;
 mod busproof_timing;
+mod menu_video;
 mod scanout_checks;
 
 const NINE: u32 = MAIN + 0x1000;

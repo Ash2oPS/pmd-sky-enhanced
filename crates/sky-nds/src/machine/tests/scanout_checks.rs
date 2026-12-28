@@ -13,21 +13,21 @@ enum Unsupported {
     Effects,
 }
 
-fn half(bytes: &[u8], offset: usize) -> usize {
+pub(super) fn half(bytes: &[u8], offset: usize) -> usize {
     usize::from(bytes[offset]) + 256 * usize::from(bytes[offset + 1])
 }
 
-struct Text<'a> {
-    io: &'a [u8],
-    tiles: &'a [u8],
-    extended: &'a [u8],
-    standard: &'a [u8],
+pub(super) struct Text<'a> {
+    pub(super) io: &'a [u8],
+    pub(super) tiles: &'a [u8],
+    pub(super) extended: &'a [u8],
+    pub(super) standard: &'a [u8],
 }
 
 impl Text<'_> {
     // Work per dot, front to back. Each 32x32 screen block contains 1024
     // little-endian map entries; wide and narrow tiles share that map format.
-    fn dot(&self, layer: usize, x: usize, y: usize) -> Option<usize> {
+    pub(super) fn dot(&self, layer: usize, x: usize, y: usize) -> Option<usize> {
         let control = half(self.io, 8 + layer * 2);
         let width = if control & 0x4000 == 0 { 256 } else { 512 };
         let height = if control & 0x8000 == 0 { 256 } else { 512 };
@@ -70,7 +70,7 @@ impl Text<'_> {
     }
 }
 
-fn output(color: usize, weight: usize) -> u32 {
+pub(super) fn output(color: usize, weight: usize) -> u32 {
     let mut result = 255;
     for divisor in [1, 32, 1024] {
         let value = color / divisor % 32;
