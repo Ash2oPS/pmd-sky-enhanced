@@ -2,7 +2,7 @@
 
 **But.** Redémarrer depuis une origine connue, appliquer les mêmes actions dans le même ordre et trouver la première différence observable. Un journal de rejeu ne contient aucun état restaurable du moteur. Il ne permet ni chargement instantané en cours de partie, ni retour arrière par capture de mémoire.
 
-**M01.** La [trace v1](../experiments/EXP-0029-trace.md) compare des observations en mémoire et indique le premier écart. Elle distingue une instruction terminée, une attente, une projection et un refus. Le format de rejeu d’une partie reste à définir.
+La [trace v1](../experiments/EXP-0029-trace.md) compare des observations en mémoire et indique le premier écart. Elle distingue une instruction terminée, une attente, une projection et un refus. Le [journal v1](../experiments/M02-replay.md) conserve les événements et les observations de contrôle d’un modèle synthétique. Le raccordement au chargement d’une partie réelle reste à vérifier.
 
 ## Ce qui a été démontré
 
@@ -29,7 +29,7 @@ L’enregistrement commence à cette origine. Pour étudier un incident déjà s
 
 ## Contrat de données à éprouver
 
-Le format reste à implémenter. Préparer un schéma versionné indépendamment du moteur. Définir tailles et ordre des octets, unités, bornes de chaque champ, identifiants stables et règles d’évolution avant de conserver des journaux durables. Garder les références locales et leurs empreintes privées. Ne pas inclure de ROM, de ressources, de sauvegarde native, de chemin personnel ou de vidage de mémoire dans le journal.
+Le [lecteur](../../crates/sky-core/src/replay.rs) valide les versions, l’origine, le profil, le contenu et l’intégralité des lignes avant de donner accès aux événements. Le schéma suivant décrit la cible d’intégration au jeu. Garder les références locales et leurs empreintes privées. Ne pas inclure de ROM, de ressources, de sauvegarde native, de chemin personnel ou de vidage de mémoire dans le journal.
 
 | Partie | Contenu et invariant |
 |---|---|
