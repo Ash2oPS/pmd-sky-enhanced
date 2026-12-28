@@ -3,6 +3,7 @@
 #Requires -Version 7.2
 param(
     [Parameter(Mandatory)][string]$Serial,
+    [switch]$Preview,
     [switch]$Install,
     [string]$Image,
     [string]$ExpectedSha256,
@@ -13,8 +14,8 @@ param(
     [switch]$Run
 )
 . "$PSScriptRoot/common.ps1"
-$package = 'org.skyfoundation.player'
-$apk = Join-Path $target 'android/sky-player.apk'
+$package = if ($Preview) { 'org.skyfoundation.player.preview' } else { 'org.skyfoundation.player' }
+$apk = Join-Path $target $(if ($Preview) { 'android/sky-player-preview.apk' } else { 'android/sky-player.apk' })
 Assert-SkyDevice $Serial
 function Invoke-PlayerShell([string[]]$Command) {
     Invoke-SkyCommand $adb (@('-s',$Serial,'shell') + $Command)
@@ -23,8 +24,120 @@ function Invoke-Private([string[]]$Command) {
     Invoke-PlayerShell (@('run-as',$package) + $Command)
 }
 function Assert-Available {
-    & "$PSScriptRoot/display.ps1" -Serial $Serial -Storage -CheckIdle
+    Assert-PlayerTarget
+    & "$PSScriptRoot/display.ps1" -Serial $Serial -CheckIdle
     if (Invoke-PlayerShell @("pidof $package || true")) { throw 'The player is running. Leave its session intact.' }
+}
+function Assert-PlayerTarget {
+    $models = @(Invoke-PlayerShell @('getprop','ro.product.model'))
+    if ($models.Count -ne 1 -or $models[0] -cne 'AYN Thor') {
+        throw 'Player deployment is restricted to the AYN Thor.'
+    }
+    $users = @(Invoke-PlayerShell @('am','get-current-user'))
+    if ($users.Count -ne 1 -or $users[0] -cne '0') {
+        throw 'Expected the primary Android user for run-as.'
+    }
+}
+function Get-PlayerSigner([string]$File) {
+    $report = @(Invoke-SkyCommand "$buildTools/apksigner.bat" @('verify','--print-certs',$File))
+    $certs = @($report -cmatch '^Signer #[0-9]+ certificate SHA-256 digest:')
+    if ($certs.Count -ne 1 -or $certs[0] -cnotmatch '^Signer #1 certificate SHA-256 digest: ([0-9a-fA-F]{64})$') {
+        throw 'Expected exactly one verified player signing certificate.'
+    }
+    return $Matches[1]
+}
+function Get-PlayerBase {
+    $paths = @(Invoke-PlayerShell @('pm','path',$package))
+    if ($paths.Count -ne 1 -or $paths[0] -cnotmatch '^package:(/data/app/[A-Za-z0-9._~=/+-]+/base\.apk)$') {
+        throw 'Expected a single installed base. Retained or split package data will not be changed.'
+    }
+    return $Matches[1]
+}
+function Get-PlayerVersion {
+    $report = @(Invoke-PlayerShell @('dumpsys','package',$package))
+    $codes = @($report -cmatch '^\s*versionCode=')
+    $versions = @($report -cmatch '^\s*versionName=')
+    $users = @($report -cmatch '^\s*User [0-9]+:.*\binstalled=true\b')
+    if ($users.Count -ne 1 -or $users[0] -cnotmatch '^\s*User 0:' -or
+        $codes.Count -ne 1 -or $versions.Count -ne 1 -or
+        $codes[0] -cnotmatch '^\s*versionCode=([0-9]+)\b') { throw 'Ambiguous installed version or Android users.' }
+    $code = [long]$Matches[1]
+    if ($code -lt 1 -or $code -gt 10 -or $versions[0] -cnotmatch '^\s*versionName=0\.[0-9]+\.[0-9]+-local\s*$' -or
+        ($code -eq 10 -and $versions[0] -cnotmatch '^\s*versionName=0\.3\.5-local\s*$')) {
+        throw 'Refusing downgrade or conflicting player version.'
+    }
+    return $code
+}
+function Get-CartridgeLayout([string[]]$Names) {
+    if ($Names -ccontains '.cartridge-pending') { throw 'Recover the interrupted import before provisioning or updating.' }
+    $imagePresent = $Names -ccontains 'game.nds'
+    $digestPresent = $Names -ccontains 'game.sha256'
+    $child = $Names -ccontains 'cartridge'
+    if ($imagePresent -ne $digestPresent -or ($child -and $imagePresent)) {
+        throw 'Ambiguous or partial cartridge. No overwrite authorized.'
+    }
+    if ($child) { return 'files/cartridge' }
+    if ($imagePresent) { return 'files' }
+    if ($Names -cmatch '^(profiles|trial(-origin)?\.sav)$') {
+        throw 'Unpaired save data. No automatic import or update.'
+    }
+    return ''
+}
+function Confirm-PlayerData {
+    $top = @(Invoke-Private @('ls','-A','.'))
+    if ($top -cnotcontains 'files') { return '' }
+    $null = Invoke-Private @('test','!','-L','files')
+    $names = @(Invoke-Private @('ls','-A','files'))
+    $folder = Get-CartridgeLayout $names
+    if (!$folder) { return '' }
+    if ($folder -ceq 'files/cartridge') {
+        $null = Invoke-Private @('test','!','-L',$folder)
+        $pair = @(Invoke-Private @('ls','-A',$folder))
+        if ($pair.Count -ne 2 -or $pair -cnotcontains 'game.nds' -or $pair -cnotcontains 'game.sha256') {
+            throw 'Unexpected cartridge directory.'
+        }
+    }
+    foreach ($name in 'game.nds','game.sha256') {
+        $null = Invoke-Private @('test','!','-L',"$folder/$name")
+        $null = Invoke-Private @('test','-f',"$folder/$name")
+    }
+    if ((Invoke-Private @('stat','-c','%s',"$folder/game.nds")) -ne '134217728' -or
+        (Invoke-Private @('stat','-c','%s',"$folder/game.sha256")) -notmatch '^(64|65|66)$') {
+        throw 'Incorrect installed cartridge length.'
+    }
+    $identity = @(Invoke-Private @('cat',"$folder/game.sha256"))
+    if ($identity.Count -ne 1 -or $identity[0] -notmatch '^[a-fA-F0-9]{64}$' -or
+        ((Invoke-Private @('sha256sum',"$folder/game.nds")) -split '\s+')[0] -ne $identity[0] -or
+        ($Image -and $ExpectedSha256 -ne $identity[0])) {
+        throw 'Installed cartridge identity mismatch. Existing files are preserved.'
+    }
+    return $folder
+}
+function Install-Player([string]$Signer) {
+    Assert-Available
+    $packages = @(Invoke-PlayerShell @('pm','list','packages','-u',$package))
+    if ($packages -cnotmatch '^package:[a-zA-Z0-9._]+$') { throw 'Unexpected package inventory.' }
+    $exact = @($packages -ceq "package:$package")
+    if ($exact.Count -gt 1) { throw 'Ambiguous package inventory.' }
+    $option = '-R'
+    if ($exact.Count -eq 1) {
+        $remote = Get-PlayerBase
+        $null = Get-PlayerVersion
+        # Compare the installed signed archive, not abbreviated dumpsys hashes.
+        $temporary = Join-Path (Split-Path -Parent $apk) ('verify-' + [guid]::NewGuid().ToString('N') + '.apk')
+        try {
+            $null = Invoke-SkyCommand $adb @('-s',$Serial,'pull',$remote,$temporary)
+            if ((Get-PlayerSigner $temporary) -ne $Signer) { throw 'Installed signing certificate differs. No update.' }
+            $null = Confirm-PlayerData
+            if ((Get-FileHash -LiteralPath $temporary).Hash -eq (Get-FileHash -LiteralPath $apk).Hash) { return }
+        } finally {
+            if (Test-Path -LiteralPath $temporary -PathType Leaf) { Remove-Item -LiteralPath $temporary }
+        }
+        if ((Get-PlayerBase) -cne $remote) { throw 'Installed package changed during preflight.' }
+        $option = '-r'
+    }
+    Assert-Available
+    Invoke-SkyCommand $adb @('-s',$Serial,'install','--user','0',$option,$apk)
 }
 function Send-PlayerStream([IO.Stream]$Source,[string]$Name,[bool]$IsArt) {
     if ($Name -cnotmatch '^files/input-[a-f0-9]{32}\.tmp$') { throw 'Invalid temporary name.' }
@@ -74,6 +187,9 @@ function Publish-Private([IO.Stream]$Source,[string]$Name,[string]$Hash) {
         throw 'Unexpected destination.'
     }
     $status = @(Invoke-Private @('ls','-A',$folder))
+    if ($Name -cin @('files/game.nds','files/game.sha256') -and $status -ccontains 'cartridge') {
+        throw 'An imported cartridge is already present.'
+    }
     if ($status -ccontains (Split-Path -Leaf $Name)) {
         if (((Invoke-Private @('sha256sum',$Name)) -split '\s+')[0] -ne $Hash) {
             throw 'Different player input already present. No replacement authorized.'
@@ -93,6 +209,7 @@ function Publish-Private([IO.Stream]$Source,[string]$Name,[string]$Hash) {
         if ($temp -cmatch '^files/input-[a-f0-9]{32}\.tmp$') { Invoke-Private @('rm','-f',$temp) }
     }
 }
+Assert-PlayerTarget
 if ($TrialSave -or $ExpectedSaveSha256) {
     if ($Main -or !$TrialSave -or $ExpectedSaveSha256 -notmatch '^[A-Fa-f0-9]{64}$') {
         throw 'Trial selection requires a distinct local save and its SHA-256.'
@@ -134,24 +251,20 @@ foreach ($bundle in $Art) {
         $inputs += $asset
     }
 }
-$null = Invoke-SkyCommand "$buildTools/apksigner.bat" @('verify',$apk)
+$signer = Get-PlayerSigner $apk
 $meta = Invoke-SkyCommand "$buildTools/aapt.exe" @('dump','badging',$apk)
-if (-not ($meta -like "package: name='$package' versionCode='9' versionName='0.3.4-local'*") -or
+if (-not ($meta -clike "package: name='$package' versionCode='10' versionName='0.3.5-local'*") -or
+    -not ($meta -clike "launchable-activity: name='org.skyfoundation.player.ImportActivity'*") -or
     -not ($meta -eq "native-code: 'arm64-v8a'") -or ($meta -like 'uses-permission*')) {
     throw 'Wrong player package, ABI or permission.'
 }
-if ($Install) {
-    Assert-Available
-    Invoke-SkyCommand $adb @('-s',$Serial,'install','-r',$apk)
-}
-$installed = Invoke-PlayerShell @('pm','path',$package)
-if ($installed -notmatch '^package:(/data/app/[A-Za-z0-9._~=/+-]+/base.apk)$') { throw 'Expected a single player APK.' }
-$digest = ((Invoke-PlayerShell @('sha256sum',$Matches[1])) -split '\s+')[0]
+if ($Install) { Install-Player $signer }
+$installed = Get-PlayerBase
+$digest = ((Invoke-PlayerShell @('sha256sum',$installed)) -split '\s+')[0]
 if ($digest -ne (Get-FileHash -LiteralPath $apk).Hash) { throw 'Installed player differs from local APK.' }
-$info = Invoke-PlayerShell @('dumpsys','package',$package)
-if (-not ($info -match 'versionName=0\.3\.4-local(?:\s|$)')) { throw 'Wrong player version.' }
-'Verified installed Sky Player 0.3.4-local (arm64-v8a).'
-if ($Image) {
+if ((Get-PlayerVersion) -ne 10) { throw 'Wrong installed version.' }
+"Verified installed $package 0.3.5-local (arm64-v8a)."
+if ($Image -and !(Confirm-PlayerData)) {
     Assert-Available
     Invoke-Private @('mkdir','-p','files')
     Invoke-Private @('chmod','700','files')
@@ -169,10 +282,8 @@ if ($Image) {
 }
 if ($TrialSave -or $Main) {
     Assert-Available
+    if (!(Confirm-PlayerData)) { throw 'Set up the cartridge before selecting a save.' }
     $names = @(Invoke-Private @('ls','-A','files'))
-    if ($names -cnotcontains 'game.nds' -or $names -cnotcontains 'game.sha256') {
-        throw 'Set up the cartridge before selecting a save.'
-    }
     if ($TrialSave) {
         $source = [IO.File]::Open($seed.FullName,'Open','Read','Read')
         try { Publish-Private $source 'files/trial-origin.sav' $ExpectedSaveSha256 }
@@ -214,6 +325,7 @@ if ($inputs.Count -gt 0) {
     'Verified private art and credits. No existing files replaced.'
 }
 if ($Run) {
+    Assert-PlayerTarget
     & "$PSScriptRoot/display.ps1" -Serial $Serial -CheckIdle
-    Invoke-PlayerShell @('am','start','-W','-n',"$package/.PlayerActivity")
+    Invoke-PlayerShell @('am','start','-W','-n',"$package/org.skyfoundation.player.ImportActivity")
 }

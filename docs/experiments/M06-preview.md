@@ -1,0 +1,34 @@
+# ANDROID-002 · Variante isolée pour la Thor
+
+**But.** Installer une version de test avec son propre stockage lorsque la paire de signature initiale est absente. La [construction](../../tools/android/build.ps1) exige alors `-BuildPlayer -Preview`. Le laboratoire conserve sa commande et sa signature. Aucun accès à une sauvegarde de la version principale n’est nécessaire à la variante.
+
+| Variante | Paquet Android | Fichier sous `target/android` | Alias local |
+|---|---|---|---|
+| Lecteur | `org.skyfoundation.player` | `sky-player.apk` | `player` |
+| Sky Player Preview | `org.skyfoundation.player.preview` | `sky-player-preview.apk` | `preview` |
+
+Les deux variantes du lecteur utilisent la version 0.3.5-local, code 10. Seuls l’identifiant du paquet et le libellé changent dans le manifeste temporaire. Le code Java et les symboles JNI gardent le préfixe d’origine. Le point d’entrée public est `org.skyfoundation.player.ImportActivity`. L’activité de jeu reste interne.
+
+Les fichiers de signature de test sont `private/android/preview-debug.keystore` et `private/android/preview-local.password`. Les conserver ensemble hors Git. Une première construction de cette variante peut créer la paire. La paire principale manquante ou une paire partielle provoque un refus. Le script ne régénère aucune clé principale.
+
+## Utilisation
+
+Exécuter depuis la racine dans PowerShell 7 avec le [poste Android préparé](../BUILD.md). Les commandes de construction et d’essai nécessitent une demande explicite. Fournir dans `$serial` uniquement la Thor autorisée. Attendre l’accueil éveillé et la disponibilité des deux écrans. Ne réveiller ni fermer aucune application.
+
+```powershell
+pwsh -NoProfile -File tools/android/tests/player-package.ps1
+$env:PATH = "$PWD\target\android-tools\bin;$env:PATH"
+& ./tools/android/build.ps1 -BuildPlayer -Preview
+& ./tools/android/player.ps1 -Serial $serial -Preview -Install
+& ./tools/android/player.ps1 -Serial $serial -Preview -Run
+```
+
+Le [déploiement](../../tools/android/player.ps1) exige le modèle AYN Thor et l’utilisateur Android principal. Le premier envoi interdit le remplacement avec [`-R` du gestionnaire Android](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/main/services/core/java/com/android/server/pm/PackageManagerShellCommand.java). En cas de paquet déjà présent, le script vérifie la base installée, la version, les utilisateurs actifs et le certificat par [apksigner](https://developer.android.com/tools/apksigner). Un écart de signature, une rétrogradation, plusieurs bases ou une identité incertaine bloquent la mise à jour. Le script ne demande ni désinstallation ni effacement des données. Il compare le SHA-256 du paquet installé à celui du fichier local.
+
+Un import interrompu, une paire incomplète, une identité divergente ou deux emplacements concurrents empêchent le provisionnement et la mise à jour. Une cartouche déjà importée sous `files/cartridge` ne provoque aucune écriture à la racine. Les sélecteurs d’essai et de partie principale acceptent les deux dispositions après contrôle. Toute commande vise uniquement le bac à sable du paquet sélectionné.
+
+**Contrôle hors appareil.** Les [tests avec réponses simulées](../../tools/android/tests/player-package.ps1) vérifient le manifeste temporaire, les deux dispositions, les refus et les deux modes d’installation. Ils n’appellent ni ADB ni l’outil de signature.
+
+**VERIFIED, Windows x64, 28 décembre 2026.** La variante Preview a été assemblée en release avec Rust 1.100.1, cargo-ndk 4.1.2, NDK r27c, JDK 17 et SDK 36. API minimale 26, cible 36. L’archive indique ARM64, version 0.3.5-local, code 10. Les signatures v2 et v3 passent avec un seul signataire. Les segments ELF et l’alignement ZIP passent le contrôle à 16 Kio. Le libellé littéral est contrôlé dans le manifeste compilé car le résumé de l’outil de paquetage le laisse vide. Aucun fichier de jeu, aucune sauvegarde et aucune permission déclarée.
+
+L’[activité d’import](M06-flow.md) et le [rendu des trois états](M06-paint.md) ont été testés sur hôte. La Thor n’était pas connectée. Installation, sélecteur de documents sur console, reprise hors ligne, latence, mémoire et utilisation des deux panneaux restent à qualifier. Ne pas substituer un autre appareil. La version installée antérieurement et ses fichiers restent indépendants de Preview.

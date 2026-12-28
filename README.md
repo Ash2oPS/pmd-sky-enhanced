@@ -19,6 +19,10 @@ Avec la source locale autorisée et son empreinte dans le dossier privé, ouvrir
 | Inverser les vues | F3 |
 | Fermer le jeu | Fermer la fenêtre principale après la fin des écritures |
 
+## Essai Android sur la Thor
+
+[Sky Player Preview](docs/experiments/M06-preview.md) possède son propre espace de sauvegarde. Sur une installation neuve, sélectionner le fichier européen `.nds` décompressé de 128 Mio. La copie et sa vérification ont lieu sur l’appareil. B annule avant publication. Au démarrage suivant, la cartouche privée est vérifiée sans redemander le fichier. Les vérifications sur la console restent à effectuer.
+
 ## Vérifier le laboratoire sur un poste préparé
 
 Depuis la racine dans PowerShell 7, après installation des [prérequis](docs/BUILD.md).

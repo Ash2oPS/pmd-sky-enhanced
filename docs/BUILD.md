@@ -13,6 +13,10 @@ Toutes les commandes partent de la racine du dépôt sous PowerShell 7. Le déve
 
 [Inventaire exact et programmes étudiés](research/RUST_TOOLCHAIN.md). Une première installation peut nécessiter le réseau pour les outils et bibliothèques. Le projet n’a besoin d’aucun service distant pour lancer les sondes locales.
 
+## Lecteur Android de test
+
+Pour tester le parcours d’import sans remplacer l’application de la Thor, utiliser la [variante Preview](experiments/M06-preview.md). Après accord pour générer l’APK, la commande `./tools/android/build.ps1 -BuildPlayer -Preview` produit `target/android/sky-player-preview.apk`. Si cargo-ndk est installé localement, ajouter le dossier `target/android-tools/bin` au PATH du processus courant. Sans la paire de signature initiale, la construction du lecteur principal est refusée.
+
 ## Démarrage sur PC
 
 Pour le [lecteur Windows](experiments/M03-displays.md), utiliser le dossier de sortie standard de ce dépôt. La commande suivante construit le programme sans l’ouvrir.

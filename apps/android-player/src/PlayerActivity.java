@@ -73,6 +73,15 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
         primary.output(enhanced, smooth);
         android.widget.FrameLayout root = new android.widget.FrameLayout(this);
         root.addView(primary, -1, -1);
+        android.widget.TextView version = new android.widget.TextView(this);
+        version.setText(ImportActivity.version(this));
+        version.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 10);
+        version.setTextColor(0xe6ffffff);
+        version.setShadowLayer(3f, 0f, 1f, 0xff10182b);
+        int gap = Math.round(6 * getResources().getDisplayMetrics().density);
+        version.setPadding(gap, gap, gap, gap);
+        root.addView(version, new android.widget.FrameLayout.LayoutParams(
+                -2, -2, android.view.Gravity.END | android.view.Gravity.BOTTOM));
         setContentView(root);
         fullscreen(getWindow(), smooth);
         if (Build.VERSION.SDK_INT >= 33) {
@@ -107,7 +116,7 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
     }
 
     @SuppressWarnings("deprecation") // Immersive mode on API 26..29 and edge-to-edge on 30..34.
-    private static void fullscreen(Window window, boolean high) {
+    static void fullscreen(Window window, boolean high) {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         WindowManager.LayoutParams params = window.getAttributes();
         params.preferredRefreshRate = high ? 120f : 60f;

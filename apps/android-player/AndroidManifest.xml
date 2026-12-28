@@ -1,14 +1,18 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="org.skyfoundation.player" android:versionCode="9" android:versionName="0.3.4-local">
+    package="org.skyfoundation.player" android:versionCode="10" android:versionName="0.3.5-local">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="36" />
     <uses-feature android:name="android.hardware.gamepad" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
-    <!-- Local development only. Provisioning uses run-as and app-private files. -->
+    <!-- Local development only. The system picker grants read access to a single file. -->
     <application android:allowBackup="false" android:debuggable="true"
         android:extractNativeLibs="false" android:label="Sky Player"
         android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen">
-        <activity android:name=".PlayerActivity" android:screenOrientation="sensorLandscape"
-            android:exported="true" android:launchMode="singleTask"
+        <activity android:name="org.skyfoundation.player.PlayerActivity" android:screenOrientation="sensorLandscape"
+            android:exported="false" android:launchMode="singleTask"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|keyboard|keyboardHidden|navigation|uiMode"
+            android:resizeableActivity="true" />
+        <activity android:name="org.skyfoundation.player.ImportActivity" android:screenOrientation="sensorLandscape"
+            android:exported="true" android:launchMode="singleTop"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|keyboard|keyboardHidden|navigation|uiMode"
             android:resizeableActivity="true">
             <intent-filter>

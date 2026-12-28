@@ -155,6 +155,10 @@ final class CartridgeImport {
         return legacyAbsent(root) && Files.notExists(root.resolve(ACTIVE), NO_LINK);
     }
 
+    static boolean canInstall(File filesDir) {
+        return vacant(filesDir.toPath());
+    }
+
     // Never descend into unknown directories or follow a link, including
     // during restart recovery. Only these two unpublished files are ours.
     private static void discard(Path stage) throws IOException {

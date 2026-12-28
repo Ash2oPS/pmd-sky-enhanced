@@ -1,5 +1,7 @@
 # Interfaces, décisions et traduction française
 
+L’[import Android](../experiments/M06-flow.md) n’occupe que l’écran principal. Les [maquettes de choix, progression et refus](../experiments/M06-paint.md) ont été validées le 28 décembre 2026. Le bouton A choisit le fichier. B annule la copie ou ferme l’écran. La transmission au lecteur attend la fin de validation et le retour au premier plan.
+
 **Proposition · §§8 à 11, 18 à 20.** Le joueur doit pouvoir commencer une action sur une vue, consulter son coût sur l’autre, revenir à son point de départ ou confirmer une seule fois. La disparition d’un écran ne doit ni engager l’action ni empêcher sa sortie. Ce document fixe le comportement attendu. Les maquettes en contexte, leur validation et l’implémentation restent à venir.
 
 ## Périmètre vérifié
