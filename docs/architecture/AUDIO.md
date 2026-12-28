@@ -1,5 +1,7 @@
 # Audio logique et sortie à faible latence
 
+Le [banc AAudio silencieux](../experiments/M01-native-audio.md) ouvre uniquement une sortie. Une génération retirée ne peut plus être alimentée. Une erreur du pilote clôt le flux côté contrôle. Le test Windows emploie des tampons en mémoire et ne mesure aucune latence Android.
+
 Le [contrôle sur une seconde entière](../experiments/M00-profiles.md) vérifie le dernier bloc partiel et le cumul exact pour les trois profils. La fréquence mesurée ici est celle du mélangeur. L’ouverture et les délais du périphérique relèvent d’un contrôle distinct.
 
 **Architecture proposée.** La simulation possède les horloges, les canaux et les effets audio qui peuvent influer sur l’exécution. La sortie de l’appareil reçoit des échantillons datés. Elle peut être absente, changer de format ou prendre du retard sans modifier un seul événement du jeu.

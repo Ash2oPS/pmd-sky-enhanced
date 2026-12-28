@@ -1,5 +1,7 @@
 # Android ARM64, fenêtres, commandes et services
 
+Pour [AUDIO-002](../experiments/M01-native-audio.md), l’exécutable autonome utilise AAudio directement afin de lire la taille de rafale, le format négocié et les concessions du pilote. Le choix de l’adaptateur du joueur reste ouvert jusqu’aux essais à format égal.
+
 Recherche du 27 décembre 2026. **INFERRED** — Le chemin étudié sur [Thor](AYN_THOR.md) combine une activité Android propriétaire du cycle de vie, une seconde fenêtre `Presentation` et un cœur Rust unique. Chaque fenêtre porte sa propre surface. Le pont Java/Rust ne transporte que des événements bornés, des paramètres et des références à durée explicite. Le choix reste réversible si le lancement depuis le bas, les performances ou une version du système l’invalident.
 
 **VERIFIED, code local** — Le [laboratoire Java](../../apps/android-lab/java/LabActivity.java) et son [pont Rust](../../apps/android-lab/src/lib.rs) matérialisent la variante à deux `SurfaceView`. Les [contrats de plateforme](../architecture/PLATFORM.md) et d’[affichage](../architecture/DISPLAYS.md) distinguent cette expérience des garanties à obtenir pour une partie réelle.
