@@ -8,19 +8,19 @@ Ce document est produit à partir de [backlog.json](backlog.json), source de vé
 
 | Priorité | BACKLOG | READY | IN_PROGRESS | BLOCKED | REVIEW | DONE | Total |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| P0 | 40 | 0 | 10 | 0 | 0 | 18 | 68 |
-| P1 | 45 | 2 | 1 | 2 | 2 | 9 | 61 |
+| P0 | 38 | 2 | 0 | 0 | 0 | 28 | 68 |
+| P1 | 43 | 4 | 0 | 2 | 2 | 10 | 61 |
 | P2 | 17 | 0 | 0 | 0 | 0 | 8 | 25 |
 | P3 | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| Total | 103 | 2 | 11 | 2 | 2 | 35 | 155 |
+| Total | 99 | 6 | 0 | 2 | 2 | 46 | 155 |
 
 ## Progression
 
 | Jalon | Terminées | Prêtes | Bloquées explicitement | Total | Sortie attendue |
 |---|---:|---:|---:|---:|---|
 | M00 · Fondation vérifiable | 35 | 0 | 0 | 37 | L’audit, les expériences bornées, les outils et la reprise autonome sont vérifiés dans le dépôt. |
-| M01 · Référence et bus européen | 0 | 2 | 0 | 17 | Les deux processeurs, les accès et les échéances ont un contrat testable avec première divergence localisée. |
-| M02 · Démarrage reproductible | 0 | 0 | 0 | 8 | Le démarrage local EU rejoint une boucle vidéo sans attente factice, avec trace comparable sur PC. |
+| M01 · Référence et bus européen | 11 | 5 | 0 | 17 | Les deux processeurs, les accès et les échéances ont un contrat testable avec première divergence localisée. |
+| M02 · Démarrage reproductible | 0 | 1 | 0 | 8 | Le démarrage local EU rejoint une boucle vidéo sans attente factice, avec trace comparable sur PC. |
 | M03 · Menu d’origine sur PC | 0 | 0 | 0 | 7 | Le menu répond en français, les deux images et les commandes concordent avec la référence. |
 | M04 · Nouvelle partie et sauvegarde native | 0 | 0 | 0 | 6 | Une nouvelle partie atteint la première sauvegarde normale et la recharge sur PC. |
 | M05 · Premier donjon fidèle | 0 | 0 | 0 | 6 | Un étage, un combat, un changement d’étage et une sortie réussissent depuis la même origine privée. |
@@ -848,7 +848,7 @@ Croiser niveaux, types, résistances et portée pendant une action.
 
 ### EXEC-004
 
-**P0 · IN_PROGRESS · Exécution invitée** — Définir la trace commune de démarrage
+**P0 · DONE · Exécution invitée** — Définir la trace commune de démarrage
 
 Remplacer les diagnostics distincts des deux sondes par un format de comparaison versionné.
 
@@ -856,18 +856,18 @@ Remplacer les diagnostics distincts des deux sondes par un format de comparaison
 - **Dépendances.** [EXEC-002](#exec-002), [MEM-001](#mem-001)
 - **Prérequis.** Figer le jeu d’instructions considéré, ses effets observables et une référence indépendante.
 - **Approche.** Partir du modèle de boundary-probe et du rapport de entry-probe. Séparer exécution terminée, attente, projection et refus. Compter les effets sans exporter les octets invités.
-- **Fichiers connus.** [experiments/exec-probe](../../experiments/exec-probe), [experiments/entry-probe](../../experiments/entry-probe), [crates/sky-core](../../crates/sky-core)
+- **Fichiers connus.** [experiments/exec-probe](../../experiments/exec-probe), [experiments/entry-probe](../../experiments/entry-probe), [crates/sky-core](../../crates/sky-core), [crates/sky-core/src/trace.rs](../../crates/sky-core/src/trace.rs)
 - **Complexité M et incertitude moyenne.** Une faute de décodage commune ou un effet répété peut être invisible dans l’état final.
 - **Performance.** Mesurer instructions, sorties anticipées, cycles simulés et coût par tranche sur les deux hôtes.
 - **Critère.** Un doublon, une inversion, une instruction non terminée et une génération périmée sont distingués au bon indice, même à état final égal.
 - **Contrôle.** Ajouter quatre mutations à un témoin de six étapes, les passer aux deux lecteurs, puis rejouer les 789 cas avec et sans collecte.
 - **Preuve attendue.** Vecteurs synthétiques, couverture par mode et première différence ou attestation d’égalité.
-- **Résultats disponibles.** [docs/experiments/EXP-0011-boundaries.md](../../docs/experiments/EXP-0011-boundaries.md), [docs/experiments/EXP-0015-entry.md](../../docs/experiments/EXP-0015-entry.md), [docs/experiments/EXP-0017-control.md](../../docs/experiments/EXP-0017-control.md)
+- **Résultats disponibles.** [docs/experiments/EXP-0011-boundaries.md](../../docs/experiments/EXP-0011-boundaries.md), [docs/experiments/EXP-0015-entry.md](../../docs/experiments/EXP-0015-entry.md), [docs/experiments/EXP-0017-control.md](../../docs/experiments/EXP-0017-control.md), [docs/experiments/EXP-0029-trace.md](../../docs/experiments/EXP-0029-trace.md), [docs/experiments/M01-timing.md](../../docs/experiments/M01-timing.md)
 - **Documentation à tenir à jour.** [docs/architecture/GAME_EXECUTION.md](../../docs/architecture/GAME_EXECUTION.md), [docs/research/RECOMPILATION.md](../../docs/research/RECOMPILATION.md), [docs/architecture/REPLAYS.md](../../docs/architecture/REPLAYS.md)
 
 ### MEM-002
 
-**P0 · IN_PROGRESS · Bus, mémoire et modules** — Créer la carte du bus ARM9 à accès contrôlés
+**P0 · DONE · Bus, mémoire et modules** — Créer la carte du bus ARM9 à accès contrôlés
 
 Remplacer la seule fenêtre de lecture expérimentale par des zones identifiées avec droits et miroirs modélisés.
 
@@ -875,18 +875,18 @@ Remplacer la seule fenêtre de lecture expérimentale par des zones identifiées
 - **Dépendances.** [MEM-001](#mem-001), [ROM-001](#rom-001)
 - **Prérequis.** Établir la carte d’adressage par processeur, le mode et la génération de chaque zone.
 - **Approche.** Dériver les intervalles des tables déjà contrôlées. Fournir lecture instruction, lecture données et écriture de 8, 16 et 32 bits. Retourner une erreur pour chaque intervalle absent ou ambigu.
-- **Fichiers connus.** [experiments/exec-probe](../../experiments/exec-probe), [experiments/entry-probe](../../experiments/entry-probe), [tools/sky-inspect](../../tools/sky-inspect)
+- **Fichiers connus.** [experiments/exec-probe](../../experiments/exec-probe), [experiments/entry-probe](../../experiments/entry-probe), [tools/sky-inspect](../../tools/sky-inspect), [crates/sky-nds/src/memory/busproof.rs](../../crates/sky-nds/src/memory/busproof.rs)
 - **Complexité L et incertitude forte.** Un miroir, une page modifiée ou une largeur erronée peut atteindre du code périmé.
 - **Performance.** Suivre coût par lecture et invalidation, taille des tables et maximum de pages vivantes.
 - **Critère.** Les bornes, débordements, alignements et accès chevauchants sont testés. Aucun accès refusé ne modifie la mémoire.
 - **Contrôle.** Générer pour chaque largeur les adresses avant, dans et après chaque frontière. Comparer à un tableau synthétique indépendant, puis mesurer un million d’accès.
 - **Preuve attendue.** Trace ordonnée des accès, largeurs, générations, erreurs et pression mémoire.
-- **Résultats disponibles.** [docs/experiments/EXP-0001-cartridge.md](../../docs/experiments/EXP-0001-cartridge.md), [docs/experiments/EXP-0011-boundaries.md](../../docs/experiments/EXP-0011-boundaries.md), [docs/experiments/EXP-0015-entry.md](../../docs/experiments/EXP-0015-entry.md)
+- **Résultats disponibles.** [docs/experiments/EXP-0001-cartridge.md](../../docs/experiments/EXP-0001-cartridge.md), [docs/experiments/EXP-0011-boundaries.md](../../docs/experiments/EXP-0011-boundaries.md), [docs/experiments/EXP-0015-entry.md](../../docs/experiments/EXP-0015-entry.md), [docs/experiments/EXP-0030-bus.md](../../docs/experiments/EXP-0030-bus.md), [docs/experiments/M01-memory.md](../../docs/experiments/M01-memory.md)
 - **Documentation à tenir à jour.** [docs/architecture/MEMORY.md](../../docs/architecture/MEMORY.md), [docs/architecture/GAME_EXECUTION.md](../../docs/architecture/GAME_EXECUTION.md)
 
 ### TIME-002
 
-**P0 · IN_PROGRESS · Simulation et échéances** — Faire avancer VCOUNT sans affichage
+**P0 · DONE · Simulation et échéances** — Faire avancer VCOUNT sans affichage
 
 Remplacer le maintien artificiel d’une ligne pendant un nombre de lectures par des échéances vidéo.
 
@@ -894,18 +894,18 @@ Remplacer le maintien artificiel d’une ligne pendant un nombre de lectures par
 - **Dépendances.** [TIME-001](#time-001), [EXEC-002](#exec-002)
 - **Prérequis.** Utiliser un temps entier et une origine connue, indépendants du nombre de fenêtres.
 - **Approche.** Étendre la comptabilité entière par instants de ligne et de blanc. Ne fixer les durées que depuis les sources vérifiées. Garder les 263 positions et l’arrêt borné.
-- **Fichiers connus.** [crates/sky-core/src/clock.rs](../../crates/sky-core/src/clock.rs), [experiments/trace-probe](../../experiments/trace-probe), [experiments/exec-probe](../../experiments/exec-probe), [experiments/entry-probe](../../experiments/entry-probe)
+- **Fichiers connus.** [crates/sky-core/src/clock.rs](../../crates/sky-core/src/clock.rs), [experiments/trace-probe](../../experiments/trace-probe), [experiments/exec-probe](../../experiments/exec-probe), [experiments/entry-probe](../../experiments/entry-probe), [crates/sky-nds/src/machine/tests/busproof_timing.rs](../../crates/sky-nds/src/machine/tests/busproof_timing.rs)
 - **Complexité M et incertitude moyenne.** Un ordre stable peut rester incorrect face à deux événements simultanés.
 - **Performance.** Mesurer dette, tranches, cadence réelle et temps CPU hors présentation.
 - **Critère.** Une lecture avant, à et après le retour de ligne est expliquée. Aucun écran ou multiplicateur ne change l’ordre des événements.
 - **Contrôle.** Balayer les 263 départs, une transition de trame et un compteur figé. Comparer ×1 et ×8 aux mêmes cycles et signaler tout coût d’instruction encore hypothétique.
 - **Preuve attendue.** Séquence d’événements, compteurs, reliquats et comparaison explicite des deux hôtes.
-- **Résultats disponibles.** [docs/experiments/EXP-0005-time.md](../../docs/experiments/EXP-0005-time.md), [docs/experiments/EXP-0015-entry.md](../../docs/experiments/EXP-0015-entry.md)
+- **Résultats disponibles.** [docs/experiments/EXP-0005-time.md](../../docs/experiments/EXP-0005-time.md), [docs/experiments/EXP-0015-entry.md](../../docs/experiments/EXP-0015-entry.md), [docs/experiments/EXP-0030-bus.md](../../docs/experiments/EXP-0030-bus.md), [docs/experiments/EXP-0047-display-time.md](../../docs/experiments/EXP-0047-display-time.md), [docs/experiments/M01-timing.md](../../docs/experiments/M01-timing.md)
 - **Documentation à tenir à jour.** [docs/architecture/SIMULATION.md](../../docs/architecture/SIMULATION.md), [docs/architecture/TIME_MANAGEMENT.md](../../docs/architecture/TIME_MANAGEMENT.md), [docs/research/FAST_FORWARD.md](../../docs/research/FAST_FORWARD.md)
 
 ### CORE-001
 
-**P0 · IN_PROGRESS · Exécution invitée** — Constituer les vecteurs ARM et Thumb indépendants
+**P0 · DONE · Exécution invitée** — Constituer les vecteurs ARM et Thumb indépendants
 
 Élargir les opérations arithmétiques, conditions, drapeaux et changements de mode utiles au démarrage.
 
@@ -913,18 +913,18 @@ Remplacer le maintien artificiel d’une ligne pendant un nombre de lectures par
 - **Dépendances.** [EXEC-001](#exec-001), [FFI-001](#ffi-001)
 - **Prérequis.** Figer le jeu d’instructions considéré, ses effets observables et une référence indépendante.
 - **Approche.** Dériver les résultats attendus des manuels et d’un calcul large séparé. Faire décoder par LLVM un corpus assemblé localement à partir de cas originaux.
-- **Fichiers connus.** [experiments/exec-probe](../../experiments/exec-probe), [experiments/entry-probe](../../experiments/entry-probe), [crates/sky-core](../../crates/sky-core)
+- **Fichiers connus.** [experiments/exec-probe](../../experiments/exec-probe), [experiments/entry-probe](../../experiments/entry-probe), [crates/sky-core](../../crates/sky-core), [crates/sky-nds/src/cpu/vectors.rs](../../crates/sky-nds/src/cpu/vectors.rs)
 - **Complexité L et incertitude forte.** Une faute de décodage commune ou un effet répété peut être invisible dans l’état final.
 - **Performance.** Mesurer instructions, sorties anticipées, cycles simulés et coût par tranche sur les deux hôtes.
 - **Critère.** Les cas de retenue, signe, zéro, décalages limites et changement de mode ont des résultats attendus indépendants. Les formes non connues sont refusées.
 - **Contrôle.** Tester zéro, unité, limites signées et tous les bits à un. Comparer les états complets en debug, release et ARM64, puis inverser un drapeau.
 - **Preuve attendue.** Vecteurs synthétiques, couverture par mode et première différence ou attestation d’égalité.
-- **Résultats disponibles.** [docs/experiments/EXP-0002-execution.md](../../docs/experiments/EXP-0002-execution.md), [docs/experiments/EXP-0011-boundaries.md](../../docs/experiments/EXP-0011-boundaries.md)
+- **Résultats disponibles.** [docs/experiments/EXP-0002-execution.md](../../docs/experiments/EXP-0002-execution.md), [docs/experiments/EXP-0011-boundaries.md](../../docs/experiments/EXP-0011-boundaries.md), [docs/experiments/EXP-0022-cpu.md](../../docs/experiments/EXP-0022-cpu.md), [docs/experiments/M01-cpu.md](../../docs/experiments/M01-cpu.md)
 - **Documentation à tenir à jour.** [docs/architecture/GAME_EXECUTION.md](../../docs/architecture/GAME_EXECUTION.md), [docs/research/RECOMPILATION.md](../../docs/research/RECOMPILATION.md), [docs/research/DECOMPILATION.md](../../docs/research/DECOMPILATION.md)
 
 ### ROM-002
 
-**P0 · IN_PROGRESS · Image et ressources EU** — Relier les programmes EU à leurs plages de chargement
+**P0 · DONE · Image et ressources EU** — Relier les programmes EU à leurs plages de chargement
 
 Établir un manifeste local des sections et des zones effectivement utilisables pour l’analyse.
 
@@ -932,18 +932,18 @@ Remplacer le maintien artificiel d’une ligne pendant un nombre de lectures par
 - **Dépendances.** [ROM-001](#rom-001), [EXEC-002](#exec-002)
 - **Prérequis.** Employer des échantillons synthétiques puis, en option, une image locale vérifiée en lecture seule.
 - **Approche.** Croiser l’inventaire sky-inspect avec une seconde lecture bornée. Distinguer tailles sur disque, zones initialisées, BSS et quatre entrées vides. Garder les empreintes localement.
-- **Fichiers connus.** [tools/sky-inspect](../../tools/sky-inspect), [experiments/entry-probe](../../experiments/entry-probe)
+- **Fichiers connus.** [tools/sky-inspect](../../tools/sky-inspect), [experiments/entry-probe](../../experiments/entry-probe), [crates/sky-nds/examples/load-map.rs](../../crates/sky-nds/examples/load-map.rs)
 - **Complexité M et incertitude moyenne.** Une table valide peut rediriger vers un contenu ou une région erronée.
 - **Performance.** Borner lectures et allocations avant de suivre les offsets, relever le pic mémoire.
 - **Critère.** Les 36 entrées ARM9 sont classées sans convertir une entrée vide en routine. Les plages inconnues restent non exécutables.
 - **Contrôle.** Tester recouvrement, débordement et entrée hors zone sur synthétique, puis comparer les comptes aux agrégats de EXP-0001 et contrôler le SHA-256 local.
 - **Preuve attendue.** Inventaire agrégé, refus attendus et vérification locale de l’original.
-- **Résultats disponibles.** [docs/experiments/EXP-0001-cartridge.md](../../docs/experiments/EXP-0001-cartridge.md), [docs/experiments/EXP-0015-entry.md](../../docs/experiments/EXP-0015-entry.md)
+- **Résultats disponibles.** [docs/experiments/EXP-0001-cartridge.md](../../docs/experiments/EXP-0001-cartridge.md), [docs/experiments/EXP-0015-entry.md](../../docs/experiments/EXP-0015-entry.md), [docs/experiments/M01-memory.md](../../docs/experiments/M01-memory.md)
 - **Documentation à tenir à jour.** [docs/architecture/RESOURCES.md](../../docs/architecture/RESOURCES.md), [docs/research/DECOMPILATION.md](../../docs/research/DECOMPILATION.md), [docs/architecture/MEMORY.md](../../docs/architecture/MEMORY.md)
 
 ### TEST-002
 
-**P0 · IN_PROGRESS · Vérification et reprise** — Définir un témoin indépendant du premier démarrage
+**P0 · DONE · Vérification et reprise** — Définir un témoin indépendant du premier démarrage
 
 Déterminer les observations nécessaires à l’entrée ARM9 et à la remise en main par le micrologiciel.
 
@@ -951,18 +951,18 @@ Déterminer les observations nécessaires à l’entrée ARM9 et à la remise en
 - **Dépendances.** [EXEC-002](#exec-002), [RES-001](#res-001)
 - **Prérequis.** Épingler versions et paramètres, préparer témoins positifs et fautes injectées.
 - **Approche.** Confronter les manuels et deux démarrages documentés. Concevoir un import privé de trace ordonnée avec origine et version, sans emprunter le code des émulateurs ni demander un micrologiciel tiers.
-- **Fichiers connus.** [tools/xtask](../../tools/xtask), [tools/android](../../tools/android), [crates](../../crates)
+- **Fichiers connus.** [tools/xtask](../../tools/xtask), [tools/android](../../tools/android), [crates](../../crates), [crates/sky-core/src/trace/witness.rs](../../crates/sky-core/src/trace/witness.rs)
 - **Complexité M et incertitude forte.** Une vérification partageant le même défaut que le code peut donner un faux succès.
 - **Performance.** Comparer temps de campagne et coût sans instrumentation.
 - **Critère.** Le témoin synthétique refuse un enregistrement tronqué, une phase de démarrage différente ou une valeur manquante. Les inconnues CP15 sont listées champ par champ.
 - **Contrôle.** Exécuter deux traces de cinq événements dont une volontairement fausse. Contrôler le premier désaccord et l’absence de valeur de remplacement silencieuse.
 - **Preuve attendue.** Liste de cas, verdicts par plateforme et tout écart reproductible.
-- **Résultats disponibles.** [docs/experiments/EXP-0015-entry.md](../../docs/experiments/EXP-0015-entry.md), [docs/experiments/EXP-0017-control.md](../../docs/experiments/EXP-0017-control.md)
+- **Résultats disponibles.** [docs/experiments/EXP-0015-entry.md](../../docs/experiments/EXP-0015-entry.md), [docs/experiments/EXP-0017-control.md](../../docs/experiments/EXP-0017-control.md), [docs/experiments/EXP-0029-trace.md](../../docs/experiments/EXP-0029-trace.md), [docs/experiments/M01-cpu.md](../../docs/experiments/M01-cpu.md)
 - **Documentation à tenir à jour.** [docs/TESTING.md](../../docs/TESTING.md), [docs/planning/ACCEPTANCE_CRITERIA.md](../../docs/planning/ACCEPTANCE_CRITERIA.md), [docs/research/EXISTING_PROJECTS.md](../../docs/research/EXISTING_PROJECTS.md)
 
 ### EXEC-005
 
-**P0 · IN_PROGRESS · Exécution invitée** — Caractériser l’entrée ARM7 séparément
+**P0 · DONE · Exécution invitée** — Caractériser l’entrée ARM7 séparément
 
 Étudier le second programme sans supposer la sémantique du processeur principal.
 
@@ -970,18 +970,18 @@ Déterminer les observations nécessaires à l’entrée ARM9 et à la remise en
 - **Dépendances.** [ROM-001](#rom-001), [EXEC-001](#exec-001)
 - **Prérequis.** Figer le jeu d’instructions considéré, ses effets observables et une référence indépendante.
 - **Approche.** Ajouter une lecture facultative plafonnée à une fenêtre validée par l’inspecteur. Identifier le mode, la première attente, le premier transfert ou le premier accès inconnu. S’arrêter avant tout service absent.
-- **Fichiers connus.** [experiments/exec-probe](../../experiments/exec-probe), [experiments/entry-probe](../../experiments/entry-probe), [crates/sky-core](../../crates/sky-core)
+- **Fichiers connus.** [experiments/exec-probe](../../experiments/exec-probe), [experiments/entry-probe](../../experiments/entry-probe), [crates/sky-core](../../crates/sky-core), [experiments/entry-probe/src/bin/arm7-entry.rs](../../experiments/entry-probe/src/bin/arm7-entry.rs)
 - **Complexité M et incertitude forte.** Une faute de décodage commune ou un effet répété peut être invisible dans l’état final.
 - **Performance.** Mesurer instructions, sorties anticipées, cycles simulés et coût par tranche sur les deux hôtes.
 - **Critère.** Le protocole sépare ARM7 et ARM9 et reproduit le même premier point d’arrêt. Le cas d’entrée mal alignée ou hors programme est rejeté.
 - **Contrôle.** Construire une entrée ARM7 synthétique avec branchement et attente. Comparer à une lecture indépendante du désassemblage et vérifier ensuite localement la seule image autorisée.
 - **Preuve attendue.** Vecteurs synthétiques, couverture par mode et première différence ou attestation d’égalité.
-- **Résultats disponibles.** [docs/experiments/EXP-0001-cartridge.md](../../docs/experiments/EXP-0001-cartridge.md), [docs/experiments/EXP-0015-entry.md](../../docs/experiments/EXP-0015-entry.md)
+- **Résultats disponibles.** [docs/experiments/EXP-0001-cartridge.md](../../docs/experiments/EXP-0001-cartridge.md), [docs/experiments/EXP-0015-entry.md](../../docs/experiments/EXP-0015-entry.md), [docs/experiments/M01-cpu.md](../../docs/experiments/M01-cpu.md)
 - **Documentation à tenir à jour.** [docs/architecture/GAME_EXECUTION.md](../../docs/architecture/GAME_EXECUTION.md), [docs/research/RECOMPILATION.md](../../docs/research/RECOMPILATION.md), [docs/architecture/MEMORY.md](../../docs/architecture/MEMORY.md)
 
 ### SIM-002
 
-**P0 · IN_PROGRESS · Simulation et échéances** — Ordonner deux processeurs et leurs événements
+**P0 · DONE · Simulation et échéances** — Ordonner deux processeurs et leurs événements
 
 Faire progresser deux producteurs de travail sur une chronologie commune en demi-cycles de bus.
 
@@ -989,18 +989,18 @@ Faire progresser deux producteurs de travail sur une chronologie commune en demi
 - **Dépendances.** [SIM-001](#sim-001), [MEM-001](#mem-001)
 - **Prérequis.** Utiliser un temps entier et une origine connue, indépendants du nombre de fenêtres.
 - **Approche.** Commencer par deux programmes synthétiques. Distinguer ordonnanceur, temps consommé et calendrier externe. Introduire interruption, minuterie et écriture concurrente au même instant.
-- **Fichiers connus.** [crates/sky-core/src/clock.rs](../../crates/sky-core/src/clock.rs), [experiments/trace-probe](../../experiments/trace-probe), [experiments/exec-probe](../../experiments/exec-probe)
+- **Fichiers connus.** [crates/sky-core/src/clock.rs](../../crates/sky-core/src/clock.rs), [experiments/trace-probe](../../experiments/trace-probe), [experiments/exec-probe](../../experiments/exec-probe), [crates/sky-nds/src/machine/tests/busproof_order.rs](../../crates/sky-nds/src/machine/tests/busproof_order.rs)
 - **Complexité L et incertitude forte.** Un ordre stable peut rester incorrect face à deux événements simultanés.
 - **Performance.** Mesurer dette, tranches, cadence réelle et temps CPU hors présentation.
 - **Critère.** Le premier ordre indéterminé est signalé, les ordres établis reproduisent la référence à chaque tranche et aucune dette ne disparaît.
 - **Contrôle.** Comparer 1, 2, 6 et 64 opérations par tranche, inverser les producteurs et injecter une écriture en double. Rejouer le même lot sur PC et Thor.
 - **Preuve attendue.** Séquence d’événements, compteurs, reliquats et comparaison explicite des deux hôtes.
-- **Résultats disponibles.** [docs/experiments/EXP-0005-time.md](../../docs/experiments/EXP-0005-time.md), [docs/experiments/EXP-0011-boundaries.md](../../docs/experiments/EXP-0011-boundaries.md)
+- **Résultats disponibles.** [docs/experiments/EXP-0005-time.md](../../docs/experiments/EXP-0005-time.md), [docs/experiments/EXP-0011-boundaries.md](../../docs/experiments/EXP-0011-boundaries.md), [docs/experiments/EXP-0030-bus.md](../../docs/experiments/EXP-0030-bus.md), [docs/experiments/M01-timing.md](../../docs/experiments/M01-timing.md)
 - **Documentation à tenir à jour.** [docs/architecture/SIMULATION.md](../../docs/architecture/SIMULATION.md), [docs/architecture/TIME_MANAGEMENT.md](../../docs/architecture/TIME_MANAGEMENT.md), [docs/architecture/MEMORY.md](../../docs/architecture/MEMORY.md)
 
 ### MEM-003
 
-**P0 · IN_PROGRESS · Bus, mémoire et modules** — Indexer les pages modifiables et invalider les blocs
+**P0 · DONE · Bus, mémoire et modules** — Indexer les pages modifiables et invalider les blocs
 
 Couvrir deux blocs sur une même page, un bloc sur deux pages et deux variantes au même emplacement.
 
@@ -1008,18 +1008,18 @@ Couvrir deux blocs sur une même page, un bloc sur deux pages et deux variantes 
 - **Dépendances.** [MEM-001](#mem-001), [VFS-001](#vfs-001)
 - **Prérequis.** Établir la carte d’adressage par processeur, le mode et la génération de chaque zone.
 - **Approche.** Créer des identités par processeur, mode, zone, génération et profil. Propager un changement par alias sans invalider toutes les pages inchangées.
-- **Fichiers connus.** [experiments/exec-probe](../../experiments/exec-probe), [experiments/entry-probe](../../experiments/entry-probe), [tools/sky-inspect](../../tools/sky-inspect)
+- **Fichiers connus.** [experiments/exec-probe](../../experiments/exec-probe), [experiments/entry-probe](../../experiments/entry-probe), [tools/sky-inspect](../../tools/sky-inspect), [crates/sky-nds/src/machine/tests/busproof_cache.rs](../../crates/sky-nds/src/machine/tests/busproof_cache.rs)
 - **Complexité M et incertitude moyenne.** Un miroir, une page modifiée ou une largeur erronée peut atteindre du code périmé.
 - **Performance.** Suivre coût par lecture et invalidation, taille des tables et maximum de pages vivantes.
 - **Critère.** La prochaine instruction après mutation utilise la bonne génération ou rend la main. Aucun effet de l’ancienne génération ne survit.
 - **Contrôle.** Générer deux contenus de même adresse dont seule la seconde page diffère. Écrire par chaque miroir, traverser la frontière et tester une génération saturée.
 - **Preuve attendue.** Trace ordonnée des accès, largeurs, générations, erreurs et pression mémoire.
-- **Résultats disponibles.** [docs/experiments/EXP-0006-vfs.md](../../docs/experiments/EXP-0006-vfs.md), [docs/experiments/EXP-0011-boundaries.md](../../docs/experiments/EXP-0011-boundaries.md)
+- **Résultats disponibles.** [docs/experiments/EXP-0006-vfs.md](../../docs/experiments/EXP-0006-vfs.md), [docs/experiments/EXP-0011-boundaries.md](../../docs/experiments/EXP-0011-boundaries.md), [docs/experiments/EXP-0030-bus.md](../../docs/experiments/EXP-0030-bus.md), [docs/experiments/M01-memory.md](../../docs/experiments/M01-memory.md)
 - **Documentation à tenir à jour.** [docs/architecture/MEMORY.md](../../docs/architecture/MEMORY.md), [docs/architecture/GAME_EXECUTION.md](../../docs/architecture/GAME_EXECUTION.md), [docs/research/MOD_COMPATIBILITY.md](../../docs/research/MOD_COMPATIBILITY.md)
 
 ### SAVE-003
 
-**P0 · IN_PROGRESS · Sauvegardes et slots** — Éprouver le protocole de mémoire de sauvegarde
+**P0 · DONE · Sauvegardes et slots** — Éprouver le protocole de mémoire de sauvegarde
 
 Définir un périphérique synthétique entre bus invité et image de 128 Kio.
 
@@ -1027,18 +1027,18 @@ Définir un périphérique synthétique entre bus invité et image de 128 Kio.
 - **Dépendances.** [SAVE-001](#save-001)
 - **Prérequis.** Travailler sur des données synthétiques ou copies isolées. Conserver l’original et l’identité du profil.
 - **Approche.** Modéliser les opérations observables documentées du support identifié. Laisser le type précis et les délais non confirmés explicites. Détacher transport natif et publication du slot.
-- **Fichiers connus.** [crates/sky-saves](../../crates/sky-saves), [apps/android-lab](../../apps/android-lab), [tools/android](../../tools/android)
+- **Fichiers connus.** [crates/sky-saves](../../crates/sky-saves), [apps/android-lab](../../apps/android-lab), [tools/android](../../tools/android), [crates/sky-nds/src/storage/cut_tests.rs](../../crates/sky-nds/src/storage/cut_tests.rs)
 - **Complexité M et incertitude moyenne.** Une publication incomplète ou une mauvaise région peut compromettre la dernière copie valide.
 - **Performance.** Suivre latence de synchronisation, espace maximal, contention et délais d’interface.
 - **Critère.** Une commande tronquée ou hors plage préserve la version publiée. Une séquence valide est relue à l’octet près sans toucher un fichier personnel.
 - **Contrôle.** Créer des vecteurs de bord de page et de fin d’image. Interrompre chaque phase puis comparer l’image de référence dans un nouveau slot temporaire.
 - **Preuve attendue.** Historique des générations, résultats d’intégrité et comparaison des octets sans contenu privé.
-- **Résultats disponibles.** [docs/experiments/EXP-0003-saves.md](../../docs/experiments/EXP-0003-saves.md), [docs/experiments/EXP-0009-integrity.md](../../docs/experiments/EXP-0009-integrity.md)
+- **Résultats disponibles.** [docs/experiments/EXP-0003-saves.md](../../docs/experiments/EXP-0003-saves.md), [docs/experiments/EXP-0009-integrity.md](../../docs/experiments/EXP-0009-integrity.md), [docs/experiments/EXP-0024-spi.md](../../docs/experiments/EXP-0024-spi.md), [docs/experiments/EXP-0048-save-cuts.md](../../docs/experiments/EXP-0048-save-cuts.md), [docs/experiments/M01-save.md](../../docs/experiments/M01-save.md)
 - **Documentation à tenir à jour.** [docs/architecture/SAVES.md](../../docs/architecture/SAVES.md), [docs/architecture/SAVE_SLOTS.md](../../docs/architecture/SAVE_SLOTS.md), [docs/research/SAVE_FORMATS.md](../../docs/research/SAVE_FORMATS.md), [docs/architecture/MEMORY.md](../../docs/architecture/MEMORY.md)
 
 ### GFX-003
 
-**P1 · IN_PROGRESS · Rendu et composition** — Calculer deux images de référence DS sur PC
+**P1 · DONE · Rendu et composition** — Calculer deux images de référence DS sur PC
 
 Établir une composition logicielle exacte avant l’extension du rendu.
 
@@ -1046,13 +1046,13 @@ Définir un périphérique synthétique entre bus invité et image de 128 Kio.
 - **Dépendances.** [GFX-002](#gfx-002), [INPUT-001](#input-001)
 - **Prérequis.** Fixer la vue de référence, l’ordre des couches et les conditions du pilote.
 - **Approche.** Construire deux tampons de 256 × 192 avec données mathématiques originales. Tester transparence, priorité, recadrage et composition inversée sans interface utilisateur.
-- **Fichiers connus.** [experiments/gpu-probe](../../experiments/gpu-probe), [apps/android-lab](../../apps/android-lab)
+- **Fichiers connus.** [experiments/gpu-probe](../../experiments/gpu-probe), [apps/android-lab](../../apps/android-lab), [experiments/gpu-probe/src/native_video.rs](../../experiments/gpu-probe/src/native_video.rs)
 - **Complexité M et incertitude moyenne.** Une optimisation peut altérer un seul pixel, la visibilité ou l’ordre de transparence.
 - **Performance.** Mesurer CPU de préparation, temps GPU, mémoire de textures et périodes sur les deux surfaces.
 - **Critère.** Les deux images complètes sont identiques au témoin scalaire sur toutes les configurations annoncées. Les variantes non prises en charge échouent explicitement.
 - **Contrôle.** Générer des cas de chevauchement aux quatre bords, comparer tous les pixels sur CPU et Vulkan et relever le coût de copie.
 - **Preuve attendue.** Comparaison locale des pixels, statistiques CPU et GPU, anomalies et repli.
-- **Résultats disponibles.** [docs/experiments/EXP-0007-gpu.md](../../docs/experiments/EXP-0007-gpu.md), [docs/experiments/EXP-0013-input.md](../../docs/experiments/EXP-0013-input.md), [docs/experiments/EXP-0018-atlas.md](../../docs/experiments/EXP-0018-atlas.md)
+- **Résultats disponibles.** [docs/experiments/EXP-0007-gpu.md](../../docs/experiments/EXP-0007-gpu.md), [docs/experiments/EXP-0013-input.md](../../docs/experiments/EXP-0013-input.md), [docs/experiments/EXP-0018-atlas.md](../../docs/experiments/EXP-0018-atlas.md), [docs/experiments/EXP-0031-native-video.md](../../docs/experiments/EXP-0031-native-video.md), [docs/experiments/M01-graphics.md](../../docs/experiments/M01-graphics.md)
 - **Documentation à tenir à jour.** [docs/architecture/RENDERER.md](../../docs/architecture/RENDERER.md), [docs/features/VISUAL_ENHANCEMENTS.md](../../docs/features/VISUAL_ENHANCEMENTS.md)
 
 ### AUDIO-002
@@ -1095,7 +1095,7 @@ Automatiser les altérations autour des noms, tailles, sections et pointeurs de 
 
 ### EXEC-006
 
-**P0 · BACKLOG · Exécution invitée** — Établir le contexte de contrôle ARM9
+**P0 · READY · Exécution invitée** — Établir le contexte de contrôle ARM9
 
 Documenter l’état au transfert et qualifier les seules opérations de contrôle justifiées.
 
@@ -1114,7 +1114,7 @@ Documenter l’état au transfert et qualifier les seules opérations de contrô
 
 ### MEM-004
 
-**P0 · BACKLOG · Bus, mémoire et modules** — Modéliser les premiers registres matériels
+**P0 · READY · Bus, mémoire et modules** — Modéliser les premiers registres matériels
 
 Relier VCOUNT, interruptions et minuteries au bus, avec lectures de largeur explicite.
 
@@ -1133,7 +1133,7 @@ Relier VCOUNT, interruptions et minuteries au bus, avec lectures de largeur expl
 
 ### EXEC-007
 
-**P1 · BACKLOG · Exécution invitée** — Qualifier une représentation intermédiaire minimale
+**P1 · READY · Exécution invitée** — Qualifier une représentation intermédiaire minimale
 
 Relier une opération décodée et ses effets vérifiables aux sorties interprétées et générées.
 
@@ -1298,7 +1298,7 @@ Relever répartition CPU, lectures, mémoire et coût des traces sur le premier 
 
 ### REPLAY-001
 
-**P1 · BACKLOG · Rejeux** — Versionner les événements nécessaires au rejeu
+**P1 · READY · Rejeux** — Versionner les événements nécessaires au rejeu
 
 Définir l’enveloppe locale des actions, éléments externes et origines natives.
 

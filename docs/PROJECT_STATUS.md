@@ -4,6 +4,12 @@
 
 **Équilibrage expérimental sur PC.** [BAL-001](experiments/EXP-0100-balance.md) rejoue une action du meneur avec des paramètres privés temporaires. [BAL-002](experiments/EXP-0103-combat.md) vérifie la dépense de PP après refus de recrutement. [BAL-003](experiments/EXP-0103-combat.md) compare les profils défensifs et les distances. Le banc ne publie aucune espèce dans une partie. Les effets inédits et les combats prolongés restent à vérifier.
 
+## Reprise du 28 décembre 2026
+
+Les onze fiches M01 reprises sont vérifiées dans les limites des [bancs PC](TESTING.md). Le [catalogue EU](experiments/M01-memory.md) distingue quatre emplacements vides. La [sonde ARM7](experiments/M01-cpu.md) identifie la première écriture IME sans la réaliser. Le [témoin d’ordre](experiments/M01-timing.md) traite aussi le dernier demi-cycle représentable. Les [coupures de sauvegarde](experiments/M01-save.md) et les [deux images Vulkan](experiments/M01-graphics.md) concordent sur les cas synthétiques.
+
+Les commandes `cargo xtask validate` et `cargo xtask test --release` donnent chacune 764 réussites, aucun échec et un test d’équilibrage ignoré qui exige des entrées privées distinctes. Les binaires de test du moteur, des sondes d’entrée, du cœur, du stockage et de l’inspecteur compilent pour Android ARM64, API 26. Les essais physiques cités remontent au 27 décembre. Aucun nouveau lancement sur Thor. Le contexte CP15 à la remise en main et l’ordre matériel des événements simultanés restent ouverts.
+
 ## Point de départ de la fondation M00
 
 Les constats suivants décrivent le laboratoire initial. À ce stade, le premier essai européen franchissait l’attente vidéo sur PC puis rencontrait une lecture du registre de contrôle CP15. La [projection symbolique](experiments/EXP-0017-control.md) ne configurait pas encore le processeur. Les expériences ultérieures du lecteur sont présentées en tête de page.
@@ -20,7 +26,7 @@ Les constats suivants décrivent le laboratoire initial. À ce stade, le premier
 ## Reprise autonome
 
 1. Lire [AGENTS](../AGENTS.md). Vérifier le dépôt local et exécuter `cargo xtask next`.
-2. En l’absence de tâche interrompue, commencer par [EXEC-004](planning/BACKLOG.md#exec-004). Fixer le contrat de comparaison avant d’étendre le chemin d’exécution. Relire [EXP-0015](experiments/EXP-0015-entry.md), [EXP-0017](experiments/EXP-0017-control.md) et [EXP-0020](experiments/EXP-0020-generated.md).
+2. Vérifier les fiches en revue lorsque les conditions sont réunies. Les deux priorités techniques suivantes sont [EXEC-006](planning/BACKLOG.md#exec-006) pour le contexte de contrôle ARM9 et [MEM-004](planning/BACKLOG.md#mem-004) pour les premiers registres matériels.
 3. La [file générée](../TODO.md) et les [dépendances](planning/DEPENDENCIES.md) identifient les travaux indépendants. La copie de sauvegarde externe et les maquettes ne bloquent pas le démarrage.
 
 Le [rapport de fondation](FOUNDATION_REPORT.md) fige les résultats de la campagne. Les [risques](RISKS.md) et le [registre des tâches](planning/backlog.json) pilotent les sessions suivantes.

@@ -1499,7 +1499,7 @@
       "description": "Remplacer les diagnostics distincts des deux sondes par un format de comparaison versionné.",
       "objective": "Localiser le premier désaccord de processeur, d’accès ou d’échéance.",
       "priority": "P0",
-      "status": "IN_PROGRESS",
+      "status": "DONE",
       "milestone": "M01",
       "dependencies": [
         "EXEC-002",
@@ -1511,7 +1511,8 @@
       "files": [
         "experiments/exec-probe",
         "experiments/entry-probe",
-        "crates/sky-core"
+        "crates/sky-core",
+        "crates/sky-core/src/trace.rs"
       ],
       "complexity": "M",
       "uncertainty": "medium",
@@ -1523,7 +1524,9 @@
       "proofs": [
         "docs/experiments/EXP-0011-boundaries.md",
         "docs/experiments/EXP-0015-entry.md",
-        "docs/experiments/EXP-0017-control.md"
+        "docs/experiments/EXP-0017-control.md",
+        "docs/experiments/EXP-0029-trace.md",
+        "docs/experiments/M01-timing.md"
       ],
       "docs": [
         "docs/architecture/GAME_EXECUTION.md",
@@ -1545,7 +1548,7 @@
       "description": "Remplacer la seule fenêtre de lecture expérimentale par des zones identifiées avec droits et miroirs modélisés.",
       "objective": "Éviter une traduction directe des adresses invitées en pointeurs hôtes.",
       "priority": "P0",
-      "status": "IN_PROGRESS",
+      "status": "DONE",
       "milestone": "M01",
       "dependencies": [
         "MEM-001",
@@ -1557,7 +1560,8 @@
       "files": [
         "experiments/exec-probe",
         "experiments/entry-probe",
-        "tools/sky-inspect"
+        "tools/sky-inspect",
+        "crates/sky-nds/src/memory/busproof.rs"
       ],
       "complexity": "L",
       "uncertainty": "high",
@@ -1569,7 +1573,9 @@
       "proofs": [
         "docs/experiments/EXP-0001-cartridge.md",
         "docs/experiments/EXP-0011-boundaries.md",
-        "docs/experiments/EXP-0015-entry.md"
+        "docs/experiments/EXP-0015-entry.md",
+        "docs/experiments/EXP-0030-bus.md",
+        "docs/experiments/M01-memory.md"
       ],
       "docs": [
         "docs/architecture/MEMORY.md",
@@ -1588,7 +1594,7 @@
       "description": "Remplacer le maintien artificiel d’une ligne pendant un nombre de lectures par des échéances vidéo.",
       "objective": "Sortir d’une attente selon le temps invité et détecter tout blocage.",
       "priority": "P0",
-      "status": "IN_PROGRESS",
+      "status": "DONE",
       "milestone": "M01",
       "dependencies": [
         "TIME-001",
@@ -1601,7 +1607,8 @@
         "crates/sky-core/src/clock.rs",
         "experiments/trace-probe",
         "experiments/exec-probe",
-        "experiments/entry-probe"
+        "experiments/entry-probe",
+        "crates/sky-nds/src/machine/tests/busproof_timing.rs"
       ],
       "complexity": "M",
       "uncertainty": "medium",
@@ -1612,7 +1619,10 @@
       "evidence": "Séquence d’événements, compteurs, reliquats et comparaison explicite des deux hôtes.",
       "proofs": [
         "docs/experiments/EXP-0005-time.md",
-        "docs/experiments/EXP-0015-entry.md"
+        "docs/experiments/EXP-0015-entry.md",
+        "docs/experiments/EXP-0030-bus.md",
+        "docs/experiments/EXP-0047-display-time.md",
+        "docs/experiments/M01-timing.md"
       ],
       "docs": [
         "docs/architecture/SIMULATION.md",
@@ -1632,7 +1642,7 @@
       "description": "Élargir les opérations arithmétiques, conditions, drapeaux et changements de mode utiles au démarrage.",
       "objective": "Empêcher un défaut partagé par les trois variantes actuelles.",
       "priority": "P0",
-      "status": "IN_PROGRESS",
+      "status": "DONE",
       "milestone": "M01",
       "dependencies": [
         "EXEC-001",
@@ -1644,7 +1654,8 @@
       "files": [
         "experiments/exec-probe",
         "experiments/entry-probe",
-        "crates/sky-core"
+        "crates/sky-core",
+        "crates/sky-nds/src/cpu/vectors.rs"
       ],
       "complexity": "L",
       "uncertainty": "high",
@@ -1655,7 +1666,9 @@
       "evidence": "Vecteurs synthétiques, couverture par mode et première différence ou attestation d’égalité.",
       "proofs": [
         "docs/experiments/EXP-0002-execution.md",
-        "docs/experiments/EXP-0011-boundaries.md"
+        "docs/experiments/EXP-0011-boundaries.md",
+        "docs/experiments/EXP-0022-cpu.md",
+        "docs/experiments/M01-cpu.md"
       ],
       "docs": [
         "docs/architecture/GAME_EXECUTION.md",
@@ -1675,7 +1688,7 @@
       "description": "Établir un manifeste local des sections et des zones effectivement utilisables pour l’analyse.",
       "objective": "Séparer les constantes, modules chargés et trous avant élargissement de la vue ARM9.",
       "priority": "P0",
-      "status": "IN_PROGRESS",
+      "status": "DONE",
       "milestone": "M01",
       "dependencies": [
         "ROM-001",
@@ -1686,7 +1699,8 @@
       "approach": "Croiser l’inventaire sky-inspect avec une seconde lecture bornée. Distinguer tailles sur disque, zones initialisées, BSS et quatre entrées vides. Garder les empreintes localement.",
       "files": [
         "tools/sky-inspect",
-        "experiments/entry-probe"
+        "experiments/entry-probe",
+        "crates/sky-nds/examples/load-map.rs"
       ],
       "complexity": "M",
       "uncertainty": "medium",
@@ -1697,7 +1711,8 @@
       "evidence": "Inventaire agrégé, refus attendus et vérification locale de l’original.",
       "proofs": [
         "docs/experiments/EXP-0001-cartridge.md",
-        "docs/experiments/EXP-0015-entry.md"
+        "docs/experiments/EXP-0015-entry.md",
+        "docs/experiments/M01-memory.md"
       ],
       "docs": [
         "docs/architecture/RESOURCES.md",
@@ -1718,7 +1733,7 @@
       "description": "Déterminer les observations nécessaires à l’entrée ARM9 et à la remise en main par le micrologiciel.",
       "objective": "Séparer valeur documentée, observation privée et valeur encore inconnue de CP15.",
       "priority": "P0",
-      "status": "IN_PROGRESS",
+      "status": "DONE",
       "milestone": "M01",
       "dependencies": [
         "EXEC-002",
@@ -1730,7 +1745,8 @@
       "files": [
         "tools/xtask",
         "tools/android",
-        "crates"
+        "crates",
+        "crates/sky-core/src/trace/witness.rs"
       ],
       "complexity": "M",
       "uncertainty": "high",
@@ -1741,7 +1757,9 @@
       "evidence": "Liste de cas, verdicts par plateforme et tout écart reproductible.",
       "proofs": [
         "docs/experiments/EXP-0015-entry.md",
-        "docs/experiments/EXP-0017-control.md"
+        "docs/experiments/EXP-0017-control.md",
+        "docs/experiments/EXP-0029-trace.md",
+        "docs/experiments/M01-cpu.md"
       ],
       "docs": [
         "docs/TESTING.md",
@@ -1762,7 +1780,7 @@
       "description": "Étudier le second programme sans supposer la sémantique du processeur principal.",
       "objective": "Identifier l’origine du premier échange entre processeurs.",
       "priority": "P0",
-      "status": "IN_PROGRESS",
+      "status": "DONE",
       "milestone": "M01",
       "dependencies": [
         "ROM-001",
@@ -1774,7 +1792,8 @@
       "files": [
         "experiments/exec-probe",
         "experiments/entry-probe",
-        "crates/sky-core"
+        "crates/sky-core",
+        "experiments/entry-probe/src/bin/arm7-entry.rs"
       ],
       "complexity": "M",
       "uncertainty": "high",
@@ -1785,7 +1804,8 @@
       "evidence": "Vecteurs synthétiques, couverture par mode et première différence ou attestation d’égalité.",
       "proofs": [
         "docs/experiments/EXP-0001-cartridge.md",
-        "docs/experiments/EXP-0015-entry.md"
+        "docs/experiments/EXP-0015-entry.md",
+        "docs/experiments/M01-cpu.md"
       ],
       "docs": [
         "docs/architecture/GAME_EXECUTION.md",
@@ -1806,7 +1826,7 @@
       "description": "Faire progresser deux producteurs de travail sur une chronologie commune en demi-cycles de bus.",
       "objective": "Détecter toute priorité implicite issue de l’ordre des fils hôtes.",
       "priority": "P0",
-      "status": "IN_PROGRESS",
+      "status": "DONE",
       "milestone": "M01",
       "dependencies": [
         "SIM-001",
@@ -1818,7 +1838,8 @@
       "files": [
         "crates/sky-core/src/clock.rs",
         "experiments/trace-probe",
-        "experiments/exec-probe"
+        "experiments/exec-probe",
+        "crates/sky-nds/src/machine/tests/busproof_order.rs"
       ],
       "complexity": "L",
       "uncertainty": "high",
@@ -1829,7 +1850,9 @@
       "evidence": "Séquence d’événements, compteurs, reliquats et comparaison explicite des deux hôtes.",
       "proofs": [
         "docs/experiments/EXP-0005-time.md",
-        "docs/experiments/EXP-0011-boundaries.md"
+        "docs/experiments/EXP-0011-boundaries.md",
+        "docs/experiments/EXP-0030-bus.md",
+        "docs/experiments/M01-timing.md"
       ],
       "docs": [
         "docs/architecture/SIMULATION.md",
@@ -1850,7 +1873,7 @@
       "description": "Couvrir deux blocs sur une même page, un bloc sur deux pages et deux variantes au même emplacement.",
       "objective": "Empêcher un saut vers une traduction devenue obsolète.",
       "priority": "P0",
-      "status": "IN_PROGRESS",
+      "status": "DONE",
       "milestone": "M01",
       "dependencies": [
         "MEM-001",
@@ -1862,7 +1885,8 @@
       "files": [
         "experiments/exec-probe",
         "experiments/entry-probe",
-        "tools/sky-inspect"
+        "tools/sky-inspect",
+        "crates/sky-nds/src/machine/tests/busproof_cache.rs"
       ],
       "complexity": "M",
       "uncertainty": "medium",
@@ -1873,7 +1897,9 @@
       "evidence": "Trace ordonnée des accès, largeurs, générations, erreurs et pression mémoire.",
       "proofs": [
         "docs/experiments/EXP-0006-vfs.md",
-        "docs/experiments/EXP-0011-boundaries.md"
+        "docs/experiments/EXP-0011-boundaries.md",
+        "docs/experiments/EXP-0030-bus.md",
+        "docs/experiments/M01-memory.md"
       ],
       "docs": [
         "docs/architecture/MEMORY.md",
@@ -1893,7 +1919,7 @@
       "description": "Définir un périphérique synthétique entre bus invité et image de 128 Kio.",
       "objective": "Distinguer une suite de commandes partielle d’une sauvegarde normale terminée.",
       "priority": "P0",
-      "status": "IN_PROGRESS",
+      "status": "DONE",
       "milestone": "M01",
       "dependencies": [
         "SAVE-001"
@@ -1904,7 +1930,8 @@
       "files": [
         "crates/sky-saves",
         "apps/android-lab",
-        "tools/android"
+        "tools/android",
+        "crates/sky-nds/src/storage/cut_tests.rs"
       ],
       "complexity": "M",
       "uncertainty": "medium",
@@ -1915,7 +1942,10 @@
       "evidence": "Historique des générations, résultats d’intégrité et comparaison des octets sans contenu privé.",
       "proofs": [
         "docs/experiments/EXP-0003-saves.md",
-        "docs/experiments/EXP-0009-integrity.md"
+        "docs/experiments/EXP-0009-integrity.md",
+        "docs/experiments/EXP-0024-spi.md",
+        "docs/experiments/EXP-0048-save-cuts.md",
+        "docs/experiments/M01-save.md"
       ],
       "docs": [
         "docs/architecture/SAVES.md",
@@ -1936,7 +1966,7 @@
       "description": "Établir une composition logicielle exacte avant l’extension du rendu.",
       "objective": "Distinguer erreurs d’ordre de couches, de palette, d’arrondi et de mise à l’échelle.",
       "priority": "P1",
-      "status": "IN_PROGRESS",
+      "status": "DONE",
       "milestone": "M01",
       "dependencies": [
         "GFX-002",
@@ -1947,7 +1977,8 @@
       "approach": "Construire deux tampons de 256 × 192 avec données mathématiques originales. Tester transparence, priorité, recadrage et composition inversée sans interface utilisateur.",
       "files": [
         "experiments/gpu-probe",
-        "apps/android-lab"
+        "apps/android-lab",
+        "experiments/gpu-probe/src/native_video.rs"
       ],
       "complexity": "M",
       "uncertainty": "medium",
@@ -1959,7 +1990,9 @@
       "proofs": [
         "docs/experiments/EXP-0007-gpu.md",
         "docs/experiments/EXP-0013-input.md",
-        "docs/experiments/EXP-0018-atlas.md"
+        "docs/experiments/EXP-0018-atlas.md",
+        "docs/experiments/EXP-0031-native-video.md",
+        "docs/experiments/M01-graphics.md"
       ],
       "docs": [
         "docs/architecture/RENDERER.md",
@@ -2062,7 +2095,7 @@
       "description": "Documenter l’état au transfert et qualifier les seules opérations de contrôle justifiées.",
       "objective": "Ne franchir le premier accès CP15 qu’avec une preuve indépendante.",
       "priority": "P0",
-      "status": "BACKLOG",
+      "status": "READY",
       "milestone": "M01",
       "dependencies": [
         "EXEC-004",
@@ -2108,7 +2141,7 @@
       "description": "Relier VCOUNT, interruptions et minuteries au bus, avec lectures de largeur explicite.",
       "objective": "Éliminer les attentes actives liées à une fenêtre Android.",
       "priority": "P0",
-      "status": "BACKLOG",
+      "status": "READY",
       "milestone": "M01",
       "dependencies": [
         "MEM-002",
@@ -2150,7 +2183,7 @@
       "description": "Relier une opération décodée et ses effets vérifiables aux sorties interprétées et générées.",
       "objective": "Limiter la duplication sans masquer les erreurs communes.",
       "priority": "P1",
-      "status": "BACKLOG",
+      "status": "READY",
       "milestone": "M01",
       "dependencies": [
         "EXEC-003",
@@ -2518,7 +2551,7 @@
       "description": "Définir l’enveloppe locale des actions, éléments externes et origines natives.",
       "objective": "Rejouer les divergences sans instantané mémoire.",
       "priority": "P1",
-      "status": "BACKLOG",
+      "status": "READY",
       "milestone": "M02",
       "dependencies": [
         "EXEC-004",
