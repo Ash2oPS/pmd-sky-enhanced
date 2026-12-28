@@ -1,5 +1,7 @@
 # Contrat d’exécution du programme invité
 
+La [première initialisation ARM9](../experiments/M02-blocks.md) est comparée instruction par instruction jusqu’au premier remplissage de 16 Kio. Les lectures de ligne dépendent du calendrier du bus. Le témoin s’arrête avant l’écriture suivante.
+
 Le [contrôle ARM9](../experiments/M01-control.md) refuse un contexte étranger avant l’accès CP15. La [représentation intermédiaire v1](../experiments/M01-ir.md) du banc partage le décodage entre deux chemins et conserve un témoin indépendant. Le [mode à un cycle](../experiments/M01-registers.md) borne l’instant des accès aux ports.
 
 **Proposition · [ADR-0002](../decisions/ADR-0002-execution.md).** Commencer par une référence interprétée en Rust. Ajouter des blocs générés ou des remplacements fonctionnels uniquement sur des entrées reconnues et vérifiées. Garder les mêmes règles de mémoire, de temps et d’erreur pour chaque chemin.
