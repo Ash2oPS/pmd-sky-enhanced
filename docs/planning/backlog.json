@@ -3228,7 +3228,8 @@
       "files": [
         "experiments/trace-probe",
         "crates/sky-core",
-        "tools/sky-inspect"
+        "tools/sky-inspect",
+        "crates/sky-nds/src/machine/tests/floor_origin.rs"
       ],
       "complexity": "XL",
       "uncertainty": "high",
@@ -3237,7 +3238,9 @@
       "acceptance": "La même origine et les mêmes entrées produisent un étage équivalent, y compris les informations que la vue ne doit pas révéler.",
       "validation": "Rejouer au moins deux origines et consigner la première différence de séquence pseudo-aléatoire et de topologie si elle existe.",
       "evidence": "Liste des points de passage et première divergence par scène, sans dialogue ni capture dans Git.",
-      "proofs": [],
+      "proofs": [
+        "docs/experiments/M05-floor.md"
+      ],
       "docs": [
         "docs/architecture/GAME_EXECUTION.md",
         "docs/architecture/SIMULATION.md",

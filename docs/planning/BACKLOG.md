@@ -1587,12 +1587,13 @@ Comparer plan, placements, objets et état des générateurs de hasard à condit
 - **Dépendances.** [GAME-004](#game-004), [REPLAY-002](#replay-002)
 - **Prérequis.** Rejouer le prologue depuis une origine neuve ou une origine native valide sans supposer de sauvegarde normale antérieure au premier étage.
 - **Approche.** Observer les appels aléatoires et les choix de placement sans imposer de nouvelles valeurs dans une partie normale.
-- **Fichiers connus.** [experiments/trace-probe](../../experiments/trace-probe), [crates/sky-core](../../crates/sky-core), [tools/sky-inspect](../../tools/sky-inspect)
+- **Fichiers connus.** [experiments/trace-probe](../../experiments/trace-probe), [crates/sky-core](../../crates/sky-core), [tools/sky-inspect](../../tools/sky-inspect), [crates/sky-nds/src/machine/tests/floor_origin.rs](../../crates/sky-nds/src/machine/tests/floor_origin.rs)
 - **Complexité XL et incertitude forte.** Une étape secondaire peut changer un drapeau, une récompense ou la suite de l’histoire.
 - **Performance.** Associer chaque parcours aux budgets de simulation, chargement, mémoire et présentation.
 - **Critère.** La même origine et les mêmes entrées produisent un étage équivalent, y compris les informations que la vue ne doit pas révéler.
 - **Contrôle.** Rejouer au moins deux origines et consigner la première différence de séquence pseudo-aléatoire et de topologie si elle existe.
 - **Preuve attendue.** Liste des points de passage et première divergence par scène, sans dialogue ni capture dans Git.
+- **Résultats disponibles.** [docs/experiments/M05-floor.md](../../docs/experiments/M05-floor.md)
 - **Documentation à tenir à jour.** [docs/architecture/GAME_EXECUTION.md](../../docs/architecture/GAME_EXECUTION.md), [docs/architecture/SIMULATION.md](../../docs/architecture/SIMULATION.md), [docs/TESTING.md](../../docs/TESTING.md)
 
 ### GAME-006

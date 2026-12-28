@@ -1,5 +1,7 @@
 # Valider la fondation
 
+Pour la [génération du premier étage](experiments/M05-floor.md), rejouer les deux origines avec et sans traduction. Contrôler les écritures du générateur avant la comparaison des terrains. Les données sous le brouillard restent privées.
+
 La [reprise normale et la partie continue](experiments/M04-resume.md) se comparent à six points. Le [rejeu isolé](experiments/M04-isolated-replay.md) vérifie séparément une reprise normale et une interruption consommable. Garder les références en lecture seule et utiliser des emplacements vierges pour les mesures d’écriture.
 
 Le [contrôle de la première invite](experiments/M04-story.md) rejoue deux parties neuves à partir de commandes privées. Il faut les rapports du lecteur, les captures et les deux générations d’origine en lecture seule. La campagne contrôle la pause, les marqueurs de progression et les sorties.
