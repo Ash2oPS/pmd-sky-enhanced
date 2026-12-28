@@ -68,8 +68,8 @@ $Serial = 'synthetic'
 $model = 'AYN Thor'
 $user = '0'
 $activeUsers = @('    User 0: installed=true hidden=false')
-$version = 12
-$versionName = '0.3.7-local'
+$version = 13
+$versionName = '0.3.8-local'
 $base = 'package:/data/app/~~xyz/org.skyfoundation.player.preview-xyz==/base.apk'
 $inventory = @("package:$package")
 $localSigner = '1' * 64
@@ -135,12 +135,16 @@ $members = @('cartridge')
 $remoteHash = '4' * 64
 Refuses { Install-Player $localSigner } 'Installed cartridge*'
 $remoteHash = $tag
-$version = 13
+$version = 14
 Refuses { Install-Player $localSigner } 'Refusing downgrade*'
-$version = 12
+$version = 13
 $versionName = 'other'
 Refuses { Install-Player $localSigner } 'Refusing downgrade*'
+$versionName = '0.3.8-local'
+$version = 12
+Refuses { Install-Player $localSigner } 'Refusing downgrade*'
 $versionName = '0.3.7-local'
+Require ((Get-PlayerVersion) -eq 12)
 $version = 11
 Refuses { Install-Player $localSigner } 'Refusing downgrade*'
 $versionName = '0.3.6-local'
@@ -149,8 +153,8 @@ $version = 10
 Refuses { Install-Player $localSigner } 'Refusing downgrade*'
 $versionName = '0.3.5-local'
 Require ((Get-PlayerVersion) -eq 10)
-$version = 12
-$versionName = '0.3.7-local'
+$version = 13
+$versionName = '0.3.8-local'
 $activeUsers += '    User 1: installed=true'
 Refuses { Install-Player $localSigner } 'Ambiguous installed*'
 $activeUsers = @($activeUsers[0])

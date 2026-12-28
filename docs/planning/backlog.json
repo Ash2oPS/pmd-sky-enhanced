@@ -3532,7 +3532,7 @@
         23
       ],
       "features": [],
-      "blocker": "La variante isolée Preview 0.3.7 est signée. Brancher la Thor autorisée à l’accueil éveillé pour valider l’installation sans remplacement, le refus, l’annulation, l’import et la reprise hors ligne."
+      "blocker": "La variante isolée Preview 0.3.8 est signée. Autoriser la connexion USB sur la Thor et revenir à l’accueil pour vérifier le paquet installé, le refus, l’annulation, l’import et la reprise hors ligne."
     },
     {
       "id": "ANDROID-003",

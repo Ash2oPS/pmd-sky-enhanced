@@ -1,5 +1,11 @@
 # ANDROID-002 · Variante isolée pour la Thor
 
+## Preview 0.3.8-local · Code 13
+
+Nouvelle construction ARM64 du 28 décembre 2026 pour la Thor. Les fonctions de jeu et le certificat de la 0.3.7 sont conservés. Le numéro affiché provient du manifeste. Le contrôle de déploiement accepte les couples de version des codes 10 à 13 et refuse un nom contradictoire ou une rétrogradation. Le paquet conserve sa propre identité `org.skyfoundation.player.preview`, indépendante de `org.skyfoundation.player`.
+
+Le contrôle ZIP, les signatures v2 et v3, l’alignement à 16 Kio et la liste des sept entrées du paquet passent. La construction ne contient ni cartouche ni sauvegarde et ne demande aucune permission. Les six contrôles visuels de l’import ne diffèrent de la 0.3.7 que sur le dernier chiffre du numéro de version. Les résultats d'installation sur appareil sont consignés dans [l'état du projet](../PROJECT_STATUS.md).
+
 ## Preview 0.3.7-local · Code 12
 
 Cette mise à jour intègre la [gestion des déconnexions de manettes](M06-controller.md) et la [reprise après perte de sortie audio](M06-focus.md). Le [menu de pause](M00-options-paint.md) concorde avec les quatre vues approuvées. Le paquet isolé ARM64 est signé avec le même certificat que la version 0.3.6. Les signatures v2 et v3 et l’alignement ZIP à 16 Kio sont vérifiés. La cible reste l’API 36 avec un minimum de 26. Aucun fichier de jeu, aucune partie, aucune permission déclarée.
