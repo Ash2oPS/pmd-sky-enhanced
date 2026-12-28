@@ -2,6 +2,8 @@
 
 **Architecture proposée.** La ressource est identifiée par l’usage que le programme en fait. Le nom, le dossier et la signature du conteneur ne suffisent pas à autoriser une substitution. Le service de ressources relie le matériel fourni localement au [VFS](VIRTUAL_FILESYSTEM.md), puis aux consommateurs typés du moteur.
 
+**M01.** Sur la source EU contrôlée, [deux lectures du catalogue](../experiments/M01-memory.md) distinguent les plages stockées, les données initialisées et la BSS. Quatre des 36 entrées ARM9 sont vides. Le manifeste privé ne donne aucun droit d’exécution.
+
 ## État vérifié
 
 [sky-inspect](../../tools/sky-inspect/src/lib.rs) lit un flux `Read + Seek` sans extraire son contenu. Il contrôle l’en-tête, les plages de la table d’allocation FAT, le parcours de la table des noms FNT, les programmes et leurs tables de modules. Il compte les extensions et rend un rapport agrégé, avec empreinte locale. Le détail du matériel européen et les plafonds du lecteur figurent dans [EXP-0001](../experiments/EXP-0001-cartridge.md).

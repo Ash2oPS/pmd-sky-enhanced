@@ -17,3 +17,7 @@ sha2.workspace = true
 [dev-dependencies]
 sky-core = { path = "../sky-core" }
 tempfile = "3.27.0"
+
+[[example]]
+name = "load-map"
+test = true

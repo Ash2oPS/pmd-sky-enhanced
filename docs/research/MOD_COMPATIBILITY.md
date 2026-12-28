@@ -2,6 +2,8 @@
 
 **Audit du 27 décembre 2026.** Les cinq niveaux décrivent la nature des changements. Un même profil peut en cumuler plusieurs. Le statut de compatibilité doit porter sur une base précise, des versions de patchs, leurs paramètres, la langue, le moteur et un parcours testé. Un résultat graphique ne suffit jamais à valider un changement de code.
 
+**M01.** Les [essais de génération de page](../experiments/M01-memory.md) couvrent les écritures par miroir dans une session. La réutilisation de code entre deux profils reste hors du périmètre validé.
+
 Les [révisions et licences](SKYTEMPLE.md) sont celles de l’audit de SkyTemple. Les exemples ci-dessous renvoient à leurs sources. Les fichiers de jeu modifiés des projets cités n’ont été ni récupérés ni exécutés.
 
 ## Portée de la preuve
