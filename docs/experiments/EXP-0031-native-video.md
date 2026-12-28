@@ -32,7 +32,7 @@ Depuis la racine du dépôt avec le répertoire cible Cargo standard.
 cargo test --locked --release -p gpu-probe --features native-video
 cargo build --locked --release -p gpu-probe --features native-video
 foreach ($n in 1..5) {
-    $options = if ($n % 2 -eq 0) { @('--native-video','--reverse') } else { @('--native-video') }
+    [string[]]$options = if ($n % 2 -eq 0) { '--native-video','--reverse' } else { '--native-video' }
     & ./target/release/gpu-probe.exe @options
     if ($LASTEXITCODE -ne 0) { throw "Échec de la sonde au passage $n" }
 }

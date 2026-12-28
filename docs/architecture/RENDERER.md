@@ -2,6 +2,8 @@
 
 **Orientation de travail · [ADR-0003](../decisions/ADR-0003-rendering.md).** Partager un moteur Rust avec wgpu 31.0.1 et le backend Vulkan sur les deux cibles de la fondation. Préserver une référence native indépendante des options graphiques. Les [alternatives et leurs limites](../research/RENDERING.md) restent documentées pour réexaminer cette décision si la compatibilité ou la latence l’impose.
 
+**M01.** Le [contrôle intégral hors écran](../experiments/M01-graphics.md) compare les deux images de 256 × 192 au témoin scalaire après rendu CPU, transfert ou composition Vulkan. La cadence de présentation relève d’un essai distinct.
+
 **État vérifié.** [EXP-0007](../experiments/EXP-0007-gpu.md) compare une mire opaque instanciée dans deux textures hors écran. La validation porte sur des points choisis. Le [laboratoire de surfaces](../../apps/android-lab/src/lib.rs) partage l’appareil graphique, avec une surface et un pipeline par fil de rendu. [EXP-0004](../experiments/EXP-0004-thor.md) traite les essais sur console. [EXP-0018](../experiments/EXP-0018-atlas.md) vérifie intégralement les pixels de cinq variantes d’atlas transparent censées être équivalentes. Sur Thor, le regroupement de 108 appels en deux économise environ 193 µs de temps GPU sur ce cas. La fidélité des pixels du jeu et l’efficacité des effets avancés restent ouvertes.
 
 ## La frontière avec la simulation
