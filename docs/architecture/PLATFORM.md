@@ -2,7 +2,7 @@
 
 L’[admission Android](../experiments/M06-import.md) vérifie la cartouche avant de publier le répertoire de données privé. Une paire existante à la racine reste prioritaire et les slots restent à leur emplacement. Le service peut être testé sur JVM sans ouvrir de partie. Le sélecteur visuel et son cycle de vie nécessitent une validation distincte.
 
-Le [lecteur Windows](../experiments/M03-displays.md) possède ses fenêtres, le minuteur local, les [commandes](../experiments/M03-input.md) et la [sortie sonore](../experiments/M03-windows-audio.md) sur un seul fil. Le cœur ne reçoit que le masque de boutons et le contact résolus à l’échéance invitée.
+Le [lecteur Windows](../experiments/M03-displays.md) possède ses fenêtres, le minuteur local et les [commandes](../experiments/M03-input.md) sur le fil de la session. Un [second fil](../experiments/M03-route.md) possède seul le périphérique sonore. Le cœur ne reçoit que le masque de boutons et le contact résolus à l’échéance invitée.
 
 **Architecture proposée.** La plateforme transforme les événements du système en messages Rust et exécute les demandes de services. Elle possède les fenêtres, les autorisations et les ressources du système. Une session de jeu appartient au cœur, indépendamment de la durée de vie de l’activité Android ou de la fenêtre PC.
 

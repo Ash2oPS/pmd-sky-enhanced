@@ -1,4 +1,4 @@
-//! Foreground-thread WinMM adapter. The simulation owns time and mixing.
+//! Single-owner WinMM worker. The simulation owns time and mixing.
 //! Never read WHDR_DONE concurrently: only successful unprepare restores
 //! ownership of a packet, even when the driver reports an error on reset.
 use std::cell::UnsafeCell;
@@ -10,6 +10,8 @@ use windows_sys::Win32::Media::{
 
 const CAPACITY: usize = 4;
 const SAMPLES: usize = 2 * 1024;
+mod route;
+pub use route::Audio;
 
 fn format(rate: u32) -> Option<WAVEFORMATEX> {
     matches!(rate, 32_768 | 48_000).then(|| WAVEFORMATEX {
@@ -58,7 +60,7 @@ impl Slot {
         }
     }
 
-    fn queue(&mut self, device: &mut impl Device, samples: &[i16]) -> bool {
+    fn prepare(&mut self, device: &mut impl Device, samples: &[i16]) -> bool {
         if self.prepared {
             return false;
         }
@@ -72,7 +74,7 @@ impl Slot {
             ..WAVEHDR::default()
         };
         self.prepared = device.prepare(&self.packet) == MMSYSERR_NOERROR;
-        self.prepared && device.write(&self.packet) == MMSYSERR_NOERROR
+        self.prepared
     }
 }
 
@@ -99,6 +101,7 @@ struct Queue<D: Device> {
     slots: [Slot; CAPACITY],
     next: usize,
     failed: bool,
+    closed: bool,
 }
 
 impl<D: Device> Queue<D> {
@@ -108,12 +111,18 @@ impl<D: Device> Queue<D> {
             slots: std::array::from_fn(|_| Slot::new()),
             next: 0,
             failed: false,
+            closed: false,
         }
     }
 
-    fn submit(&mut self, samples: &[i16]) {
+    #[cfg(test)]
+    fn submit(&mut self, samples: &[i16]) -> bool {
+        self.submit_if(samples, || true)
+    }
+
+    fn submit_if(&mut self, samples: &[i16], fresh: impl Fn() -> bool) -> bool {
         if self.failed || !samples.len().is_multiple_of(2) {
-            return;
+            return false;
         }
         // The guest ring holds at most 4096 stereo frames. Never wait for a
         // slot or carry a pending tail over to a future simulation step.
@@ -121,16 +130,27 @@ impl<D: Device> Queue<D> {
         for chunk in samples[start..].chunks(SAMPLES) {
             let slot = &mut self.slots[self.next];
             match slot.release(&mut self.device) {
-                WAVERR_STILLPLAYING => return,
-                MMSYSERR_NOERROR if slot.queue(&mut self.device, chunk) => {
+                WAVERR_STILLPLAYING => return false,
+                MMSYSERR_NOERROR if slot.prepare(&mut self.device, chunk) => {
+                    // A reset or expiration can race a slow driver even after
+                    // open. Never write a batch known to be stale at handoff.
+                    if !fresh() {
+                        self.failed = slot.release(&mut self.device) != MMSYSERR_NOERROR;
+                        return false;
+                    }
+                    if self.device.write(&slot.packet) != MMSYSERR_NOERROR {
+                        self.failed = true;
+                        return false;
+                    }
                     self.next = (self.next + 1) % CAPACITY;
                 }
                 _ => {
                     self.failed = true;
-                    return;
+                    return false;
                 }
             }
         }
+        true
     }
 
     fn clear(&mut self) {
@@ -140,33 +160,21 @@ impl<D: Device> Queue<D> {
         }
         self.next = 0;
     }
+
+    fn shutdown(&mut self) -> bool {
+        self.clear();
+        self.closed = true;
+        // A refused close or a retained header precludes opening a successor.
+        // This bounds failure-path retention to one device and CAPACITY slots.
+        self.device.close() == MMSYSERR_NOERROR && self.slots.iter().all(|s| !s.prepared)
+    }
 }
 
 impl<D: Device> Drop for Queue<D> {
     fn drop(&mut self) {
-        self.clear();
-        // A close failure cannot make a retained packet safe to free.
-        let _ = self.device.close();
-    }
-}
-
-pub struct Audio(Queue<native::Output>);
-
-impl Audio {
-    /// An unavailable or incompatible output never prevents simulation.
-    pub fn open(rate: u32) -> Option<Self> {
-        let device = native::Output::open(&format(rate)?)?;
-        Some(Self(Queue::new(device)))
-    }
-
-    /// Submit signed, interleaved stereo frames without waiting for playback.
-    pub fn submit(&mut self, samples: &[i16]) {
-        self.0.submit(samples);
-    }
-
-    /// Call at focus loss, discontinuity or pause, before accepting new frames.
-    pub fn clear(&mut self) {
-        self.0.clear();
+        if !self.closed {
+            self.shutdown();
+        }
     }
 }
 
@@ -218,7 +226,7 @@ mod native {
         }
 
         fn close(&mut self) -> u32 {
-            // SAFETY: called once in Queue::drop, after reset and attempted
+            // SAFETY: called once in Queue::shutdown, after reset and attempted
             // unprepare of every slot. No subsequent call uses this handle.
             unsafe { waveOutClose(self.0) }
         }

@@ -1,5 +1,7 @@
 # Sortie sonore du lecteur Windows
 
+Le relevé initial ci-dessous précède la [gestion des pertes et des reprises](M03-route.md). La version actuelle confie l’ouverture et les paquets WinMM au fil de sortie.
+
 **VERIFIED · Windows x64, 28 décembre 2026.** Les cinq tests de la file passent en debug et release avec un périphérique fictif. Aucun périphérique réel ouvert pendant ces essais. L’écoute, la latence, les ruptures et la reprise matérielle restent à vérifier.
 
 ## Contrat
