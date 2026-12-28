@@ -1,5 +1,7 @@
 # Simulation et ordre des effets
 
+Le [parcours de 200 tours](../experiments/M05-turns.md) distingue les commandes refusées des actions valides. Une collision, la consultation de la carte et un raccourci sans capacité assignée laissent le compteur inchangé.
+
 Pour le [premier étage](../experiments/M05-floor.md), suivre les écritures de toutes les largeurs sur les deux processeurs et les transferts. Des écritures courtes interviennent avant les premiers déplacements. Le seul état final ne suffit pas à vérifier l’ordre des tirages.
 
 Pour la [reprise et la partie continue](../experiments/M04-resume.md), aligner les points du scénario indépendamment du temps écoulé depuis le démarrage. Deux contrôles prennent les écrans entiers et quatre portent sur le masque des dialogues. Le temps simulé reste celui de chaque exécution.

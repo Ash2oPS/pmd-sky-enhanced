@@ -1,5 +1,7 @@
 # Contrat d’exécution du programme invité
 
+Lors du [combat à plusieurs acteurs](../experiments/M05-turns.md), l’impact final et la dépense de PP ne se produisent pas à la même trame. Poursuivre la simulation jusqu’au retour en scène et vérifier séparément que le tour n’est pas débité deux fois.
+
 Le [contrôle de génération](../experiments/M05-floor.md) observe deux origines avant la première action. Il sépare le terrain, les acteurs, les objets, la visibilité et les données des cases encore inconnues. Les comparaisons restent internes au test.
 
 Lors de la [reprise normale](../experiments/M04-resume.md), confronter les indicateurs du scénario, les lieux, les deux membres, le sac et les soldes aux points de progression. Isoler les indicateurs qui changent au redémarrage. Le [rejeu d’une interruption](../experiments/M04-isolated-replay.md) consomme la reprise dans la mémoire de travail uniquement.

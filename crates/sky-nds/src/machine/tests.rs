@@ -16,6 +16,7 @@ mod busproof_control;
 mod busproof_order;
 mod busproof_registers;
 mod busproof_timing;
+mod dungeon_turns;
 mod floor_origin;
 mod french_start;
 mod isolated_replay;

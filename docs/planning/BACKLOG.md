@@ -1608,12 +1608,13 @@ Valider ordre des tours, collisions, cibles, visibilité, dégâts et effets des
 - **Dépendances.** [GAME-005](#game-005)
 - **Prérequis.** Préparer une origine native privée et un parcours de référence documenté sur la même édition.
 - **Approche.** Comparer chaque décision du joueur et des alliés ou ennemis aux transitions natives. Garder les actions d’origine comme témoin.
-- **Fichiers connus.** [experiments/trace-probe](../../experiments/trace-probe), [crates/sky-core](../../crates/sky-core), [tools/sky-inspect](../../tools/sky-inspect)
+- **Fichiers connus.** [experiments/trace-probe](../../experiments/trace-probe), [crates/sky-core](../../crates/sky-core), [tools/sky-inspect](../../tools/sky-inspect), [crates/sky-nds/src/machine/tests/dungeon_turns.rs](../../crates/sky-nds/src/machine/tests/dungeon_turns.rs)
 - **Complexité XL et incertitude forte.** Une étape secondaire peut changer un drapeau, une récompense ou la suite de l’histoire.
 - **Performance.** Associer chaque parcours aux budgets de simulation, chargement, mémoire et présentation.
 - **Critère.** Un déplacement, une attaque, un échec, un coût et un changement d’état produisent les mêmes effets, sans tour supplémentaire.
 - **Contrôle.** Exécuter J04 et un combat à plusieurs acteurs, comparer PV, PP, positions, état aléatoire et décisions après chaque tour.
 - **Preuve attendue.** Liste des points de passage et première divergence par scène, sans dialogue ni capture dans Git.
+- **Résultats disponibles.** [docs/experiments/M05-turns.md](../../docs/experiments/M05-turns.md)
 - **Documentation à tenir à jour.** [docs/architecture/GAME_EXECUTION.md](../../docs/architecture/GAME_EXECUTION.md), [docs/architecture/SIMULATION.md](../../docs/architecture/SIMULATION.md), [docs/TESTING.md](../../docs/TESTING.md)
 
 ### GAME-007

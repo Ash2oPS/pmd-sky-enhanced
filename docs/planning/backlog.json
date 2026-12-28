@@ -3280,7 +3280,8 @@
       "files": [
         "experiments/trace-probe",
         "crates/sky-core",
-        "tools/sky-inspect"
+        "tools/sky-inspect",
+        "crates/sky-nds/src/machine/tests/dungeon_turns.rs"
       ],
       "complexity": "XL",
       "uncertainty": "high",
@@ -3289,7 +3290,9 @@
       "acceptance": "Un déplacement, une attaque, un échec, un coût et un changement d’état produisent les mêmes effets, sans tour supplémentaire.",
       "validation": "Exécuter J04 et un combat à plusieurs acteurs, comparer PV, PP, positions, état aléatoire et décisions après chaque tour.",
       "evidence": "Liste des points de passage et première divergence par scène, sans dialogue ni capture dans Git.",
-      "proofs": [],
+      "proofs": [
+        "docs/experiments/M05-turns.md"
+      ],
       "docs": [
         "docs/architecture/GAME_EXECUTION.md",
         "docs/architecture/SIMULATION.md",
