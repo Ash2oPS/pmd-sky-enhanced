@@ -1,5 +1,7 @@
 # Budgets de performance sur Thor Base
 
+La [première campagne J01](../experiments/M02-startup-cost.md) mesure la lecture, la vérification, la construction et le coût de cinq trames sur PC. Une boucle initialisée ne suffit pas à valider le délai jusqu’à la première commande acceptée.
+
 **Priorité.** Tenir une présentation régulière à 60 Hz en charge soutenue, sans modifier la logique ni compromettre les données. Le mode 120 Hz reste facultatif. Les échéances de 16,67 et 8,33 ms viennent des objectifs du projet. Les répartitions et seuils internes ci-dessous sont des **hypothèses de travail** pour le premier parcours jouable. Aucun plafond de cette page ne vaut autorisation de supprimer une étape logique, un contrôle de compatibilité ou une écriture durable.
 
 ## Cadences

@@ -1,5 +1,7 @@
 # Détection et traitement des régressions
 
+Le [banc de démarrage](../experiments/M02-startup-cost.md) vérifie les cas identique, à examiner et dégradé avec une injection isolée. Trois répétitions à chaud par processus complètent chaque départ à froid.
+
 Comparer un seul changement à la fois sur un trajet reproductible. Établir d’abord que le travail rendu et l’ordre des effets restent équivalents. Mesurer ensuite les durées, les extrêmes, la mémoire et l’énergie. Deux critères distincts s’appliquent aujourd’hui. Le banc hôte peut signaler une dégradation relative. Les [budgets du produit](BUDGETS.md) restent à éprouver sur les [parcours de jeu](BENCHMARKS.md#scenarios-de-jeu).
 
 ## Comparateur actuel

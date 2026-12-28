@@ -1,5 +1,7 @@
 # Performance
 
+Les [mesures de démarrage](experiments/M02-startup-cost.md) portent sur cinq trames sans rendu, avec ouverture et vérification de l’entrée. Les 480 essais donnent les mêmes résultats. Les mesures ne justifient pas de changer le profil de compilation par défaut.
+
 La priorité sur Thor Base est de tenir **60 Hz en charge soutenue** avec une simulation fidèle. Le mode 120 Hz reste facultatif. Les [essais sur les écrans](experiments/EXP-0004-thor.md) et les [mesures manquantes](performance/PROFILING.md#mesures-manquantes) délimitent ce qui est démontré.
 
 ## Parcours rapide
