@@ -17,6 +17,7 @@ mod busproof_order;
 mod busproof_registers;
 mod busproof_timing;
 mod french_start;
+mod isolated_replay;
 mod menu_language;
 mod menu_video;
 mod scanout_checks;

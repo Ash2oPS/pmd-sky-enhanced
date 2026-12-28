@@ -1,5 +1,7 @@
 # Rejouer une partie et localiser un écart
 
+L’[essai de deux reprises isolées](../experiments/M04-isolated-replay.md) repart de deux images de sauvegarde explicitement autorisées. Le rejeu consomme l’interruption dans sa propre mémoire. Le dossier source conserve ses générations et ses droits.
+
 **But.** Redémarrer depuis une origine connue, appliquer les mêmes actions dans le même ordre et trouver la première différence observable. Un journal de rejeu ne contient aucun état restaurable du moteur. Il ne permet ni chargement instantané en cours de partie, ni retour arrière par capture de mémoire.
 
 La [trace v1](../experiments/EXP-0029-trace.md) compare des observations en mémoire et indique le premier écart. Elle distingue une instruction terminée, une attente, une projection et un refus. Le [journal v1](../experiments/M02-replay.md) conserve les événements et les observations de contrôle d’un modèle synthétique. Le raccordement au chargement d’une partie réelle reste à vérifier.
