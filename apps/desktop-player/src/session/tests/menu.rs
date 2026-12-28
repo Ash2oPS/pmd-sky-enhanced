@@ -1,13 +1,14 @@
 //! Slot-free menu campaign. All input is delivered to this process's hidden
 //! views. No system input, controller polling, audio endpoint or real slot.
 use super::*;
-use std::hash::{DefaultHasher, Hash, Hasher};
+use sha2::{Digest, Sha256};
 use std::io::Read;
+mod regression;
 
 const STEPS: usize = 3690;
 const PIXELS: usize = 256 * 192;
 
-#[derive(Clone, PartialEq, Eq)]
+#[derive(Clone, Default, PartialEq, Eq)]
 pub(super) struct Logic {
     cycles: u64,
     words: u64,
@@ -28,15 +29,34 @@ pub(super) struct Effect {
 }
 
 pub(super) struct Run {
+    content: [u8; 32],
     pub effects: Vec<Effect>,
 }
 
-// In-process change detector only. The 125 private checkpoints compare every
-// pixel, without relying on this hash or any persisted hash implementation.
-pub(super) fn fingerprint<T: Hash + ?Sized>(v: &T) -> u64 {
-    let mut hash = DefaultHasher::new();
-    v.hash(&mut hash);
-    hash.finish()
+// Explicit little-endian observations for the replay format's 64-bit fields.
+// The 125 reference pairs still require exact equality of every pixel.
+fn short_hash(hash: Sha256) -> u64 {
+    u64::from_le_bytes(*hash.finalize().first_chunk::<8>().unwrap())
+}
+
+fn fingerprint(pixels: &[u32]) -> u64 {
+    let mut hash = Sha256::new();
+    let mut buffer = [0; 4096];
+    for row in pixels.chunks(1024) {
+        for (dst, pixel) in buffer.as_chunks_mut::<4>().0.iter_mut().zip(row) {
+            *dst = pixel.to_le_bytes();
+        }
+        hash.update(&buffer[..row.len() * 4]);
+    }
+    short_hash(hash)
+}
+
+fn audio_fingerprint(samples: &[i16]) -> u64 {
+    let mut hash = Sha256::new();
+    for sample in samples {
+        hash.update(sample.to_le_bytes());
+    }
+    short_hash(hash)
 }
 
 pub(super) fn checkpoint(frame: usize) -> bool {
@@ -178,6 +198,10 @@ fn report(name: &str, times: &mut [u128]) {
 }
 
 pub(super) fn run(outputs: usize) -> Result<Run> {
+    drive(outputs, true)
+}
+
+fn drive(outputs: usize, observe: bool) -> Result<Run> {
     let path = PathBuf::from(env::var_os("SKY_MENU_IMAGE").ok_or("missing source")?);
     let digest = env::var("SKY_MENU_SHA")?;
     let steps = commands()?;
@@ -209,8 +233,12 @@ pub(super) fn run(outputs: usize) -> Result<Run> {
     let mut checks = 0;
     let mut prev = Sample::default();
     let mut transitions = 0;
+    let mut menu_start = start;
     for (i, sample) in steps.into_iter().enumerate() {
         let frame = i + 1;
+        if frame == 1180 {
+            menu_start = Instant::now();
+        }
         if let Some(d) = &mut displays {
             if frame == 1251 {
                 d.inputs.focus(false);
@@ -237,16 +265,21 @@ pub(super) fn run(outputs: usize) -> Result<Run> {
         costs.push(simulated.as_micros());
         draws.push((elapsed - simulated).as_micros());
         total.push(elapsed.as_micros());
+        prev = sample;
+        // The baseline keeps only timing samples and one final observation.
+        if !observe && frame < STEPS {
+            continue;
+        }
         assert_eq!(machine.frames(), frame as u64);
         assert_eq!(
             machine.cycles(),
             frame as u64 * u64::from(sky_nds::FRAME_CYCLES)
         );
         assert_eq!(machine.revision(), 0);
-        if checkpoint(frame) {
+        if observe && checkpoint(frame) {
             let expected = reference(frame)?;
             assert_eq!(
-                compare_frame(&expected, machine.screens()),
+                regression::pixel_drift(&expected, machine.screens()),
                 None,
                 "capture {frame}"
             );
@@ -269,7 +302,7 @@ pub(super) fn run(outputs: usize) -> Result<Run> {
                 retired: cores.map(|c| c.instructions),
                 interrupts: cores.map(|c| c.interrupts),
                 irq: cores.map(|c| (c.mask, c.flags, c.master, c.sleep)),
-                audio: fingerprint(machine.samples()),
+                audio: audio_fingerprint(machine.samples()),
             },
         };
         if effects
@@ -279,7 +312,19 @@ pub(super) fn run(outputs: usize) -> Result<Run> {
             transitions += 1;
         }
         effects.push(effect);
-        prev = sample;
+    }
+    let menu_time = menu_start.elapsed();
+    println!(
+        "outputs={outputs} observed={observe} menu_elapsed_ms={} campaign_ms={}",
+        menu_time.as_millis(),
+        start.elapsed().as_millis()
+    );
+    if !observe {
+        report("menu_idle_observer", &mut total[1179..]);
+        return Ok(Run {
+            content: machine.fingerprint(),
+            effects,
+        });
     }
     assert_eq!(checks, 125);
     let image = |f: usize| effects[f - 1].pixels;
@@ -309,7 +354,10 @@ pub(super) fn run(outputs: usize) -> Result<Run> {
     report("draw", &mut draws);
     report("menu", &mut total[1179..]);
     report("startup", &mut total[..1179]);
-    Ok(Run { effects })
+    Ok(Run {
+        content: machine.fingerprint(),
+        effects,
+    })
 }
 
 #[test]

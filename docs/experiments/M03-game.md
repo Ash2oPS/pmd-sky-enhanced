@@ -42,7 +42,7 @@ $env:SKY_MENU_SHA = $sha256
 $env:SKY_MENU_INPUTS = $commands
 $env:SKY_MENU_FRAMES = $frames
 if ((Get-FileHash $image).Hash -ne $sha256) { throw 'Unexpected source' }
-cargo test --release --locked --offline -p sky-desktop --bin sky-desktop session::tests::menu:: -- --include-ignored --test-threads=1 --nocapture
+cargo test --release --locked --offline -p sky-desktop --bin sky-desktop session::tests::menu::private_menu_three_cold_starts -- --ignored --exact --test-threads=1 --nocapture
 if ($LASTEXITCODE -or (Get-FileHash $image).Hash -ne $sha256) { throw 'Menu campaign failed' }
 ```
 

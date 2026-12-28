@@ -895,6 +895,7 @@ dependencies = [
 name = "sky-desktop"
 version = "0.1.0"
 dependencies = [
+ "sha2",
  "sky-core",
  "sky-nds",
  "windows-sys 0.61.2",

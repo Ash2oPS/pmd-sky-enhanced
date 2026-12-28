@@ -1,5 +1,7 @@
 # Critères de passage et de fin de tâche
 
+Pour le menu, [TEST-004](../experiments/M03-regression.md) distingue un événement déplacé, une divergence logique, une couleur et un changement du masque de texte. La référence est produite dans un fichier neuf. Un écart laisse la référence intacte.
+
 La [fiche](backlog.json) fixe le résultat attendu, sa validation et les preuves à conserver. Les règles suivantes s’appliquent aux domaines touchés. Pour chaque essai, préciser le résultat, la cible, la version, les entrées, la commande, les limites et le premier écart. Un résultat négatif peut clore une expérience de comparaison. Il ne valide pas la fonction refusée.
 
 ## Niveau réellement atteint

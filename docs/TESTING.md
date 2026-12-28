@@ -1,5 +1,7 @@
 # Valider la fondation
 
+Pour [TEST-004](experiments/M03-regression.md), séparer l’enregistrement initial du rejeu. Le contrôle utilise une référence existante et le dossier de captures privées. Un journal manquant ou divergent arrête la vérification.
+
 Les [commandes de la fenêtre PC](experiments/M03-input.md) et les [essais du menu français](experiments/M03-game.md) sont indépendants du slot Windows normal. Les tests privés utilisent les chemins absolus des captures et de la séquence de commandes.
 
 Les [mutations de cartouche](experiments/M01-mutations.md) sont incluses dans les tests ordinaires. Pour la [comparaison des deux processeurs](experiments/M01-contract.md), le filtre `busproof` utilise des entrées synthétiques sauf demande privée explicite. Le [banc ARM64](experiments/M01-arm64.md) exécute uniquement le lot synthétique sous Linux émulé.

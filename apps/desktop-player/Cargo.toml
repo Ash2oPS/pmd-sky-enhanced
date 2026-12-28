@@ -9,6 +9,9 @@ publish.workspace = true
 sky-core = { path = "../../crates/sky-core" }
 sky-nds = { path = "../../crates/sky-nds" }
 
+[dev-dependencies]
+sha2.workspace = true
+
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "=0.61.2", features = [
     "Win32_Foundation",
