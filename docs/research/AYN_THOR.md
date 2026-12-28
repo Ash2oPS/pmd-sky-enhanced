@@ -2,7 +2,7 @@
 
 La [création et les deux reprises via JNI](../experiments/M06-jni-resume.md) ont été contrôlées dans trois processus distincts sur Windows. Sur Thor, comparer les écrans, les échantillons, le fichier privé de test et la chronologie de pause au même parcours.
 
-**Hôte, 28 décembre 2026.** Les [trois parcours JNI](../experiments/M06-displays-host.md) et les [commandes du menu](../experiments/M00-options-host.md) passent après correction de la gestion des contacts et du focus. La [Preview 0.3.6](../experiments/M06-preview.md) doit encore être installée sur la Thor, en préservant ses données.
+**Hôte, 28 décembre 2026.** Les [trois parcours JNI](../experiments/M06-displays-host.md) et les [commandes du menu](../experiments/M00-options-host.md) passent après correction de la gestion des contacts et du focus. La [Preview 0.3.7](../experiments/M06-preview.md) doit encore être installée sur la Thor, en préservant ses données.
 
 Les [contrôles d’import](../experiments/M06-import.md) couvrent le service de lecture et sa bibliothèque ARM64. Le nouveau parcours avec le sélecteur de documents reste à qualifier sur la console. L’ouverture de la cartouche locale ne lance aucun téléchargement.
 

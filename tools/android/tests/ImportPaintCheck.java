@@ -22,7 +22,7 @@ import static org.junit.Assert.*;
 @Config(manifest = Config.NONE, sdk = 35)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 public final class ImportPaintCheck {
-    private static final String VERSION = "v0.3.6-local";
+    private static final String VERSION = "v0.3.7-local";
 
     private static BufferedImage render(ImportPaint paint, int state, int percent, int scale) {
         int width = 960 * scale, height = 540 * scale;

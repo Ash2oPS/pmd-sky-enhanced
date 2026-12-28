@@ -62,7 +62,8 @@ function Get-PlayerVersion {
         $codes.Count -ne 1 -or $versions.Count -ne 1 -or
         $codes[0] -cnotmatch '^\s*versionCode=([0-9]+)\b') { throw 'Ambiguous installed version or Android users.' }
     $code = [long]$Matches[1]
-    if ($code -lt 1 -or $code -gt 11 -or $versions[0] -cnotmatch '^\s*versionName=0\.[0-9]+\.[0-9]+-local\s*$' -or
+    if ($code -lt 1 -or $code -gt 12 -or $versions[0] -cnotmatch '^\s*versionName=0\.[0-9]+\.[0-9]+-local\s*$' -or
+        ($code -eq 12 -and $versions[0] -cnotmatch '^\s*versionName=0\.3\.7-local\s*$') -or
         ($code -eq 11 -and $versions[0] -cnotmatch '^\s*versionName=0\.3\.6-local\s*$') -or
         ($code -eq 10 -and $versions[0] -cnotmatch '^\s*versionName=0\.3\.5-local\s*$')) {
         throw 'Refusing downgrade or conflicting player version.'
@@ -254,7 +255,7 @@ foreach ($bundle in $Art) {
 }
 $signer = Get-PlayerSigner $apk
 $meta = Invoke-SkyCommand "$buildTools/aapt.exe" @('dump','badging',$apk)
-if (-not ($meta -clike "package: name='$package' versionCode='11' versionName='0.3.6-local'*") -or
+if (-not ($meta -clike "package: name='$package' versionCode='12' versionName='0.3.7-local'*") -or
     -not ($meta -clike "launchable-activity: name='org.skyfoundation.player.ImportActivity'*") -or
     -not ($meta -eq "native-code: 'arm64-v8a'") -or ($meta -like 'uses-permission*')) {
     throw 'Wrong player package, ABI or permission.'
@@ -263,8 +264,8 @@ if ($Install) { Install-Player $signer }
 $installed = Get-PlayerBase
 $digest = ((Invoke-PlayerShell @('sha256sum',$installed)) -split '\s+')[0]
 if ($digest -ne (Get-FileHash -LiteralPath $apk).Hash) { throw 'Installed player differs from local APK.' }
-if ((Get-PlayerVersion) -ne 11) { throw 'Wrong installed version.' }
-"Verified installed $package 0.3.6-local (arm64-v8a)."
+if ((Get-PlayerVersion) -ne 12) { throw 'Wrong installed version.' }
+"Verified installed $package 0.3.7-local (arm64-v8a)."
 if ($Image -and !(Confirm-PlayerData)) {
     Assert-Available
     Invoke-Private @('mkdir','-p','files')

@@ -1,5 +1,13 @@
 # ANDROID-002 · Variante isolée pour la Thor
 
+## Preview 0.3.7-local · Code 12
+
+Cette mise à jour intègre la [gestion des déconnexions de manettes](M06-controller.md) et la [reprise après perte de sortie audio](M06-focus.md). Le [menu de pause](M00-options-paint.md) concorde avec les quatre vues approuvées. Le paquet isolé ARM64 est signé avec le même certificat que la version 0.3.6. Les signatures v2 et v3 et l’alignement ZIP à 16 Kio sont vérifiés. La cible reste l’API 36 avec un minimum de 26. Aucun fichier de jeu, aucune partie, aucune permission déclarée.
+
+Le contrôle simulé du déploiement reconnaît les couples valides des codes 10, 11 et 12, refuse un nom de version contradictoire et interdit toute rétrogradation. Le déploiement d’une première installation reste distinct d’une mise à jour avec conservation des données.
+
+Les 56 tests JVM API 35 passent sur PC, dont les tests d’import, les gestes sur les deux panneaux, les commandes, les options, le son et les comparaisons visuelles. Les contrôles autonomes Java et PowerShell passent également. La Thor est absente. Aucun déploiement n’a été réalisé.
+
 ## Preview 0.3.6-local · Code 11
 
 Cette [mise à jour](../../apps/android-player/AndroidManifest.xml) corrige les [gestes périmés des deux panneaux](M06-displays-host.md) et les [commandes du menu après perte de focus](M00-options-host.md). Sur Windows, la construction ARM64 et les vérifications du paquet passent. La signature est identique à celle de la Preview 0.3.5. Les schémas v2 et v3 passent avec un seul signataire, le ZIP est aligné à 16 Kio. Le paquet conserve sa propre identité, sans permission ni donnée de partie. Le déploiement refuse un code supérieur à 11 et les couples incohérents de nom et de code pour 10 et 11.

@@ -1701,7 +1701,7 @@ Produire un paquet de test distinct du laboratoire avec entrée explicite du mat
 
 - **But.** Démarrer la version EU sur ARM64 sans incorporer de ressource dans Git ou l’APK générique.
 - **Dépendances.** [ANDROID-001](#android-001), [SAVE-002](#save-002), [GAME-001](#game-001)
-- **Blocage.** La variante isolée Preview 0.3.6 est signée. Brancher la Thor autorisée à l’accueil éveillé pour valider l’installation sans remplacement, le refus, l’annulation, l’import et la reprise hors ligne.
+- **Blocage.** La variante isolée Preview 0.3.7 est signée. Brancher la Thor autorisée à l’accueil éveillé pour valider l’installation sans remplacement, le refus, l’annulation, l’import et la reprise hors ligne.
 - **Prérequis.** Choisir explicitement l’appareil autorisé. Attendre la disponibilité avant d’ouvrir une activité.
 - **Approche.** Valider la maquette d’import avant l’interface. Utiliser le sélecteur système, vérifier l’image dans le stockage privé et isoler tout produit local généré.
 - **Fichiers connus.** [apps/android-lab](../../apps/android-lab), [tools/android](../../tools/android), [apps/android-player/src/CartridgeImport.java](../../apps/android-player/src/CartridgeImport.java), [apps/android-player/src/cartridge.rs](../../apps/android-player/src/cartridge.rs), [apps/android-player/src/ImportActivity.java](../../apps/android-player/src/ImportActivity.java), [apps/android-player/src/ImportView.java](../../apps/android-player/src/ImportView.java)
