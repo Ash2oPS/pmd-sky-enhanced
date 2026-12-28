@@ -1,10 +1,12 @@
-//! Read-only NTR inventory. File contents and internal names never leave the reader.
+//! Read-only NTR inventory and private resource lookup. Reports omit internal names and contents.
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{self, Read, Seek, SeekFrom};
 
+mod resources;
 mod scripts;
+pub use resources::Resources;
 pub use scripts::LanguageTables;
 
 type Counts = BTreeMap<String, usize>;
@@ -181,7 +183,17 @@ struct DirectoryIndex {
     scripts: Vec<usize>,
 }
 
+#[cfg(test)]
 fn names(fnt: &[u8], files: usize, taken: &mut BTreeSet<usize>) -> io::Result<DirectoryIndex> {
+    walk(fnt, files, taken, |_, _, _| {})
+}
+
+fn walk(
+    fnt: &[u8],
+    files: usize,
+    taken: &mut BTreeSet<usize>,
+    mut visit: impl FnMut(usize, &[u8], usize),
+) -> io::Result<DirectoryIndex> {
     check(fnt.len() >= 8, "missing FNT root")?;
     let count = half(fnt, 6);
     check(
@@ -242,11 +254,13 @@ fn names(fnt: &[u8], files: usize, taken: &mut BTreeSet<usize>) -> io::Result<Di
                 )?;
                 pending.push(child);
                 visited[child] = true;
+                visit(dir, name, FIRST_DIRECTORY + child);
             } else {
                 check(
                     file_id < files.min(FIRST_DIRECTORY) && taken.insert(file_id),
                     "bad FNT file id",
                 )?;
+                visit(dir, name, file_id);
                 file_id += 1;
                 let ext = name.rsplitn(2, |b| *b == b'.').next().unwrap_or_default();
                 let key = if ext.len() < name.len()
@@ -283,6 +297,13 @@ fn fingerprint(source: &mut (impl Read + Seek), bytes: u64) -> io::Result<[u8; 3
 /// Inventory a stable source. The CLI also denies concurrent writers on Windows.
 /// Two equal readings are a guard against accidental changes, not a snapshot.
 pub fn inspect(source: &mut (impl Read + Seek)) -> io::Result<Inventory> {
+    inspect_with(source, |_, _, _| {})
+}
+
+fn inspect_with(
+    source: &mut (impl Read + Seek),
+    visit: impl FnMut(usize, &[u8], usize),
+) -> io::Result<Inventory> {
     let bytes = source.seek(SeekFrom::End(0))?;
     check(
         (HEADER as u64..=MAX_SIZE).contains(&bytes),
@@ -333,10 +354,11 @@ pub fn inspect(source: &mut (impl Read + Seek)) -> io::Result<Inventory> {
         &fat,
         &mut taken,
     )?;
-    let index = names(
+    let index = walk(
         &table(source, &h, 0x40, used, 1, MAX_TABLE)?,
         files,
         &mut taken,
+        visit,
     )?;
     let eu_tables = if &h[12..16] == b"C2SP" {
         Some(scripts::scan(source, &fat, &index.scripts, used, &arm9)?)

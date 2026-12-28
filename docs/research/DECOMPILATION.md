@@ -1,5 +1,7 @@
 # Décompilation et identification des fonctions européennes
 
+Le [contrôle des ressources](../experiments/M02-resource-reader.md) recoupe les numéros de fichiers par un second parcours des répertoires. Il exclut les 36 entrées de modules du catalogue des fichiers nommés.
+
 Le [corpus de mutations](../experiments/M01-mutations.md) distingue les identifiants de fichiers et de répertoires même à la limite supérieure. Un inventaire structurel réussi ne qualifie ni une routine ni son adresse.
 
 **Le décalage d’adresse entre les éditions américaine et européenne varie à l’intérieur même d’un module.** Une table américaine simplement décalée sélectionnerait de mauvaises fonctions. La décompilation aide à comprendre les comportements à tester. Le projet garde son code indépendant des reconstitutions externes.

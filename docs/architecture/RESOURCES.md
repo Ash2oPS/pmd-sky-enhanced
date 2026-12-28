@@ -12,7 +12,7 @@
 
 Le [lecteur des tables européennes](../../tools/sky-inspect/src/scripts.rs) contrôle aussi le marqueur ARM9 et la structure des tables de chaînes SSB. Les 3 760 scripts de la source étudiée satisfont ces contrôles. Aucun texte n’est décodé.
 
-**Limites actuelles.** Le rapport ne fournit ni catalogue de chemins exploitable par le VFS, ni rôle sémantique, ni validation complète des contenus. Une entrée FAT peut n’avoir aucun nom. L’absence de nom n’en fait pas une entrée libre. Un module de taille réservée peut recevoir du code dans un autre profil. L’inspection exige une source stable durant toute la lecture. Le contrôle final de la longueur ne détecte pas à lui seul un remplacement de même taille.
+**Lecture de la base.** Le [lecteur de ressources](../experiments/M02-resource-reader.md) résout les chemins natifs et les identifiants de fichiers nommés sur une image immuable dont l’empreinte est vérifiée. Le VFS applique les surcharges séparément. Ni le rapport ni le lecteur ne déterminent le rôle sémantique ou la validité intégrale des contenus. Une entrée FAT anonyme ne constitue pas un emplacement libre. Un module réservé peut recevoir du code dans un autre profil.
 
 ## Chaîne proposée
 
