@@ -3580,7 +3580,10 @@
       "files": [
         "apps/android-lab",
         "tools/android/display.ps1",
-        "crates/sky-core/src/input.rs"
+        "crates/sky-core/src/input.rs",
+        "apps/android-player/src/PlayerInput.java",
+        "apps/android-player/src/PlayerSurface.java",
+        "tools/android/tests/displays-host.ps1"
       ],
       "complexity": "L",
       "uncertainty": "high",
@@ -3589,7 +3592,9 @@
       "acceptance": "L’état de la partie ne dépend ni de la dalle de lancement, ni de la cadence, ni du retrait de la seconde surface.",
       "validation": "Répéter J10 depuis chaque panneau, en mode unique et doublé, avec fermeture de fenêtre pendant un dialogue.",
       "evidence": "Tableau par génération de fenêtre, résolution, cadence et comportement après perte.",
-      "proofs": [],
+      "proofs": [
+        "docs/experiments/M06-displays-host.md"
+      ],
       "docs": [
         "docs/architecture/DISPLAYS.md",
         "docs/architecture/PLATFORM.md"

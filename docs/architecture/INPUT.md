@@ -1,5 +1,7 @@
 # Entrées, raccourcis et retour haptique
 
+Un [contact Android bref](../experiments/M06-displays-host.md) reste disponible jusqu’à la prochaine trame de jeu. Redimensionner ou retirer la surface, annuler le geste ou débrancher le périphérique écarte aussi le contact déjà relâché. Le retrait d’une ancienne vue ne doit pas annuler un geste commencé sur sa remplaçante.
+
 Le [menu des options](../experiments/M00-options-host.md) ne reçoit les actions que sur sa vue courante, pendant que l’activité est au premier plan. La perte de focus, la pause, le redimensionnement ou le changement d’hôte annulent le geste. Une pression ne peut se terminer sur un autre contact ou périphérique.
 
 [INPUT-002](../experiments/M03-input.md) relie les touches physiques, les états XInput et la souris aux registres du jeu. L’échantillonnage suit la trame invitée. La perte de focus annule tous les appuis avant reprise.

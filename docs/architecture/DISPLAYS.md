@@ -1,5 +1,7 @@
 # Deux rôles de jeu, une ou deux sorties
 
+Le [banc de changement d’écran Android](../experiments/M06-displays-host.md) contrôle une commande relâchée avant le pas suivant. Chaque surface possède son contact. Un changement de géométrie invalide son point et ses boutons virtuels en attente. L’autre écran reste utilisable même avec le même identifiant de périphérique.
+
 [Sur Windows](../experiments/M03-displays.md), F2 passe des panneaux côte à côte à la vue verticale puis aux deux fenêtres. F3 inverse les rôles. Le changement invalide les prises du pointeur et tous les jetons remplacés avant d’admettre les nouveaux événements.
 
 La [commande PC](../experiments/M03-input.md) utilise le même placement que le rendu. Le panneau inférieur conserve le rôle tactile après permutation. Le retrait d’une disposition invalide les événements tardifs.

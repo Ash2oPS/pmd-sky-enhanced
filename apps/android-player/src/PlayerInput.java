@@ -24,8 +24,18 @@ final class PlayerInput implements InputManager.InputDeviceListener {
 
     private final SparseArray<Pad> pads = new SparseArray<>();
     private long epoch;
-    private int touch, tap, virtualHeld, virtualTap;
-    private int stylusDevice = Integer.MIN_VALUE;
+
+    // A surface can be replaced while its last tap is still pending. Device
+    // IDs alone cannot distinguish panels or successive views on one panel.
+    static final class Contact {
+        private final int panel;
+        private int device, touch, tap, virtualHeld, virtualTap;
+
+        Contact(boolean bottom) { panel = bottom ? 1 : 0; }
+    }
+
+    private final Contact[] contacts = new Contact[2];
+    private int lastStylus;
 
     private Pad pad(int id) {
         Pad pad = pads.get(id);
@@ -40,13 +50,15 @@ final class PlayerInput implements InputManager.InputDeviceListener {
     @Override public void onInputDeviceChanged(int id) { onInputDeviceRemoved(id); }
     @Override public synchronized void onInputDeviceRemoved(int id) {
         pads.remove(id);
-        if (stylusDevice == id) release(true);
+        for (Contact c : contacts) {
+            if (c != null && id == c.device) release(c, true);
+        }
     }
 
     synchronized void clear() {
         pads.clear();
         epoch = SystemClock.uptimeMillis();
-        release(true);
+        for (Contact c : contacts) if (c != null) release(c, true);
     }
 
     private static int button(int code) {
@@ -103,36 +115,52 @@ final class PlayerInput implements InputManager.InputDeviceListener {
         return true;
     }
 
+    private void begin(Contact c, int device) {
+        Contact old = contacts[c.panel];
+        if (old != null && (old != c || old.device != device)) release(old, true);
+        c.device = device;
+        contacts[c.panel] = c;
+    }
+
     // Zero denotes no stylus. Valid coordinates are encoded with a one-unit bias.
-    synchronized void point(int device, int x, int y, boolean first) {
-        if (first) stylusDevice = device;
-        else if (device != stylusDevice) return;
-        touch = ((x + 1) << 12) | ((y + 1) << 21);
-        if (first) tap = touch;
+    synchronized void point(Contact c, int device, int x, int y, boolean first) {
+        if (first) begin(c, device);
+        else if (contacts[c.panel] != c || device != c.device) return;
+        lastStylus = c.panel;
+        c.touch = ((x + 1) << 12) | ((y + 1) << 21);
+        if (first) c.tap = c.touch;
     }
 
     // Touch capabilities are independent of every physical controller. Keep
     // short taps until the next guest step, just like quick physical presses.
-    synchronized void virtualKey(int device, int bit) {
+    synchronized void virtualKey(Contact c, int device, int bit) {
         if (bit != 1 && bit != 2 && bit != 1024) return;
-        stylusDevice = device;
-        virtualHeld = bit;
-        virtualTap |= bit;
+        begin(c, device);
+        c.virtualHeld = bit;
+        c.virtualTap |= bit;
     }
 
-    synchronized void release(boolean cancel) {
-        stylusDevice = Integer.MIN_VALUE;
-        touch = 0;
-        virtualHeld = 0;
-        if (cancel) tap = virtualTap = 0;
+    synchronized void release(Contact c, boolean cancel) {
+        if (contacts[c.panel] != c) return;
+        c.touch = c.virtualHeld = 0;
+        if (cancel) c.tap = c.virtualTap = 0;
+        if ((c.tap | c.virtualTap) == 0) contacts[c.panel] = null;
     }
 
     static int x(int state) { return ((state >>> 12) & 511) - 1; }
     static int y(int state) { return ((state >>> 21) & 255) - 1; }
 
     synchronized int sample() {
-        int keys = virtualHeld | virtualTap;
-        virtualTap = 0;
+        int keys = 0, touch = 0, tap = 0;
+        for (int i = 0; i < contacts.length; i++) {
+            Contact c = contacts[lastStylus ^ i];
+            if (c == null) continue;
+            keys |= c.virtualHeld | c.virtualTap;
+            if (touch == 0) touch = c.touch;
+            if (tap == 0) tap = c.tap;
+            c.virtualTap = c.tap = 0;
+            if ((c.touch | c.virtualHeld) == 0) contacts[c.panel] = null;
+        }
         for (int i = 0; i < pads.size(); i++) {
             Pad pad = pads.valueAt(i);
             keys |= pad.keys | pad.hat | pad.stick | pad.pulse;
@@ -140,8 +168,6 @@ final class PlayerInput implements InputManager.InputDeviceListener {
         }
         if ((keys & (RIGHT | LEFT)) == (RIGHT | LEFT)) keys &= ~(RIGHT | LEFT);
         if ((keys & (UP | DOWN)) == (UP | DOWN)) keys &= ~(UP | DOWN);
-        int result = keys | (touch != 0 ? touch : tap);
-        tap = 0;
-        return result;
+        return keys | (touch != 0 ? touch : tap);
     }
 }

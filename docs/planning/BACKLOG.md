@@ -1740,12 +1740,13 @@ Affecter les rôles originaux aux sorties et gérer l’absence, l’inversion e
 - **Dépendances.** [ANDROID-002](#android-002), [DISPLAY-001](#display-001), [DISPLAY-002](#display-002)
 - **Prérequis.** Identifier les sorties disponibles et séparer les horloges de soumission et de couche.
 - **Approche.** Réutiliser le contrat de génération par surface, replacer les rôles sur perte et invalider toute ancienne commande tactile.
-- **Fichiers connus.** [apps/android-lab](../../apps/android-lab), [tools/android/display.ps1](../../tools/android/display.ps1), [crates/sky-core/src/input.rs](../../crates/sky-core/src/input.rs)
+- **Fichiers connus.** [apps/android-lab](../../apps/android-lab), [tools/android/display.ps1](../../tools/android/display.ps1), [crates/sky-core/src/input.rs](../../crates/sky-core/src/input.rs), [apps/android-player/src/PlayerInput.java](../../apps/android-player/src/PlayerInput.java), [apps/android-player/src/PlayerSurface.java](../../apps/android-player/src/PlayerSurface.java), [tools/android/tests/displays-host.ps1](../../tools/android/tests/displays-host.ps1)
 - **Complexité L et incertitude forte.** Une demande de fréquence peut être refusée, et une vue ancienne recevoir une entrée.
 - **Performance.** Mesurer médiane et queues de période, lacunes, échéances manquées et temps d’attente.
 - **Critère.** L’état de la partie ne dépend ni de la dalle de lancement, ni de la cadence, ni du retrait de la seconde surface.
 - **Contrôle.** Répéter J10 depuis chaque panneau, en mode unique et doublé, avec fermeture de fenêtre pendant un dialogue.
 - **Preuve attendue.** Tableau par génération de fenêtre, résolution, cadence et comportement après perte.
+- **Résultats disponibles.** [docs/experiments/M06-displays-host.md](../../docs/experiments/M06-displays-host.md)
 - **Documentation à tenir à jour.** [docs/architecture/DISPLAYS.md](../../docs/architecture/DISPLAYS.md), [docs/architecture/PLATFORM.md](../../docs/architecture/PLATFORM.md)
 
 ### INPUT-003

@@ -1,5 +1,7 @@
 # Hôtes Android et bureau
 
+La [comparaison Android sur hôte](../experiments/M06-displays-host.md) vérifie que les demandes de présentation et les pertes de panneau ne modifient pas les trames invitées. Le sélecteur d’écran et les contacts sont exercés sous Android simulé, le chemin JNI sur Windows. Les fréquences réelles restent à mesurer.
+
 L’[admission Android](../experiments/M06-import.md) vérifie la cartouche avant de publier le répertoire de données privé. Une paire existante à la racine reste prioritaire et les slots restent à leur emplacement. Le service peut être testé sur JVM sans ouvrir de partie. Le sélecteur visuel et son cycle de vie nécessitent une validation distincte.
 
 Le [lecteur Windows](../experiments/M03-displays.md) possède ses fenêtres, le minuteur local et les [commandes](../experiments/M03-input.md) sur le fil de la session. Un [second fil](../experiments/M03-route.md) possède seul le périphérique sonore. Le cœur ne reçoit que le masque de boutons et le contact résolus à l’échéance invitée.

@@ -23,6 +23,7 @@ final class PlayerSurface extends SurfaceView implements SurfaceHolder.Callback,
         Choreographer.FrameCallback, Runnable {
     private final PlayerActivity owner;
     private final boolean bottom;
+    private final PlayerInput.Contact contact;
     private final HandlerThread thread;
     private final Handler worker;
     private final Bitmap image;
@@ -46,6 +47,7 @@ final class PlayerSurface extends SurfaceView implements SurfaceHolder.Callback,
         super(context);
         this.owner = activity;
         this.bottom = bottom;
+        contact = new PlayerInput.Contact(bottom);
         board = bottom ? new PlayerBoard() : null;
         stacked = !bottom;
         paint.setFilterBitmap(false);
@@ -284,7 +286,7 @@ final class PlayerSurface extends SurfaceView implements SurfaceHolder.Callback,
     }
 
     void cancelTouch() {
-        if (pointer != -1) owner.input().release(true);
+        owner.input().release(contact, true);
         pointer = -1;
         pressed = -1;
     }
@@ -311,7 +313,7 @@ final class PlayerSurface extends SurfaceView implements SurfaceHolder.Callback,
             return true;
         }
         if (action == MotionEvent.ACTION_DOWN) {
-            cancelTouch();
+            if (pointer != -1) cancelTouch();
             pointer = event.getPointerId(0);
             device = event.getDeviceId();
         }
@@ -322,7 +324,7 @@ final class PlayerSurface extends SurfaceView implements SurfaceHolder.Callback,
         if (action == MotionEvent.ACTION_UP) {
             boolean change = pressed == PlayerBoard.SWITCH && pos == pressed;
             pointer = pressed = -1;
-            owner.input().release(false);
+            owner.input().release(contact, false);
             if (change) owner.toggleLayout();
             return true;
         }
@@ -331,9 +333,9 @@ final class PlayerSurface extends SurfaceView implements SurfaceHolder.Callback,
         if (pos < 0 || ((pressed >= PlayerBoard.KEY || pos >= PlayerBoard.KEY) && pos != pressed)) {
             cancelTouch();
         } else if (pos < PlayerBoard.KEY) {
-            owner.input().point(device, pos & 255, pos >>> 8, first);
+            owner.input().point(contact, device, pos & 255, pos >>> 8, first);
         } else if (first && pos != PlayerBoard.SWITCH) {
-            owner.input().virtualKey(device, pos & 4095);
+            owner.input().virtualKey(contact, device, pos & 4095);
         }
         return true;
     }
