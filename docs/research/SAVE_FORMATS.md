@@ -2,6 +2,8 @@
 
 **Audit du 27 décembre 2026.** La cible prioritaire est la mémoire de cartouche européenne de **131 072 octets**. La taille et le suffixe de fichier ne prouvent ni le jeu, ni sa région, ni la validité d’une partie. L’[expérience de transport et de restauration](../experiments/EXP-0003-saves.md) utilise des données synthétiques. Le parcours avec lecture dans le jeu, progression et reprise dans WatermelonDS reste à valider.
 
+**M01.** Les [42 scénarios synthétiques](../experiments/M01-save.md) contrôlent les limites de page et la réouverture des générations. Le modèle de puce physique et l’import WatermelonDS restent à qualifier.
+
 ## Provenance des observations
 
 Les versions sont celles déclarées dans les sources examinées. Les dates correspondent aux révisions consultées. Une branche de développement peut différer de l’application installée. Les licences indiquées sont celles des fichiers racine, sans incorporation de code ou de données dans le moteur.

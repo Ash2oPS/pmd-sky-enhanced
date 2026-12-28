@@ -2,6 +2,8 @@
 
 **Contrat proposé · [ADR-0007](../decisions/ADR-0007-saves.md).** La sauvegarde échangeable est l’image de la mémoire persistante de la cartouche. La reprise charge la dernière partie normale validée. Les états instantanés du processeur, de la mémoire et des services du moteur sont exclus. Un enregistrement rapide produit par le jeu reste dans l’image et suit les règles du jeu, y compris si sa lecture le consomme.
 
+**M01.** La [vérification de bout en bout](../experiments/EXP-0048-save-cuts.md) distingue la fin du transfert SPI de la publication durable. Une somme valide seule ne suffit pas à autoriser cette publication.
+
 Les [formats et preuves d’interopérabilité](../research/SAVE_FORMATS.md) font autorité pour les conteneurs. Les [slots](SAVE_SLOTS.md) définissent la publication, la restauration et l’historique. Cette page définit qui peut remettre quels octets au jeu, et à quel moment.
 
 ## Frontières

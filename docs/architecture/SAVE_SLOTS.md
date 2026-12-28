@@ -2,6 +2,8 @@
 
 **Contrat de stockage · [ADR-0007](../decisions/ADR-0007-saves.md).** Un slot est une partie indépendante dans un profil du joueur. Une génération est une version immuable de ce slot. L’identité de compatibilité fixe les conditions de lecture de la partie. Le nom affiché au joueur peut changer sans changer aucune de ces identités.
 
+**M01.** La [campagne de coupures](../experiments/M01-save.md) vérifie la génération rouverte dans une nouvelle machine. Dans les 42 cas la première génération reste lisible et identique, y compris après publication de la seconde.
+
 Le [transport](SAVES.md) décide si une image externe peut entrer dans une session. Cette page décrit le stockage local une fois le contexte établi.
 
 ## Disposition vérifiée du prototype
