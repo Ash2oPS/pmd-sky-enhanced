@@ -73,6 +73,76 @@ pub struct Overlay {
     pub vacant: bool,
 }
 
+impl Overlay {
+    // This profile is the unmodified EU table. Other flag encodings,
+    // transforms or storage layouts need a separate contract before boot.
+    pub(crate) fn read_eu(
+        image: &[u8],
+        index: usize,
+        directory: usize,
+        fat: usize,
+        arm9: &Segment,
+        arm7: &Segment,
+    ) -> io::Result<Self> {
+        let entry = |base: usize, stride: usize| {
+            index
+                .checked_mul(stride)
+                .and_then(|offset| base.checked_add(offset))
+                .and_then(|at| image.get(at..))
+                .and_then(|tail| tail.get(..stride))
+                .ok_or_else(|| invalid("truncated overlay entry"))
+        };
+        let row = entry(directory, 32)?;
+        let id = word(row, 0);
+        if index >= 36 || id as usize != index || word(row, 24) != id || word(row, 28) != 0 {
+            return Err(invalid("unsupported EU overlay identity or transformation"));
+        }
+        let file = entry(fat, 8)?;
+        let source = word(file, 0) as usize..word(file, 4) as usize;
+        let data = image
+            .get(source.clone())
+            .ok_or_else(|| invalid("invalid overlay source"))?;
+        let base = word(row, 4);
+        let len = word(row, 8);
+        let end = base
+            .checked_add(len)
+            .ok_or_else(|| invalid("overlay range"))?;
+        let bss_end = end
+            .checked_add(word(row, 12))
+            .ok_or_else(|| invalid("overlay BSS"))?;
+        let first = word(row, 16);
+        let last = word(row, 20);
+        // The guest can reuse the ARM7 staging area after relocation.
+        // A constructor range is metadata, never a grant to execute.
+        if source.start < 0x200
+            || !separate(&arm9.source, &source)
+            || !separate(&arm7.source, &source)
+            || base < MAIN
+            || bss_end > LAST
+            || (base | end | bss_end | first | last) & 3 != 0
+            || !separate(&arm9.target, &(base..bss_end))
+            || len == 0
+            || data.len() != len as usize
+            || first < base
+            || last < first
+            || last > end
+        {
+            return Err(invalid("unsupported EU overlay layout"));
+        }
+        let vacant = data == [0; 32] && end == bss_end;
+        if vacant != matches!(index, 12 | 32 | 33 | 35) {
+            return Err(invalid("unexpected empty EU overlay"));
+        }
+        Ok(Self {
+            id,
+            source,
+            target: base..end,
+            bss_end,
+            vacant,
+        })
+    }
+}
+
 pub struct Cartridge {
     pub(crate) bytes: Box<[u8]>,
     pub arm9: Segment,
@@ -137,38 +207,25 @@ impl Cartridge {
         let directory = word(&bytes, 0x50) as usize;
         let fat = word(&bytes, 0x48) as usize;
         let mut overlays = Vec::with_capacity(report.arm9.overlays);
+        let fnt = word(&bytes, 0x40) as usize;
+        // All three table bounds have already been checked by sky-inspect.
+        let reserved = [
+            fnt..fnt + word(&bytes, 0x44) as usize,
+            fat..fat + report.fat_entries * 8,
+            directory..directory + report.arm9.overlays * 32,
+        ];
+        let mut previous_end = 0;
         // sky-inspect has checked both tables and the file IDs in this same
         // immutable buffer. Check the DS physical placement before recording it.
         for i in 0..report.arm9.overlays {
-            let at = directory + i * 32;
-            let file = fat + 8 * word(&bytes, at + 24) as usize;
-            let source = word(&bytes, file) as usize..word(&bytes, file + 4) as usize;
-            let base = word(&bytes, at + 4);
-            let len = word(&bytes, at + 8);
-            let bss = word(&bytes, at + 12);
-            let end = base
-                .checked_add(len)
-                .ok_or_else(|| invalid("overlay range"))?;
-            let bss_end = end.checked_add(bss).ok_or_else(|| invalid("overlay BSS"))?;
-            if base < MAIN
-                || bss_end > LAST
-                || base & 3 != 0
-                || len == 0
-                || source.len() < len as usize
+            let overlay = Overlay::read_eu(&bytes, i, directory, fat, &arm9, &arm7)?;
+            if overlay.source.start < previous_end
+                || reserved.iter().any(|r| !separate(r, &overlay.source))
             {
-                return Err(invalid("unsupported overlay layout"));
+                return Err(invalid("overlapping EU overlay allocation"));
             }
-            let vacant = len == 32
-                && bss == 0
-                && source.len() == 32
-                && bytes[source.clone()].iter().all(|&b| b == 0);
-            overlays.push(Overlay {
-                id: word(&bytes, at),
-                source,
-                target: base..end,
-                bss_end,
-                vacant,
-            });
+            previous_end = overlay.source.end;
+            overlays.push(overlay);
         }
         // Standard mask-ROM density encoding, 128 MiB. Both the bus and
         // firmware parameter area expose the same identifier.

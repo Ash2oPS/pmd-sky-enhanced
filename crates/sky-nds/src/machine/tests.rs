@@ -6,6 +6,7 @@ use crate::boot::{MAIN, Segment};
 mod balance;
 mod boot_blocks;
 mod boot_ipc;
+mod boot_modules;
 mod boot_transfers;
 mod busproof_cache;
 mod busproof_contract;

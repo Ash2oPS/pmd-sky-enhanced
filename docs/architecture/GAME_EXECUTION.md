@@ -1,5 +1,7 @@
 # Contrat d’exécution du programme invité
 
+Pour les [modules EU](../experiments/M02-modules.md), contrôler la transformation avant de publier les plages. Le programme invité effectue les vrais chargements. Les [transferts](../experiments/M02-transfers.md) ne peuvent plus annoncer une fin réussie après une erreur de lecture ou d’écriture.
+
 La [première initialisation ARM9](../experiments/M02-blocks.md) est comparée instruction par instruction jusqu’au premier remplissage de 16 Kio. Les lectures de ligne dépendent du calendrier du bus. Le témoin s’arrête avant l’écriture suivante.
 
 Le [contrôle ARM9](../experiments/M01-control.md) refuse un contexte étranger avant l’accès CP15. La [représentation intermédiaire v1](../experiments/M01-ir.md) du banc partage le décodage entre deux chemins et conserve un témoin indépendant. Le [mode à un cycle](../experiments/M01-registers.md) borne l’instant des accès aux ports.
