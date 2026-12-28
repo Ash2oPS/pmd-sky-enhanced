@@ -1,5 +1,7 @@
 # Audio logique et sortie à faible latence
 
+Les [quatre sélections approuvées](../experiments/M00-options-paint.md) incluent le choix du profil audio. Le rendu utilise la première police reçue pendant la session, avec une police de repli quand elle manque. La comparaison sur PC couvre les aides des trois profils.
+
 Le [contrôle de focus Android](../experiments/M06-focus.md) distingue interruption transitoire, perte définitive et changement de périphérique. Une perte transitoire vide la piste et la file. Seule la demande active accepte le retour du focus. Une perte définitive rend la demande inutilisable. Une nouvelle session explicite peut ensuite ouvrir une autre sortie.
 
 Après déconnexion de la piste, la simulation continue. Le lecteur tente une seule reconstruction au débit initial, hors du fil de jeu et sans nouvelle demande de focus. Une fermeture ou une perte définitive pendant la construction empêche la publication de la piste. Une deuxième déconnexion laisse cette session silencieuse. Les notifications provenant d’une ancienne piste sont écartées.

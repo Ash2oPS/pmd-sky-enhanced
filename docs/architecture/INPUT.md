@@ -1,5 +1,7 @@
 # Entrées, raccourcis et retour haptique
 
+La combinaison L3 et R3 ouvre les [quatre réglages validés](../experiments/M00-options-paint.md) sur le panneau inférieur. Les directions modifient une sélection temporaire. A applique le choix et B annule. Les quatre captures de référence sont conservées en privé pour le contrôle physique.
+
 Les [contrôles de manettes Android](../experiments/M06-controller.md) suivent les identifiants séparément. Lors d’un [ajout, retrait ou changement de périphérique](https://developer.android.com/reference/android/hardware/input/InputManager.InputDeviceListener), l’activité annule les touches, les deux clics de stick, les contacts de jeu et le geste du menu de cette source. Un retour au neutre ne libère que le stick correspondant.
 
 Un [contact Android bref](../experiments/M06-displays-host.md) reste disponible jusqu’à la prochaine trame de jeu. Redimensionner ou retirer la surface, annuler le geste ou débrancher le périphérique écarte aussi le contact déjà relâché. Le retrait d’une ancienne vue ne doit pas annuler un geste commencé sur sa remplaçante.

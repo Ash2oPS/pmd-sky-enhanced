@@ -1119,7 +1119,9 @@
         "apps/android-player",
         "crates/sky-nds",
         "tools/android/tests/options-host.ps1",
-        "tools/android/tests/OptionsActivityCheck.java"
+        "tools/android/tests/OptionsActivityCheck.java",
+        "tools/android/tests/options-paint.ps1",
+        "tools/android/tests/OptionsPaintCheck.java"
       ],
       "complexity": "M",
       "uncertainty": "medium",
@@ -1131,7 +1133,8 @@
       "proofs": [
         "docs/experiments/EXP-0081-options.md",
         "docs/experiments/M00-profiles.md",
-        "docs/experiments/M00-options-host.md"
+        "docs/experiments/M00-options-host.md",
+        "docs/experiments/M00-options-paint.md"
       ],
       "docs": [
         "docs/architecture/AUDIO.md",
@@ -1142,7 +1145,7 @@
         20
       ],
       "features": [],
-      "blocker": "Rejouer les commandes et comparer sur Thor le rendu actuel à la maquette approuvée. Console et images de référence absentes de ce poste."
+      "blocker": "Les quatre références ont été validées le 28 décembre et reproduites sur PC sans écart. Comparer les vues sur la Thor à 1 240 × 1 080 et vérifier les commandes et la reprise en jeu."
     },
     {
       "id": "SAVE-001",
