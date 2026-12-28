@@ -1,5 +1,7 @@
 # Contrat d’exécution du programme invité
 
+Le [contrôle d’inventaire et de sortie](../experiments/M05-progress.md) relie les objets à la case occupée, à l’entité et au sac. Une fiche périmée ne suffit pas à compter un objet visible. Après une défaite, comparer les indicateurs quand la confirmation de sauvegarde est refermée.
+
 Lors du [combat à plusieurs acteurs](../experiments/M05-turns.md), l’impact final et la dépense de PP ne se produisent pas à la même trame. Poursuivre la simulation jusqu’au retour en scène et vérifier séparément que le tour n’est pas débité deux fois.
 
 Le [contrôle de génération](../experiments/M05-floor.md) observe deux origines avant la première action. Il sépare le terrain, les acteurs, les objets, la visibilité et les données des cases encore inconnues. Les comparaisons restent internes au test.

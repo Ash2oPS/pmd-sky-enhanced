@@ -1,5 +1,7 @@
 # Simulation et ordre des effets
 
+La [consommation observée](../experiments/M05-progress.md) commence avant la sortie de l’objet du sac. Le compteur de tour progresse 177 trames après le début de l’action. Une fenêtre fixe de 120 trames manque donc cet effet.
+
 Le [parcours de 200 tours](../experiments/M05-turns.md) distingue les commandes refusées des actions valides. Une collision, la consultation de la carte et un raccourci sans capacité assignée laissent le compteur inchangé.
 
 Pour le [premier étage](../experiments/M05-floor.md), suivre les écritures de toutes les largeurs sur les deux processeurs et les transferts. Des écritures courtes interviennent avant les premiers déplacements. Le seul état final ne suffit pas à vérifier l’ordre des tirages.

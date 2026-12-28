@@ -1627,12 +1627,13 @@ Exercer une collecte, une utilisation, un changement d’étage et une sortie de
 - **Dépendances.** [GAME-006](#game-006)
 - **Prérequis.** Préparer une origine native privée et un parcours de référence documenté sur la même édition.
 - **Approche.** Tracer inventaire, consommation de tour, génération suivante et état des missions, y compris les chemins d’échec.
-- **Fichiers connus.** [experiments/trace-probe](../../experiments/trace-probe), [crates/sky-core](../../crates/sky-core), [tools/sky-inspect](../../tools/sky-inspect)
+- **Fichiers connus.** [experiments/trace-probe](../../experiments/trace-probe), [crates/sky-core](../../crates/sky-core), [tools/sky-inspect](../../tools/sky-inspect), [crates/sky-nds/src/machine/tests/dungeon_progress.rs](../../crates/sky-nds/src/machine/tests/dungeon_progress.rs)
 - **Complexité L et incertitude forte.** Une étape secondaire peut changer un drapeau, une récompense ou la suite de l’histoire.
 - **Performance.** Associer chaque parcours aux budgets de simulation, chargement, mémoire et présentation.
 - **Critère.** Les inventaires, drapeaux et récompenses concordent à la sortie et après sauvegarde normale.
 - **Contrôle.** Répéter une progression réussie puis une défaite sur copies séparées, recharger et vérifier historiques et effets persistants.
 - **Preuve attendue.** Liste des points de passage et première divergence par scène, sans dialogue ni capture dans Git.
+- **Résultats disponibles.** [docs/experiments/M05-progress.md](../../docs/experiments/M05-progress.md), [docs/experiments/M04-normal.md](../../docs/experiments/M04-normal.md)
 - **Documentation à tenir à jour.** [docs/architecture/GAME_EXECUTION.md](../../docs/architecture/GAME_EXECUTION.md), [docs/architecture/SIMULATION.md](../../docs/architecture/SIMULATION.md), [docs/TESTING.md](../../docs/TESTING.md)
 
 ### PERF-003

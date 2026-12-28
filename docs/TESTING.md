@@ -1,5 +1,7 @@
 # Valider la fondation
 
+Le [test de progression](experiments/M05-progress.md) part d’une partie neuve puis de la première génération pour le parcours de défaite. Il faut les deux commandes, les images de confirmation, les deux historiques de test et les captures de reprise. Comparer les indicateurs à état de dialogue identique.
+
 Le [contrôle des tours](experiments/M05-turns.md) compare les deux modes d’exécution sur une branche de 200 tours et sur le combat final. Il utilise les captures du parcours original et celles de la carte détaillée. Inclure les 27 trames entre le dernier K.O. observé et la dépense de PP.
 
 Le [test de publication Windows](experiments/M04-normal.md) suit une partie neuve, la reprise, une défaite et une deuxième sauvegarde normale. Il injecte un refus de partage sur les métadonnées de laboratoire. L’essai échoue si une écriture est confirmée à tort ou si l’historique change au refus.

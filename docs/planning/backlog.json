@@ -3322,7 +3322,8 @@
       "files": [
         "experiments/trace-probe",
         "crates/sky-core",
-        "tools/sky-inspect"
+        "tools/sky-inspect",
+        "crates/sky-nds/src/machine/tests/dungeon_progress.rs"
       ],
       "complexity": "L",
       "uncertainty": "high",
@@ -3331,7 +3332,10 @@
       "acceptance": "Les inventaires, drapeaux et récompenses concordent à la sortie et après sauvegarde normale.",
       "validation": "Répéter une progression réussie puis une défaite sur copies séparées, recharger et vérifier historiques et effets persistants.",
       "evidence": "Liste des points de passage et première divergence par scène, sans dialogue ni capture dans Git.",
-      "proofs": [],
+      "proofs": [
+        "docs/experiments/M05-progress.md",
+        "docs/experiments/M04-normal.md"
+      ],
       "docs": [
         "docs/architecture/GAME_EXECUTION.md",
         "docs/architecture/SIMULATION.md",
