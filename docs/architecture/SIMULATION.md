@@ -1,5 +1,7 @@
 # Simulation et ordre des effets
 
+Le [parcours de menu](../experiments/M03-game.md) impose une perte puis une reprise du focus. La commande suivante est interprétée une seule fois à l’échéance invitée suivante. Une deuxième fenêtre ne change pas le nombre de trames.
+
 La [boucle de démarrage](../experiments/M02-parity.md) contrôle cinq trames par un ordonnanceur de référence puis compare les chemins du lecteur sur 66 trames. La sixième contient des accès au micrologiciel qui limitent l’interprétation du résultat.
 
 Dans le [journal de rejeu](../experiments/M02-replay.md), le temps invité, la phase et le rang global déterminent l’ordre des actions. Le vérificateur recalcule chaque observation sans l’injecter dans la partie.

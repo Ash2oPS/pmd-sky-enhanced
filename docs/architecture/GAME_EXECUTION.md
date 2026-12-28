@@ -1,5 +1,7 @@
 # Contrat d’exécution du programme invité
 
+Le [menu interactif](../experiments/M03-game.md) a été rejoué sans slot en fenêtres Win32 masquées. Chaque démarrage vérifie les échantillons de commandes, les registres et interruptions des deux processeurs, les écrans et le flux audio logique.
+
 Pour les [modules EU](../experiments/M02-modules.md), contrôler la transformation avant de publier les plages. Le programme invité effectue les vrais chargements. Les [transferts](../experiments/M02-transfers.md) ne peuvent plus annoncer une fin réussie après une erreur de lecture ou d’écriture.
 
 La [première initialisation ARM9](../experiments/M02-blocks.md) est comparée instruction par instruction jusqu’au premier remplissage de 16 Kio. Les lectures de ligne dépendent du calendrier du bus. Le témoin s’arrête avant l’écriture suivante.

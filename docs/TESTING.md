@@ -1,5 +1,7 @@
 # Valider la fondation
 
+Les [commandes de la fenêtre PC](experiments/M03-input.md) et les [essais du menu français](experiments/M03-game.md) sont indépendants du slot Windows normal. Les tests privés utilisent les chemins absolus des captures et de la séquence de commandes.
+
 Les [mutations de cartouche](experiments/M01-mutations.md) sont incluses dans les tests ordinaires. Pour la [comparaison des deux processeurs](experiments/M01-contract.md), le filtre `busproof` utilise des entrées synthétiques sauf demande privée explicite. Le [banc ARM64](experiments/M01-arm64.md) exécute uniquement le lot synthétique sous Linux émulé.
 
 Commencer dans le dépôt existant après la [préparation](BUILD.md). Les [critères de fin](planning/ACCEPTANCE_CRITERIA.md) distinguent compilation, exécution et portée d’une preuve. Une commande interrompue, un essai optionnel omis et un résultat négatif se signalent séparément.
