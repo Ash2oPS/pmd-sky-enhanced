@@ -69,6 +69,11 @@ impl Spi {
         self.devices.user_settings()
     }
 
+    #[cfg(test)]
+    pub(crate) fn select_eu_language(&mut self, language: u8) {
+        self.devices.select_eu_language(language);
+    }
+
     /// Native lower-screen coordinates, zero-based. The bus also updates EXTKEYIN.
     pub fn set_touch(&mut self, point: Option<(u8, u8)>) {
         self.devices.set_touch(point);

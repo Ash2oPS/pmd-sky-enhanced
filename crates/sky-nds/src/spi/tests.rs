@@ -230,6 +230,32 @@ fn firmware(spi: &mut Spi, fast: bool, address: usize, len: usize) -> Vec<u8> {
 }
 
 #[test]
+fn busproof_eu_test_language_keeps_both_firmware_records_consistent() {
+    let defaults = Spi::new().user_settings().to_vec();
+    for language in 1..=5 {
+        let mut spi = Spi::new();
+        spi.select_eu_language(language);
+        let mut expected = defaults.clone();
+        expected[0x64] = expected[0x64] & !7 | language;
+        assert_eq!(spi.user_settings(), expected);
+        let mut crc = 0xffff_u16;
+        for &byte in &expected {
+            crc ^= u16::from(byte.reverse_bits()) << 8;
+            for _ in 0..8 {
+                crc = (crc << 1) ^ if crc & 0x8000 != 0 { 0x8005 } else { 0 };
+            }
+        }
+        for copy in 0..2 {
+            let record = firmware(&mut spi, copy != 0, 0x3fe00 + copy * 256, 0x74);
+            assert_eq!(record[..0x70], expected);
+            assert_eq!(record[0x70..0x72], (copy as u16).to_le_bytes());
+            assert_eq!(record[0x72..], crc.reverse_bits().to_le_bytes());
+        }
+        assert_eq!(spi.revision(), 0);
+    }
+}
+
+#[test]
 fn firmware_exposes_two_valid_french_records_and_an_immutable_ram_view() {
     let mut spi = Spi::new();
     spi.transfer(0x8900, 0x9f);

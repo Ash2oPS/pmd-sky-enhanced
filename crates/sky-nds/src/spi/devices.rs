@@ -70,6 +70,19 @@ impl Devices {
         &self.settings
     }
 
+    // Test only. Change the language in both fresh firmware records and
+    // the direct boot copy. Preserve brightness, boot mode and calibration.
+    #[cfg(test)]
+    pub(super) fn select_eu_language(&mut self, language: u8) {
+        assert!((1..=5).contains(&language));
+        self.settings[0x64] = self.settings[0x64] & !7 | language;
+        let checksum = crc16(&self.settings).to_le_bytes();
+        for base in [0xfe00, 0xff00] {
+            self.user_pages[base..base + SETTINGS_LEN].copy_from_slice(&self.settings);
+            self.user_pages[base + 0x72..base + 0x74].copy_from_slice(&checksum);
+        }
+    }
+
     pub(super) fn set_touch(&mut self, point: Option<(u8, u8)>) {
         self.touch = point.filter(|&(_, y)| y < 192);
     }

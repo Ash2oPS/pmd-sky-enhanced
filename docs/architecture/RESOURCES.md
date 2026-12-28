@@ -1,5 +1,7 @@
 # Inventaire, rôles et décodage des ressources
 
+La [vérification du menu européen](../experiments/M03-language.md) relie les cinq langues aux tables effectivement lues et aux glyphes. Le changement de langue est réservé au test et conserve les autres réglages.
+
 [ROM-003](../experiments/M01-mutations.md) borne le nombre de lignes avant lecture des tables et interdit qu’une liste de noms empiète sur la suivante. L’inventaire distingue un script de langue incohérent d’une erreur de structure de cartouche.
 
 **Architecture proposée.** La ressource est identifiée par l’usage que le programme en fait. Le nom, le dossier et la signature du conteneur ne suffisent pas à autoriser une substitution. Le service de ressources relie le matériel fourni localement au [VFS](VIRTUAL_FILESYSTEM.md), puis aux consommateurs typés du moteur.

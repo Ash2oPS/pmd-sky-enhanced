@@ -1,5 +1,7 @@
 # Décompilation et identification des fonctions européennes
 
+Le [contrôle des descriptions](../experiments/M03-language.md) associe les adresses actives aux chaînes réellement lues par ARM9 avant de vérifier les points de la police. Les conclusions portent sur trois états de menu.
+
 Le [contrôle des ressources](../experiments/M02-resource-reader.md) recoupe les numéros de fichiers par un second parcours des répertoires. Il exclut les 36 entrées de modules du catalogue des fichiers nommés.
 
 Le [corpus de mutations](../experiments/M01-mutations.md) distingue les identifiants de fichiers et de répertoires même à la limite supérieure. Un inventaire structurel réussi ne qualifie ni une routine ni son adresse.
