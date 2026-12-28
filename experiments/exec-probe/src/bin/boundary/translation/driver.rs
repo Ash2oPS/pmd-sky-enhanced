@@ -2,13 +2,16 @@
 //! published exclusively between generated calls. The resolved ticket is
 //! checked again before the first observable effect of each call.
 use super::templates::BLOCKS;
-use crate::blocks::Op;
+use crate::ir::{Bus, Op};
 use crate::model::*;
 
 pub(super) const CLEAN: u8 = 0;
 pub(super) const DUPLICATE: u8 = 1;
 pub(super) const STALE: u8 = 2;
 pub(super) const OVERRUN: u8 = 3;
+pub(super) const EARLY_IRQ: u8 = 4;
+pub(super) const WRONG_TIE: u8 = 5;
+pub(super) const WRONG_BUS: u8 = 6;
 
 #[derive(Default, Debug)]
 pub(super) struct Stats {
@@ -20,12 +23,15 @@ pub(super) struct Stats {
     pub interior_targets: u64,
     pub invalidations: u64,
     pub no_template: u64,
+    pub irq_barriers: u64,
+    pub mode_barriers: u64,
 }
 
 #[derive(Clone, Copy)]
 struct Ticket {
     id: usize,
     source: Option<Resident>,
+    context: u8,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -43,6 +49,8 @@ struct Driver<'a, R, const COUNT: bool, const FAULT: u8> {
     stats: &'a mut Stats,
     words: [u32; 6],
     entry: Option<Ticket>,
+    // At most LIMIT instructions and one interrupt per synthetic run.
+    context: u8,
 }
 
 // This file contains executable Rust statements, not an instruction list.
@@ -64,23 +72,6 @@ fn arm_segment(address: u32) -> Option<usize> {
     }
 }
 
-fn decode(thumb: bool, word: u32) -> Result<Op, Fault> {
-    // Read the word actually visible in the selected region. No entry into
-    // generated code at an unqualified interior address.
-    match (thumb, word) {
-        (true, 0x6838) | (false, 0xe597_0000) => Ok(Op::Load),
-        (true, 0x6038) | (false, 0xe587_0000) => Ok(Op::Store),
-        (true, 0x3000..=0x30ff) => Ok(Op::AddFlags(word & 255)),
-        (true, 0x3800..=0x38ff) => Ok(Op::SubFlags(word & 255)),
-        (true, 0x4710) => Ok(Op::Bx(2)),
-        (false, 0xe12f_ff11) => Ok(Op::Bx(1)),
-        (false, 0xe597_1004) => Ok(Op::LoadEntry),
-        (false, 0xe597_2008) => Ok(Op::LoadReturn),
-        (false, 0xe280_0005 | 0xe280_0007) => Ok(Op::Add(word & 255)),
-        _ => Err(Fault::BadWord(word)),
-    }
-}
-
 impl<'a, R: Recorder, const COUNT: bool, const FAULT: u8> Driver<'a, R, COUNT, FAULT> {
     fn new(case: Case, edit: Edit, trace: &'a mut R, stats: &'a mut Stats) -> Self {
         trace.reset();
@@ -93,9 +84,11 @@ impl<'a, R: Recorder, const COUNT: bool, const FAULT: u8> Driver<'a, R, COUNT, F
             trace,
             stats,
             words: BLOCKS[id].words.try_into().unwrap(),
+            context: 0,
             entry: Some(Ticket {
                 id,
                 source: Some(s.resident),
+                context: 0,
             }),
         }
     }
@@ -105,7 +98,9 @@ impl<'a, R: Recorder, const COUNT: bool, const FAULT: u8> Driver<'a, R, COUNT, F
             return false;
         };
         let pc = self.s.pc;
-        pc.address == block.base
+        self.context == ticket.context
+            && !self.s.pending
+            && pc.address == block.base
             && pc.thumb == block.thumb
             && if pc.thumb {
                 ticket.source == Some(self.s.resident)
@@ -120,7 +115,11 @@ impl<'a, R: Recorder, const COUNT: bool, const FAULT: u8> Driver<'a, R, COUNT, F
         let pc = self.s.pc;
         if !pc.thumb {
             let id = arm_segment(pc.address)?;
-            return (pc.address == BLOCKS[id].base).then_some(Ticket { id, source: None });
+            return (pc.address == BLOCKS[id].base).then_some(Ticket {
+                id,
+                source: None,
+                context: self.context,
+            });
         }
         if pc.address != BLOCKS[3].base {
             return None;
@@ -128,13 +127,37 @@ impl<'a, R: Recorder, const COUNT: bool, const FAULT: u8> Driver<'a, R, COUNT, F
         if COUNT && self.entry.is_none() {
             self.stats.no_template += 1;
         }
-        self.entry
+        self.entry.map(|template| Ticket {
+            context: self.context,
+            ..template
+        })
     }
 
-    fn retire(&mut self, at: Pc, source: Option<Resident>, store: bool) {
-        let event = Event::Retire { at, source, store };
+    fn take_irq(&mut self) {
+        if self.s.pending {
+            self.context += 1;
+            if COUNT {
+                self.stats.irq_barriers += 1;
+            }
+            self.s.take(self.trace);
+        }
+    }
+
+    fn retire(&mut self, at: Pc, source: Option<Resident>, bus: Bus) {
+        if at.thumb != self.s.pc.thumb {
+            self.context += 1;
+            if COUNT {
+                self.stats.mode_barriers += 1;
+            }
+        }
+        let bus = if FAULT == WRONG_BUS && bus == Bus::ReadData {
+            Bus::ReadEntry
+        } else {
+            bus
+        };
+        let event = Event::Retire { at, source, bus };
         self.s.record(self.trace, event);
-        if FAULT == DUPLICATE && store {
+        if FAULT == DUPLICATE && bus == Bus::WriteData {
             self.s.data = self.s.regs[0];
             self.s.record(self.trace, event);
         }
@@ -162,6 +185,7 @@ impl<'a, R: Recorder, const COUNT: bool, const FAULT: u8> Driver<'a, R, COUNT, F
             (self.words == BLOCKS[id].words).then_some(Ticket {
                 id,
                 source: Some(self.s.resident),
+                context: self.context,
             })
         };
         Ok(())
@@ -202,7 +226,7 @@ impl<'a, R: Recorder, const COUNT: bool, const FAULT: u8> Driver<'a, R, COUNT, F
         let word = *words
             .get((offset / stride) as usize)
             .ok_or(Fault::Missing(pc))?;
-        decode(pc.thumb, word)
+        Op::decode(pc.thumb, word).ok_or(Fault::BadWord(word))
     }
 
     fn precise(&mut self) -> Result<(), Fault> {
@@ -218,10 +242,17 @@ impl<'a, R: Recorder, const COUNT: bool, const FAULT: u8> Driver<'a, R, COUNT, F
         while self.next() < due {
             self.s.tick = self.next();
             self.fire()?;
+            if FAULT == EARLY_IRQ {
+                self.take_irq();
+            }
         }
         self.s.tick = due;
+        if FAULT == WRONG_TIE && self.case.actor_at == due {
+            self.s.actor(self.trace);
+            self.case.actor_at = NEVER;
+        }
         op.execute(&mut self.s, self.case.indirect)?;
-        self.retire(at, source, matches!(op, Op::Store));
+        self.retire(at, source, op.bus());
         if COUNT {
             self.stats.interpreted += 1;
         }
@@ -230,12 +261,15 @@ impl<'a, R: Recorder, const COUNT: bool, const FAULT: u8> Driver<'a, R, COUNT, F
 
     fn execute<const ENABLED: bool>(mut self) -> Outcome {
         self.fire()?;
-        self.s.take(self.trace);
+        self.take_irq();
         while self.s.pc != Pc::STOP {
             if self.s.tick == LIMIT {
                 return Err(Fault::Deadline);
             }
-            if ENABLED && let Some(ticket) = self.resolve() {
+            if ENABLED
+                && !(FAULT == WRONG_TIE && self.case.actor_at != NEVER)
+                && let Some(ticket) = self.resolve()
+            {
                 let deadline = if FAULT == OVERRUN { LIMIT } else { self.next() };
                 match self.generated(ticket, deadline)? {
                     Exit::Complete => {}
@@ -256,7 +290,7 @@ impl<'a, R: Recorder, const COUNT: bool, const FAULT: u8> Driver<'a, R, COUNT, F
                 self.precise()?;
             }
             self.fire()?;
-            self.s.take(self.trace);
+            self.take_irq();
         }
         Ok(self.s)
     }
@@ -274,6 +308,48 @@ pub(super) fn run<const ENABLED: bool, const COUNT: bool, const FAULT: u8>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn irq_and_round_trip_to_thumb_revoke_even_an_identical_arm_entry() {
+        let mut rows = Trace::new();
+        let mut stats = Stats::default();
+        let mut d = Driver::<_, true, CLEAN>::new(BASE, Edit::Reload, &mut rows, &mut stats);
+        let before_irq = d.resolve().unwrap();
+        d.s.raise(d.trace);
+        assert!(!d.valid(before_irq));
+        d.take_irq();
+        let after_irq = d.s;
+        assert_eq!(d.generated(before_irq, LIMIT), Ok(Exit::Invalid));
+        assert_eq!(d.s, after_irq);
+        assert_eq!(d.trace.len(), 2);
+
+        let before_switch = d.resolve().unwrap();
+        d.s.regs[2] = d.s.pc.address;
+        assert_eq!(d.generated(before_switch, LIMIT), Ok(Exit::Complete));
+        let thumb = d.resolve().unwrap();
+        assert_eq!(d.generated(thumb, LIMIT), Ok(Exit::Complete));
+        let after_switch = d.s;
+        assert_eq!(after_switch.pc, after_irq.pc);
+        assert_eq!(d.generated(before_switch, LIMIT), Ok(Exit::Invalid));
+        assert_eq!(d.s, after_switch);
+        assert_eq!(d.trace.len(), 13);
+        assert_eq!(d.stats.mode_barriers, 2);
+        let fresh = d.resolve().unwrap();
+        assert!(d.valid(fresh));
+    }
+
+    #[test]
+    fn decoding_rejects_the_wrong_mode_and_unqualified_words() {
+        for block in BLOCKS {
+            for &word in block.words {
+                assert!(Op::decode(block.thumb, word).is_some());
+                assert_eq!(Op::decode(!block.thumb, word), None);
+            }
+        }
+        for word in [0x3000, 0x38ff, 0xde00, 0x10000 | 0x3017] {
+            assert_eq!(Op::decode(true, word), None);
+        }
+    }
 
     #[test]
     fn old_or_mismatched_ticket_is_rejected_before_any_effect() {
@@ -307,6 +383,7 @@ mod tests {
             let current = Ticket {
                 id: overlay(d.s.resident.bank),
                 source: Some(d.s.resident),
+                context: d.context,
             };
             assert_eq!(d.valid(current), edit == Edit::Reload);
             if edit != Edit::Reload {

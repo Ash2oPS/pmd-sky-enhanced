@@ -1,5 +1,7 @@
 # Recompilation statique et choix du moteur d’exécution
 
+Le [banc de cinq blocs](../experiments/M01-ir.md) invalide une entrée déjà résolue sur interruption, changement de mode ou remplacement de page. Le témoin à décodage indépendant détecte aussi un défaut commun aux deux voies. L’augmentation de taille observée inclut les contrôles ajoutés.
+
 **Rust est viable sur les deux hôtes pour le sous-ensemble testé. La faisabilité d’une recompilation statique complète reste ouverte.** L’expérience confirme qu’on peut générer et vérifier des blocs indépendants. Le coût dominant d’un véritable moteur pourrait venir du bus, des événements, des changements de code ou de la compilation.
 
 **M01.** Pour contrôler un nouveau chemin, les [vecteurs CPU](../experiments/M01-cpu.md) vérifient les états et la [trace commune](../experiments/EXP-0029-trace.md) détecte les écarts intermédiaires même lorsque le résultat final concorde.

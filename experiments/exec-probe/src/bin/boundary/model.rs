@@ -91,7 +91,7 @@ pub enum Event {
     Retire {
         at: Pc,
         source: Option<Resident>,
-        store: bool,
+        bus: crate::ir::Bus,
     },
     Actor {
         observed: u32,

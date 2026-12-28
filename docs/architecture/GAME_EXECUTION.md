@@ -1,5 +1,7 @@
 # Contrat d’exécution du programme invité
 
+Le [contrôle ARM9](../experiments/M01-control.md) refuse un contexte étranger avant l’accès CP15. La [représentation intermédiaire v1](../experiments/M01-ir.md) du banc partage le décodage entre deux chemins et conserve un témoin indépendant. Le [mode à un cycle](../experiments/M01-registers.md) borne l’instant des accès aux ports.
+
 **Proposition · [ADR-0002](../decisions/ADR-0002-execution.md).** Commencer par une référence interprétée en Rust. Ajouter des blocs générés ou des remplacements fonctionnels uniquement sur des entrées reconnues et vérifiées. Garder les mêmes règles de mémoire, de temps et d’erreur pour chaque chemin.
 
 **M01.** La [trace commune](../experiments/M01-timing.md) compare les effets dans leur ordre d’exécution. Les [sondes séparées](../experiments/M01-cpu.md) bornent le diagnostic à la première écriture IME sur ARM7 et à la lecture de CP15 sur ARM9.

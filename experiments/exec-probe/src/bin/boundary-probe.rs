@@ -7,6 +7,8 @@ mod blocks;
 mod checks;
 #[path = "boundary/translation/mod.rs"]
 mod generated;
+#[path = "boundary/ir.rs"]
+mod ir;
 #[path = "boundary/model.rs"]
 mod model;
 #[path = "boundary/reference.rs"]

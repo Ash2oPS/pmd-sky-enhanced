@@ -80,7 +80,13 @@ fn hand_checks() {
         irq_at: 5,
         ..BASE
     });
-    assert!(matches!(trace[2].event, Event::Retire { store: true, .. }));
+    assert!(matches!(
+        trace[2].event,
+        Event::Retire {
+            bus: crate::ir::Bus::WriteData,
+            ..
+        }
+    ));
     assert_eq!(trace[3].event, Event::Actor { observed: 5 });
     assert_eq!(trace[4].event, Event::Reload);
     assert_eq!(trace[5].event, Event::IrqRaised);
@@ -110,7 +116,7 @@ fn hand_checks() {
                 bank: Bank::A,
                 generation: 1
             }),
-            store: true,
+            bus: crate::ir::Bus::WriteData,
             ..
         }
     ));
@@ -260,9 +266,9 @@ impl Totals {
         assert!(!stop.pending);
         for row in trace {
             match row.event {
-                Event::Retire { at, store, .. } => {
+                Event::Retire { at, bus, .. } => {
                     self.retired += 1;
-                    self.stores += u64::from(store);
+                    self.stores += u64::from(bus == crate::ir::Bus::WriteData);
                     self.branches += u64::from(at.thumb != row.state.pc.thumb);
                 }
                 Event::Actor { observed } => {

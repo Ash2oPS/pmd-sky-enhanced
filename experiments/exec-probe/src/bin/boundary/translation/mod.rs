@@ -87,7 +87,7 @@ fn answers() {
                 store.event,
                 Event::Retire {
                     source: Some(Resident { generation: 1, .. }),
-                    store: true,
+                    bus: crate::ir::Bus::WriteData,
                     ..
                 }
             ));
@@ -146,6 +146,19 @@ fn detect<const FAULT: u8>(scenario: Scenario, first: usize, equal_exit: bool) {
 }
 
 fn negatives() {
+    detect::<{ driver::EARLY_IRQ }>((Case { irq_at: 1, ..BASE }, Edit::Reload), 1, false);
+    detect::<{ driver::WRONG_TIE }>(
+        (
+            Case {
+                actor_at: 5,
+                ..BASE
+            },
+            Edit::Reload,
+        ),
+        2,
+        false,
+    );
+    detect::<{ driver::WRONG_BUS }>((BASE, Edit::Reload), 0, true);
     detect::<DUPLICATE>((BASE, Edit::Reload), 3, true);
     detect::<OVERRUN>(
         (
@@ -180,6 +193,8 @@ fn sweep() {
     let mut cases = 0u64;
     let mut stores = 0u64;
     let mut retired = 0u64;
+    let mut ticks = 0u64;
+    let mut thumb = 0u64;
     let mut sums = [0u64; 2];
     for (initial, replacement, seed, edit) in [
         (Bank::A, Bank::B, 0, Edit::Reload),
@@ -206,12 +221,33 @@ fn sweep() {
                         let stop =
                             agree((case, edit), &mut oracle, &mut trial, &mut stats).unwrap();
                         assert_eq!(stop.tick, duration);
+                        ticks += u64::from(stop.tick);
+                        thumb += oracle
+                            .iter()
+                            .filter(|row| {
+                                matches!(
+                                    row.event,
+                                    Event::Retire {
+                                        at: Pc { thumb: true, .. },
+                                        ..
+                                    }
+                                )
+                            })
+                            .count() as u64;
                         retired += count;
                         cases += 1;
                         sums[usize::from(edit == Edit::Patch)] += u64::from(stop.data);
                         stores += oracle
                             .iter()
-                            .filter(|row| matches!(row.event, Event::Retire { store: true, .. }))
+                            .filter(|row| {
+                                matches!(
+                                    row.event,
+                                    Event::Retire {
+                                        bus: crate::ir::Bus::WriteData,
+                                        ..
+                                    }
+                                )
+                            })
                             .count() as u64;
                     }
                 }
@@ -221,6 +257,9 @@ fn sweep() {
     assert_eq!(cases, 565_056);
     assert_eq!(stores, 6 * cases);
     assert_eq!(retired, stats.generated + stats.interpreted);
+    assert_eq!((ticks, thumb), (19_398_720, 6_309_024));
+    assert_eq!(stats.mode_barriers, 4 * cases);
+    assert_eq!(stats.irq_barriers, 549_456);
     // Independent event timeline. See EXP-0020 for the counting rules.
     assert_eq!(sums, [831_725_968_340_420, 323_084_627_234_960]);
     assert_eq!(stats.blocks, 2_261_216);
@@ -232,8 +271,13 @@ fn sweep() {
     assert_eq!(stats.no_template, 92_416);
     assert_eq!(stats.interior_targets, 2 * 6 * 34u64.pow(3));
     println!(
-        "cases={cases} retired={retired} stores={stores} reload_sum={} patch_sum={} negative_controls=6",
+        "cases={cases} retired={retired} stores={stores} reload_sum={} patch_sum={} negative_controls=9",
         sums[0], sums[1]
+    );
+    println!(
+        "ir_version={} ticks={ticks} arm={} thumb={thumb}",
+        crate::ir::VERSION,
+        retired - thumb
     );
     println!("{stats:?}");
 }
@@ -248,6 +292,33 @@ pub(super) fn experiment() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn a_shared_bus_error_needs_the_independent_witness() {
+        let (mut oracle, mut precise, mut generated) = (Trace::new(), Trace::new(), Trace::new());
+        let mut stats = Stats::default();
+        let expected = reference::run(BASE, &mut oracle);
+        assert_eq!(
+            expected,
+            driver::run::<false, false, { driver::WRONG_BUS }>(
+                BASE,
+                Edit::Reload,
+                &mut precise,
+                &mut stats
+            )
+        );
+        assert_eq!(
+            expected,
+            driver::run::<true, false, { driver::WRONG_BUS }>(
+                BASE,
+                Edit::Reload,
+                &mut generated,
+                &mut stats
+            )
+        );
+        assert_eq!(precise, generated);
+        assert_eq!(first_difference(&oracle, &precise), Some(0));
+    }
+
     #[test]
     fn exact_and_crossed_deadlines_resume_at_the_next_effect() {
         answers();

@@ -1,5 +1,6 @@
 //! One tick at a time. Latch the fetched word until its retirement.
 //! Only the exact words below are part of this synthetic machine.
+use super::ir::Bus;
 use super::model::*;
 
 fn fetch(s: &State, edit: Edit) -> Result<u32, Fault> {
@@ -88,8 +89,14 @@ pub fn run_with(case: Case, edit: Edit, trace: &mut impl Recorder) -> Outcome {
         {
             let at = s.pc;
             retire(&mut s, word, case)?;
-            let store = matches!(word, 0x6038 | 0xe587_0000);
-            s.record(trace, Event::Retire { at, source, store });
+            let bus = match word {
+                0xe597_0000 | 0x6838 => Bus::ReadData,
+                0xe597_1004 => Bus::ReadEntry,
+                0xe597_2008 => Bus::ReadReturn,
+                0x6038 | 0xe587_0000 => Bus::WriteData,
+                _ => Bus::Idle,
+            };
+            s.record(trace, Event::Retire { at, source, bus });
             in_flight = None;
         }
         if case.actor_at == tick {

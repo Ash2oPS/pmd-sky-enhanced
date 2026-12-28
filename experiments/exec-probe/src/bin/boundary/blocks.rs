@@ -1,5 +1,6 @@
 //! Handwritten predecoded blocks. An event inside a memory access can change
 //! the data seen at retirement, but cannot replace the instruction in flight.
+use super::ir::{Bus, Op};
 use super::model::*;
 
 #[derive(Clone, Copy, Eq, PartialEq)]
@@ -11,17 +12,6 @@ pub enum Injection {
     DoubleWrite,
 }
 
-#[derive(Clone, Copy)]
-pub(super) enum Op {
-    Load,
-    Store,
-    LoadEntry,
-    LoadReturn,
-    Add(u32),
-    AddFlags(u32),
-    SubFlags(u32),
-    Bx(usize),
-}
 use Op::*;
 
 const START: &[Op] = &[Load, Add(5), Store, LoadEntry, Bx(1)];
@@ -69,12 +59,6 @@ impl Cache {
 }
 
 impl Op {
-    pub(super) fn duration(self) -> u8 {
-        match self {
-            Load | Store | LoadEntry | LoadReturn => 2,
-            _ => 1,
-        }
-    }
     pub(super) fn execute(self, s: &mut State, indirect: u32) -> Result<(), Fault> {
         let old = s.regs[0];
         match self {
@@ -177,10 +161,13 @@ pub fn run(case: Case, trace: &mut impl Recorder, limit: usize, injection: Injec
                 agenda.fire(&mut s, trace, case)?;
             }
             op.execute(&mut s, case.indirect)?;
-            let store = matches!(op, Store);
-            let event = Event::Retire { at, source, store };
+            let event = Event::Retire {
+                at,
+                source,
+                bus: op.bus(),
+            };
             s.record(trace, event);
-            if store && injection == Injection::DoubleWrite {
+            if op.bus() == Bus::WriteData && injection == Injection::DoubleWrite {
                 // A duplicated write can leave the final word unchanged.
                 s.data = s.regs[0];
                 s.record(trace, event);
@@ -189,7 +176,7 @@ pub fn run(case: Case, trace: &mut impl Recorder, limit: usize, injection: Injec
                 agenda.fire(&mut s, trace, case)?;
             }
             s.take(trace);
-            if interrupted || matches!(op, Bx(_)) {
+            if interrupted || op.ends_block() {
                 break;
             }
         }

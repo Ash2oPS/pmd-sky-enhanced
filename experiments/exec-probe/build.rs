@@ -1,5 +1,7 @@
 #[path = "src/bin/boundary/translation/emit.rs"]
 mod boundary;
+#[path = "src/bin/boundary/ir.rs"]
+mod ir;
 #[path = "src/isa.rs"]
 mod isa;
 #[path = "src/bin/boundary/translation/templates.rs"]
@@ -58,6 +60,7 @@ fn main() {
         "src/isa.rs",
         "src/native.c",
         "src/bin/boundary/translation/emit.rs",
+        "src/bin/boundary/ir.rs",
         "src/bin/boundary/translation/templates.rs",
     ] {
         println!("cargo::rerun-if-changed={input}");

@@ -1,5 +1,6 @@
 //! Adapter for the same versioned comparison used by the ARM9 entry probe.
 use super::blocks::{self, Injection};
+use super::ir::Bus;
 use super::model::{BASE, Bank, Case, Edit, Event, Observation, Recorder};
 use super::reference;
 use sky_core::trace::{self, Action, Actor, Cause, Counts, Difference, Mode, Stage, Trace, Unit};
@@ -30,7 +31,7 @@ impl Recorder for Rows {
             sample: None,
         };
         event.action = match row.event {
-            Event::Retire { at, source, store } => {
+            Event::Retire { at, source, bus } => {
                 event.actor = Actor::Arm9;
                 event.pc = at.address;
                 event.mode = if at.thumb { Mode::Thumb } else { Mode::Arm };
@@ -38,18 +39,18 @@ impl Recorder for Rows {
                 // Preserve the generation latched at fetch, even if a reload
                 // occurred while the instruction was already in flight.
                 event.generation = source.map_or(1, |r| r.generation.into());
-                if store {
+                if bus == Bus::WriteData {
                     event.sample = Some(s.data);
                     Action::Write {
                         address: 0,
                         width: 4,
                     }
                 } else {
-                    let access = match at.address {
-                        0x1000 | 0x1200 | 0x2000 => Some((0, 0)),
-                        0x100c | 0x1104 => Some((4, 1)),
-                        0x1100 => Some((8, 2)),
-                        _ => None,
+                    let access = match bus {
+                        Bus::ReadData => Some((0, 0)),
+                        Bus::ReadEntry => Some((4, 1)),
+                        Bus::ReadReturn => Some((8, 2)),
+                        Bus::Idle | Bus::WriteData => None,
                     };
                     if let Some((address, reg)) = access {
                         event.sample = Some(s.regs[reg]);
