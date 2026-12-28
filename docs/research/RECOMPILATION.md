@@ -1,5 +1,7 @@
 # Recompilation statique et choix du moteur d’exécution
 
+Le [remplissage initial ARM9](../experiments/M02-blocks.md) et le [premier échange IPC](../experiments/M02-ipc.md) concordent avec leurs témoins sur PC pour chaque granularité vérifiée. Le changement de tranche modifie les dates de réponse. Les deux campagnes ne mesurent pas la fidélité aux cycles physiques.
+
 Le [banc de cinq blocs](../experiments/M01-ir.md) invalide une entrée déjà résolue sur interruption, changement de mode ou remplacement de page. Le témoin à décodage indépendant détecte aussi un défaut commun aux deux voies. L’augmentation de taille observée inclut les contrôles ajoutés.
 
 **Rust est viable sur les deux hôtes pour le sous-ensemble testé. La faisabilité d’une recompilation statique complète reste ouverte.** L’expérience confirme qu’on peut générer et vérifier des blocs indépendants. Le coût dominant d’un véritable moteur pourrait venir du bus, des événements, des changements de code ou de la compilation.
