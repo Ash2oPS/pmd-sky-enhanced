@@ -257,12 +257,21 @@ impl NativeStore {
     /// The caller owns a trusted private root. No image may be loaded twice
     /// into a running machine or from a slot with an invalid head generation.
     pub fn open(root: &Path, slot_id: &str, machine: &mut Machine) -> Result<Self> {
+        Self::open_in_profile(root, "local", slot_id, machine)
+    }
+
+    fn open_in_profile(
+        root: &Path,
+        profile: &str,
+        slot_id: &str,
+        machine: &mut Machine,
+    ) -> Result<Self> {
         if machine.frames() != 0 || machine.cycles() != 0 || machine.revision() != 0 {
             return Err(Failure::WrongSession);
         }
         let fingerprint = machine.fingerprint();
         let id = context(fingerprint);
-        let slot = Slot::open(root, "local", slot_id, id)?;
+        let slot = Slot::open(root, profile, slot_id, id)?;
         let generation = slot.history()?.first().copied().unwrap_or(0);
         if generation != 0 {
             let image = slot.load(generation)?;
@@ -340,6 +349,9 @@ mod cut_tests;
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(windows)]
+    mod slot_process;
+
     pub(super) fn sample(n: u32) -> SaveImage {
         let mut b = vec![0; sky_saves::EEPROM_BYTES];
         b[0..4].copy_from_slice(&n.to_le_bytes());

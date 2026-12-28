@@ -31,7 +31,7 @@ const SEND: [u32; 14] = [
     0xeaff_fff3, // b next
 ];
 
-fn machine(script: &[u32]) -> Machine {
+pub(super) fn machine(script: &[u32]) -> Machine {
     let mut bytes = vec![0; 0x200];
     bytes.extend(0xef06_0000u32.to_le_bytes()); // ARM9 sleeps throughout.
     for word in SEND.iter().chain(script).chain([&0]) {
@@ -57,7 +57,7 @@ fn machine(script: &[u32]) -> Machine {
     })
 }
 
-fn program(address: usize, payload: &[u8]) -> Vec<u32> {
+pub(super) fn program(address: usize, payload: &[u8]) -> Vec<u32> {
     let [_, hi, mid, lo] = (address as u32).to_be_bytes();
     let mut script = vec![0x0006_a000]; // WREN, release chip select
     for byte in [2, hi, mid, lo].iter().chain(payload) {
