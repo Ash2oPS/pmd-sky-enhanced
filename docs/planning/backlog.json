@@ -1117,7 +1117,9 @@
       "approach": "Suspendre le moteur à la frontière des images et changer la sortie avant la reprise.",
       "files": [
         "apps/android-player",
-        "crates/sky-nds"
+        "crates/sky-nds",
+        "tools/android/tests/options-host.ps1",
+        "tools/android/tests/OptionsActivityCheck.java"
       ],
       "complexity": "M",
       "uncertainty": "medium",
@@ -1128,7 +1130,8 @@
       "evidence": "Comparaison locale à taille égale et contrôles sans données personnelles.",
       "proofs": [
         "docs/experiments/EXP-0081-options.md",
-        "docs/experiments/M00-profiles.md"
+        "docs/experiments/M00-profiles.md",
+        "docs/experiments/M00-options-host.md"
       ],
       "docs": [
         "docs/architecture/AUDIO.md",

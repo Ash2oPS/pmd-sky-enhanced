@@ -51,6 +51,27 @@ public final class PlayerOptionsCheck {
             check(PlayerOptions.hit(310, y) == -1);
         }
         check(PlayerOptions.hit(59, 960) == -1 && PlayerOptions.hit(1180, 960) == -1);
+        // Check both sides of each half-open action, row and arrow boundary.
+        for (int row = 0; row < 4; row++) {
+            int top = 190 + row * 112;
+            int start = 3 + row * 3;
+            for (float y : new float[]{top, Math.nextDown(top + 112f)}) {
+                check(PlayerOptions.hit(60, y) == start);
+                check(PlayerOptions.hit(Math.nextDown(650f), y) == start);
+                check(PlayerOptions.hit(650, y) == start + 1);
+                check(PlayerOptions.hit(Math.nextDown(840f), y) == start + 1);
+                check(PlayerOptions.hit(840, y) == start + 2);
+                check(PlayerOptions.hit(Math.nextDown(1180f), y) == start + 2);
+            }
+        }
+        for (float y : new float[]{928, Math.nextDown(1052f)}) {
+            check(PlayerOptions.hit(Math.nextDown(60f), y) == -1);
+            check(PlayerOptions.hit(60, y) == PlayerOptions.APPLY);
+            check(PlayerOptions.hit(Math.nextDown(620f), y) == PlayerOptions.APPLY);
+            check(PlayerOptions.hit(620, y) == PlayerOptions.CANCEL);
+            check(PlayerOptions.hit(Math.nextDown(1180f), y) == PlayerOptions.CANCEL);
+            check(PlayerOptions.hit(1180, y) == -1);
+        }
         System.out.println("PASS options");
     }
 }

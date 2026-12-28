@@ -29,9 +29,9 @@ final class PlayerOptions {
 
     // Negative hits are outside a control. Three regions per row.
     static int hit(float x, float y) {
-        if (x < 60 || x >= 1180) return -1;
+        if (!(x >= 60 && x < 1180 && y >= 190 && y < 1052)) return -1;
         if (y >= 928 && y < 1052) return x < 620 ? APPLY : CANCEL;
-        if (y < 190 || y >= 638) return -1;
+        if (y >= 638) return -1;
         return 3 + (int)((y - 190) / 112) * 3 + (x < 650 ? 0 : x < 840 ? 1 : 2);
     }
 

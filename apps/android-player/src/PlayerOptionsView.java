@@ -11,7 +11,7 @@ final class PlayerOptionsView extends View {
     private final PlayerActivity owner;
     private final PlayerOptions options;
     private final int[] font;
-    private int pressed = -1;
+    private int pressed = -1, device, pointer;
 
     PlayerOptionsView(Context context, PlayerActivity owner, PlayerOptions options, int[] font) {
         super(context);
@@ -35,24 +35,37 @@ final class PlayerOptionsView extends View {
         canvas.restoreToCount(saved);
     }
 
+    void cancelTouch() { pressed = -1; }
+
+    @Override protected void onSizeChanged(int w, int h, int oldw, int oldh) {
+        super.onSizeChanged(w, h, oldw, oldh);
+        cancelTouch();
+    }
+
     @Override public boolean onTouchEvent(MotionEvent event) {
         float s = scale();
         int action = event.getActionMasked();
-        if (s <= 0 || action == MotionEvent.ACTION_CANCEL || event.getPointerCount() != 1) {
-            pressed = -1;
+        if (!owner.acceptsOptions(this) || s <= 0 || action == MotionEvent.ACTION_CANCEL
+                || event.getPointerCount() != 1) {
+            cancelTouch();
             return true;
         }
         int hit = PlayerOptions.hit((event.getX() - getWidth()/2f)/s + 620,
                 (event.getY() - getHeight()/2f)/s + 540);
-        if (action == MotionEvent.ACTION_DOWN) pressed = hit;
-        else if (action == MotionEvent.ACTION_UP) {
+        if (action == MotionEvent.ACTION_DOWN) {
+            pressed = hit;
+            pointer = event.getPointerId(0);
+            device = event.getDeviceId();
+        } else if (event.getPointerId(0) != pointer || event.getDeviceId() != device) {
+            cancelTouch();
+        } else if (action == MotionEvent.ACTION_UP) {
             if (pressed == hit && hit >= 0) {
                 int result = options.tap(hit);
                 if (result != PlayerOptions.NONE) owner.finishOptions(result == PlayerOptions.APPLY);
                 else invalidate();
             }
-            pressed = -1;
-        } else if (hit != pressed) pressed = -1;
+            cancelTouch();
+        } else if (hit != pressed) cancelTouch();
         return true;
     }
 }

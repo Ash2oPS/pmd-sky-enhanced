@@ -627,13 +627,13 @@ Reproduire la maquette approuvée sur le second écran et conserver la session.
 - **Blocage.** Rejouer les commandes et comparer sur Thor le rendu actuel à la maquette approuvée. Console et images de référence absentes de ce poste.
 - **Prérequis.** Maquette validée avec quatre réglages, aide et actions A et B.
 - **Approche.** Suspendre le moteur à la frontière des images et changer la sortie avant la reprise.
-- **Fichiers connus.** [apps/android-player](../../apps/android-player), [crates/sky-nds](../../crates/sky-nds)
+- **Fichiers connus.** [apps/android-player](../../apps/android-player), [crates/sky-nds](../../crates/sky-nds), [tools/android/tests/options-host.ps1](../../tools/android/tests/options-host.ps1), [tools/android/tests/OptionsActivityCheck.java](../../tools/android/tests/OptionsActivityCheck.java)
 - **Complexité M et incertitude moyenne.** Une entrée peut traverser le menu ou la piste peut reprendre au mauvais débit.
 - **Performance.** Dessiner uniquement sur changement et ne pas avancer pendant la pause.
 - **Critère.** Les choix sont réversibles avant validation. Les raccourcis isolés restent disponibles. Le son change sans recharger la machine.
 - **Contrôle.** Tester la combinaison, les limites tactiles, les profils et les rendus. Vérifier le paquet installé.
 - **Preuve attendue.** Comparaison locale à taille égale et contrôles sans données personnelles.
-- **Résultats disponibles.** [docs/experiments/EXP-0081-options.md](../../docs/experiments/EXP-0081-options.md), [docs/experiments/M00-profiles.md](../../docs/experiments/M00-profiles.md)
+- **Résultats disponibles.** [docs/experiments/EXP-0081-options.md](../../docs/experiments/EXP-0081-options.md), [docs/experiments/M00-profiles.md](../../docs/experiments/M00-profiles.md), [docs/experiments/M00-options-host.md](../../docs/experiments/M00-options-host.md)
 - **Documentation à tenir à jour.** [docs/architecture/AUDIO.md](../../docs/architecture/AUDIO.md), [docs/architecture/INPUT.md](../../docs/architecture/INPUT.md)
 
 ### SAVE-001

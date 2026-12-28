@@ -144,7 +144,7 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
 
     @Override public void onWindowFocusChanged(boolean focused) {
         super.onWindowFocusChanged(focused);
-        if (!focused) clicks.clear();
+        if (!focused) cancelMenuInput();
         if (focused && primary != null) {
             fullscreen(getWindow(), smooth);
             refreshDisplay();
@@ -153,7 +153,7 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
     }
 
     @Override public void onPause() {
-        clicks.clear();
+        cancelMenuInput();
         resumed = false;
         displays.unregisterDisplayListener(this);
         devices.unregisterInputDeviceListener(input);
@@ -197,6 +197,16 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
 
     PlayerInput input() { return input; }
 
+    private void cancelMenuInput() {
+        clicks.clear();
+        if (menu != null) menu.cancelTouch();
+    }
+
+    boolean acceptsOptions(PlayerOptionsView view) {
+        return view != null && view == menu && options != null
+                && resumed && hasWindowFocus() && !isFinishing();
+    }
+
     private void back() {
         if (options != null) finishOptions(false);
         else finishAndRemoveTask();
@@ -213,6 +223,7 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
     }
 
     private void removeOptions() {
+        if (menu != null) menu.cancelTouch();
         if (menu != null && menu.getParent() != null) {
             ((android.view.ViewGroup) menu.getParent()).removeView(menu);
         }
@@ -262,7 +273,7 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
         int key = event.getKeyCode();
         boolean down = event.getAction() == KeyEvent.ACTION_DOWN;
         boolean press = down && event.getRepeatCount() == 0 && !event.isCanceled();
-        if (options != null && optionKey(key, press)) return true;
+        if (options != null && optionKey(key, press && acceptsOptions(menu))) return true;
         if (running && (key == KeyEvent.KEYCODE_BUTTON_THUMBR
                 || key == KeyEvent.KEYCODE_BUTTON_THUMBL)) {
             if (event.isCanceled()) clicks.clear();
@@ -324,8 +335,10 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
             if (size < 0.35f || event.getActionMasked() == MotionEvent.ACTION_CANCEL) axisHeld = false;
             else if (size > 0.55f && !axisHeld && options != null) {
                 axisHeld = true;
-                if (Math.abs(y) >= Math.abs(x)) moveOptions(y > 0 ? 1 : -1, 0);
-                else moveOptions(0, x > 0 ? 1 : -1);
+                if (acceptsOptions(menu)) {
+                    if (Math.abs(y) >= Math.abs(x)) moveOptions(y > 0 ? 1 : -1, 0);
+                    else moveOptions(0, x > 0 ? 1 : -1);
+                }
             }
             return true;
         }

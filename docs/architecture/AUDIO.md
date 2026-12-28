@@ -1,5 +1,7 @@
 # Audio logique et sortie à faible latence
 
+Les [tests des options Android](../experiments/M00-options-host.md) vérifient que le profil temporaire survit à la perte de focus sans être appliqué. Un bouton en arrière-plan ou un ancien contact après déplacement du menu ne doit jamais changer le réglage mémorisé.
+
 Le [suivi des pertes de sortie Windows](../experiments/M03-route.md) sépare les paquets par génération. En cas d’indisponibilité, la simulation poursuit son chemin. Une réouverture ne republie aucun lot abandonné. La qualification des rappels Android reste distincte.
 
 Le [banc AAudio silencieux](../experiments/M01-native-audio.md) ouvre uniquement une sortie. Une génération retirée ne peut plus être alimentée. Une erreur du pilote clôt le flux côté contrôle. Le test Windows emploie des tampons en mémoire et ne mesure aucune latence Android.
