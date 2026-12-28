@@ -2,11 +2,24 @@
 
 Fondations indépendantes en Rust pour l’édition européenne personnelle, sur Windows et Android ARM64. La cible prioritaire est l’AYN Thor Base.
 
-**État du 27 décembre 2026 · Laboratoire technique.** Le programme européen atteint sa première lecture de contrôle ARM9 dans une sonde sur PC. Les deux écrans de la Thor ont présenté une mire et son stockage privé a été testé. Aucun menu ni donjon ne se lance encore. L’APK ne contient ni ROM ni ressources de jeu.
+**État du 28 décembre 2026 · Lecteurs expérimentaux.** Le cœur Rust exécute la source européenne fournie en français. Le premier menu et le premier donjon ont été parcourus dans le laboratoire. Le [lecteur Windows](docs/experiments/M03-displays.md) et le [lecteur Thor](docs/PROJECT_STATUS.md) ont des versions et des tests distincts. La campagne entière reste à vérifier.
 
 [Rapport de fondation](docs/FOUNDATION_REPORT.md) · [État actuel](docs/PROJECT_STATUS.md) · [Feuille de route](ROADMAP.md) · [Prochaines tâches](TODO.md)
 
-## Essayer sur un poste préparé
+## Jouer sur Windows
+
+Avec la source locale autorisée et son empreinte dans le dossier privé, ouvrir `target/release/sky-desktop.exe` dans le dépôt. La fenêtre regroupe les deux écrans. Les sauvegardes du lecteur restent dans `private/desktop`. Pour reconstruire le programme, voir [la préparation](docs/BUILD.md).
+
+| Action | Commande |
+|---|---|
+| Valider, revenir | Entrée, Échap |
+| Se déplacer | Flèches ou manette XInput |
+| Toucher l’écran inférieur | Clic gauche ou glisser |
+| Alterner paysage, vertical et deux fenêtres | F2 |
+| Inverser les vues | F3 |
+| Fermer le jeu | Fermer la fenêtre principale après la fin des écritures |
+
+## Vérifier le laboratoire sur un poste préparé
 
 Depuis la racine dans PowerShell 7, après installation des [prérequis](docs/BUILD.md).
 
@@ -39,4 +52,4 @@ Les données personnelles et sorties dérivées restent locales. Les expérience
 ## TLDR
 
 - Pour exécuter le témoin sur PC, lancer `cargo xtask run`. Pour la suite du travail, lancer `cargo xtask next`.
-- Le premier parcours jouable sur Thor est l’objectif de M06. Le paquet actuel sert aux mesures.
+- Le lecteur Windows utilise la ROM locale et un slot séparé du laboratoire Android.

@@ -1,5 +1,7 @@
 # Hôtes Android et bureau
 
+Le [lecteur Windows](../experiments/M03-displays.md) possède ses fenêtres, le minuteur local, les [commandes](../experiments/M03-input.md) et la [sortie sonore](../experiments/M03-windows-audio.md) sur un seul fil. Le cœur ne reçoit que le masque de boutons et le contact résolus à l’échéance invitée.
+
 **Architecture proposée.** La plateforme transforme les événements du système en messages Rust et exécute les demandes de services. Elle possède les fenêtres, les autorisations et les ressources du système. Une session de jeu appartient au cœur, indépendamment de la durée de vie de l’activité Android ou de la fenêtre PC.
 
 ## Périmètre vérifié

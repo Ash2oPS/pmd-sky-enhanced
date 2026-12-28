@@ -1,5 +1,7 @@
 # Frontières entre Rust, C et Android
 
+Les [appels Windows](../experiments/M03-displays.md) sont isolés dans l’hôte. La procédure de fenêtre ne conserve pas de référence à la session. La [sortie WinMM](../experiments/M03-windows-audio.md) conserve les données empruntées jusqu’à restitution de chaque tampon par le pilote.
+
 **Contrat d’isolation · [ADR-0001](../decisions/ADR-0001-rust.md).** Une interface entre langages, ou FFI, doit préciser les représentations binaires, le propriétaire des objets, la durée de l’emprunt, le fil autorisé et les sorties d’erreur. Le projet garde ces obligations dans les adaptateurs concernés.
 
 Deux familles d’interfaces sont étudiées ici. Les bancs synthétiques comparent du C à du Rust. Le laboratoire Android appelle Rust depuis Java via JNI. Les bancs ne sont pas requis pour faire fonctionner l’application. Le [cœur](../../crates/sky-core/src/lib.rs) n’appelle aucun de ces adaptateurs.

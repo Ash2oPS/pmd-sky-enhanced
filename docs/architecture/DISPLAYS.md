@@ -1,5 +1,7 @@
 # Deux rôles de jeu, une ou deux sorties
 
+[Sur Windows](../experiments/M03-displays.md), F2 passe des panneaux côte à côte à la vue verticale puis aux deux fenêtres. F3 inverse les rôles. Le changement invalide les prises du pointeur et tous les jetons remplacés avant d’admettre les nouveaux événements.
+
 La [commande PC](../experiments/M03-input.md) utilise le même placement que le rendu. Le panneau inférieur conserve le rôle tactile après permutation. Le retrait d’une disposition invalide les événements tardifs.
 
 **Architecture proposée.** La vue principale porte l’action et tout ce qui conditionne une décision immédiate. La vue d’information porte les détails consultables et les commandes complémentaires. Le joueur peut les inverser, les réunir, n’en agrandir qu’une ou conserver la disposition d’origine. La disparition d’un panneau ne doit supprimer ni un choix, ni une sortie de menu, ni la possibilité d’annuler.

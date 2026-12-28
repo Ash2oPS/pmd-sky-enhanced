@@ -15,6 +15,14 @@ Toutes les commandes partent de la racine du dépôt sous PowerShell 7. Le déve
 
 ## Démarrage sur PC
 
+Pour le [lecteur Windows](experiments/M03-displays.md), utiliser le dossier de sortie standard de ce dépôt. La commande suivante construit le programme sans l’ouvrir.
+
+```powershell
+cargo build --locked --release -p sky-desktop
+```
+
+Le lecteur recherche uniquement `private/game.nds` et la chaîne SHA-256 indépendante de 64 caractères dans `private/game.sha256`, depuis la racine qui contient `target`. Lancer `target/release/sky-desktop.exe` sur une session disponible. Le programme ne télécharge rien. Conserver les deux fichiers privés et les générations de `private/desktop` en dehors de Git. Les commandes de laboratoire suivantes ne requièrent pas ces fichiers.
+
 ```powershell
 cargo xtask setup
 cargo xtask doctor
