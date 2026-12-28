@@ -13,6 +13,7 @@ members = [
     "experiments/gpu-probe",
     "apps/android-lab",
     "apps/android-player",
+    "apps/desktop-player",
 ]
 resolver = "3"
 

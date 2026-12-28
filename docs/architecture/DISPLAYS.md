@@ -1,5 +1,7 @@
 # Deux rôles de jeu, une ou deux sorties
 
+La [commande PC](../experiments/M03-input.md) utilise le même placement que le rendu. Le panneau inférieur conserve le rôle tactile après permutation. Le retrait d’une disposition invalide les événements tardifs.
+
 **Architecture proposée.** La vue principale porte l’action et tout ce qui conditionne une décision immédiate. La vue d’information porte les détails consultables et les commandes complémentaires. Le joueur peut les inverser, les réunir, n’en agrandir qu’une ou conserver la disposition d’origine. La disparition d’un panneau ne doit supprimer ni un choix, ni une sortie de menu, ni la possibilité d’annuler.
 
 Les parcours ci-dessous décrivent des besoins et des états à éprouver. La validation des maquettes et de l’ergonomie interviendra avant toute implémentation d’interface de jeu.

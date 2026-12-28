@@ -892,6 +892,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "sky-desktop"
+version = "0.1.0"
+dependencies = [
+ "sky-core",
+ "sky-nds",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
 name = "sky-inspect"
 version = "0.1.0"
 dependencies = [

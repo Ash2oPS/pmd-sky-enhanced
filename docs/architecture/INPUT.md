@@ -1,5 +1,7 @@
 # Entrées, raccourcis et retour haptique
 
+[INPUT-002](../experiments/M03-input.md) relie les touches physiques, les états XInput et la souris aux registres du jeu. L’échantillonnage suit la trame invitée. La perte de focus annule tous les appuis avant reprise.
+
 Les [commandes de pause](../experiments/M00-profiles.md) conservent les clics isolés et permettent d’annuler les modifications. La combinaison des sticks et les zones tactiles sont vérifiées sur hôte. L’essai réel sur les deux écrans reste à faire.
 
 **Architecture proposée.** Chaque action du joueur a un seul destinataire à un instant donné. La plateforme décrit ce qui a changé sur un périphérique. Le routeur Rust décide quelle commande cela représente dans le contexte actif. La [simulation](SIMULATION.md) décide si une action de jeu est légale.

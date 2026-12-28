@@ -1,0 +1,16 @@
+[package]
+name = "sky-desktop"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+sky-core = { path = "../../crates/sky-core" }
+sky-nds = { path = "../../crates/sky-nds" }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "=0.61.2", features = ["Win32_UI_Input_XboxController"] }
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
