@@ -183,6 +183,9 @@ impl Hardware {
             0x100 => x & !(4 << 16),
             0x130 => (old & 0xffff) | (x & 0xc3ff0000),
             0x134 if !NINE => (old & 0xffff0000) | (x & 0xffff),
+            // ROMCTRL word availability is driven by the card clock, including
+            // when software only updates one byte of the gap configuration.
+            0x1a4 => (x & !0x0080_0000) | (old & 0x0080_0000),
             0x208 => x & 1,
             0x214 => {
                 self.irq_flags[p] &= !value;

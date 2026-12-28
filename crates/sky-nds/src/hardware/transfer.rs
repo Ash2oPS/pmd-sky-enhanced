@@ -1,5 +1,5 @@
 //! Timed cartridge words and bounded hardware DMA transfers.
-use super::{DeviceFault, Hardware, word};
+use super::{DeviceFault, Hardware};
 
 #[derive(Default, Copy, Clone)]
 pub(super) struct Dma {
@@ -84,6 +84,9 @@ impl Hardware {
     }
 
     fn run_dma<const NINE: bool>(&mut self, k: usize) {
+        if self.fault.is_some() {
+            return;
+        }
         if self.dma_active {
             self.fault = Some(DeviceFault::InvalidDma);
             return;
@@ -105,21 +108,27 @@ impl Hardware {
         d.dest &= !(unit - 1);
         self.dma_active = true;
         for _ in 0..count {
-            if unit == 4 {
-                let v = self.read::<NINE, 4>(d.source, true);
-                self.write::<NINE, 4>(d.dest, v, true);
+            let value = if unit == 4 {
+                self.read::<NINE, 4>(d.source, true)
             } else {
-                let v = self.read::<NINE, 2>(d.source, true);
-                self.write::<NINE, 2>(d.dest, v, true);
-            }
-            d.source = d.source.wrapping_add(src);
-            d.dest = d.dest.wrapping_add(dst);
+                self.read::<NINE, 2>(d.source, true)
+            };
             if self.fault.is_some() {
                 break;
             }
+            if unit == 4 {
+                self.write::<NINE, 4>(d.dest, value, true);
+            } else {
+                self.write::<NINE, 2>(d.dest, value, true);
+            }
+            if self.fault.is_some() {
+                break;
+            }
+            d.source = d.source.wrapping_add(src);
+            d.dest = d.dest.wrapping_add(dst);
+            d.left -= 1;
         }
         self.dma_active = false;
-        d.left -= count;
         if d.left == 0 {
             if d.control & (1 << 30) != 0 {
                 self.raise(p, 8 + k as u32);
@@ -143,6 +152,11 @@ impl Hardware {
         r[0x1a6] &= 0x7f;
         r[0x1a5] &= 0x7f;
         if control >> 31 == 0 {
+            // Withdrawing the active request cancels any unpublished word.
+            if p == self.card.owner {
+                self.card.wait = 0;
+                self.card.left = 0;
+            }
             return;
         }
         let size = match (control >> 24) & 7 {
@@ -205,14 +219,26 @@ impl Hardware {
         if self.card.owner != p || self.io[p][0x1a6] & 0x80 == 0 || self.card.left == 0 {
             return self.card.latch;
         }
-        self.reads += 1;
-        self.io[p][0x1a6] &= 0x7f;
         let at = self.card.at;
         let v = match self.card.command {
-            0 | 0xb7 => word(&self.cart.bytes, (at & !3) as usize),
+            0 | 0xb7 => {
+                let offset = (at & !3) as usize;
+                let Some(bytes) = self
+                    .cart
+                    .bytes
+                    .get(offset..)
+                    .and_then(|b| b.first_chunk::<4>())
+                else {
+                    self.fault = Some(DeviceFault::InvalidTransfer);
+                    return self.card.latch;
+                };
+                u32::from_le_bytes(*bytes)
+            }
             0xb8 | 0x90 => self.cart.id,
             _ => u32::MAX,
         };
+        self.reads += 1;
+        self.io[p][0x1a6] &= 0x7f;
         self.card.latch = v;
         self.card.at = (at & !0xfff) | ((at + 4) & 0xfff);
         self.card.left -= 4;

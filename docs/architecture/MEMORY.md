@@ -1,5 +1,7 @@
 # Mémoire invitée, bus et validité du code
 
+[MEM-006](../experiments/M02-transfers.md) contrôle chaque mot prêt, le retrait de commande et la fin du DMA. Un défaut de transfert préserve le préfixe réussi sans l’annoncer comme un transfert terminé.
+
 En [mode de référence](../experiments/M01-registers.md), les ports sont observés au cycle de bus d’émission. Le lecteur garde le regroupement par 32 cycles au maximum. Le premier compteur ignore la sélection de cascade. La vérification contrôle aussi les [fenêtres locales ARM9](../experiments/M01-control.md) avant et après le transfert de contrôle.
 
 **Proposition.** Le bus traduit une adresse invitée selon le processeur, le type d’accès et la configuration active. La simulation possède les mémoires physiques. Les lecteurs, les périphériques et les blocs générés n’obtiennent aucun pointeur durable dans ces mémoires.
