@@ -7,6 +7,7 @@ mod balance;
 mod busproof_cache;
 mod busproof_control;
 mod busproof_order;
+mod busproof_registers;
 mod busproof_timing;
 
 const NINE: u32 = MAIN + 0x1000;

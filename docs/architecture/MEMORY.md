@@ -1,5 +1,7 @@
 # Mémoire invitée, bus et validité du code
 
+En [mode de référence](../experiments/M01-registers.md), les ports sont observés au cycle de bus d’émission. Le lecteur garde le regroupement par 32 cycles au maximum. Le premier compteur ignore la sélection de cascade. La vérification contrôle aussi les [fenêtres locales ARM9](../experiments/M01-control.md) avant et après le transfert de contrôle.
+
 **Proposition.** Le bus traduit une adresse invitée selon le processeur, le type d’accès et la configuration active. La simulation possède les mémoires physiques. Les lecteurs, les périphériques et les blocs générés n’obtiennent aucun pointeur durable dans ces mémoires.
 
 **M01.** Le [catalogue et les tests du bus](../experiments/M01-memory.md) distinguent les destinations alternatives des modules et les miroirs d’une page physique. La vue stricte est réservée aux tests. Les [écritures simultanées](../experiments/M01-timing.md) sur deux miroirs du même mot exigent un arbitrage.

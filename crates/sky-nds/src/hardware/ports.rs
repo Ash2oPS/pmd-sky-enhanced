@@ -179,6 +179,8 @@ impl Hardware {
         let x = (old & !mask) | value;
         let next = match group {
             4 => (old & 0xffff0007) | (x & 0xfff8),
+            // TM0 has no preceding counter. Selecting cascade cannot stop it.
+            0x100 => x & !(4 << 16),
             0x130 => (old & 0xffff) | (x & 0xc3ff0000),
             0x134 if !NINE => (old & 0xffff0000) | (x & 0xffff),
             0x208 => x & 1,

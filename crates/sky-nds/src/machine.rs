@@ -215,6 +215,7 @@ pub struct Machine {
     b: Core<false>,
     hw: Hardware,
     failed: Option<Stop>,
+    bus_quantum: u32,
 }
 
 impl Machine {
@@ -227,6 +228,7 @@ impl Machine {
             b: Core::new(cart.arm7.entry),
             hw: Hardware::new(cart, profile),
             failed: None,
+            bus_quantum: 32,
         }
     }
     pub fn fingerprint(&self) -> [u8; 32] {
@@ -346,9 +348,19 @@ impl Machine {
     pub fn events(&self) -> &VecDeque<IoEvent> {
         &self.hw.diag
     }
+
+    /// Reference timing for register accesses. Charge each instruction's
+    /// effects at the start of its guest bus clock. Advance peripherals before
+    /// either CPU can observe the next clock. This preserves instruction debt
+    /// and the ARM9-first policy, without modeling sub-cycle arbitration.
+    /// The player uses batches of up to 32 clocks by default.
+    pub fn set_precise_bus(&mut self, enabled: bool) {
+        self.bus_quantum = if enabled { 1 } else { 32 };
+    }
+
     fn interval(&mut self, mut left: u32) -> Result<(), Stop> {
         while left != 0 {
-            let n = left.min(32);
+            let n = left.min(self.bus_quantum);
             self.a.run(&mut self.hw, n)?;
             self.b.run(&mut self.hw, n)?;
             self.hw.advance(n);
