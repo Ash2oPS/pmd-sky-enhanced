@@ -1,5 +1,7 @@
 # Emplacements et historique de sauvegarde
 
+Le [parcours de deux sauvegardes](../experiments/M04-normal.md) conserve le même emplacement entre sept processus. La première génération survit à un refus de partage Windows avant publication de la seconde. Après nouvelle tentative, les deux restent lisibles et les deux reprises retrouvent la plus récente.
+
 La [vérification interprocessus](../experiments/M04-slot-isolation.md) ouvre deux slots de même nom dans deux profils. Sur Windows, un échec juste avant publication laisse la première génération intacte. Une reprise fraîche retrouve chaque profil séparément.
 
 **Contrat de stockage · [ADR-0007](../decisions/ADR-0007-saves.md).** Un slot est une partie indépendante dans un profil du joueur. Une génération est une version immuable de ce slot. L’identité de compatibilité fixe les conditions de lecture de la partie. Le nom affiché au joueur peut changer sans changer aucune de ces identités.

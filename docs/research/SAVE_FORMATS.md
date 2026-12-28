@@ -1,5 +1,7 @@
 # Sauvegardes natives et échanges entre émulateurs
 
+Les [deux sauvegardes normales](../experiments/M04-normal.md) sont des images brutes de 131 072 octets issues de deux confirmations autorisées. Les deux enregistrements internes et la zone de reprise rapide sont contrôlés après chaque écriture. Les résultats restent propres aux parcours et au support vérifiés.
+
 Le [contrôle de deux exports du lecteur](../experiments/M07-native-copy.md) fournit un préalable au test WatermelonDS. La conformité des sommes et la taille native ne suffisent pas à prouver l’origine de ces octets.
 
 **Audit du 27 décembre 2026.** La cible prioritaire est la mémoire de cartouche européenne de **131 072 octets**. La taille et le suffixe de fichier ne prouvent ni le jeu, ni sa région, ni la validité d’une partie. L’[expérience de transport et de restauration](../experiments/EXP-0003-saves.md) utilise des données synthétiques. Le parcours avec lecture dans le jeu, progression et reprise dans WatermelonDS reste à valider.

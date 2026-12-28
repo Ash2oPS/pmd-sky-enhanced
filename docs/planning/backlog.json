@@ -3061,7 +3061,9 @@
       "files": [
         "crates/sky-saves",
         "apps/android-lab",
-        "tools/android"
+        "tools/android",
+        "tools/tests/normal-save.ps1",
+        "crates/sky-nds/src/storage/tests/slot_process.rs"
       ],
       "complexity": "L",
       "uncertainty": "high",
@@ -3070,7 +3072,10 @@
       "acceptance": "Un enregistrement complet se publie et une interruption avant engagement garde la génération précédente.",
       "validation": "Rejoindre une invite native. Produire deux sauvegardes normales séparées par une action aux moments autorisés. Recharger depuis un processus neuf et injecter une erreur de publication.",
       "evidence": "Historique des générations, résultats d’intégrité et comparaison des octets sans contenu privé.",
-      "proofs": [],
+      "proofs": [
+        "docs/experiments/M04-normal.md",
+        "docs/experiments/M04-slot-isolation.md"
+      ],
       "docs": [
         "docs/architecture/SAVES.md",
         "docs/architecture/SAVE_SLOTS.md",
@@ -3101,7 +3106,9 @@
       "files": [
         "crates/sky-saves",
         "apps/android-lab",
-        "tools/android"
+        "tools/android",
+        "tools/tests/normal-save.ps1",
+        "crates/sky-nds/src/storage/tests/slot_process.rs"
       ],
       "complexity": "L",
       "uncertainty": "medium",
@@ -3110,7 +3117,10 @@
       "acceptance": "Un slot lié ne peut être repris sous des règles incompatibles. Les autres emplacements restent utilisables.",
       "validation": "Alterner deux profils puis deux slots homonymes, interrompre une écriture et recharger depuis le processus suivant.",
       "evidence": "Historique des générations, résultats d’intégrité et comparaison des octets sans contenu privé.",
-      "proofs": [],
+      "proofs": [
+        "docs/experiments/M04-normal.md",
+        "docs/experiments/M04-slot-isolation.md"
+      ],
       "docs": [
         "docs/architecture/SAVES.md",
         "docs/architecture/SAVE_SLOTS.md",

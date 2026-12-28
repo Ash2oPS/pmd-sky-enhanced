@@ -1,5 +1,7 @@
 # Valider la fondation
 
+Le [test de publication Windows](experiments/M04-normal.md) suit une partie neuve, la reprise, une défaite et une deuxième sauvegarde normale. Il injecte un refus de partage sur les métadonnées de laboratoire. L’essai échoue si une écriture est confirmée à tort ou si l’historique change au refus.
+
 Pour la [génération du premier étage](experiments/M05-floor.md), rejouer les deux origines avec et sans traduction. Contrôler les écritures du générateur avant la comparaison des terrains. Les données sous le brouillard restent privées.
 
 La [reprise normale et la partie continue](experiments/M04-resume.md) se comparent à six points. Le [rejeu isolé](experiments/M04-isolated-replay.md) vérifie séparément une reprise normale et une interruption consommable. Garder les références en lecture seule et utiliser des emplacements vierges pour les mesures d’écriture.

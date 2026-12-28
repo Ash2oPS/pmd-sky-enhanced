@@ -1,5 +1,7 @@
 # Sauvegarde native et transport
 
+Lors des [deux sauvegardes normales](../experiments/M04-normal.md), un contrôle valide en mémoire peut encore précéder un échec de stockage. Attendre la confirmation du rédacteur avant de déclarer la génération disponible. Vérifier la réouverture dans un processus neuf.
+
 Le [contrôle de copie native](../experiments/M07-native-copy.md) compare chaque octet après deux lectures indépendantes et réexport vers une destination neuve. Seules des générations créées par le lecteur ont été vérifiées. La provenance WatermelonDS reste à confirmer.
 
 **Contrat proposé · [ADR-0007](../decisions/ADR-0007-saves.md).** La sauvegarde échangeable est l’image de la mémoire persistante de la cartouche. La reprise charge la dernière partie normale validée. Les états instantanés du processeur, de la mémoire et des services du moteur sont exclus. Un enregistrement rapide produit par le jeu reste dans l’image et suit les règles du jeu, y compris si sa lecture le consomme.

@@ -1511,12 +1511,13 @@ Brancher le périphérique de sauvegarde sur une partie isolée du jeu.
 - **Dépendances.** [SAVE-003](#save-003), [MEM-006](#mem-006), [GAME-003](#game-003)
 - **Prérequis.** Travailler sur des données synthétiques ou copies isolées. Conserver l’original et l’identité du profil.
 - **Approche.** Reconnaître la fin de transaction, figer les seuls octets natifs et remettre le travail durable au stockage privé.
-- **Fichiers connus.** [crates/sky-saves](../../crates/sky-saves), [apps/android-lab](../../apps/android-lab), [tools/android](../../tools/android)
+- **Fichiers connus.** [crates/sky-saves](../../crates/sky-saves), [apps/android-lab](../../apps/android-lab), [tools/android](../../tools/android), [tools/tests/normal-save.ps1](../../tools/tests/normal-save.ps1), [crates/sky-nds/src/storage/tests/slot_process.rs](../../crates/sky-nds/src/storage/tests/slot_process.rs)
 - **Complexité L et incertitude forte.** Une publication incomplète ou une mauvaise région peut compromettre la dernière copie valide.
 - **Performance.** Suivre latence de synchronisation, espace maximal, contention et délais d’interface.
 - **Critère.** Un enregistrement complet se publie et une interruption avant engagement garde la génération précédente.
 - **Contrôle.** Rejoindre une invite native. Produire deux sauvegardes normales séparées par une action aux moments autorisés. Recharger depuis un processus neuf et injecter une erreur de publication.
 - **Preuve attendue.** Historique des générations, résultats d’intégrité et comparaison des octets sans contenu privé.
+- **Résultats disponibles.** [docs/experiments/M04-normal.md](../../docs/experiments/M04-normal.md), [docs/experiments/M04-slot-isolation.md](../../docs/experiments/M04-slot-isolation.md)
 - **Documentation à tenir à jour.** [docs/architecture/SAVES.md](../../docs/architecture/SAVES.md), [docs/architecture/SAVE_SLOTS.md](../../docs/architecture/SAVE_SLOTS.md), [docs/research/SAVE_FORMATS.md](../../docs/research/SAVE_FORMATS.md)
 
 ### SLOT-001
@@ -1529,12 +1530,13 @@ Réserver un emplacement, valider son contexte et le rouvrir dans une session in
 - **Dépendances.** [SAVE-004](#save-004), [SAVE-002](#save-002)
 - **Prérequis.** Travailler sur des données synthétiques ou copies isolées. Conserver l’original et l’identité du profil.
 - **Approche.** Inscrire version de format, profil, moteur et contexte de contenu dans les annexes. Faire tourner un seul rédacteur par slot.
-- **Fichiers connus.** [crates/sky-saves](../../crates/sky-saves), [apps/android-lab](../../apps/android-lab), [tools/android](../../tools/android)
+- **Fichiers connus.** [crates/sky-saves](../../crates/sky-saves), [apps/android-lab](../../apps/android-lab), [tools/android](../../tools/android), [tools/tests/normal-save.ps1](../../tools/tests/normal-save.ps1), [crates/sky-nds/src/storage/tests/slot_process.rs](../../crates/sky-nds/src/storage/tests/slot_process.rs)
 - **Complexité L et incertitude moyenne.** Une publication incomplète ou une mauvaise région peut compromettre la dernière copie valide.
 - **Performance.** Suivre latence de synchronisation, espace maximal, contention et délais d’interface.
 - **Critère.** Un slot lié ne peut être repris sous des règles incompatibles. Les autres emplacements restent utilisables.
 - **Contrôle.** Alterner deux profils puis deux slots homonymes, interrompre une écriture et recharger depuis le processus suivant.
 - **Preuve attendue.** Historique des générations, résultats d’intégrité et comparaison des octets sans contenu privé.
+- **Résultats disponibles.** [docs/experiments/M04-normal.md](../../docs/experiments/M04-normal.md), [docs/experiments/M04-slot-isolation.md](../../docs/experiments/M04-slot-isolation.md)
 - **Documentation à tenir à jour.** [docs/architecture/SAVES.md](../../docs/architecture/SAVES.md), [docs/architecture/SAVE_SLOTS.md](../../docs/architecture/SAVE_SLOTS.md), [docs/research/SAVE_FORMATS.md](../../docs/research/SAVE_FORMATS.md)
 
 ### GAME-004
