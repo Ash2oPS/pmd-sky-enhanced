@@ -3449,7 +3449,8 @@
       "files": [
         "tools/xtask",
         "tools/android",
-        "crates"
+        "crates",
+        "apps/desktop-player/src/session/tests/desktop.rs"
       ],
       "complexity": "M",
       "uncertainty": "high",
@@ -3458,7 +3459,11 @@
       "acceptance": "Le parcours complet réussit sans code absent masqué, blocage ou écriture perdue.",
       "validation": "Repartir du menu, entrer en donjon, effectuer un combat et un changement d’étage, sortir, sauvegarder et reprendre deux fois.",
       "evidence": "Liste de cas, verdicts par plateforme et tout écart reproductible.",
-      "proofs": [],
+      "proofs": [
+        "docs/experiments/M05-desktop.md",
+        "docs/experiments/M04-normal.md",
+        "docs/experiments/M05-progress.md"
+      ],
       "docs": [
         "docs/TESTING.md",
         "docs/planning/ACCEPTANCE_CRITERIA.md"

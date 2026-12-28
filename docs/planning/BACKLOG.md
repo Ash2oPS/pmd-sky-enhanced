@@ -1682,12 +1682,13 @@ Conserver un ensemble de passages positifs et négatifs du prologue à la repris
 - **Dépendances.** [GAME-007](#game-007), [PERF-003](#perf-003)
 - **Prérequis.** Épingler versions et paramètres, préparer témoins positifs et fautes injectées.
 - **Approche.** Comparer les sessions et classer les différences tolérées à partir d’observations originales, avec explication de toute limite.
-- **Fichiers connus.** [tools/xtask](../../tools/xtask), [tools/android](../../tools/android), [crates](../../crates)
+- **Fichiers connus.** [tools/xtask](../../tools/xtask), [tools/android](../../tools/android), [crates](../../crates), [apps/desktop-player/src/session/tests/desktop.rs](../../apps/desktop-player/src/session/tests/desktop.rs)
 - **Complexité M et incertitude forte.** Une vérification partageant le même défaut que le code peut donner un faux succès.
 - **Performance.** Comparer temps de campagne et coût sans instrumentation.
 - **Critère.** Le parcours complet réussit sans code absent masqué, blocage ou écriture perdue.
 - **Contrôle.** Repartir du menu, entrer en donjon, effectuer un combat et un changement d’étage, sortir, sauvegarder et reprendre deux fois.
 - **Preuve attendue.** Liste de cas, verdicts par plateforme et tout écart reproductible.
+- **Résultats disponibles.** [docs/experiments/M05-desktop.md](../../docs/experiments/M05-desktop.md), [docs/experiments/M04-normal.md](../../docs/experiments/M04-normal.md), [docs/experiments/M05-progress.md](../../docs/experiments/M05-progress.md)
 - **Documentation à tenir à jour.** [docs/TESTING.md](../../docs/TESTING.md), [docs/planning/ACCEPTANCE_CRITERIA.md](../../docs/planning/ACCEPTANCE_CRITERIA.md)
 
 ## M06 · Version jouable de test sur Thor

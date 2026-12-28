@@ -898,6 +898,7 @@ dependencies = [
  "sha2",
  "sky-core",
  "sky-nds",
+ "tempfile",
  "windows-sys 0.61.2",
 ]
 

@@ -1,4 +1,5 @@
 use super::*;
+mod desktop;
 mod menu;
 use sky_core::input::{InputError, Phase};
 use sky_desktop::controls::Sample;

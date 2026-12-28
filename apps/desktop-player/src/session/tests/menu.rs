@@ -105,12 +105,16 @@ pub(super) fn compare_frame(expected: &[u32], actual: Screens<'_>) -> Option<(us
 }
 
 fn commands() -> Result<Vec<Sample>> {
+    load_inputs("SKY_MENU_INPUTS", STEPS, 0xc3)
+}
+
+pub(super) fn load_inputs(name: &str, steps: usize, allowed: usize) -> Result<Vec<Sample>> {
     let mut data = String::new();
-    fs::File::open(env::var_os("SKY_MENU_INPUTS").ok_or("missing input file")?)?
+    fs::File::open(env::var_os(name).ok_or("missing input file")?)?
         .take(65536)
         .read_to_string(&mut data)?;
     assert!(data.len() < 65536);
-    let mut samples = vec![Sample::default(); STEPS];
+    let mut samples = vec![Sample::default(); steps];
     for spec in data.split_ascii_whitespace() {
         let fields = spec
             .split(',')
@@ -118,7 +122,7 @@ fn commands() -> Result<Vec<Sample>> {
             .collect::<std::result::Result<Vec<_>, _>>()?;
         assert!(matches!(fields.len(), 3 | 5));
         let (start, end, keys) = (fields[0], fields[1], fields[2]);
-        assert!(start > 0 && start <= end && end <= STEPS && keys & !0xc3 == 0);
+        assert!(start > 0 && start <= end && end <= steps && keys & !allowed == 0);
         for sample in &mut samples[start - 1..end] {
             sample.buttons |= keys as u16;
             if fields.len() == 5 {
@@ -144,6 +148,10 @@ fn deliver(d: &mut Displays, frame: usize, prev: Sample, next: Sample) {
         (next.buttons >> 6) & 3
     };
     d.inputs.pad(0, Some((pad, 0, 0)));
+    pointer(d, prev, next);
+}
+
+pub(super) fn pointer(d: &mut Displays, prev: Sample, next: Sample) {
     if prev.point != next.point {
         let (view, pos) = d
             .views
@@ -165,7 +173,7 @@ fn deliver(d: &mut Displays, frame: usize, prev: Sample, next: Sample) {
     }
 }
 
-fn check_clients(display: &Displays, reference: &[u32], frame: usize) {
+pub(super) fn check_clients(display: &Displays, reference: &[u32], frame: usize) {
     for (role, start) in [(Role::Main, 0), (Role::Info, PIXELS)] {
         let (v, at) = display
             .views
@@ -185,7 +193,7 @@ fn check_clients(display: &Displays, reference: &[u32], frame: usize) {
     }
 }
 
-fn report(name: &str, times: &mut [u128]) {
+pub(super) fn report(name: &str, times: &mut [u128]) {
     times.sort_unstable();
     let n = times.len();
     println!(
