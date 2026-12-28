@@ -1723,12 +1723,13 @@ Porter les mêmes composants et origines sur l’appareil cible.
 - **Dépendances.** [ANDROID-002](#android-002), [TEST-005](#test-005)
 - **Prérequis.** Choisir explicitement l’appareil autorisé. Attendre la disponibilité avant d’ouvrir une activité.
 - **Approche.** Séparer les ressources privées des tests synthétiques et valider ABI, gestion des erreurs et reprise de slot.
-- **Fichiers connus.** [apps/android-lab](../../apps/android-lab), [tools/android](../../tools/android)
+- **Fichiers connus.** [apps/android-lab](../../apps/android-lab), [tools/android](../../tools/android), [tools/android/tests/EngineResumeCheck.java](../../tools/android/tests/EngineResumeCheck.java), [tools/android/tests/engine-resume.ps1](../../tools/android/tests/engine-resume.ps1)
 - **Complexité L et incertitude forte.** Une version d’Android, un pilote ou une fermeture d’écran peuvent invalider le cycle observé.
 - **Performance.** Consigner démarrage, PSS, événements de cycle, réveils et pression thermique.
 - **Critère.** Le parcours EU se déroule jusqu’au donjon sous Android et les états comparables concordent avec Windows.
 - **Contrôle.** Rejouer le parcours TEST-005 sur les deux hôtes, comparer les états persistants, puis provoquer un redémarrage normal.
 - **Preuve attendue.** Version du paquet, état de chaque fenêtre et résultats sans identifiant matériel.
+- **Résultats disponibles.** [docs/experiments/M06-jni-resume.md](../../docs/experiments/M06-jni-resume.md)
 - **Documentation à tenir à jour.** [docs/architecture/PLATFORM.md](../../docs/architecture/PLATFORM.md), [docs/research/AYN_THOR.md](../../docs/research/AYN_THOR.md)
 
 ### DISPLAY-003

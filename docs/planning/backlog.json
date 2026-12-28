@@ -3544,7 +3544,9 @@
       "approach": "Séparer les ressources privées des tests synthétiques et valider ABI, gestion des erreurs et reprise de slot.",
       "files": [
         "apps/android-lab",
-        "tools/android"
+        "tools/android",
+        "tools/android/tests/EngineResumeCheck.java",
+        "tools/android/tests/engine-resume.ps1"
       ],
       "complexity": "L",
       "uncertainty": "high",
@@ -3553,7 +3555,9 @@
       "acceptance": "Le parcours EU se déroule jusqu’au donjon sous Android et les états comparables concordent avec Windows.",
       "validation": "Rejouer le parcours TEST-005 sur les deux hôtes, comparer les états persistants, puis provoquer un redémarrage normal.",
       "evidence": "Version du paquet, état de chaque fenêtre et résultats sans identifiant matériel.",
-      "proofs": [],
+      "proofs": [
+        "docs/experiments/M06-jni-resume.md"
+      ],
       "docs": [
         "docs/architecture/PLATFORM.md",
         "docs/research/AYN_THOR.md"

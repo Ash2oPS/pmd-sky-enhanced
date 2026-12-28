@@ -1,5 +1,7 @@
 # Hôtes Android et bureau
 
+Le [banc JNI de reprise](../experiments/M06-jni-resume.md) traverse le même contrat Java et Rust dans trois processus Windows. Le premier publie une partie et les suivants relisent la même génération. Chaque ancien identifiant est refusé à la fermeture de sa session. Ces essais ne mesurent pas les pilotes de la Thor.
+
 La [Preview 0.3.6](../experiments/M06-preview.md) conserve le paquet et la clé de la Preview 0.3.5. Le lecteur principal reste séparé. Contrôler le nom de version, le code, la signature et les données de l’application avant une mise à jour.
 
 La [comparaison Android sur hôte](../experiments/M06-displays-host.md) vérifie que les demandes de présentation et les pertes de panneau ne modifient pas les trames invitées. Le sélecteur d’écran et les contacts sont exercés sous Android simulé, le chemin JNI sur Windows. Les fréquences réelles restent à mesurer.

@@ -21,7 +21,7 @@ public final class DisplaysHostCheck {
         if (!valid) throw new AssertionError(why);
     }
 
-    private static final class Replay {
+    static final class Replay {
         final int[] keys, x, y;
         final Path shots;
         Replay(Path file, Path shots, int frames) throws Exception {
@@ -46,6 +46,9 @@ public final class DisplaysHostCheck {
         }
         void compare(int frame, int[] pixels) throws Exception {
             if (Arrays.binarySearch(SHOTS,frame)<0) return;
+            compareAt(frame,pixels);
+        }
+        void compareAt(int frame, int[] pixels) throws Exception {
             Path path = shots.resolve(frame+".bmp");
             require(Files.size(path)==54L+4L*pixels.length,"BMP size");
             ByteBuffer data = ByteBuffer.wrap(Files.readAllBytes(path)).order(ByteOrder.LITTLE_ENDIAN);
