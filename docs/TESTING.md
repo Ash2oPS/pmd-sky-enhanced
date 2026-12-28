@@ -1,5 +1,7 @@
 # Valider la fondation
 
+Les [mutations de cartouche](experiments/M01-mutations.md) sont incluses dans les tests ordinaires. Pour la [comparaison des deux processeurs](experiments/M01-contract.md), le filtre `busproof` utilise des entrées synthétiques sauf demande privée explicite. Le [banc ARM64](experiments/M01-arm64.md) exécute uniquement le lot synthétique sous Linux émulé.
+
 Commencer dans le dépôt existant après la [préparation](BUILD.md). Les [critères de fin](planning/ACCEPTANCE_CRITERIA.md) distinguent compilation, exécution et portée d’une preuve. Une commande interrompue, un essai optionnel omis et un résultat négatif se signalent séparément.
 
 **M01.** Pour rejouer les contrôles M01, suivre les procédures de [trace et temps](experiments/M01-timing.md), [CPU et entrées](experiments/M01-cpu.md), [catalogue et mémoire](experiments/M01-memory.md), [coupures](experiments/M01-save.md) et [composition Vulkan](experiments/M01-graphics.md). Les essais privés demandent une source et une empreinte explicites.

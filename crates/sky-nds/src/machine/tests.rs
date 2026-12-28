@@ -5,6 +5,7 @@ use crate::boot::{MAIN, Segment};
 
 mod balance;
 mod busproof_cache;
+mod busproof_contract;
 mod busproof_control;
 mod busproof_order;
 mod busproof_registers;
