@@ -2,18 +2,18 @@
 //! opaque generation, never a pointer. No thread may dereference a Java object
 //! outside the native method that received it.
 #![cfg(any(target_os = "android", target_os = "windows"))]
+mod cartridge;
 mod library;
 mod motions;
 mod packet;
 mod portraits;
-use jni_sys::{JNIEnv, jclass, jint, jintArray, jlong, jshortArray, jstring};
+use jni_sys::{JNIEnv, jboolean, jclass, jint, jintArray, jlong, jshortArray, jstring};
 use sky_nds::pacing::Pacer;
 use sky_nds::video::presentation::{
     Action, DisplayList, Drawing, DungeonArt, MAP_HEIGHT, MAP_WIDTH, MAX_PIXELS, Surface,
 };
 use sky_nds::{HEIGHT, WIDTH, boot::Cartridge, machine::Machine, storage::NativeStore};
 use std::cell::RefCell;
-use std::io::Read;
 use std::panic::catch_unwind;
 use std::path::Path;
 use std::sync::atomic::{AtomicI64, Ordering};
@@ -87,15 +87,7 @@ fn open_at(root: &Path, profile: jint) -> Result<jlong, i32> {
     if SESSION.with(|s| s.borrow().is_some()) {
         return Err(NOT_OPEN);
     }
-    let mut digest = String::new();
-    let mut input = std::fs::File::open(root.join("game.sha256"))
-        .map_err(|_| STORAGE)?
-        .take(67);
-    input.read_to_string(&mut digest).map_err(|_| STORAGE)?;
-    if digest.len() > 66 {
-        return Err(BAD_ARGUMENT);
-    }
-    let game = Cartridge::open(&root.join("game.nds"), digest.trim()).map_err(|_| ENGINE)?;
+    let game = cartridge::load(root, false)?;
     let mut machine = Machine::with_audio_profile(game, audio_profile(profile)?);
     let store = NativeStore::selected(root, &mut machine).map_err(|_| STORAGE)?;
     let handle = NEXT
@@ -143,6 +135,58 @@ fn guarded(f: impl FnOnce() -> Result<jint, i32> + std::panic::UnwindSafe) -> ji
     }
 }
 
+// SAFETY: the two static JNI callers lend a String reference and their VM
+// table on the calling thread only. Return an owned copy, never a JNI borrow.
+unsafe fn private_root(env: *mut JNIEnv, root: jstring) -> Result<String, i32> {
+    if root.is_null() || env.is_null() {
+        return Err(BAD_ARGUMENT);
+    }
+    // SAFETY: VM supplies a live JNI table. Check every fallible call.
+    let table = unsafe { (*env).as_ref() }.ok_or(BAD_ARGUMENT)?;
+    let exception = table.ExceptionCheck.ok_or(BAD_ARGUMENT)?;
+    // SAFETY: No other call may proceed with a pending exception.
+    let check = || {
+        if unsafe { exception(env) } != 0 {
+            Err(MANAGED_EXCEPTION)
+        } else {
+            Ok(())
+        }
+    };
+    check()?;
+    // SAFETY: root is a non-null String according to the native signature.
+    let n = unsafe { table.GetStringLength.ok_or(BAD_ARGUMENT)?(env, root) };
+    check()?;
+    if !(1..=1024).contains(&n) {
+        return Err(BAD_ARGUMENT);
+    }
+    let mut chars = [0u16; 1024];
+    // SAFETY: n UTF-16 code units fit the initialized local array.
+    unsafe { table.GetStringRegion.ok_or(BAD_ARGUMENT)?(env, root, 0, n, chars.as_mut_ptr()) };
+    check()?;
+    let path = String::from_utf16(&chars[..n as usize]).map_err(|_| BAD_ARGUMENT)?;
+    if path.contains('\0') {
+        return Err(BAD_ARGUMENT);
+    }
+    Ok(path)
+}
+
+// SAFETY: CartridgeImport.validateNative(String, boolean) -> int. Only the
+// caller's local references are used. No engine state or pointer is retained.
+#[unsafe(no_mangle)]
+unsafe extern "system" fn Java_org_skyfoundation_player_CartridgeImport_validateNative(
+    env: *mut JNIEnv,
+    _: jclass,
+    root: jstring,
+    staged: jboolean,
+) -> jint {
+    guarded(|| {
+        // SAFETY: the VM owns env and root for the synchronous call above.
+        let path = unsafe { private_root(env, root) }?;
+        cartridge::load(Path::new(&path), staged != 0)?;
+        Ok(0)
+    })
+}
+
 // SAFETY: Only PlayerActivity.open(String, int) calls this symbol. The VM lends
 // env and this local reference to this thread for the duration of this call.
 #[unsafe(no_mangle)]
@@ -153,32 +197,8 @@ unsafe extern "system" fn Java_org_skyfoundation_player_PlayerActivity_open(
     profile: jint,
 ) -> jlong {
     let result = catch_unwind(|| {
-        if root.is_null() || env.is_null() {
-            return Err(BAD_ARGUMENT);
-        }
-        // SAFETY: VM supplies a live JNI table. Check every fallible call.
-        let table = unsafe { (*env).as_ref() }.ok_or(BAD_ARGUMENT)?;
-        let exception = table.ExceptionCheck.ok_or(BAD_ARGUMENT)?;
-        // SAFETY: No other call may proceed with a pending exception.
-        let check = || {
-            if unsafe { exception(env) } != 0 {
-                Err(MANAGED_EXCEPTION)
-            } else {
-                Ok(())
-            }
-        };
-        check()?;
-        // SAFETY: root is a non-null String according to the native signature.
-        let n = unsafe { table.GetStringLength.ok_or(BAD_ARGUMENT)?(env, root) };
-        check()?;
-        if !(1..=1024).contains(&n) {
-            return Err(BAD_ARGUMENT);
-        }
-        let mut chars = [0u16; 1024];
-        // SAFETY: n UTF-16 code units fit the initialized local array.
-        unsafe { table.GetStringRegion.ok_or(BAD_ARGUMENT)?(env, root, 0, n, chars.as_mut_ptr()) };
-        check()?;
-        let path = String::from_utf16(&chars[..n as usize]).map_err(|_| BAD_ARGUMENT)?;
+        // SAFETY: the VM owns env and root for the synchronous call above.
+        let path = unsafe { private_root(env, root) }?;
         open_at(Path::new(&path), profile)
     });
     result.ok().and_then(Result::ok).unwrap_or(0)

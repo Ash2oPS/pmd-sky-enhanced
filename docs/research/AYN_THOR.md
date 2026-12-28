@@ -1,5 +1,7 @@
 # AYN Thor Base et ses deux écrans
 
+Les [contrôles d’import](../experiments/M06-import.md) couvrent le service de lecture et sa bibliothèque ARM64. Le nouveau parcours avec le sélecteur de documents reste à qualifier sur la console. L’ouverture de la cartouche locale ne lance aucun téléchargement.
+
 Recherche du 27 décembre 2026. **INFERRED** — Comparer les variantes à une référence de 60 images/s demandées par sortie. Conditionner le choix de 120 par défaut en haut à la cadence réelle, au tactile, à la chauffe et à la consommation. Un écran du bas statique peut être mis à jour sur changement. L’horloge du jeu reste autonome.
 
 ## Matériel et portée des preuves
