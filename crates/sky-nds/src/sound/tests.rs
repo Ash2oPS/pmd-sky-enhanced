@@ -351,6 +351,33 @@ fn one_guest_second_has_exactly_32768_pairs_without_phase_loss() {
 }
 
 #[test]
+fn enhanced_profiles_deliver_one_second_in_bounded_stereo_blocks() {
+    for profile in [AudioProfile::Enhanced, AudioProfile::EnhancedPlus] {
+        let mut rig = mixed();
+        rig.spu.set_profile(profile);
+        let mut elapsed = 0u32;
+        let mut total = 0u64;
+        while elapsed < 33_513_982 {
+            let step = (33_513_982 - elapsed).min(560_190);
+            rig.run(step);
+            elapsed += step;
+            let samples = rig.spu.samples();
+            assert!(samples.len().is_multiple_of(2));
+            let pairs = samples.len() as u64 / 2;
+            assert!(pairs <= 1024);
+            if step == 560_190 {
+                assert!(matches!(pairs, 802 | 803));
+            }
+            total += pairs;
+            assert_eq!(total, u64::from(elapsed) * 48_000 / 33_513_982);
+            rig.spu.clear_samples();
+        }
+        assert_eq!(total, 48_000);
+        assert_eq!(rig.spu.phase, 0);
+    }
+}
+
+#[test]
 fn sixty_frames_at_the_machine_quantum_preserve_the_output_count() {
     // Diagnostic timings only. Host scheduling is not a correctness assertion.
     const FRAMES: u64 = 60;

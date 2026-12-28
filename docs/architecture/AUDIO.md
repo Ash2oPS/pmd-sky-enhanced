@@ -1,5 +1,7 @@
 # Audio logique et sortie à faible latence
 
+Le [contrôle sur une seconde entière](../experiments/M00-profiles.md) vérifie le dernier bloc partiel et le cumul exact pour les trois profils. La fréquence mesurée ici est celle du mélangeur. L’ouverture et les délais du périphérique relèvent d’un contrôle distinct.
+
 **Architecture proposée.** La simulation possède les horloges, les canaux et les effets audio qui peuvent influer sur l’exécution. La sortie de l’appareil reçoit des échantillons datés. Elle peut être absente, changer de format ou prendre du retard sans modifier un seul événement du jeu.
 
 **État vérifié.** [EXP-0005](../experiments/EXP-0005-time.md) borne un nombre d’échantillons fictifs. Cette expérience ne lit pas de contenu sonore, ne crée aucun flux et ne mesure aucune latence audio. Les [lectures de CPAL, AAudio et Oboe](../research/ANDROID.md) et les [calculs de débit](../research/FAST_FORWARD.md) motivent le contrat suivant. La fidélité de la source, la stabilité de la sortie et les gains du mode basse latence restent à établir.

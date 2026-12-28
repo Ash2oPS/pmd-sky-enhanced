@@ -1,5 +1,7 @@
 # Entrées, raccourcis et retour haptique
 
+Les [commandes de pause](../experiments/M00-profiles.md) conservent les clics isolés et permettent d’annuler les modifications. La combinaison des sticks et les zones tactiles sont vérifiées sur hôte. L’essai réel sur les deux écrans reste à faire.
+
 **Architecture proposée.** Chaque action du joueur a un seul destinataire à un instant donné. La plateforme décrit ce qui a changé sur un périphérique. Le routeur Rust décide quelle commande cela représente dans le contexte actif. La [simulation](SIMULATION.md) décide si une action de jeu est légale.
 
 **État vérifié.** Le [laboratoire Android](../../apps/android-lab/java/LabActivity.java) sait injecter localement un contact au centre de chaque vue et une paire enfoncement/relâchement sur le bouton Android A. Les [observations matérielles](../experiments/EXP-0004-thor.md) précisent les essais réellement effectués. L’injection directe dans une vue ou une activité ne traverse pas toute la chaîne des contrôleurs. Les profils, le routage final et les vibrations restent à qualifier. Les [modes de la Thor](../research/AYN_THOR.md) et les [bibliothèques candidates](../research/ANDROID.md) motivent cette découpe.
