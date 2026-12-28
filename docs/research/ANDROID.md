@@ -1,5 +1,7 @@
 # Android ARM64, fenêtres, commandes et services
 
+Les [règles du focus Android](https://developer.android.com/media/optimize/audio-focus) distinguent la restitution après une perte transitoire de la perte définitive, qui exige une nouvelle action de l’utilisateur. Le lecteur utilise les [notifications de routage](https://developer.android.com/reference/android/media/AudioRouting) de sa propre piste. La cible signalée pendant la lecture peut changer même si l’application est toujours au premier plan. Une piste signalant [ERROR_DEAD_OBJECT](https://developer.android.com/reference/android/media/AudioTrack#ERROR_DEAD_OBJECT) doit être recréée. Les [essais sur JVM](../experiments/M06-focus.md) couvrent les erreurs et les notifications tardives, sans accès au casque ou au volume réel.
+
 Le [sélecteur de la variante Preview](../experiments/M06-preview.md) demande un document local unique. Une URI étrangère, plusieurs choix ou un fichier invalide n’ouvrent pas la partie. Les [tests sur JVM](../experiments/M06-flow.md) vérifient notamment l’annulation du fournisseur, la recréation de l’activité et la reprise sans nouvelle permission.
 
 Pour [AUDIO-002](../experiments/M01-native-audio.md), l’exécutable autonome utilise AAudio directement afin de lire la taille de rafale, le format négocié et les concessions du pilote. Le choix de l’adaptateur du joueur reste ouvert jusqu’aux essais à format égal.

@@ -1778,12 +1778,13 @@ Associer le temps invité aux rafales et aux changements de route.
 - **Dépendances.** [ANDROID-003](#android-003), [AUDIO-003](#audio-003)
 - **Prérequis.** Utiliser des marqueurs ou une sortie silencieuse de test avant les données personnelles.
 - **Approche.** Borner les files et recréer la génération à la réception des signaux du système sans prise de contrôle du volume général.
-- **Fichiers connus.** [experiments/audio-probe](../../experiments/audio-probe), [crates/sky-core](../../crates/sky-core)
+- **Fichiers connus.** [experiments/audio-probe](../../experiments/audio-probe), [crates/sky-core](../../crates/sky-core), [apps/android-player/src/PlayerAudio.java](../../apps/android-player/src/PlayerAudio.java), [tools/android/tests/AudioFocusCheck.java](../../tools/android/tests/AudioFocusCheck.java), [tools/android/tests/audio-focus.ps1](../../tools/android/tests/audio-focus.ps1)
 - **Complexité L et incertitude forte.** La route ou le focus peut changer pendant un rappel.
 - **Performance.** Mesurer temps de rappel, sous-alimentations, profondeur de file et délai au retour.
 - **Critère.** Les pertes et retours de focus conservent la partie, le volume choisi et les repères sonores attendus.
 - **Contrôle.** Comparer casque et sortie disponible sur appareil libre, provoquer une interruption contrôlée et vérifier silence en pause et retour propre.
 - **Preuve attendue.** Compteurs de rappels et transitions, sans enregistrement sonore du joueur.
+- **Résultats disponibles.** [docs/experiments/M06-focus.md](../../docs/experiments/M06-focus.md)
 - **Documentation à tenir à jour.** [docs/architecture/AUDIO.md](../../docs/architecture/AUDIO.md), [docs/research/ANDROID.md](../../docs/research/ANDROID.md)
 
 ### THOR-002

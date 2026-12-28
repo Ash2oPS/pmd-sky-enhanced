@@ -3673,7 +3673,10 @@
       "approach": "Borner les files et recréer la génération à la réception des signaux du système sans prise de contrôle du volume général.",
       "files": [
         "experiments/audio-probe",
-        "crates/sky-core"
+        "crates/sky-core",
+        "apps/android-player/src/PlayerAudio.java",
+        "tools/android/tests/AudioFocusCheck.java",
+        "tools/android/tests/audio-focus.ps1"
       ],
       "complexity": "L",
       "uncertainty": "high",
@@ -3682,7 +3685,9 @@
       "acceptance": "Les pertes et retours de focus conservent la partie, le volume choisi et les repères sonores attendus.",
       "validation": "Comparer casque et sortie disponible sur appareil libre, provoquer une interruption contrôlée et vérifier silence en pause et retour propre.",
       "evidence": "Compteurs de rappels et transitions, sans enregistrement sonore du joueur.",
-      "proofs": [],
+      "proofs": [
+        "docs/experiments/M06-focus.md"
+      ],
       "docs": [
         "docs/architecture/AUDIO.md",
         "docs/research/ANDROID.md"

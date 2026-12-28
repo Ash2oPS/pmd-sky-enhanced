@@ -1,5 +1,9 @@
 # Audio logique et sortie à faible latence
 
+Le [contrôle de focus Android](../experiments/M06-focus.md) distingue interruption transitoire, perte définitive et changement de périphérique. Une perte transitoire vide la piste et la file. Seule la demande active accepte le retour du focus. Une perte définitive rend la demande inutilisable. Une nouvelle session explicite peut ensuite ouvrir une autre sortie.
+
+Après déconnexion de la piste, la simulation continue. Le lecteur tente une seule reconstruction au débit initial, hors du fil de jeu et sans nouvelle demande de focus. Une fermeture ou une perte définitive pendant la construction empêche la publication de la piste. Une deuxième déconnexion laisse cette session silencieuse. Les notifications provenant d’une ancienne piste sont écartées.
+
 Les [tests des options Android](../experiments/M00-options-host.md) vérifient que le profil temporaire survit à la perte de focus sans être appliqué. Un bouton en arrière-plan ou un ancien contact après déplacement du menu ne doit jamais changer le réglage mémorisé.
 
 Le [suivi des pertes de sortie Windows](../experiments/M03-route.md) sépare les paquets par génération. En cas d’indisponibilité, la simulation poursuit son chemin. Une réouverture ne republie aucun lot abandonné. La qualification des rappels Android reste distincte.
