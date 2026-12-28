@@ -11,6 +11,8 @@ type Counts = BTreeMap<String, usize>;
 const HEADER: usize = 0x160;
 const MAX_SIZE: u64 = 512 << 20;
 const MAX_TABLE: usize = 8 << 20;
+const MAX_FILES: usize = 1 << 16;
+const FIRST_DIRECTORY: usize = 0xf000;
 
 #[derive(Debug, Serialize)]
 pub struct Inventory {
@@ -105,6 +107,7 @@ fn table(
     at: usize,
     used: usize,
     stride: usize,
+    max_rows: usize,
 ) -> io::Result<Vec<u8>> {
     let pos = word(h, at) as usize;
     let size = word(h, at + 4) as usize;
@@ -112,7 +115,7 @@ fn table(
         return Ok(Vec::new());
     }
     check(
-        size <= MAX_TABLE && size.is_multiple_of(stride),
+        size <= MAX_TABLE && size.is_multiple_of(stride) && size / stride <= max_rows,
         "invalid table size",
     )?;
     range(pos, size, used)?;
@@ -190,26 +193,31 @@ fn names(fnt: &[u8], files: usize, taken: &mut BTreeSet<usize>) -> io::Result<Di
     let mut pending = vec![0usize];
     let mut extensions = Counts::new();
     let mut scripts = Vec::new();
-    // Bound work even if many directory records point to the same subtable.
-    let mut budget = fnt.len();
+    // Directory IDs need not follow disk order. Bound each list by the next
+    // physical start so even a missing terminator cannot consume another list.
     let mut starts = BTreeSet::new();
+    for dir in 0..count {
+        let pos = word(fnt, dir * 8) as usize;
+        check(
+            (count * 8..fnt.len()).contains(&pos) && starts.insert(pos),
+            "invalid FNT offset",
+        )?;
+    }
     while let Some(dir) = pending.pop() {
         let mut pos = word(fnt, dir * 8) as usize;
-        check(pos >= count * 8 && starts.insert(pos), "invalid FNT offset")?;
+        let end = starts.range(pos + 1..).next().copied().unwrap_or(fnt.len());
         let mut file_id = half(fnt, dir * 8 + 4);
+        check(file_id < FIRST_DIRECTORY, "invalid initial file id")?;
         let mut siblings = BTreeSet::new();
         loop {
-            let code = *fnt.get(pos).ok_or_else(|| invalid("unterminated FNT"))?;
+            check(pos < end, "unterminated FNT")?;
+            let code = fnt[pos];
             pos += 1;
             if code == 0 {
                 break;
             }
             let len = (code & 0x7f) as usize;
-            check(
-                len > 0 && pos + len <= fnt.len() && len <= budget,
-                "invalid FNT name",
-            )?;
-            budget -= len;
+            check(len > 0 && pos + len <= end, "invalid FNT name")?;
             let name = &fnt[pos..pos + len];
             check(
                 siblings.insert(name)
@@ -220,19 +228,25 @@ fn names(fnt: &[u8], files: usize, taken: &mut BTreeSet<usize>) -> io::Result<Di
             )?;
             pos += len;
             if code & 0x80 != 0 {
-                check(pos + 2 <= fnt.len(), "missing FNT child")?;
+                check(pos + 2 <= end, "missing FNT child")?;
                 let child = half(fnt, pos);
                 pos += 2;
-                check((0xf000..0xf000 + count).contains(&child), "bad child id")?;
-                let child = child - 0xf000;
                 check(
-                    !visited[child] && half(fnt, child * 8 + 6) == 0xf000 + dir,
+                    (FIRST_DIRECTORY..FIRST_DIRECTORY + count).contains(&child),
+                    "bad child id",
+                )?;
+                let child = child - FIRST_DIRECTORY;
+                check(
+                    !visited[child] && half(fnt, child * 8 + 6) == FIRST_DIRECTORY + dir,
                     "FNT cycle or wrong parent",
                 )?;
                 pending.push(child);
                 visited[child] = true;
             } else {
-                check(file_id < files && taken.insert(file_id), "bad FNT file id")?;
+                check(
+                    file_id < files.min(FIRST_DIRECTORY) && taken.insert(file_id),
+                    "bad FNT file id",
+                )?;
                 file_id += 1;
                 let ext = name.rsplitn(2, |b| *b == b'.').next().unwrap_or_default();
                 let key = if ext.len() < name.len()
@@ -291,11 +305,9 @@ pub fn inspect(source: &mut (impl Read + Seek)) -> io::Result<Inventory> {
         used as u64 <= bytes && (HEADER..=used).contains(&(word(&h, 0x84) as usize)),
         "invalid used size",
     )?;
-    let fat = table(source, &h, 0x48, used, 8)?;
-    check(
-        !fat.is_empty() && fat.len() / 8 <= 65536,
-        "unsupported FAT length",
-    )?;
+    let fat = table(source, &h, 0x48, used, 8, MAX_FILES)?;
+    check(!fat.is_empty(), "unsupported FAT length")?;
+    let files = fat.len() / 8;
     for row in fat.as_chunks::<8>().0 {
         let start = word(row, 0) as usize;
         let end = word(row, 4) as usize;
@@ -309,7 +321,7 @@ pub fn inspect(source: &mut (impl Read + Seek)) -> io::Result<Inventory> {
         &h,
         0x20,
         used,
-        &table(source, &h, 0x50, used, 32)?,
+        &table(source, &h, 0x50, used, 32, files)?,
         &fat,
         &mut taken,
     )?;
@@ -317,13 +329,13 @@ pub fn inspect(source: &mut (impl Read + Seek)) -> io::Result<Inventory> {
         &h,
         0x30,
         used,
-        &table(source, &h, 0x58, used, 32)?,
+        &table(source, &h, 0x58, used, 32, files - taken.len())?,
         &fat,
         &mut taken,
     )?;
     let index = names(
-        &table(source, &h, 0x40, used, 1)?,
-        fat.len() / 8,
+        &table(source, &h, 0x40, used, 1, MAX_TABLE)?,
+        files,
         &mut taken,
     )?;
     let eu_tables = if &h[12..16] == b"C2SP" {

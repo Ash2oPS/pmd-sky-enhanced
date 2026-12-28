@@ -1,5 +1,7 @@
 # Décompilation et identification des fonctions européennes
 
+Le [corpus de mutations](../experiments/M01-mutations.md) distingue les identifiants de fichiers et de répertoires même à la limite supérieure. Un inventaire structurel réussi ne qualifie ni une routine ni son adresse.
+
 **Le décalage d’adresse entre les éditions américaine et européenne varie à l’intérieur même d’un module.** Une table américaine simplement décalée sélectionnerait de mauvaises fonctions. La décompilation aide à comprendre les comportements à tester. Le projet garde son code indépendant des reconstitutions externes.
 
 **M01.** Le [manifeste EU](../experiments/M01-memory.md) délimite les programmes et leurs modules. Une adresse commune à plusieurs modules ne suffit pas à identifier une fonction. Les [vecteurs ARM et Thumb](../experiments/M01-cpu.md) contrôlent le décodage séparément.

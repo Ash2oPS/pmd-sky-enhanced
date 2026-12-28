@@ -1,6 +1,8 @@
 use super::*;
 use std::io::Cursor;
 
+mod mutations;
+
 #[test]
 fn reject_directory_before_trying_to_open_it() {
     assert_eq!(

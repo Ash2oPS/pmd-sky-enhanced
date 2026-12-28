@@ -1,5 +1,7 @@
 # Inventaire, rôles et décodage des ressources
 
+[ROM-003](../experiments/M01-mutations.md) borne le nombre de lignes avant lecture des tables et interdit qu’une liste de noms empiète sur la suivante. L’inventaire distingue un script de langue incohérent d’une erreur de structure de cartouche.
+
 **Architecture proposée.** La ressource est identifiée par l’usage que le programme en fait. Le nom, le dossier et la signature du conteneur ne suffisent pas à autoriser une substitution. Le service de ressources relie le matériel fourni localement au [VFS](VIRTUAL_FILESYSTEM.md), puis aux consommateurs typés du moteur.
 
 **M01.** Sur la source EU contrôlée, [deux lectures du catalogue](../experiments/M01-memory.md) distinguent les plages stockées, les données initialisées et la BSS. Quatre des 36 entrées ARM9 sont vides. Le manifeste privé ne donne aucun droit d’exécution.
