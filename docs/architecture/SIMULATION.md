@@ -1,5 +1,7 @@
 # Simulation et ordre des effets
 
+Pour la [reprise et la partie continue](../experiments/M04-resume.md), aligner les points du scénario indépendamment du temps écoulé depuis le démarrage. Deux contrôles prennent les écrans entiers et quatre portent sur le masque des dialogues. Le temps simulé reste celui de chaque exécution.
+
 La [comparaison du prologue](../experiments/M04-story.md) retarde une confirmation de 200 trames. Les changements de progression et les écritures suivent ce décalage. Le temps invité continue pendant le choix. Les octets de la sauvegarde restent donc comparés à l’origine du même parcours.
 
 Sur les [deux branches du questionnaire](../experiments/M04-start.md), le choix du partenaire diverge avant le premier étage. L’identité de la branche et l’instant de chaque entrée font partie du contrôle de reproductibilité.

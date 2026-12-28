@@ -20,6 +20,7 @@ mod french_start;
 mod isolated_replay;
 mod menu_language;
 mod menu_video;
+mod resume_story;
 mod scanout_checks;
 mod story;
 

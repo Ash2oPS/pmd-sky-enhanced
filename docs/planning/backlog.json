@@ -3140,7 +3140,8 @@
       "files": [
         "experiments/trace-probe",
         "crates/sky-core",
-        "tools/sky-inspect"
+        "tools/sky-inspect",
+        "crates/sky-nds/src/machine/tests/resume_story.rs"
       ],
       "complexity": "L",
       "uncertainty": "high",
@@ -3149,7 +3150,10 @@
       "acceptance": "Même progression, équipe, lieu et inventaire aux points de reprise prévus, sans création d’état instantané.",
       "validation": "Rejouer la reprise J01 depuis la première sauvegarde normale et comparer à la progression continue. Sur un autre slot, vérifier la consommation de la sauvegarde rapide native à la reprise. Mesurer ouverture et écriture au P95.",
       "evidence": "Liste des points de passage et première divergence par scène, sans dialogue ni capture dans Git.",
-      "proofs": [],
+      "proofs": [
+        "docs/experiments/M04-resume.md",
+        "docs/experiments/M04-isolated-replay.md"
+      ],
       "docs": [
         "docs/architecture/GAME_EXECUTION.md",
         "docs/architecture/SIMULATION.md",
@@ -3180,7 +3184,8 @@
       "approach": "Charger une génération normale immuable, rediriger toutes les écritures vers un espace d’essai neuf et vérifier l’identité à l’ouverture.",
       "files": [
         "experiments/trace-probe",
-        "crates/sky-core"
+        "crates/sky-core",
+        "crates/sky-nds/src/machine/tests/isolated_replay.rs"
       ],
       "complexity": "L",
       "uncertainty": "high",
@@ -3189,7 +3194,9 @@
       "acceptance": "Le rejeu reproduit les effets attendus. Une trace altérée échoue au premier point d’écart et le dossier source est inchangé.",
       "validation": "Rejouer deux fois le parcours, altérer une seule entrée logique, puis comparer les générations et les droits des fichiers.",
       "evidence": "Versions, instant logique de première différence et tailles, sans état mémoire complet.",
-      "proofs": [],
+      "proofs": [
+        "docs/experiments/M04-isolated-replay.md"
+      ],
       "docs": [
         "docs/architecture/REPLAYS.md",
         "docs/architecture/SIMULATION.md"

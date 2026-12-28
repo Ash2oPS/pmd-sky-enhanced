@@ -1,5 +1,7 @@
 # Valider la fondation
 
+La [reprise normale et la partie continue](experiments/M04-resume.md) se comparent à six points. Le [rejeu isolé](experiments/M04-isolated-replay.md) vérifie séparément une reprise normale et une interruption consommable. Garder les références en lecture seule et utiliser des emplacements vierges pour les mesures d’écriture.
+
 Le [contrôle de la première invite](experiments/M04-story.md) rejoue deux parties neuves à partir de commandes privées. Il faut les rapports du lecteur, les captures et les deux générations d’origine en lecture seule. La campagne contrôle la pause, les marqueurs de progression et les sorties.
 
 Les [deux débuts de partie](experiments/M04-start.md) demandent une paire d’entrées et de captures par branche. Le témoin compare les gestes, les variables de scène et les occupants des cases sans toucher au slot du lecteur.

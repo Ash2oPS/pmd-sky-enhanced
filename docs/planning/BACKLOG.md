@@ -1547,12 +1547,13 @@ Vérifier la première sauvegarde et le retour en jeu sans assistance manuelle d
 - **Dépendances.** [GAME-003](#game-003), [SLOT-001](#slot-001)
 - **Prérequis.** Préparer une origine native privée et un parcours de référence documenté sur la même édition.
 - **Approche.** Comparer les données contractuellement persistées et documenter les valeurs volatiles qui changent au redémarrage.
-- **Fichiers connus.** [experiments/trace-probe](../../experiments/trace-probe), [crates/sky-core](../../crates/sky-core), [tools/sky-inspect](../../tools/sky-inspect)
+- **Fichiers connus.** [experiments/trace-probe](../../experiments/trace-probe), [crates/sky-core](../../crates/sky-core), [tools/sky-inspect](../../tools/sky-inspect), [crates/sky-nds/src/machine/tests/resume_story.rs](../../crates/sky-nds/src/machine/tests/resume_story.rs)
 - **Complexité L et incertitude forte.** Une étape secondaire peut changer un drapeau, une récompense ou la suite de l’histoire.
 - **Performance.** Associer chaque parcours aux budgets de simulation, chargement, mémoire et présentation.
 - **Critère.** Même progression, équipe, lieu et inventaire aux points de reprise prévus, sans création d’état instantané.
 - **Contrôle.** Rejouer la reprise J01 depuis la première sauvegarde normale et comparer à la progression continue. Sur un autre slot, vérifier la consommation de la sauvegarde rapide native à la reprise. Mesurer ouverture et écriture au P95.
 - **Preuve attendue.** Liste des points de passage et première divergence par scène, sans dialogue ni capture dans Git.
+- **Résultats disponibles.** [docs/experiments/M04-resume.md](../../docs/experiments/M04-resume.md), [docs/experiments/M04-isolated-replay.md](../../docs/experiments/M04-isolated-replay.md)
 - **Documentation à tenir à jour.** [docs/architecture/GAME_EXECUTION.md](../../docs/architecture/GAME_EXECUTION.md), [docs/architecture/SIMULATION.md](../../docs/architecture/SIMULATION.md), [docs/TESTING.md](../../docs/TESTING.md)
 
 ### REPLAY-002
@@ -1565,12 +1566,13 @@ Versionner les événements externes et l’aléa nécessaires à un parcours r�
 - **Dépendances.** [REPLAY-001](#replay-001), [GAME-004](#game-004)
 - **Prérequis.** Partir d’une partie neuve ou d’une sauvegarde normale isolée avec profil identifié.
 - **Approche.** Charger une génération normale immuable, rediriger toutes les écritures vers un espace d’essai neuf et vérifier l’identité à l’ouverture.
-- **Fichiers connus.** [experiments/trace-probe](../../experiments/trace-probe), [crates/sky-core](../../crates/sky-core)
+- **Fichiers connus.** [experiments/trace-probe](../../experiments/trace-probe), [crates/sky-core](../../crates/sky-core), [crates/sky-nds/src/machine/tests/isolated_replay.rs](../../crates/sky-nds/src/machine/tests/isolated_replay.rs)
 - **Complexité L et incertitude forte.** Un événement externe oublié invalide la reproductibilité.
 - **Performance.** Séparer le coût d’enregistrement de celui de la vérification hors ligne.
 - **Critère.** Le rejeu reproduit les effets attendus. Une trace altérée échoue au premier point d’écart et le dossier source est inchangé.
 - **Contrôle.** Rejouer deux fois le parcours, altérer une seule entrée logique, puis comparer les générations et les droits des fichiers.
 - **Preuve attendue.** Versions, instant logique de première différence et tailles, sans état mémoire complet.
+- **Résultats disponibles.** [docs/experiments/M04-isolated-replay.md](../../docs/experiments/M04-isolated-replay.md)
 - **Documentation à tenir à jour.** [docs/architecture/REPLAYS.md](../../docs/architecture/REPLAYS.md), [docs/architecture/SIMULATION.md](../../docs/architecture/SIMULATION.md)
 
 ## M05 · Premier donjon fidèle

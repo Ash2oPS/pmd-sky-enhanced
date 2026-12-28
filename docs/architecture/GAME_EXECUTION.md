@@ -1,5 +1,7 @@
 # Contrat d’exécution du programme invité
 
+Lors de la [reprise normale](../experiments/M04-resume.md), confronter les indicateurs du scénario, les lieux, les deux membres, le sac et les soldes aux points de progression. Isoler les indicateurs qui changent au redémarrage. Le [rejeu d’une interruption](../experiments/M04-isolated-replay.md) consomme la reprise dans la mémoire de travail uniquement.
+
 Au [premier choix de sauvegarde](../experiments/M04-story.md), le lecteur rejoue deux séquences identiques à un délai de confirmation près. L’attente doit conserver le menu et l’état du scénario. Les commandes suivantes, l’état de la mémoire persistante et les sorties sont comparés à la référence propre à chaque séquence.
 
 Le [début de partie](../experiments/M04-start.md) vérifie les choix aux points du scénario, puis les recoupe avec les personnages et les cases de l’étage actif. Le HUD peut ne pas être encore rempli au changement de carte.
