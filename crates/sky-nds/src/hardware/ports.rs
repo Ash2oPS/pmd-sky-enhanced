@@ -1,3 +1,5 @@
+#[cfg(test)]
+use super::Effect;
 use super::Hardware;
 use crate::cpu::Bus;
 
@@ -57,15 +59,34 @@ impl<const NINE: bool> Bus for Port<'_, NINE> {
     }
     fn cp_read(&mut self, crn: u8, crm: u8, op: u8) -> u32 {
         let hw = &mut self.0;
-        match (crn, crm, op) {
+        let value = match (crn, crm, op) {
             (1, 0, 0) => hw.mem.control,
             (9, 1, 0) => hw.mem.dtcm,
             (9, 1, 1) => hw.mem.itcm,
             _ => hw.cp[(crn as usize * 128) + (crm as usize * 8) + op as usize],
-        }
+        };
+        #[cfg(test)]
+        hw.observe(
+            usize::from(!NINE),
+            Effect::Control {
+                key: [crn, crm, op],
+                value,
+                write: false,
+            },
+        );
+        value
     }
     fn cp_write(&mut self, crn: u8, crm: u8, op: u8, v: u32) {
         let hw = &mut self.0;
+        #[cfg(test)]
+        hw.observe(
+            usize::from(!NINE),
+            Effect::Control {
+                key: [crn, crm, op],
+                value: v,
+                write: true,
+            },
+        );
         match (crn, crm, op) {
             (1, 0, 0) => {
                 hw.mem.control = (v & 0x000ff085) | 0x78;
@@ -84,7 +105,21 @@ impl<const NINE: bool> Bus for Port<'_, NINE> {
         }
     }
     fn swi(&mut self, n: u8, r: &mut [u32; 16]) -> bool {
-        self.0.bios::<NINE>(n, r)
+        #[cfg(test)]
+        let input = r[0];
+        let accepted = self.0.bios::<NINE>(n, r);
+        #[cfg(test)]
+        self.0.observe(
+            usize::from(!NINE),
+            Effect::Service {
+                number: n,
+                input,
+                output: r[0],
+                delay: self.0.delay[usize::from(!NINE)],
+                accepted,
+            },
+        );
+        accepted
     }
 }
 
@@ -93,7 +128,20 @@ impl Hardware {
     pub(crate) fn read<const NINE: bool, const W: usize>(&mut self, a: u32, dma: bool) -> u32 {
         let a = a & !(W as u32 - 1);
         if let Some(i) = self.mem.offset::<NINE>(a, false, dma) {
-            return self.mem.load::<W>(i);
+            let value = self.mem.load::<W>(i);
+            #[cfg(test)]
+            self.observe(
+                usize::from(!NINE),
+                Effect::Data {
+                    address: a,
+                    backing: Some(i as u32),
+                    width: W as u8,
+                    value,
+                    write: false,
+                    dma,
+                },
+            );
+            return value;
         }
         let p = usize::from(!NINE);
         let x = match a {
@@ -113,12 +161,36 @@ impl Hardware {
                 for i in 0..W {
                     x |= u32::from(self.video.read8(NINE, a + i as u32)) << (8 * i);
                 }
+                #[cfg(test)]
+                self.observe(
+                    p,
+                    Effect::Data {
+                        address: a,
+                        backing: None,
+                        width: W as u8,
+                        value: x,
+                        write: false,
+                        dma,
+                    },
+                );
                 return x;
             }
             0x08000000..=0x0affffff => u32::MAX,
             _ => 0,
         };
         let result = x & (u32::MAX >> (32 - W * 8));
+        #[cfg(test)]
+        self.observe(
+            p,
+            Effect::Data {
+                address: a,
+                backing: None,
+                width: W as u8,
+                value: result,
+                write: false,
+                dma,
+            },
+        );
         if self.diag_limit != 0 {
             self.record(p, a, result, W, false);
         }
@@ -129,10 +201,34 @@ impl Hardware {
     pub(crate) fn write<const NINE: bool, const W: usize>(&mut self, a: u32, v: u32, dma: bool) {
         let a = a & !(W as u32 - 1);
         if let Some(i) = self.mem.offset::<NINE>(a, false, dma) {
+            #[cfg(test)]
+            self.observe(
+                usize::from(!NINE),
+                Effect::Data {
+                    address: a,
+                    backing: Some(i as u32),
+                    width: W as u8,
+                    value: v,
+                    write: true,
+                    dma,
+                },
+            );
             self.mem.store::<W>(i, v);
             return;
         }
         let p = usize::from(!NINE);
+        #[cfg(test)]
+        self.observe(
+            p,
+            Effect::Data {
+                address: a,
+                backing: None,
+                width: W as u8,
+                value: v,
+                write: true,
+                dma,
+            },
+        );
         if self.diag_limit != 0 && a < 0x05000000 {
             self.record(p, a, v, W, true);
         }

@@ -23,6 +23,15 @@ pub(super) struct Memory {
     pub oam: [u8; 2048],
 }
 
+#[cfg(test)]
+impl super::Video {
+    /// Physical inputs for the independent scanout witness. Bypass the
+    /// renderer's logical page map, palette conversion and object decoder.
+    pub(crate) fn scanout_storage(&self) -> (&[u8], &[u8], &[u8]) {
+        (&self.memory.vram, &self.memory.palette, &self.memory.oam)
+    }
+}
+
 impl Memory {
     pub fn new() -> Self {
         Self {

@@ -70,7 +70,42 @@ pub enum DeviceFault {
     UnsupportedBoot,
 }
 
+// Lossless test-only observation, scoped to one frame. Guest bytes never
+// leave the process. Unlike the I/O ring this also sees RAM and coprocessors.
+#[cfg(test)]
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Effect {
+    Data {
+        address: u32,
+        backing: Option<u32>,
+        width: u8,
+        value: u32,
+        write: bool,
+        dma: bool,
+    },
+    Control {
+        key: [u8; 3],
+        value: u32,
+        write: bool,
+    },
+    Service {
+        number: u8,
+        input: u32,
+        output: u32,
+        delay: u32,
+        accepted: bool,
+    },
+    Line(u16),
+    Blank(u16),
+    Raise(u32),
+}
+
+#[cfg(test)]
+pub(crate) type AuditEvent = (u64, usize, Effect);
+
 pub(crate) struct Hardware {
+    #[cfg(test)]
+    pub audit: Option<Vec<AuditEvent>>,
     pub mem: Memory,
     pub cart: Cartridge,
     pub io: [Registers; 2],
@@ -109,6 +144,14 @@ pub(crate) struct Hardware {
 }
 
 impl Hardware {
+    #[cfg(test)]
+    fn observe(&mut self, cpu: usize, effect: Effect) {
+        if let Some(rows) = self.audit.as_mut() {
+            assert!(rows.len() < 2_000_000, "frame audit exhausted");
+            rows.push((self.cycle, cpu, effect));
+        }
+    }
+
     pub fn new(cart: Cartridge, profile: crate::sound::AudioProfile) -> Self {
         let spi = Spi::new();
         let mem = Memory::new(cart.start_ram(spi.user_settings()));
@@ -149,6 +192,8 @@ impl Hardware {
             cp[6 * 128 + i * 8 + 1] = reg;
         }
         Self {
+            #[cfg(test)]
+            audit: None,
             mem,
             cart,
             io,
@@ -213,6 +258,8 @@ impl Hardware {
 
     #[inline]
     pub fn raise(&mut self, p: usize, bit: u32) {
+        #[cfg(test)]
+        self.observe(p, Effect::Raise(bit));
         self.irq_flags[p] |= 1 << bit;
     }
     pub fn serial_idle(&self) -> bool {
@@ -220,6 +267,8 @@ impl Hardware {
     }
 
     pub fn line_start(&mut self, line: usize) {
+        #[cfg(test)]
+        self.observe(0, Effect::Line(line as u16));
         for p in 0..2 {
             let old = self.io[p].h(4);
             let compare = (old >> 8) | ((old & 0x80) << 1);
@@ -249,6 +298,8 @@ impl Hardware {
     }
 
     pub fn hblank(&mut self, p: usize, line: usize) {
+        #[cfg(test)]
+        self.observe(p, Effect::Blank(line as u16));
         if p == 0 && line < 192 && (self.render || self.io[0][0x67] & 0x80 != 0) {
             self.video.render_line(line, &self.io[0]);
         }

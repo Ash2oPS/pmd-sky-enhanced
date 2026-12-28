@@ -1,5 +1,7 @@
 # Simulation et ordre des effets
 
+La [boucle de démarrage](../experiments/M02-parity.md) contrôle cinq trames par un ordonnanceur de référence puis compare les chemins du lecteur sur 66 trames. La sixième contient des accès au micrologiciel qui limitent l’interprétation du résultat.
+
 Dans le [journal de rejeu](../experiments/M02-replay.md), le temps invité, la phase et le rang global déterminent l’ordre des actions. Le vérificateur recalcule chaque observation sans l’injecter dans la partie.
 
 **Proposition.** Une seule session modifie la partie. Elle ordonne les commandes, les effets du programme et les réponses externes. Le rendu, l’interface et les observateurs consomment des résultats déjà établis. La disparition d’un écran ne crée ni ne supprime un tour.

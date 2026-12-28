@@ -6,7 +6,9 @@ use crate::boot::{MAIN, Segment};
 mod balance;
 mod boot_blocks;
 mod boot_ipc;
+mod boot_loop;
 mod boot_modules;
+mod boot_parity;
 mod boot_transfers;
 mod busproof_cache;
 mod busproof_contract;
@@ -14,6 +16,7 @@ mod busproof_control;
 mod busproof_order;
 mod busproof_registers;
 mod busproof_timing;
+mod scanout_checks;
 
 const NINE: u32 = MAIN + 0x1000;
 const SEVEN: u32 = MAIN + 0x2000;
