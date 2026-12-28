@@ -1,5 +1,9 @@
 # Limites connues
 
+## Limites du 28 décembre 2026
+
+Les [mesures Windows](experiments/M02-startup-cost.md) et le [rejeu Linux ARM64 émulé](experiments/M02-arm64-boot.md) ne prédisent ni la cadence ni la latence de la Thor. Les essais du [sélecteur de cartouche](experiments/M06-flow.md) tournent sur le poste. Les deux écrans physiques, la sortie audio et la reprise Android de la variante Preview attendent un appareil autorisé.
+
 ## Lecteur Android expérimental
 
 Le [relief des lieux](experiments/EXP-0098-places.md) a été vérifié sur le catalogue avec des cadrages de test. Parmi les 465 fonds assez grands, 51 disposent d’objets en volume et cinq d’une architecture dédiée au Pinacle. Sur les autres, un dessin sans séparation fiable peut rester plat. Les illustrations sans acteur, les transitions indéterminées et les six petits fonds restent en 2D.

@@ -1,14 +1,22 @@
 # État au 28 décembre 2026
 
+**Lecteur Windows 0.1.0.** Ouvrir `target/release/sky-desktop.exe` dans le dépôt préparé. La [barre de raccourcis](experiments/M03-displays.md) accompagne les deux écrans. La partie locale reste dans `private/desktop`. Le [menu français](experiments/M03-game.md) et [deux nouvelles parties](experiments/M04-start.md) atteignent leurs points de contrôle. Les essais Win32 ont utilisé des fenêtres masquées et la [reprise audio](experiments/M03-route.md) un périphérique simulé. Le son réel et la manette physique restent à essayer.
+
+**Android Preview 0.3.5-local.** L’[APK ARM64 isolé](experiments/M06-preview.md), code 10, est compilé et signé. L’[import hors ligne](experiments/M06-flow.md) et les [trois états approuvés](experiments/M06-paint.md) ont été contrôlés sur l’hôte. L’installation et les essais sur la Thor attendent sa connexion à l’accueil éveillé. L’APK ne contient ni cartouche ni sauvegarde et ne remplace pas le lecteur principal.
+
+**En attente.** Le [test audio silencieux](experiments/M01-native-audio.md) doit être exécuté sur la Thor avant la qualification mobile. Pour [WatermelonDS](experiments/M07-native-copy.md), il faut une copie réellement utilisée par cet émulateur avec sa version et sa méthode d’export. Le [tableau à jour](../TODO.md) distingue les blocages des vérifications effectuées.
+
+## Dernière installation documentée le 27 décembre 2026
+
 **Sky Player 0.3.4-local sur Thor.** Le [relief facultatif](experiments/EXP-0098-places.md) s’étend aux lieux hors donjon. Les [arbres, parois et arènes](experiments/EXP-0102-scenery.md), les [escaliers](experiments/EXP-0101-flights.md) et les [ambiances](experiments/EXP-0099-ambience.md) partagent le même affichage adaptatif. La mise à jour ARM64, code 9, a été installée avec conservation des données sur la Thor en veille, API 33, pages de 4 096 octets. La signature correspond à la version précédente. L’empreinte de l’APK installé correspond au paquet compilé et les 29 fichiers privés sont inchangés. Le jeu n’a pas été lancé pendant la mise à jour. La cadence sur les deux écrans reste à qualifier.
 
 **Équilibrage expérimental sur PC.** [BAL-001](experiments/EXP-0100-balance.md) rejoue une action du meneur avec des paramètres privés temporaires. [BAL-002](experiments/EXP-0103-combat.md) vérifie la dépense de PP après refus de recrutement. [BAL-003](experiments/EXP-0103-combat.md) compare les profils défensifs et les distances. Le banc ne publie aucune espèce dans une partie. Les effets inédits et les combats prolongés restent à vérifier.
 
-## Reprise du 28 décembre 2026
+## Premiers contrôles du 28 décembre 2026
 
 **Modules et cartouche.** Le [chargeur EU](experiments/M02-modules.md) refuse les transformations non reconnues et les plages incohérentes. Les [transferts](experiments/M02-transfers.md) ont été contrôlés sur 37 045 lectures réelles. En cas d’annulation ou de défaut, le programme conserve le préfixe réussi sans annoncer de fin fictive.
 
-Les contrôles complets Windows donnent 807 réussites dans chacun des deux profils. Six tests privés restent exclus du lancement par défaut. Les cinq contrôles de démarrage ont été rejoués explicitement avec la source fournie. Le test d’équilibrage requiert son propre jeu de données. Le filtre synthétique du bus atteint 45 réussites sous Linux ARM64 émulé après les ajouts sur les modules et les transferts. Les 24 tests CPU et les 565 056 parcours de la sonde de blocs y concordent aussi.
+Lors du premier bilan, les contrôles Windows donnaient 807 réussites dans chacun des deux profils. Six tests privés restent exclus du lancement par défaut. Les cinq contrôles de démarrage ont été rejoués explicitement avec la source fournie. Le test d’équilibrage requiert son propre jeu de données. Le filtre synthétique du bus atteint 45 réussites sous Linux ARM64 émulé après les ajouts sur les modules et les transferts. Les 24 tests CPU et les 565 056 parcours de la sonde de blocs y concordent aussi.
 
 **Démarrage et rejeu.** Le [premier remplissage mémoire](experiments/M02-blocks.md), le [premier dialogue entre processeurs](experiments/M02-ipc.md) et les [17 456 lectures de ressources](experiments/M02-resource-reader.md) concordent sur Windows avec les témoins locaux. Le [journal de rejeu](experiments/M02-replay.md) rejette un contexte incompatible avant d’appeler le modèle. Aucun slot de joueur n’a été ouvert. La remise en main par le micrologiciel d’origine reste inconnue. Le [contrôle de c1](experiments/M01-control.md) qualifie seulement les effets du profil de démarrage direct.
 
@@ -16,7 +24,7 @@ Les contrôles complets Windows donnent 807 réussites dans chacun des deux prof
 
 Les onze fiches M01 reprises sont vérifiées dans les limites des [bancs PC](TESTING.md). Le [catalogue EU](experiments/M01-memory.md) distingue quatre emplacements vides. La [sonde ARM7](experiments/M01-cpu.md) identifie la première écriture IME sans la réaliser. Le [témoin d’ordre](experiments/M01-timing.md) traite aussi le dernier demi-cycle représentable. Les [coupures de sauvegarde](experiments/M01-save.md) et les [deux images Vulkan](experiments/M01-graphics.md) concordent sur les cas synthétiques.
 
-Les commandes `cargo xtask validate` et `cargo xtask test --release` donnent chacune 764 réussites, aucun échec et un test d’équilibrage ignoré qui exige des entrées privées distinctes. Les binaires de test du moteur, des sondes d’entrée, du cœur, du stockage et de l’inspecteur compilent pour Android ARM64, API 26. Les essais physiques cités remontent au 27 décembre. Aucun nouveau lancement sur Thor. Le contexte CP15 à la remise en main et l’ordre matériel des événements simultanés restent ouverts.
+Au jalon M01, les commandes `cargo xtask validate` et `cargo xtask test --release` donnaient chacune 764 réussites, aucun échec et un test d’équilibrage ignoré qui exige des entrées privées distinctes. Les binaires de test du moteur, des sondes d’entrée, du cœur, du stockage et de l’inspecteur compilent pour Android ARM64, API 26. Les essais physiques cités remontent au 27 décembre. Aucun nouveau lancement sur Thor. Le contexte CP15 à la remise en main et l’ordre matériel des événements simultanés restent ouverts.
 
 ## Point de départ de la fondation M00
 

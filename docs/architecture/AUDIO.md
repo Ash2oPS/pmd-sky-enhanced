@@ -14,12 +14,11 @@ Le [contrôle sur une seconde entière](../experiments/M00-profiles.md) vérifie
 
 Le [mélangeur](../../crates/sky-nds/src/sound.rs) propose Original (32 768 Hz), **Enhanced** par défaut (48 000 Hz) et Enhanced+ (48 000 Hz, stéréo élargie et aigus adoucis). Sur Thor, presser L3 et R3 ensemble, choisir le profil puis valider avec A. Le lecteur recrée la sortie à la reprise sans rouvrir la partie. B annule. Voir le [menu](../experiments/EXP-0081-options.md). Voir les [mesures et limites](../experiments/EXP-0076-audio.md).
 
-Sur Android, une fois le lecteur installé, depuis l’accueil libre et éveillé, lancer une seule commande au choix. Android conserve le choix. Une commande ADB envoyée pendant une session mémorise le profil pour le lancement suivant. Une validation dans le menu remplace ce choix.
+Sur la Thor autorisée, une fois la [variante Preview](../experiments/M06-preview.md) installée, vérifier le numéro de série et l’accueil libre et éveillé. Choisir un seul profil. Le point d’entrée public [ImportActivity](../../apps/android-player/src/ImportActivity.java) transmet le choix au lecteur après contrôle de la cartouche. La validation dans le menu remplace ce choix. Ne pas lancer ces commandes pendant une session.
 
 ```powershell
-adb shell am start -n org.skyfoundation.player/.PlayerActivity --es audio_profile original
-adb shell am start -n org.skyfoundation.player/.PlayerActivity --es audio_profile enhanced
-adb shell am start -n org.skyfoundation.player/.PlayerActivity --es audio_profile enhanced+
+$profil = 'original' # ou 'enhanced' ou 'enhanced+'
+adb -s $serial shell am start -n org.skyfoundation.player.preview/org.skyfoundation.player.ImportActivity --es audio_profile $profil
 ```
 
 Sur Windows, définir par exemple `$env:SKY_AUDIO_PROFILE = 'enhanced+'` avant la commande habituelle de `sky-run`. Les trois noms sont identiques. Cet outil mesure les échantillons sans les envoyer au haut-parleur. Utiliser Original pour comparer les anciennes empreintes audio.

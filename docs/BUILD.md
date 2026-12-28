@@ -1,6 +1,6 @@
 # Construire sur Windows et pour Android
 
-Toutes les commandes partent de la racine du dépôt sous PowerShell 7. Le développement se fait dans le dossier existant. Les compilations et tests de base se passent de ROM, de sauvegarde, d’Android connecté et de GPU actif. Les bancs graphiques exigent un pilote Vulkan utilisable. L’APK produit est un **laboratoire de diagnostic sans icône de jeu**.
+Toutes les commandes partent de la racine du dépôt sous PowerShell 7. Le développement se fait dans le dossier existant. Les compilations et tests de base se passent de ROM, de sauvegarde, d’Android connecté et de GPU actif. Les bancs graphiques exigent un pilote Vulkan utilisable. La validation Android produit le laboratoire de diagnostic sans icône de jeu. Le lecteur Preview se construit séparément.
 
 ## Poste de travail
 

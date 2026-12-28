@@ -2054,7 +2054,7 @@
         17
       ],
       "features": [],
-      "blocker": "Mesurer les rappels silencieux pendant 60 secondes et vingt réouvertures sur une cible Android disponible avec sortie audio. Thor absente et téléphone connecté en veille."
+      "blocker": "Exécuter le test silencieux pendant 60 secondes puis vingt réouvertures sur la Thor autorisée à l’accueil éveillé. Aucun autre appareil n’est autorisé."
     },
     {
       "id": "ROM-003",
@@ -2511,7 +2511,7 @@
       "description": "Piloter les deux processeurs et les services observés pendant le démarrage headless.",
       "objective": "Établir la première progression mesurable du programme européen.",
       "priority": "P0",
-      "status": "READY",
+      "status": "DONE",
       "milestone": "M02",
       "dependencies": [
         "MEM-005",
@@ -2525,7 +2525,10 @@
       "files": [
         "crates/sky-core/src/clock.rs",
         "experiments/trace-probe",
-        "experiments/exec-probe"
+        "experiments/exec-probe",
+        "crates/sky-nds/src/machine/tests/boot_loop.rs",
+        "crates/sky-nds/src/machine/tests/boot_parity.rs",
+        "tools/arm64-lab/boot-check.ps1"
       ],
       "complexity": "XL",
       "uncertainty": "high",
@@ -2534,7 +2537,12 @@
       "acceptance": "La boucle produit au moins deux trames successives reconnues par comparaison indépendante, sans réponse fictive ni opération inconnue ignorée.",
       "validation": "Rejouer depuis une origine neuve, sans sortie puis avec deux cadences, comparer chaque effet et compter les chemins non couverts.",
       "evidence": "Séquence d’événements, compteurs, reliquats et comparaison explicite des deux hôtes.",
-      "proofs": [],
+      "proofs": [
+        "docs/experiments/M02-loop.md",
+        "docs/experiments/M02-parity.md",
+        "docs/experiments/M02-scanout.md",
+        "docs/experiments/M02-arm64-boot.md"
+      ],
       "docs": [
         "docs/architecture/SIMULATION.md",
         "docs/architecture/TIME_MANAGEMENT.md"
@@ -2554,7 +2562,7 @@
       "description": "Relever répartition CPU, lectures, mémoire et coût des traces sur le premier parcours réel.",
       "objective": "Décider si un générateur apporte un bénéfice avant le menu.",
       "priority": "P1",
-      "status": "BACKLOG",
+      "status": "DONE",
       "milestone": "M02",
       "dependencies": [
         "SIM-003"
@@ -2565,7 +2573,9 @@
       "files": [
         "tools/xtask/src/measurements.rs",
         "tools/android",
-        "experiments"
+        "experiments",
+        "crates/sky-nds/examples/startup-cost.rs",
+        "tools/performance/startup.ps1"
       ],
       "complexity": "M",
       "uncertainty": "medium",
@@ -2574,7 +2584,9 @@
       "acceptance": "Chaque limite du budget est rattachée à une source de coût et à un essai susceptible de l’infirmer.",
       "validation": "Chronométrer la fraction de J01 allant du processus à la première boucle vidéo, sans rendu ni slot, à froid et à chaud. Comparer les profils de compilation.",
       "evidence": "Tableau des répétitions et de leur dispersion, régression injectée et limite de portée.",
-      "proofs": [],
+      "proofs": [
+        "docs/experiments/M02-startup-cost.md"
+      ],
       "docs": [
         "docs/PERFORMANCE.md",
         "docs/performance/BUDGETS.md",
@@ -2637,7 +2649,7 @@
       "description": "Relier état vidéo, palettes, plans et sprites observés au compositeur de référence.",
       "objective": "Rendre visibles le démarrage et le menu sans substitution artistique.",
       "priority": "P0",
-      "status": "BACKLOG",
+      "status": "DONE",
       "milestone": "M03",
       "dependencies": [
         "GFX-003",
@@ -2648,7 +2660,8 @@
       "approach": "Comparer les couches intermédiaires localement et étendre les modes seulement selon les besoins du parcours.",
       "files": [
         "experiments/gpu-probe",
-        "apps/android-lab"
+        "apps/android-lab",
+        "crates/sky-nds/src/machine/tests/menu_video.rs"
       ],
       "complexity": "XL",
       "uncertainty": "high",
@@ -2657,7 +2670,10 @@
       "acceptance": "Les deux vues d’origine correspondent aux captures privées aux points de contrôle, avec erreurs explicites pour les modes manquants.",
       "validation": "Comparer image complète, priorité, pixels transparents et ordre de présentation à trois points temporels.",
       "evidence": "Comparaison locale des pixels, statistiques CPU et GPU, anomalies et repli.",
-      "proofs": [],
+      "proofs": [
+        "docs/experiments/M03-video.md",
+        "docs/experiments/M02-scanout.md"
+      ],
       "docs": [
         "docs/architecture/RENDERER.md",
         "docs/features/VISUAL_ENHANCEMENTS.md"
@@ -2678,7 +2694,7 @@
       "description": "Présenter les vues originales sur Windows avec un seul domaine de commandes.",
       "objective": "Déboguer les deux écrans sans bloquer la console.",
       "priority": "P0",
-      "status": "BACKLOG",
+      "status": "DONE",
       "milestone": "M03",
       "dependencies": [
         "GFX-004",
@@ -2690,7 +2706,9 @@
       "files": [
         "apps/android-lab",
         "tools/android/display.ps1",
-        "crates/sky-core/src/input.rs"
+        "crates/sky-core/src/input.rs",
+        "apps/desktop-player/src/session.rs",
+        "apps/desktop-player/src/win.rs"
       ],
       "complexity": "M",
       "uncertainty": "medium",
@@ -2699,7 +2717,11 @@
       "acceptance": "Les transitions conservent les deux rôles et les entrées vont uniquement à la vue courante.",
       "validation": "Exécuter les combinaisons paysage, fenêtre réduite, inversion, perte de focus et retour aux dimensions natives.",
       "evidence": "Tableau par génération de fenêtre, résolution, cadence et comportement après perte.",
-      "proofs": [],
+      "proofs": [
+        "docs/experiments/M03-displays.md",
+        "docs/experiments/M03-paint.md",
+        "docs/experiments/M03-windows-audio.md"
+      ],
       "docs": [
         "docs/architecture/DISPLAYS.md",
         "docs/architecture/PLATFORM.md"
@@ -2721,7 +2743,7 @@
       "description": "Relier clavier, manette de bureau et pointeur aux registres et actions documentés.",
       "objective": "Garder un chemin de navigation et d’annulation fiable.",
       "priority": "P0",
-      "status": "BACKLOG",
+      "status": "DONE",
       "milestone": "M03",
       "dependencies": [
         "INPUT-001",
@@ -2732,7 +2754,8 @@
       "approach": "Séparer fronts et maintien, répéter uniquement dans les contextes autorisés et purger les actions à la perte de focus.",
       "files": [
         "crates/sky-core/src/input.rs",
-        "apps/android-lab"
+        "apps/android-lab",
+        "apps/desktop-player/src/controls.rs"
       ],
       "complexity": "M",
       "uncertainty": "medium",
@@ -2741,7 +2764,9 @@
       "acceptance": "Une action physique ne produit qu’une activation attendue. La déconnexion ne laisse aucun bouton enfoncé.",
       "validation": "Rejouer directions simultanées, maintien, confirmation, annulation et perte de focus entre appui et relâchement.",
       "evidence": "Table des actions, sources et contextes testés, avec annulations et cas limites.",
-      "proofs": [],
+      "proofs": [
+        "docs/experiments/M03-input.md"
+      ],
       "docs": [
         "docs/architecture/INPUT.md",
         "docs/architecture/DISPLAYS.md"
@@ -2759,7 +2784,7 @@
       "description": "Vérifier la sélection de langue, les pointeurs de texte et l’interprétation du formatage du menu.",
       "objective": "Garantir la progression dans les dialogues français.",
       "priority": "P0",
-      "status": "BACKLOG",
+      "status": "DONE",
       "milestone": "M03",
       "dependencies": [
         "ROM-004",
@@ -2770,7 +2795,8 @@
       "approach": "Relier tables EU aux lecteurs nécessaires et vérifier les références de police. Utiliser uniquement le contenu fourni, localement.",
       "files": [
         "tools/sky-inspect",
-        "experiments/entry-probe"
+        "experiments/entry-probe",
+        "crates/sky-nds/src/machine/tests/menu_language.rs"
       ],
       "complexity": "L",
       "uncertainty": "high",
@@ -2779,7 +2805,9 @@
       "acceptance": "Les cinq langues sont distinguées et les caractères accentués, contrôles et retours du français correspondent à la référence.",
       "validation": "Comparer à l’écran trois séquences locales, puis modifier uniquement le choix de langue dans le contexte de test et vérifier la table lue.",
       "evidence": "Inventaire agrégé, refus attendus et vérification locale de l’original.",
-      "proofs": [],
+      "proofs": [
+        "docs/experiments/M03-language.md"
+      ],
       "docs": [
         "docs/architecture/RESOURCES.md",
         "docs/research/DECOMPILATION.md"
@@ -2798,7 +2826,7 @@
       "description": "Raccorder les commandes et leur chronologie à la file de sortie.",
       "objective": "Préserver le comportement moteur sans coupler la simulation à un périphérique.",
       "priority": "P1",
-      "status": "BACKLOG",
+      "status": "BLOCKED",
       "milestone": "M03",
       "dependencies": [
         "AUDIO-002",
@@ -2809,7 +2837,8 @@
       "approach": "Comparer les commandes, les durées et la progression des canaux sur données synthétiques, puis vérifier les repères autorisés de la base locale.",
       "files": [
         "experiments/audio-probe",
-        "crates/sky-core"
+        "crates/sky-core",
+        "apps/desktop-player/src/audio/route.rs"
       ],
       "complexity": "L",
       "uncertainty": "high",
@@ -2818,7 +2847,9 @@
       "acceptance": "Le silence ou la perte de route ne change aucun état invité et les marqueurs gardent leur ordre.",
       "validation": "Désactiver puis rétablir la route avec la même trace de menu et relever retards, ruptures et décalage. Ne conserver aucun enregistrement.",
       "evidence": "Compteurs de rappels et transitions, sans enregistrement sonore du joueur.",
-      "proofs": [],
+      "proofs": [
+        "docs/experiments/M03-route.md"
+      ],
       "docs": [
         "docs/architecture/AUDIO.md",
         "docs/research/ANDROID.md"
@@ -2829,7 +2860,8 @@
         17,
         25
       ],
-      "features": []
+      "features": [],
+      "blocker": "La comparaison PC sous perte de sortie passe. Terminer l’essai de rappel natif Android AUDIO-002 avant la qualification du chemin mobile."
     },
     {
       "id": "GAME-001",
@@ -2837,7 +2869,7 @@
       "description": "Assembler l’exécution initiale et les services requis par le menu d’origine.",
       "objective": "Obtenir le premier point utilisable et répétable.",
       "priority": "P0",
-      "status": "BACKLOG",
+      "status": "DONE",
       "milestone": "M03",
       "dependencies": [
         "DISPLAY-002",
@@ -2851,7 +2883,8 @@
       "files": [
         "experiments/trace-probe",
         "crates/sky-core",
-        "tools/sky-inspect"
+        "tools/sky-inspect",
+        "apps/desktop-player/src/session/tests/menu.rs"
       ],
       "complexity": "XL",
       "uncertainty": "high",
@@ -2860,7 +2893,9 @@
       "acceptance": "Le menu apparaît, répond aux deux types de commande, accepte un choix et permet un retour sans divergence connue du chemin testé.",
       "validation": "Répéter le démarrage sans slot de J01 puis la navigation d’origine J02 trois fois. Comparer images, transitions et ordre d’effets avec la référence privée.",
       "evidence": "Liste des points de passage et première divergence par scène, sans dialogue ni capture dans Git.",
-      "proofs": [],
+      "proofs": [
+        "docs/experiments/M03-game.md"
+      ],
       "docs": [
         "docs/architecture/GAME_EXECUTION.md",
         "docs/architecture/SIMULATION.md",
@@ -2882,7 +2917,7 @@
       "description": "Capturer localement les différences de logique, de texte et d’image du parcours du menu.",
       "objective": "Protéger l’intégration des changements graphiques ultérieurs.",
       "priority": "P1",
-      "status": "BACKLOG",
+      "status": "DONE",
       "milestone": "M03",
       "dependencies": [
         "GAME-001",
@@ -2894,7 +2929,8 @@
       "files": [
         "tools/xtask",
         "tools/android",
-        "crates"
+        "crates",
+        "apps/desktop-player/src/session/tests/menu/regression.rs"
       ],
       "complexity": "M",
       "uncertainty": "medium",
@@ -2903,7 +2939,9 @@
       "acceptance": "Une modification volontaire d’ordre et un pixel altéré sont détectés séparément. Le coût J02 est documenté.",
       "validation": "Rejouer le parcours avec zéro, une et deux sorties puis contrôler les dégradations injectées.",
       "evidence": "Liste de cas, verdicts par plateforme et tout écart reproductible.",
-      "proofs": [],
+      "proofs": [
+        "docs/experiments/M03-regression.md"
+      ],
       "docs": [
         "docs/TESTING.md",
         "docs/planning/ACCEPTANCE_CRITERIA.md"
@@ -2923,7 +2961,7 @@
       "description": "Traiter les entrées, questions, décisions et enchaînements du prologue d’origine.",
       "objective": "Créer une origine de partie légitime utilisable par les essais suivants.",
       "priority": "P0",
-      "status": "BACKLOG",
+      "status": "DONE",
       "milestone": "M04",
       "dependencies": [
         "GAME-001",
@@ -2935,7 +2973,8 @@
       "files": [
         "experiments/trace-probe",
         "crates/sky-core",
-        "tools/sky-inspect"
+        "tools/sky-inspect",
+        "crates/sky-nds/src/machine/tests/french_start.rs"
       ],
       "complexity": "XL",
       "uncertainty": "high",
@@ -2944,7 +2983,9 @@
       "acceptance": "La création atteint la première séquence de jeu avec les mêmes choix, propriétés et point de reprise.",
       "validation": "Rejouer au moins deux branches différentes avec leurs entrées et vérifier personnages, drapeaux et position sans publier de texte.",
       "evidence": "Liste des points de passage et première divergence par scène, sans dialogue ni capture dans Git.",
-      "proofs": [],
+      "proofs": [
+        "docs/experiments/M04-start.md"
+      ],
       "docs": [
         "docs/architecture/GAME_EXECUTION.md",
         "docs/architecture/SIMULATION.md",
@@ -3403,7 +3444,7 @@
       "description": "Produire un paquet de test distinct du laboratoire avec entrée explicite du matériel privé.",
       "objective": "Démarrer la version EU sur ARM64 sans incorporer de ressource dans Git ou l’APK générique.",
       "priority": "P0",
-      "status": "BACKLOG",
+      "status": "BLOCKED",
       "milestone": "M06",
       "dependencies": [
         "ANDROID-001",
@@ -3415,7 +3456,11 @@
       "approach": "Valider la maquette d’import avant l’interface. Utiliser le sélecteur système, vérifier l’image dans le stockage privé et isoler tout produit local généré.",
       "files": [
         "apps/android-lab",
-        "tools/android"
+        "tools/android",
+        "apps/android-player/src/CartridgeImport.java",
+        "apps/android-player/src/cartridge.rs",
+        "apps/android-player/src/ImportActivity.java",
+        "apps/android-player/src/ImportView.java"
       ],
       "complexity": "L",
       "uncertainty": "high",
@@ -3424,7 +3469,13 @@
       "acceptance": "Le paquet ne démarre qu’après contrôle de la base fournie. Refus et annulation laissent l’installation utilisable hors réseau.",
       "validation": "Sur appareil de test autorisé, essayer refus, annulation et copie privée approuvée. Contrôler le contenu du paquet, le démarrage hors ligne et le retour au menu.",
       "evidence": "Version du paquet, état de chaque fenêtre et résultats sans identifiant matériel.",
-      "proofs": [],
+      "proofs": [
+        "docs/experiments/M06-import.md",
+        "docs/experiments/EXP-0032-play.md",
+        "docs/experiments/M06-flow.md",
+        "docs/experiments/M06-paint.md",
+        "docs/experiments/M06-preview.md"
+      ],
       "docs": [
         "docs/architecture/PLATFORM.md",
         "docs/research/AYN_THOR.md"
@@ -3435,7 +3486,8 @@
         22,
         23
       ],
-      "features": []
+      "features": [],
+      "blocker": "La variante isolée Preview 0.3.5 est signée. Brancher la Thor autorisée à l’accueil éveillé pour valider l’installation sans remplacement, le refus, l’annulation, l’import et la reprise hors ligne."
     },
     {
       "id": "ANDROID-003",
@@ -3740,7 +3792,8 @@
       "files": [
         "crates/sky-saves",
         "apps/android-lab",
-        "tools/android"
+        "tools/android",
+        "crates/sky-saves/examples/native-copy.rs"
       ],
       "complexity": "M",
       "uncertainty": "high",
@@ -3751,7 +3804,8 @@
       "evidence": "Historique des générations, résultats d’intégrité et comparaison des octets sans contenu privé.",
       "proofs": [
         "docs/experiments/EXP-0003-saves.md",
-        "docs/experiments/EXP-0009-integrity.md"
+        "docs/experiments/EXP-0009-integrity.md",
+        "docs/experiments/M07-native-copy.md"
       ],
       "docs": [
         "docs/architecture/SAVES.md",
@@ -3763,7 +3817,7 @@
         32
       ],
       "features": [],
-      "blocker": "Aucune sauvegarde WatermelonDS fournie. Attendre une copie autorisée ou un parcours natif de test capable de la produire."
+      "blocker": "Les deux copies créées par le lecteur passent les contrôles. Il manque une copie réellement utilisée par WatermelonDS, avec version et méthode d’export."
     },
     {
       "id": "SAVE-006",

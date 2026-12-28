@@ -8,11 +8,11 @@ Ce document est produit à partir de [backlog.json](backlog.json), source de vé
 
 | Priorité | BACKLOG | READY | IN_PROGRESS | BLOCKED | REVIEW | DONE | Total |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| P0 | 31 | 1 | 0 | 0 | 0 | 36 | 68 |
-| P1 | 43 | 0 | 0 | 4 | 0 | 14 | 61 |
+| P0 | 24 | 0 | 0 | 1 | 0 | 43 | 68 |
+| P1 | 40 | 0 | 0 | 5 | 0 | 16 | 61 |
 | P2 | 17 | 0 | 0 | 0 | 0 | 8 | 25 |
 | P3 | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| Total | 92 | 1 | 0 | 4 | 0 | 58 | 155 |
+| Total | 82 | 0 | 0 | 6 | 0 | 67 | 155 |
 
 ## Progression
 
@@ -20,11 +20,11 @@ Ce document est produit à partir de [backlog.json](backlog.json), source de vé
 |---|---:|---:|---:|---:|---|
 | M00 · Fondation vérifiable | 36 | 0 | 1 | 37 | L’audit, les expériences bornées, les outils et la reprise autonome sont vérifiés dans le dépôt. |
 | M01 · Référence et bus européen | 16 | 0 | 1 | 17 | Les deux processeurs, les accès et les échéances ont un contrat testable avec première divergence localisée. |
-| M02 · Démarrage reproductible | 6 | 1 | 0 | 8 | Le démarrage local EU rejoint une boucle vidéo sans attente factice, avec trace comparable sur PC. |
-| M03 · Menu d’origine sur PC | 0 | 0 | 0 | 7 | Le menu répond en français, les deux images et les commandes concordent avec la référence. |
-| M04 · Nouvelle partie et sauvegarde native | 0 | 0 | 0 | 6 | Une nouvelle partie atteint la première sauvegarde normale et la recharge sur PC. |
+| M02 · Démarrage reproductible | 8 | 0 | 0 | 8 | Le démarrage local EU rejoint une boucle vidéo sans attente factice, avec trace comparable sur PC. |
+| M03 · Menu d’origine sur PC | 6 | 0 | 1 | 7 | Le menu répond en français, les deux images et les commandes concordent avec la référence. |
+| M04 · Nouvelle partie et sauvegarde native | 1 | 0 | 0 | 6 | Une nouvelle partie atteint la première sauvegarde normale et la recharge sur PC. |
 | M05 · Premier donjon fidèle | 0 | 0 | 0 | 6 | Un étage, un combat, un changement d’étage et une sortie réussissent depuis la même origine privée. |
-| M06 · Version jouable de test sur Thor | 0 | 0 | 0 | 8 | Un APK hors ligne réalise le même parcours jouable sur Thor, avec commandes, deux sorties, suspension et reprise. |
+| M06 · Version jouable de test sur Thor | 0 | 0 | 1 | 8 | Un APK hors ligne réalise le même parcours jouable sur Thor, avec commandes, deux sorties, suspension et reprise. |
 | M07 · Transport, historique et slots | 0 | 0 | 1 | 7 | Le cycle réel WatermelonDS est démontré sur copies, avec profil valide et restauration après panne. |
 | M08 · Fidélité étendue et accélération | 0 | 0 | 0 | 8 | La voie d’exécution choisie atteint les parcours étendus. Les vitesses qualifiées retrouvent les mêmes états. |
 | M09 · Profils SkyTemple et contenu | 0 | 0 | 0 | 8 | Chaque classe de modification testée possède un verdict par version et un repli explicite. |
@@ -1064,7 +1064,7 @@ Tester taille des rafales et comportement de rappel Android avec un flux silenci
 
 - **But.** Choisir un adaptateur à faible latence sans toucher au volume système.
 - **Dépendances.** [AUDIO-001](#audio-001), [THOR-001](#thor-001)
-- **Blocage.** Mesurer les rappels silencieux pendant 60 secondes et vingt réouvertures sur une cible Android disponible avec sortie audio. Thor absente et téléphone connecté en veille.
+- **Blocage.** Exécuter le test silencieux pendant 60 secondes puis vingt réouvertures sur la Thor autorisée à l’accueil éveillé. Aucun autre appareil n’est autorisé.
 - **Prérequis.** Utiliser des marqueurs ou une sortie silencieuse de test avant les données personnelles.
 - **Approche.** Comparer les versions candidates de cpal et Oboe au même format. Limiter le travail du rappel aux données déjà préparées, sans verrou de la simulation.
 - **Fichiers connus.** [experiments/audio-probe](../../experiments/audio-probe), [crates/sky-core](../../crates/sky-core), [experiments/audio-probe/native/silent.cpp](../../experiments/audio-probe/native/silent.cpp), [tools/android/silent-audio.ps1](../../tools/android/silent-audio.ps1)
@@ -1270,7 +1270,7 @@ Résoudre numéros, chemins et tranches du système de fichiers de la base EU.
 
 ### SIM-003
 
-**P0 · READY · Simulation et échéances** — Atteindre une boucle vidéo reproductible
+**P0 · DONE · Simulation et échéances** — Atteindre une boucle vidéo reproductible
 
 Piloter les deux processeurs et les services observés pendant le démarrage headless.
 
@@ -1278,17 +1278,18 @@ Piloter les deux processeurs et les services observés pendant le démarrage hea
 - **Dépendances.** [MEM-005](#mem-005), [CORE-003](#core-003), [MEM-006](#mem-006), [ROM-004](#rom-004)
 - **Prérequis.** Utiliser un temps entier et une origine connue, indépendants du nombre de fenêtres.
 - **Approche.** Tracer interruptions, lectures de ressources et présentation des premières images sur une durée virtuelle plafonnée.
-- **Fichiers connus.** [crates/sky-core/src/clock.rs](../../crates/sky-core/src/clock.rs), [experiments/trace-probe](../../experiments/trace-probe), [experiments/exec-probe](../../experiments/exec-probe)
+- **Fichiers connus.** [crates/sky-core/src/clock.rs](../../crates/sky-core/src/clock.rs), [experiments/trace-probe](../../experiments/trace-probe), [experiments/exec-probe](../../experiments/exec-probe), [crates/sky-nds/src/machine/tests/boot_loop.rs](../../crates/sky-nds/src/machine/tests/boot_loop.rs), [crates/sky-nds/src/machine/tests/boot_parity.rs](../../crates/sky-nds/src/machine/tests/boot_parity.rs), [tools/arm64-lab/boot-check.ps1](../../tools/arm64-lab/boot-check.ps1)
 - **Complexité XL et incertitude forte.** Un ordre stable peut rester incorrect face à deux événements simultanés.
 - **Performance.** Mesurer dette, tranches, cadence réelle et temps CPU hors présentation.
 - **Critère.** La boucle produit au moins deux trames successives reconnues par comparaison indépendante, sans réponse fictive ni opération inconnue ignorée.
 - **Contrôle.** Rejouer depuis une origine neuve, sans sortie puis avec deux cadences, comparer chaque effet et compter les chemins non couverts.
 - **Preuve attendue.** Séquence d’événements, compteurs, reliquats et comparaison explicite des deux hôtes.
+- **Résultats disponibles.** [docs/experiments/M02-loop.md](../../docs/experiments/M02-loop.md), [docs/experiments/M02-parity.md](../../docs/experiments/M02-parity.md), [docs/experiments/M02-scanout.md](../../docs/experiments/M02-scanout.md), [docs/experiments/M02-arm64-boot.md](../../docs/experiments/M02-arm64-boot.md)
 - **Documentation à tenir à jour.** [docs/architecture/SIMULATION.md](../../docs/architecture/SIMULATION.md), [docs/architecture/TIME_MANAGEMENT.md](../../docs/architecture/TIME_MANAGEMENT.md)
 
 ### PERF-002
 
-**P1 · BACKLOG · Performance et énergie** — Mesurer le démarrage et le coût de référence
+**P1 · DONE · Performance et énergie** — Mesurer le démarrage et le coût de référence
 
 Relever répartition CPU, lectures, mémoire et coût des traces sur le premier parcours réel.
 
@@ -1296,12 +1297,13 @@ Relever répartition CPU, lectures, mémoire et coût des traces sur le premier 
 - **Dépendances.** [SIM-003](#sim-003)
 - **Prérequis.** Identifier appareil, version, profil, scène, état thermique et répétitions comparables.
 - **Approche.** Séparer construction, préparation du profil et exécution. Classer les blocs par temps cumulé.
-- **Fichiers connus.** [tools/xtask/src/measurements.rs](../../tools/xtask/src/measurements.rs), [tools/android](../../tools/android), [experiments](../../experiments)
+- **Fichiers connus.** [tools/xtask/src/measurements.rs](../../tools/xtask/src/measurements.rs), [tools/android](../../tools/android), [experiments](../../experiments), [crates/sky-nds/examples/startup-cost.rs](../../crates/sky-nds/examples/startup-cost.rs), [tools/performance/startup.ps1](../../tools/performance/startup.ps1)
 - **Complexité M et incertitude moyenne.** Un pilote chaud ou un processus concurrent peut inverser une médiane courte.
 - **Performance.** Suivre distribution, coût CPU et GPU, PSS et réactivité. Refaire les anomalies au calme.
 - **Critère.** Chaque limite du budget est rattachée à une source de coût et à un essai susceptible de l’infirmer.
 - **Contrôle.** Chronométrer la fraction de J01 allant du processus à la première boucle vidéo, sans rendu ni slot, à froid et à chaud. Comparer les profils de compilation.
 - **Preuve attendue.** Tableau des répétitions et de leur dispersion, régression injectée et limite de portée.
+- **Résultats disponibles.** [docs/experiments/M02-startup-cost.md](../../docs/experiments/M02-startup-cost.md)
 - **Documentation à tenir à jour.** [docs/PERFORMANCE.md](../../docs/PERFORMANCE.md), [docs/performance/BUDGETS.md](../../docs/performance/BUDGETS.md), [docs/performance/REGRESSIONS.md](../../docs/performance/REGRESSIONS.md)
 
 ### REPLAY-001
@@ -1327,7 +1329,7 @@ Définir l’enveloppe locale des actions, éléments externes et origines nativ
 
 ### GFX-004
 
-**P0 · BACKLOG · Rendu et composition** — Composer les premiers écrans du jeu
+**P0 · DONE · Rendu et composition** — Composer les premiers écrans du jeu
 
 Relier état vidéo, palettes, plans et sprites observés au compositeur de référence.
 
@@ -1335,17 +1337,18 @@ Relier état vidéo, palettes, plans et sprites observés au compositeur de réf
 - **Dépendances.** [GFX-003](#gfx-003), [SIM-003](#sim-003)
 - **Prérequis.** Fixer la vue de référence, l’ordre des couches et les conditions du pilote.
 - **Approche.** Comparer les couches intermédiaires localement et étendre les modes seulement selon les besoins du parcours.
-- **Fichiers connus.** [experiments/gpu-probe](../../experiments/gpu-probe), [apps/android-lab](../../apps/android-lab)
+- **Fichiers connus.** [experiments/gpu-probe](../../experiments/gpu-probe), [apps/android-lab](../../apps/android-lab), [crates/sky-nds/src/machine/tests/menu_video.rs](../../crates/sky-nds/src/machine/tests/menu_video.rs)
 - **Complexité XL et incertitude forte.** Une optimisation peut altérer un seul pixel, la visibilité ou l’ordre de transparence.
 - **Performance.** Mesurer CPU de préparation, temps GPU, mémoire de textures et périodes sur les deux surfaces.
 - **Critère.** Les deux vues d’origine correspondent aux captures privées aux points de contrôle, avec erreurs explicites pour les modes manquants.
 - **Contrôle.** Comparer image complète, priorité, pixels transparents et ordre de présentation à trois points temporels.
 - **Preuve attendue.** Comparaison locale des pixels, statistiques CPU et GPU, anomalies et repli.
+- **Résultats disponibles.** [docs/experiments/M03-video.md](../../docs/experiments/M03-video.md), [docs/experiments/M02-scanout.md](../../docs/experiments/M02-scanout.md)
 - **Documentation à tenir à jour.** [docs/architecture/RENDERER.md](../../docs/architecture/RENDERER.md), [docs/features/VISUAL_ENHANCEMENTS.md](../../docs/features/VISUAL_ENHANCEMENTS.md)
 
 ### DISPLAY-002
 
-**P0 · BACKLOG · Fenêtres et présentation** — Simuler les deux sorties sur le bureau
+**P0 · DONE · Fenêtres et présentation** — Simuler les deux sorties sur le bureau
 
 Présenter les vues originales sur Windows avec un seul domaine de commandes.
 
@@ -1353,17 +1356,18 @@ Présenter les vues originales sur Windows avec un seul domaine de commandes.
 - **Dépendances.** [GFX-004](#gfx-004), [INPUT-001](#input-001)
 - **Prérequis.** Identifier les sorties disponibles et séparer les horloges de soumission et de couche.
 - **Approche.** Valider préalablement tout habillage visible. Adapter inversion, taille, vue combinée et retrait d’une fenêtre sans changer la simulation.
-- **Fichiers connus.** [apps/android-lab](../../apps/android-lab), [tools/android/display.ps1](../../tools/android/display.ps1), [crates/sky-core/src/input.rs](../../crates/sky-core/src/input.rs)
+- **Fichiers connus.** [apps/android-lab](../../apps/android-lab), [tools/android/display.ps1](../../tools/android/display.ps1), [crates/sky-core/src/input.rs](../../crates/sky-core/src/input.rs), [apps/desktop-player/src/session.rs](../../apps/desktop-player/src/session.rs), [apps/desktop-player/src/win.rs](../../apps/desktop-player/src/win.rs)
 - **Complexité M et incertitude moyenne.** Une demande de fréquence peut être refusée, et une vue ancienne recevoir une entrée.
 - **Performance.** Mesurer médiane et queues de période, lacunes, échéances manquées et temps d’attente.
 - **Critère.** Les transitions conservent les deux rôles et les entrées vont uniquement à la vue courante.
 - **Contrôle.** Exécuter les combinaisons paysage, fenêtre réduite, inversion, perte de focus et retour aux dimensions natives.
 - **Preuve attendue.** Tableau par génération de fenêtre, résolution, cadence et comportement après perte.
+- **Résultats disponibles.** [docs/experiments/M03-displays.md](../../docs/experiments/M03-displays.md), [docs/experiments/M03-paint.md](../../docs/experiments/M03-paint.md), [docs/experiments/M03-windows-audio.md](../../docs/experiments/M03-windows-audio.md)
 - **Documentation à tenir à jour.** [docs/architecture/DISPLAYS.md](../../docs/architecture/DISPLAYS.md), [docs/architecture/PLATFORM.md](../../docs/architecture/PLATFORM.md)
 
 ### INPUT-002
 
-**P0 · BACKLOG · Contrôles** — Piloter le menu via commandes logiques
+**P0 · DONE · Contrôles** — Piloter le menu via commandes logiques
 
 Relier clavier, manette de bureau et pointeur aux registres et actions documentés.
 
@@ -1371,17 +1375,18 @@ Relier clavier, manette de bureau et pointeur aux registres et actions document�
 - **Dépendances.** [INPUT-001](#input-001), [SIM-003](#sim-003)
 - **Prérequis.** Conserver l’identité de vue et la chronologie des entrées jusqu’à l’action logique.
 - **Approche.** Séparer fronts et maintien, répéter uniquement dans les contextes autorisés et purger les actions à la perte de focus.
-- **Fichiers connus.** [crates/sky-core/src/input.rs](../../crates/sky-core/src/input.rs), [apps/android-lab](../../apps/android-lab)
+- **Fichiers connus.** [crates/sky-core/src/input.rs](../../crates/sky-core/src/input.rs), [apps/android-lab](../../apps/android-lab), [apps/desktop-player/src/controls.rs](../../apps/desktop-player/src/controls.rs)
 - **Complexité M et incertitude moyenne.** Un changement de focus peut laisser une action appuyée ou la déclencher deux fois.
 - **Performance.** Suivre délai événement-action, allocations et répétitions manquées.
 - **Critère.** Une action physique ne produit qu’une activation attendue. La déconnexion ne laisse aucun bouton enfoncé.
 - **Contrôle.** Rejouer directions simultanées, maintien, confirmation, annulation et perte de focus entre appui et relâchement.
 - **Preuve attendue.** Table des actions, sources et contextes testés, avec annulations et cas limites.
+- **Résultats disponibles.** [docs/experiments/M03-input.md](../../docs/experiments/M03-input.md)
 - **Documentation à tenir à jour.** [docs/architecture/INPUT.md](../../docs/architecture/INPUT.md), [docs/architecture/DISPLAYS.md](../../docs/architecture/DISPLAYS.md)
 
 ### ROM-005
 
-**P0 · BACKLOG · Image et ressources EU** — Valider la langue française de l’édition EU
+**P0 · DONE · Image et ressources EU** — Valider la langue française de l’édition EU
 
 Vérifier la sélection de langue, les pointeurs de texte et l’interprétation du formatage du menu.
 
@@ -1389,35 +1394,38 @@ Vérifier la sélection de langue, les pointeurs de texte et l’interprétation
 - **Dépendances.** [ROM-004](#rom-004), [SIM-003](#sim-003)
 - **Prérequis.** Employer des échantillons synthétiques puis, en option, une image locale vérifiée en lecture seule.
 - **Approche.** Relier tables EU aux lecteurs nécessaires et vérifier les références de police. Utiliser uniquement le contenu fourni, localement.
-- **Fichiers connus.** [tools/sky-inspect](../../tools/sky-inspect), [experiments/entry-probe](../../experiments/entry-probe)
+- **Fichiers connus.** [tools/sky-inspect](../../tools/sky-inspect), [experiments/entry-probe](../../experiments/entry-probe), [crates/sky-nds/src/machine/tests/menu_language.rs](../../crates/sky-nds/src/machine/tests/menu_language.rs)
 - **Complexité L et incertitude forte.** Une table valide peut rediriger vers un contenu ou une région erronée.
 - **Performance.** Borner lectures et allocations avant de suivre les offsets, relever le pic mémoire.
 - **Critère.** Les cinq langues sont distinguées et les caractères accentués, contrôles et retours du français correspondent à la référence.
 - **Contrôle.** Comparer à l’écran trois séquences locales, puis modifier uniquement le choix de langue dans le contexte de test et vérifier la table lue.
 - **Preuve attendue.** Inventaire agrégé, refus attendus et vérification locale de l’original.
+- **Résultats disponibles.** [docs/experiments/M03-language.md](../../docs/experiments/M03-language.md)
 - **Documentation à tenir à jour.** [docs/architecture/RESOURCES.md](../../docs/architecture/RESOURCES.md), [docs/research/DECOMPILATION.md](../../docs/research/DECOMPILATION.md)
 
 ### AUDIO-003
 
-**P1 · BACKLOG · Sortie sonore** — Synchroniser les événements sonores invités
+**P1 · BLOCKED · Sortie sonore** — Synchroniser les événements sonores invités
 
 Raccorder les commandes et leur chronologie à la file de sortie.
 
 - **But.** Préserver le comportement moteur sans coupler la simulation à un périphérique.
 - **Dépendances.** [AUDIO-002](#audio-002), [CORE-003](#core-003)
+- **Blocage.** La comparaison PC sous perte de sortie passe. Terminer l’essai de rappel natif Android AUDIO-002 avant la qualification du chemin mobile.
 - **Prérequis.** Utiliser des marqueurs ou une sortie silencieuse de test avant les données personnelles.
 - **Approche.** Comparer les commandes, les durées et la progression des canaux sur données synthétiques, puis vérifier les repères autorisés de la base locale.
-- **Fichiers connus.** [experiments/audio-probe](../../experiments/audio-probe), [crates/sky-core](../../crates/sky-core)
+- **Fichiers connus.** [experiments/audio-probe](../../experiments/audio-probe), [crates/sky-core](../../crates/sky-core), [apps/desktop-player/src/audio/route.rs](../../apps/desktop-player/src/audio/route.rs)
 - **Complexité L et incertitude forte.** La route ou le focus peut changer pendant un rappel.
 - **Performance.** Mesurer temps de rappel, sous-alimentations, profondeur de file et délai au retour.
 - **Critère.** Le silence ou la perte de route ne change aucun état invité et les marqueurs gardent leur ordre.
 - **Contrôle.** Désactiver puis rétablir la route avec la même trace de menu et relever retards, ruptures et décalage. Ne conserver aucun enregistrement.
 - **Preuve attendue.** Compteurs de rappels et transitions, sans enregistrement sonore du joueur.
+- **Résultats disponibles.** [docs/experiments/M03-route.md](../../docs/experiments/M03-route.md)
 - **Documentation à tenir à jour.** [docs/architecture/AUDIO.md](../../docs/architecture/AUDIO.md), [docs/research/ANDROID.md](../../docs/research/ANDROID.md)
 
 ### GAME-001
 
-**P0 · BACKLOG · Parcours et fidélité** — Atteindre le menu français interactif sur PC
+**P0 · DONE · Parcours et fidélité** — Atteindre le menu français interactif sur PC
 
 Assembler l’exécution initiale et les services requis par le menu d’origine.
 
@@ -1425,17 +1433,18 @@ Assembler l’exécution initiale et les services requis par le menu d’origine
 - **Dépendances.** [DISPLAY-002](#display-002), [INPUT-002](#input-002), [ROM-005](#rom-005), [PERF-002](#perf-002)
 - **Prérequis.** Préparer une origine native privée et un parcours de référence documenté sur la même édition.
 - **Approche.** Limiter le premier jalon aux commandes du menu d’origine et tracer les opérations encore manquantes.
-- **Fichiers connus.** [experiments/trace-probe](../../experiments/trace-probe), [crates/sky-core](../../crates/sky-core), [tools/sky-inspect](../../tools/sky-inspect)
+- **Fichiers connus.** [experiments/trace-probe](../../experiments/trace-probe), [crates/sky-core](../../crates/sky-core), [tools/sky-inspect](../../tools/sky-inspect), [apps/desktop-player/src/session/tests/menu.rs](../../apps/desktop-player/src/session/tests/menu.rs)
 - **Complexité XL et incertitude forte.** Une étape secondaire peut changer un drapeau, une récompense ou la suite de l’histoire.
 - **Performance.** Associer chaque parcours aux budgets de simulation, chargement, mémoire et présentation.
 - **Critère.** Le menu apparaît, répond aux deux types de commande, accepte un choix et permet un retour sans divergence connue du chemin testé.
 - **Contrôle.** Répéter le démarrage sans slot de J01 puis la navigation d’origine J02 trois fois. Comparer images, transitions et ordre d’effets avec la référence privée.
 - **Preuve attendue.** Liste des points de passage et première divergence par scène, sans dialogue ni capture dans Git.
+- **Résultats disponibles.** [docs/experiments/M03-game.md](../../docs/experiments/M03-game.md)
 - **Documentation à tenir à jour.** [docs/architecture/GAME_EXECUTION.md](../../docs/architecture/GAME_EXECUTION.md), [docs/architecture/SIMULATION.md](../../docs/architecture/SIMULATION.md), [docs/TESTING.md](../../docs/TESTING.md)
 
 ### TEST-004
 
-**P1 · BACKLOG · Vérification et reprise** — Enregistrer la référence de menu reproductible
+**P1 · DONE · Vérification et reprise** — Enregistrer la référence de menu reproductible
 
 Capturer localement les différences de logique, de texte et d’image du parcours du menu.
 
@@ -1443,19 +1452,20 @@ Capturer localement les différences de logique, de texte et d’image du parcou
 - **Dépendances.** [GAME-001](#game-001), [REPLAY-001](#replay-001)
 - **Prérequis.** Épingler versions et paramètres, préparer témoins positifs et fautes injectées.
 - **Approche.** Garder les références privées et dériver un diagnostic agrégé sans ressource de jeu.
-- **Fichiers connus.** [tools/xtask](../../tools/xtask), [tools/android](../../tools/android), [crates](../../crates)
+- **Fichiers connus.** [tools/xtask](../../tools/xtask), [tools/android](../../tools/android), [crates](../../crates), [apps/desktop-player/src/session/tests/menu/regression.rs](../../apps/desktop-player/src/session/tests/menu/regression.rs)
 - **Complexité M et incertitude moyenne.** Une vérification partageant le même défaut que le code peut donner un faux succès.
 - **Performance.** Comparer temps de campagne et coût sans instrumentation.
 - **Critère.** Une modification volontaire d’ordre et un pixel altéré sont détectés séparément. Le coût J02 est documenté.
 - **Contrôle.** Rejouer le parcours avec zéro, une et deux sorties puis contrôler les dégradations injectées.
 - **Preuve attendue.** Liste de cas, verdicts par plateforme et tout écart reproductible.
+- **Résultats disponibles.** [docs/experiments/M03-regression.md](../../docs/experiments/M03-regression.md)
 - **Documentation à tenir à jour.** [docs/TESTING.md](../../docs/TESTING.md), [docs/planning/ACCEPTANCE_CRITERIA.md](../../docs/planning/ACCEPTANCE_CRITERIA.md)
 
 ## M04 · Nouvelle partie et sauvegarde native
 
 ### GAME-002
 
-**P0 · BACKLOG · Parcours et fidélité** — Démarrer une partie en français
+**P0 · DONE · Parcours et fidélité** — Démarrer une partie en français
 
 Traiter les entrées, questions, décisions et enchaînements du prologue d’origine.
 
@@ -1463,12 +1473,13 @@ Traiter les entrées, questions, décisions et enchaînements du prologue d’or
 - **Dépendances.** [GAME-001](#game-001), [TEST-004](#test-004)
 - **Prérequis.** Préparer une origine native privée et un parcours de référence documenté sur la même édition.
 - **Approche.** Comparer progression et événements aux choix de la référence et isoler la première instruction ou ressource absente.
-- **Fichiers connus.** [experiments/trace-probe](../../experiments/trace-probe), [crates/sky-core](../../crates/sky-core), [tools/sky-inspect](../../tools/sky-inspect)
+- **Fichiers connus.** [experiments/trace-probe](../../experiments/trace-probe), [crates/sky-core](../../crates/sky-core), [tools/sky-inspect](../../tools/sky-inspect), [crates/sky-nds/src/machine/tests/french_start.rs](../../crates/sky-nds/src/machine/tests/french_start.rs)
 - **Complexité XL et incertitude forte.** Une étape secondaire peut changer un drapeau, une récompense ou la suite de l’histoire.
 - **Performance.** Associer chaque parcours aux budgets de simulation, chargement, mémoire et présentation.
 - **Critère.** La création atteint la première séquence de jeu avec les mêmes choix, propriétés et point de reprise.
 - **Contrôle.** Rejouer au moins deux branches différentes avec leurs entrées et vérifier personnages, drapeaux et position sans publier de texte.
 - **Preuve attendue.** Liste des points de passage et première divergence par scène, sans dialogue ni capture dans Git.
+- **Résultats disponibles.** [docs/experiments/M04-start.md](../../docs/experiments/M04-start.md)
 - **Documentation à tenir à jour.** [docs/architecture/GAME_EXECUTION.md](../../docs/architecture/GAME_EXECUTION.md), [docs/architecture/SIMULATION.md](../../docs/architecture/SIMULATION.md), [docs/TESTING.md](../../docs/TESTING.md)
 
 ### GAME-003
@@ -1675,20 +1686,22 @@ Conserver un ensemble de passages positifs et négatifs du prologue à la repris
 
 ### ANDROID-002
 
-**P0 · BACKLOG · Hôte Android et Thor** — Créer l’hôte joueur hors ligne
+**P0 · BLOCKED · Hôte Android et Thor** — Créer l’hôte joueur hors ligne
 
 Produire un paquet de test distinct du laboratoire avec entrée explicite du matériel privé.
 
 - **But.** Démarrer la version EU sur ARM64 sans incorporer de ressource dans Git ou l’APK générique.
 - **Dépendances.** [ANDROID-001](#android-001), [SAVE-002](#save-002), [GAME-001](#game-001)
+- **Blocage.** La variante isolée Preview 0.3.5 est signée. Brancher la Thor autorisée à l’accueil éveillé pour valider l’installation sans remplacement, le refus, l’annulation, l’import et la reprise hors ligne.
 - **Prérequis.** Choisir explicitement l’appareil autorisé. Attendre la disponibilité avant d’ouvrir une activité.
 - **Approche.** Valider la maquette d’import avant l’interface. Utiliser le sélecteur système, vérifier l’image dans le stockage privé et isoler tout produit local généré.
-- **Fichiers connus.** [apps/android-lab](../../apps/android-lab), [tools/android](../../tools/android)
+- **Fichiers connus.** [apps/android-lab](../../apps/android-lab), [tools/android](../../tools/android), [apps/android-player/src/CartridgeImport.java](../../apps/android-player/src/CartridgeImport.java), [apps/android-player/src/cartridge.rs](../../apps/android-player/src/cartridge.rs), [apps/android-player/src/ImportActivity.java](../../apps/android-player/src/ImportActivity.java), [apps/android-player/src/ImportView.java](../../apps/android-player/src/ImportView.java)
 - **Complexité L et incertitude forte.** Une version d’Android, un pilote ou une fermeture d’écran peuvent invalider le cycle observé.
 - **Performance.** Consigner démarrage, PSS, événements de cycle, réveils et pression thermique.
 - **Critère.** Le paquet ne démarre qu’après contrôle de la base fournie. Refus et annulation laissent l’installation utilisable hors réseau.
 - **Contrôle.** Sur appareil de test autorisé, essayer refus, annulation et copie privée approuvée. Contrôler le contenu du paquet, le démarrage hors ligne et le retour au menu.
 - **Preuve attendue.** Version du paquet, état de chaque fenêtre et résultats sans identifiant matériel.
+- **Résultats disponibles.** [docs/experiments/M06-import.md](../../docs/experiments/M06-import.md), [docs/experiments/EXP-0032-play.md](../../docs/experiments/EXP-0032-play.md), [docs/experiments/M06-flow.md](../../docs/experiments/M06-flow.md), [docs/experiments/M06-paint.md](../../docs/experiments/M06-paint.md), [docs/experiments/M06-preview.md](../../docs/experiments/M06-preview.md)
 - **Documentation à tenir à jour.** [docs/architecture/PLATFORM.md](../../docs/architecture/PLATFORM.md), [docs/research/AYN_THOR.md](../../docs/research/AYN_THOR.md)
 
 ### ANDROID-003
@@ -1827,16 +1840,16 @@ Confronter un fichier réellement utilisé à la détection par contenu et au pr
 
 - **But.** Repérer les variantes non couvertes avant import en jeu.
 - **Dépendances.** [SAVE-001](#save-001)
-- **Blocage.** Aucune sauvegarde WatermelonDS fournie. Attendre une copie autorisée ou un parcours natif de test capable de la produire.
+- **Blocage.** Les deux copies créées par le lecteur passent les contrôles. Il manque une copie réellement utilisée par WatermelonDS, avec version et méthode d’export.
 - **Prérequis.** Travailler sur des données synthétiques ou copies isolées. Conserver l’original et l’identité du profil.
 - **Approche.** Identifier version et méthode d’export, obtenir une copie native autorisée, borner la lecture puis comparer aller-retour sans édition.
-- **Fichiers connus.** [crates/sky-saves](../../crates/sky-saves), [apps/android-lab](../../apps/android-lab), [tools/android](../../tools/android)
+- **Fichiers connus.** [crates/sky-saves](../../crates/sky-saves), [apps/android-lab](../../apps/android-lab), [tools/android](../../tools/android), [crates/sky-saves/examples/native-copy.rs](../../crates/sky-saves/examples/native-copy.rs)
 - **Complexité M et incertitude forte.** Une publication incomplète ou une mauvaise région peut compromettre la dernière copie valide.
 - **Performance.** Suivre latence de synchronisation, espace maximal, contention et délais d’interface.
 - **Critère.** La copie autorisée est reconnue ou refusée avec un motif vérifiable. L’original conserve ses octets et sa date.
 - **Contrôle.** Caractériser taille, enveloppe et sommes par deux lectures, réexporter vers un fichier neuf et comparer localement l’intégralité.
 - **Preuve attendue.** Historique des générations, résultats d’intégrité et comparaison des octets sans contenu privé.
-- **Résultats disponibles.** [docs/experiments/EXP-0003-saves.md](../../docs/experiments/EXP-0003-saves.md), [docs/experiments/EXP-0009-integrity.md](../../docs/experiments/EXP-0009-integrity.md)
+- **Résultats disponibles.** [docs/experiments/EXP-0003-saves.md](../../docs/experiments/EXP-0003-saves.md), [docs/experiments/EXP-0009-integrity.md](../../docs/experiments/EXP-0009-integrity.md), [docs/experiments/M07-native-copy.md](../../docs/experiments/M07-native-copy.md)
 - **Documentation à tenir à jour.** [docs/architecture/SAVES.md](../../docs/architecture/SAVES.md), [docs/architecture/SAVE_SLOTS.md](../../docs/architecture/SAVE_SLOTS.md), [docs/research/SAVE_FORMATS.md](../../docs/research/SAVE_FORMATS.md)
 
 ### SAVE-006
