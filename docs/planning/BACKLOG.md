@@ -1492,12 +1492,13 @@ Suivre le prologue depuis une nouvelle partie jusqu’à la première invite nor
 - **Dépendances.** [GAME-002](#game-002), [AUDIO-003](#audio-003)
 - **Prérequis.** Documenter l’ordre des scènes et de la première sauvegarde sur une référence européenne indépendante. Partir d’une partie neuve.
 - **Approche.** Vérifier l’ordre des événements de script, chargement de carte, caméra, animation et son, en conservant la vitesse native.
-- **Fichiers connus.** [experiments/trace-probe](../../experiments/trace-probe), [crates/sky-core](../../crates/sky-core), [tools/sky-inspect](../../tools/sky-inspect)
+- **Fichiers connus.** [experiments/trace-probe](../../experiments/trace-probe), [crates/sky-core](../../crates/sky-core), [tools/sky-inspect](../../tools/sky-inspect), [crates/sky-nds/src/machine/tests/story.rs](../../crates/sky-nds/src/machine/tests/story.rs)
 - **Complexité XL et incertitude forte.** Une étape secondaire peut changer un drapeau, une récompense ou la suite de l’histoire.
 - **Performance.** Associer chaque parcours aux budgets de simulation, chargement, mémoire et présentation.
 - **Critère.** Les premières scènes se terminent aux points de contrôle attendus et les choix ne sont jamais résolus automatiquement.
 - **Contrôle.** Rejouer les transitions J07 sans saut avec confirmation immédiate puis tardive aux pauses admises. Vérifier choix et effets sans forcer une invite.
 - **Preuve attendue.** Liste des points de passage et première divergence par scène, sans dialogue ni capture dans Git.
+- **Résultats disponibles.** [docs/experiments/M04-story.md](../../docs/experiments/M04-story.md)
 - **Documentation à tenir à jour.** [docs/architecture/GAME_EXECUTION.md](../../docs/architecture/GAME_EXECUTION.md), [docs/architecture/SIMULATION.md](../../docs/architecture/SIMULATION.md), [docs/TESTING.md](../../docs/TESTING.md)
 
 ### SAVE-004

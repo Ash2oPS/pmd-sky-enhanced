@@ -20,24 +20,24 @@ const CAMERA: usize = 0x1a21c;
 const ENTITIES: usize = 0x12dcc;
 
 #[derive(Clone, PartialEq, Eq)]
-struct Story {
-    scenario: [u8; 2],
-    species: [u16; 2],
-    names: [[u8; 10]; 2],
-    voices: [u8; 2],
-    main: [u8; 16],
-    talk: [u8; 32],
-    open: [u8; 32],
-    enter: [u8; 32],
-    arrive: [u8; 32],
-    target: [u16; 3],
+pub(super) struct Story {
+    pub(super) scenario: [u8; 2],
+    pub(super) species: [u16; 2],
+    pub(super) names: [[u8; 10]; 2],
+    pub(super) voices: [u8; 2],
+    pub(super) main: [u8; 16],
+    pub(super) talk: [u8; 32],
+    pub(super) open: [u8; 32],
+    pub(super) enter: [u8; 32],
+    pub(super) arrive: [u8; 32],
+    pub(super) target: [u16; 3],
 }
 
 fn bytes<const N: usize>(s: &[u8], at: usize) -> [u8; N] {
     *s[at..].first_chunk().unwrap()
 }
 
-fn script(ram: &[u8]) -> Story {
+pub(super) fn script(ram: &[u8]) -> Story {
     // Check four documented EU links and the variable descriptors before
     // using offsets. No script is executed or modified by this observer.
     let link = word(ram, 0x4b630);

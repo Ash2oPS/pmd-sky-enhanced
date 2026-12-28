@@ -3017,7 +3017,8 @@
       "files": [
         "experiments/trace-probe",
         "crates/sky-core",
-        "tools/sky-inspect"
+        "tools/sky-inspect",
+        "crates/sky-nds/src/machine/tests/story.rs"
       ],
       "complexity": "XL",
       "uncertainty": "high",
@@ -3026,7 +3027,9 @@
       "acceptance": "Les premières scènes se terminent aux points de contrôle attendus et les choix ne sont jamais résolus automatiquement.",
       "validation": "Rejouer les transitions J07 sans saut avec confirmation immédiate puis tardive aux pauses admises. Vérifier choix et effets sans forcer une invite.",
       "evidence": "Liste des points de passage et première divergence par scène, sans dialogue ni capture dans Git.",
-      "proofs": [],
+      "proofs": [
+        "docs/experiments/M04-story.md"
+      ],
       "docs": [
         "docs/architecture/GAME_EXECUTION.md",
         "docs/architecture/SIMULATION.md",

@@ -1,5 +1,7 @@
 # Contrat d’exécution du programme invité
 
+Au [premier choix de sauvegarde](../experiments/M04-story.md), le lecteur rejoue deux séquences identiques à un délai de confirmation près. L’attente doit conserver le menu et l’état du scénario. Les commandes suivantes, l’état de la mémoire persistante et les sorties sont comparés à la référence propre à chaque séquence.
+
 Le [début de partie](../experiments/M04-start.md) vérifie les choix aux points du scénario, puis les recoupe avec les personnages et les cases de l’étage actif. Le HUD peut ne pas être encore rempli au changement de carte.
 
 Le [menu interactif](../experiments/M03-game.md) a été rejoué sans slot en fenêtres Win32 masquées. Chaque démarrage vérifie les échantillons de commandes, les registres et interruptions des deux processeurs, les écrans et le flux audio logique.

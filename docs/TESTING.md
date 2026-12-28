@@ -1,5 +1,7 @@
 # Valider la fondation
 
+Le [contrôle de la première invite](experiments/M04-story.md) rejoue deux parties neuves à partir de commandes privées. Il faut les rapports du lecteur, les captures et les deux générations d’origine en lecture seule. La campagne contrôle la pause, les marqueurs de progression et les sorties.
+
 Les [deux débuts de partie](experiments/M04-start.md) demandent une paire d’entrées et de captures par branche. Le témoin compare les gestes, les variables de scène et les occupants des cases sans toucher au slot du lecteur.
 
 Pour [TEST-004](experiments/M03-regression.md), séparer l’enregistrement initial du rejeu. Le contrôle utilise une référence existante et le dossier de captures privées. Un journal manquant ou divergent arrête la vérification.

@@ -21,6 +21,7 @@ mod isolated_replay;
 mod menu_language;
 mod menu_video;
 mod scanout_checks;
+mod story;
 
 const NINE: u32 = MAIN + 0x1000;
 const SEVEN: u32 = MAIN + 0x2000;
