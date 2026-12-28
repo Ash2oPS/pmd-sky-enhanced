@@ -1,5 +1,7 @@
 # Entrées, raccourcis et retour haptique
 
+Les [contrôles de manettes Android](../experiments/M06-controller.md) suivent les identifiants séparément. Lors d’un [ajout, retrait ou changement de périphérique](https://developer.android.com/reference/android/hardware/input/InputManager.InputDeviceListener), l’activité annule les touches, les deux clics de stick, les contacts de jeu et le geste du menu de cette source. Un retour au neutre ne libère que le stick correspondant.
+
 Un [contact Android bref](../experiments/M06-displays-host.md) reste disponible jusqu’à la prochaine trame de jeu. Redimensionner ou retirer la surface, annuler le geste ou débrancher le périphérique écarte aussi le contact déjà relâché. Le retrait d’une ancienne vue ne doit pas annuler un geste commencé sur sa remplaçante.
 
 Le [menu des options](../experiments/M00-options-host.md) ne reçoit les actions que sur sa vue courante, pendant que l’activité est au premier plan. La perte de focus, la pause, le redimensionnement ou le changement d’hôte annulent le geste. Une pression ne peut se terminer sur un autre contact ou périphérique.

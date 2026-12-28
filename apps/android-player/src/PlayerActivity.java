@@ -11,6 +11,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
+import android.util.SparseBooleanArray;
 import android.view.Display;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
@@ -24,7 +25,8 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.locks.LockSupport;
 
 /** Local foreground host. All guest state and game pixels belong to Rust. */
-public final class PlayerActivity extends Activity implements DisplayManager.DisplayListener {
+public final class PlayerActivity extends Activity implements DisplayManager.DisplayListener,
+        InputManager.InputDeviceListener {
     static final String TAG = "SkyPlayer";
     private static final Object SESSION = new Object();
     static native long open(String filesDir, int audioProfile);
@@ -55,7 +57,7 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
     private final PlayerOptions.Clicks clicks = new PlayerOptions.Clicks();
     private PlayerOptions options;
     private PlayerOptionsView menu;
-    private boolean axisHeld;
+    private final SparseBooleanArray heldSticks = new SparseBooleanArray();
     private boolean enhanced = true, smooth = true;
     private volatile boolean depth;
     private volatile boolean running;
@@ -137,7 +139,7 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
         super.onResume();
         resumed = true;
         displays.registerDisplayListener(this, main);
-        devices.registerInputDeviceListener(input, main);
+        devices.registerInputDeviceListener(this, main);
         refreshDisplay();
         updateSession();
     }
@@ -156,7 +158,8 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
         cancelMenuInput();
         resumed = false;
         displays.unregisterDisplayListener(this);
-        devices.unregisterInputDeviceListener(input);
+        devices.unregisterInputDeviceListener(this);
+        heldSticks.clear();
         updateSession();
         dropSecondary();
         super.onPause();
@@ -276,7 +279,7 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
         if (options != null && optionKey(key, press && acceptsOptions(menu))) return true;
         if (running && (key == KeyEvent.KEYCODE_BUTTON_THUMBR
                 || key == KeyEvent.KEYCODE_BUTTON_THUMBL)) {
-            if (event.isCanceled()) clicks.clear();
+            if (event.isCanceled()) clicks.cancelDevice(event.getDeviceId());
             else if (press || event.getAction() == KeyEvent.ACTION_UP) {
                 int action = clicks.event(event.getDeviceId(), key == KeyEvent.KEYCODE_BUTTON_THUMBR,
                         down, event.getEventTime());
@@ -324,7 +327,9 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
     boolean adaptive() { return primary.projects(); }
 
     @Override public boolean dispatchGenericMotionEvent(MotionEvent event) {
-        if ((options != null || axisHeld) && event.isFromSource(android.view.InputDevice.SOURCE_JOYSTICK)) {
+        int id = event.getDeviceId();
+        if ((options != null || heldSticks.get(id))
+                && event.isFromSource(android.view.InputDevice.SOURCE_JOYSTICK)) {
             float x = event.getAxisValue(MotionEvent.AXIS_HAT_X);
             float y = event.getAxisValue(MotionEvent.AXIS_HAT_Y);
             if (x == 0 && y == 0) {
@@ -332,9 +337,9 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
                 y = event.getAxisValue(MotionEvent.AXIS_Y);
             }
             float size = Math.max(Math.abs(x), Math.abs(y));
-            if (size < 0.35f || event.getActionMasked() == MotionEvent.ACTION_CANCEL) axisHeld = false;
-            else if (size > 0.55f && !axisHeld && options != null) {
-                axisHeld = true;
+            if (size < 0.35f || event.getActionMasked() == MotionEvent.ACTION_CANCEL) heldSticks.delete(id);
+            else if (size > 0.55f && !heldSticks.get(id) && options != null) {
+                heldSticks.put(id, true);
                 if (acceptsOptions(menu)) {
                     if (Math.abs(y) >= Math.abs(x)) moveOptions(y > 0 ? 1 : -1, 0);
                     else moveOptions(0, x > 0 ? 1 : -1);
@@ -343,6 +348,19 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
             return true;
         }
         return (running && input.axes(event)) || super.dispatchGenericMotionEvent(event);
+    }
+
+    // The main looper owns the views and their pending gestures. Remove only
+    // the affected source, including when Android reuses a previous device ID.
+    @Override public void onInputDeviceAdded(int id) { onInputDeviceRemoved(id); }
+    @Override public void onInputDeviceChanged(int id) { onInputDeviceRemoved(id); }
+    @Override public void onInputDeviceRemoved(int id) {
+        input.onInputDeviceRemoved(id);
+        clicks.cancelDevice(id);
+        heldSticks.delete(id);
+        if (menu != null) menu.cancelDevice(id);
+        if (primary != null) primary.cancelDevice(id);
+        if (secondary != null) secondary.cancelDevice(id);
     }
 
     @Override public void onDisplayAdded(int id) { refreshDisplay(); }

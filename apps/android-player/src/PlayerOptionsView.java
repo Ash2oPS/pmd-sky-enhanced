@@ -36,6 +36,7 @@ final class PlayerOptionsView extends View {
     }
 
     void cancelTouch() { pressed = -1; }
+    void cancelDevice(int id) { if (device == id) cancelTouch(); }
 
     @Override protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         super.onSizeChanged(w, h, oldw, oldh);

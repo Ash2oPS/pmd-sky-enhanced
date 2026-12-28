@@ -3636,7 +3636,11 @@
       "approach": "Séparer calibrage, zone morte, événements simultanés et table de commandes réassignables. Faire approuver les écrans de réglage.",
       "files": [
         "crates/sky-core/src/input.rs",
-        "apps/android-lab"
+        "apps/android-lab",
+        "apps/android-player/src/PlayerActivity.java",
+        "apps/android-player/src/PlayerInput.java",
+        "tools/android/tests/ControllerCheck.java",
+        "tools/android/tests/controller-host.ps1"
       ],
       "complexity": "L",
       "uncertainty": "medium",
@@ -3645,7 +3649,10 @@
       "acceptance": "Le profil original est toujours récupérable et les raccourcis ne rendent ni retour ni confirmation inaccessibles.",
       "validation": "Tester chaque source par une interaction humaine consignée, appuis simultanés, déconnexion alors qu’une touche est enfoncée et changement de vue.",
       "evidence": "Table des actions, sources et contextes testés, avec annulations et cas limites.",
-      "proofs": [],
+      "proofs": [
+        "docs/experiments/M06-controller.md",
+        "docs/experiments/M06-displays-host.md"
+      ],
       "docs": [
         "docs/architecture/INPUT.md",
         "docs/architecture/DISPLAYS.md"

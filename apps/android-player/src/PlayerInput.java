@@ -1,6 +1,5 @@
 package org.skyfoundation.player;
 
-import android.hardware.input.InputManager;
 import android.os.SystemClock;
 import android.util.SparseArray;
 import android.view.InputDevice;
@@ -8,7 +7,7 @@ import android.view.KeyEvent;
 import android.view.MotionEvent;
 
 /** Keep sources separate so releasing a key cannot release a still-held axis. */
-final class PlayerInput implements InputManager.InputDeviceListener {
+final class PlayerInput {
     private static final int RIGHT = 16, LEFT = 32, UP = 64, DOWN = 128;
 
     private static final class Pad {
@@ -46,9 +45,7 @@ final class PlayerInput implements InputManager.InputDeviceListener {
         return pad;
     }
 
-    @Override public void onInputDeviceAdded(int id) { onInputDeviceRemoved(id); }
-    @Override public void onInputDeviceChanged(int id) { onInputDeviceRemoved(id); }
-    @Override public synchronized void onInputDeviceRemoved(int id) {
+    synchronized void onInputDeviceRemoved(int id) {
         pads.remove(id);
         for (Contact c : contacts) {
             if (c != null && id == c.device) release(c, true);

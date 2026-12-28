@@ -50,6 +50,7 @@ final class PlayerOptions {
         private long rightDown;
 
         void clear() { held = 0; }
+        void cancelDevice(int id) { if (device == id) clear(); }
 
         int event(int id, boolean right, boolean down, long now) {
             int bit = right ? 2 : 1;

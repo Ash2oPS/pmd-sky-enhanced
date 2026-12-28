@@ -285,6 +285,10 @@ final class PlayerSurface extends SurfaceView implements SurfaceHolder.Callback,
         return 1;
     }
 
+    void cancelDevice(int id) {
+        if (pointer != -1 && device == id) cancelTouch();
+    }
+
     void cancelTouch() {
         owner.input().release(contact, true);
         pointer = -1;

@@ -1761,12 +1761,13 @@ Prendre en charge croix, boutons, gâchettes, sticks, entrées supplémentaires,
 - **Dépendances.** [DISPLAY-003](#display-003), [INPUT-002](#input-002)
 - **Prérequis.** Conserver l’identité de vue et la chronologie des entrées jusqu’à l’action logique.
 - **Approche.** Séparer calibrage, zone morte, événements simultanés et table de commandes réassignables. Faire approuver les écrans de réglage.
-- **Fichiers connus.** [crates/sky-core/src/input.rs](../../crates/sky-core/src/input.rs), [apps/android-lab](../../apps/android-lab)
+- **Fichiers connus.** [crates/sky-core/src/input.rs](../../crates/sky-core/src/input.rs), [apps/android-lab](../../apps/android-lab), [apps/android-player/src/PlayerActivity.java](../../apps/android-player/src/PlayerActivity.java), [apps/android-player/src/PlayerInput.java](../../apps/android-player/src/PlayerInput.java), [tools/android/tests/ControllerCheck.java](../../tools/android/tests/ControllerCheck.java), [tools/android/tests/controller-host.ps1](../../tools/android/tests/controller-host.ps1)
 - **Complexité L et incertitude moyenne.** Un changement de focus peut laisser une action appuyée ou la déclencher deux fois.
 - **Performance.** Suivre délai événement-action, allocations et répétitions manquées.
 - **Critère.** Le profil original est toujours récupérable et les raccourcis ne rendent ni retour ni confirmation inaccessibles.
 - **Contrôle.** Tester chaque source par une interaction humaine consignée, appuis simultanés, déconnexion alors qu’une touche est enfoncée et changement de vue.
 - **Preuve attendue.** Table des actions, sources et contextes testés, avec annulations et cas limites.
+- **Résultats disponibles.** [docs/experiments/M06-controller.md](../../docs/experiments/M06-controller.md), [docs/experiments/M06-displays-host.md](../../docs/experiments/M06-displays-host.md)
 - **Documentation à tenir à jour.** [docs/architecture/INPUT.md](../../docs/architecture/INPUT.md), [docs/architecture/DISPLAYS.md](../../docs/architecture/DISPLAYS.md)
 
 ### AUDIO-004
