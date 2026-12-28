@@ -1,14 +1,20 @@
 # État au 28 décembre 2026
 
+**Sky Player Preview 0.3.8-local est installé sur la Thor.** L’[APK signé](experiments/M06-preview.md), code 13, et la cartouche envoyée séparément ont été vérifiés sur l’appareil. Les 31 fichiers des profils existants et l’APK du lecteur principal restent identiques. Preview dispose de son propre stockage. Le jeu n’a pas été lancé pendant l’installation.
+
 **Parcours vérifié sur PC.** Le [lecteur Windows](experiments/M05-desktop.md) franchit quatre étages, un combat et la première sauvegarde normale, puis reprend deux fois. Les 72 paires d’images concordent. Les [200 tours et le dernier débit de PP](experiments/M05-turns.md), [l’inventaire après défaite](experiments/M05-progress.md) et [deux sauvegardes avec un refus de publication](experiments/M04-normal.md) ont des contrôles séparés. Le P95 de la partie neuve varie de 13,568 à 17,320 ms selon la campagne. La suite du jeu et la cadence soutenue restent à qualifier.
 
 **Lecteur Windows 0.1.0.** Ouvrir `target/release/sky-desktop.exe` dans le dépôt préparé. La [barre de raccourcis](experiments/M03-displays.md) accompagne les deux écrans. La partie locale reste dans `private/desktop`. Le [menu français](experiments/M03-game.md) et [deux nouvelles parties](experiments/M04-start.md) atteignent leurs points de contrôle. Les essais Win32 ont utilisé des fenêtres masquées et la [reprise audio](experiments/M03-route.md) un périphérique simulé. Le son réel et la manette physique restent à essayer.
 
-**Android Preview 0.3.8-local.** L’[APK ARM64 isolé](experiments/M06-preview.md), code 13, est compilé et signé. Les [quatre réglages](experiments/M00-options-paint.md) correspondent aux références approuvées. Les [déconnexions de manettes](experiments/M06-controller.md) et les [changements de sortie audio](experiments/M06-focus.md) ont été testés sur hôte. Les [gestes sur deux écrans](experiments/M06-displays-host.md) et les [options en pause](experiments/M00-options-host.md) ont été corrigés et contrôlés sur PC. L’[import hors ligne](experiments/M06-flow.md) et les [trois états approuvés](experiments/M06-paint.md) ont été contrôlés sur l’hôte. L’installation et les essais sur la Thor attendent sa connexion à l’accueil éveillé. L’APK ne contient ni cartouche ni sauvegarde et ne remplace pas le lecteur principal.
+## Vérifications réalisées sur PC
+
+Les [quatre réglages](experiments/M00-options-paint.md) correspondent aux références approuvées. Les [déconnexions de manettes](experiments/M06-controller.md), les [changements de sortie audio](experiments/M06-focus.md), les [gestes sur deux écrans](experiments/M06-displays-host.md) et les [options en pause](experiments/M00-options-host.md) ont été corrigés et contrôlés sur hôte. Les essais de [l’import hors ligne](experiments/M06-flow.md) et des [trois états approuvés](experiments/M06-paint.md) passent également. Le [lecteur JNI](experiments/M06-jni-resume.md) publie la première génération et la reprend dans deux processus neufs.
+
+Les dernières validations Windows et Android compilé, puis les tests release, donnent 853 réussites et aucun échec dans chacun des deux profils Windows. Les 34 essais privés sont exclus de la commande par défaut. Les parcours privés exécutés séparément sont décrits dans leurs comptes rendus.
 
 **En attente.** Le [test audio silencieux](experiments/M01-native-audio.md) doit être exécuté sur la Thor avant la qualification mobile. Pour [WatermelonDS](experiments/M07-native-copy.md), il faut une copie réellement utilisée par cet émulateur avec sa version et sa méthode d’export. Le [tableau à jour](../TODO.md) distingue les blocages des vérifications effectuées.
 
-## Dernière installation documentée le 27 décembre 2026
+## Installation antérieure du lecteur principal le 27 décembre 2026
 
 **Sky Player 0.3.4-local sur Thor.** Le [relief facultatif](experiments/EXP-0098-places.md) s’étend aux lieux hors donjon. Les [arbres, parois et arènes](experiments/EXP-0102-scenery.md), les [escaliers](experiments/EXP-0101-flights.md) et les [ambiances](experiments/EXP-0099-ambience.md) partagent le même affichage adaptatif. La mise à jour ARM64, code 9, a été installée avec conservation des données sur la Thor en veille, API 33, pages de 4 096 octets. La signature correspond à la version précédente. L’empreinte de l’APK installé correspond au paquet compilé et les 29 fichiers privés sont inchangés. Le jeu n’a pas été lancé pendant la mise à jour. La cadence sur les deux écrans reste à qualifier.
 

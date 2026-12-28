@@ -6,7 +6,7 @@ Les tâches sont classées par priorité, jalon puis ordre technique du [registr
 
 ## Blocages explicites
 
-- **P0 · M06** [ANDROID-002](docs/planning/BACKLOG.md#android-002) — Créer l’hôte joueur hors ligne. La variante isolée Preview 0.3.8 est signée. Autoriser la connexion USB sur la Thor et revenir à l’accueil pour vérifier le paquet installé, le refus, l’annulation, l’import et la reprise hors ligne.
+- **P0 · M06** [ANDROID-002](docs/planning/BACKLOG.md#android-002) — Créer l’hôte joueur hors ligne. Preview 0.3.8 et la cartouche sont installées et vérifiées sur Thor. Tester sur une installation vierge le sélecteur, le refus, l’annulation et la reprise hors ligne, sans effacer les données du joueur.
 - **P1 · M00** [UI-004](docs/planning/BACKLOG.md#ui-004) — Régler les options Enhanced en pause sur Thor. Les quatre références ont été validées le 28 décembre et reproduites sur PC sans écart. Comparer les vues sur la Thor à 1 240 × 1 080 et vérifier les commandes et la reprise en jeu.
 - **P1 · M01** [AUDIO-002](docs/planning/BACKLOG.md#audio-002) — Éprouver une sortie silencieuse native. Exécuter le test silencieux pendant 60 secondes puis vingt réouvertures sur la Thor autorisée à l’accueil éveillé. Aucun autre appareil n’est autorisé.
 - **P1 · M03** [AUDIO-003](docs/planning/BACKLOG.md#audio-003) — Synchroniser les événements sonores invités. La comparaison PC sous perte de sortie passe. Terminer l’essai de rappel natif Android AUDIO-002 avant la qualification du chemin mobile.

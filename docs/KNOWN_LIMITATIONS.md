@@ -2,7 +2,7 @@
 
 ## Limites du 28 décembre 2026
 
-Les [mesures Windows](experiments/M02-startup-cost.md) et le [rejeu Linux ARM64 émulé](experiments/M02-arm64-boot.md) ne prédisent ni la cadence ni la latence de la Thor. Les essais du [sélecteur de cartouche](experiments/M06-flow.md) tournent sur le poste. Les deux écrans physiques, la sortie audio et la reprise Android de la variante Preview attendent un appareil autorisé.
+Les [mesures Windows](experiments/M02-startup-cost.md) et le [rejeu Linux ARM64 émulé](experiments/M02-arm64-boot.md) ne prédisent ni la cadence ni la latence de la Thor. Les essais du [sélecteur de cartouche](experiments/M06-flow.md) tournent sur le poste. La [Preview 0.3.8](experiments/M06-preview.md) a été installée sans lancement. Les deux écrans physiques, la sortie audio et la reprise de cette version restent à vérifier en jeu.
 
 ## Lecteur Android expérimental
 

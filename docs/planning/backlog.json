@@ -3532,7 +3532,7 @@
         23
       ],
       "features": [],
-      "blocker": "La variante isolée Preview 0.3.8 est signée. Autoriser la connexion USB sur la Thor et revenir à l’accueil pour vérifier le paquet installé, le refus, l’annulation, l’import et la reprise hors ligne."
+      "blocker": "Preview 0.3.8 et la cartouche sont installées et vérifiées sur Thor. Tester sur une installation vierge le sélecteur, le refus, l’annulation et la reprise hors ligne, sans effacer les données du joueur."
     },
     {
       "id": "ANDROID-003",

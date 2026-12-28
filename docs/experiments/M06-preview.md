@@ -6,6 +6,12 @@ Nouvelle construction ARM64 du 28 décembre 2026 pour la Thor. Les fonctions de 
 
 Le contrôle ZIP, les signatures v2 et v3, l’alignement à 16 Kio et la liste des sept entrées du paquet passent. La construction ne contient ni cartouche ni sauvegarde et ne demande aucune permission. Les six contrôles visuels de l’import ne diffèrent de la 0.3.7 que sur le dernier chiffre du numéro de version. Les résultats d'installation sur appareil sont consignés dans [l'état du projet](../PROJECT_STATUS.md).
 
+### Installation vérifiée sur AYN Thor
+
+Le 28 décembre 2026, la console autorisée était à l’accueil, écran allumé. Android API 33, ABI principale ARM64, pages de 4 096 octets, utilisateur principal. Le lecteur existant était présent et Preview absente. La commande de [déploiement](../../tools/android/player.ps1) a installé le paquet Preview avec interdiction de remplacement, vérifié l’APK sur l’appareil, puis envoyé la cartouche séparément dans le répertoire privé vide. L’empreinte de l’APK installé concorde avec le fichier signé. La ROM de 128 Mio et son fichier d’identité correspondent à l’entrée locale contrôlée.
+
+L’APK du lecteur principal et les 31 fichiers de ses profils conservent leurs empreintes. La nouvelle application ne partage pas les sauvegardes de l’ancienne. Aucun profil n’a été importé, sélectionné ou remplacé. L’installation ne lance pas le jeu. Le sélecteur système, les sorties sonores et les deux écrans en situation de jeu restent à tester.
+
 ## Preview 0.3.7-local · Code 12
 
 Cette mise à jour intègre la [gestion des déconnexions de manettes](M06-controller.md) et la [reprise après perte de sortie audio](M06-focus.md). Le [menu de pause](M00-options-paint.md) concorde avec les quatre vues approuvées. Le paquet isolé ARM64 est signé avec le même certificat que la version 0.3.6. Les signatures v2 et v3 et l’alignement ZIP à 16 Kio sont vérifiés. La cible reste l’API 36 avec un minimum de 26. Aucun fichier de jeu, aucune partie, aucune permission déclarée.
@@ -18,7 +24,7 @@ Les 56 tests JVM API 35 passent sur PC, dont les tests d’import, les gestes su
 
 Cette [mise à jour](../../apps/android-player/AndroidManifest.xml) corrige les [gestes périmés des deux panneaux](M06-displays-host.md) et les [commandes du menu après perte de focus](M00-options-host.md). Sur Windows, la construction ARM64 et les vérifications du paquet passent. La signature est identique à celle de la Preview 0.3.5. Les schémas v2 et v3 passent avec un seul signataire, le ZIP est aligné à 16 Kio. Le paquet conserve sa propre identité, sans permission ni donnée de partie. Le déploiement refuse un code supérieur à 11 et les couples incohérents de nom et de code pour 10 et 11.
 
-Les dix essais d’import, les treize essais d’activité du menu et les sept contrôles d’affichage ou de contact passent sur hôte API 35. Les six comparaisons de rendu du sélecteur ont été examinées aux deux tailles. La dernière version du paquet n’a pas encore été installée sur la Thor.
+Les dix essais d’import, les treize essais d’activité du menu et les sept contrôles d’affichage ou de contact passent sur hôte API 35. Les six comparaisons de rendu du sélecteur ont été examinées aux deux tailles. La 0.3.6 n’a pas été installée sur la Thor lors de cette campagne.
 
 ## Preview 0.3.5-local · Code 10
 
