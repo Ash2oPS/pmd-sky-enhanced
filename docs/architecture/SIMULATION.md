@@ -1,5 +1,7 @@
 # Simulation et ordre des effets
 
+Sur les [deux branches du questionnaire](../experiments/M04-start.md), le choix du partenaire diverge avant le premier étage. L’identité de la branche et l’instant de chaque entrée font partie du contrôle de reproductibilité.
+
 Le [parcours de menu](../experiments/M03-game.md) impose une perte puis une reprise du focus. La commande suivante est interprétée une seule fois à l’échéance invitée suivante. Une deuxième fenêtre ne change pas le nombre de trames.
 
 La [boucle de démarrage](../experiments/M02-parity.md) contrôle cinq trames par un ordonnanceur de référence puis compare les chemins du lecteur sur 66 trames. La sixième contient des accès au micrologiciel qui limitent l’interprétation du résultat.

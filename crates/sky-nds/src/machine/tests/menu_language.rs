@@ -46,7 +46,13 @@ fn message(data: &[u8], id: usize) -> &[u8] {
 
 // Materialize the source font independently of world::letters and the
 // runtime tile renderer. Return the advance and the exact foreground mask.
-fn line(font: &[u8], s: &[u8], ink: &mut [bool], mut x: usize, y: usize) -> Option<usize> {
+pub(super) fn line(
+    font: &[u8],
+    s: &[u8],
+    ink: &mut [bool],
+    mut x: usize,
+    y: usize,
+) -> Option<usize> {
     for &byte in s {
         if byte < 32 || byte == b'[' {
             return None;

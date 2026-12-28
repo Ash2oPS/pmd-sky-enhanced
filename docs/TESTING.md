@@ -1,5 +1,7 @@
 # Valider la fondation
 
+Les [deux débuts de partie](experiments/M04-start.md) demandent une paire d’entrées et de captures par branche. Le témoin compare les gestes, les variables de scène et les occupants des cases sans toucher au slot du lecteur.
+
 Pour [TEST-004](experiments/M03-regression.md), séparer l’enregistrement initial du rejeu. Le contrôle utilise une référence existante et le dossier de captures privées. Un journal manquant ou divergent arrête la vérification.
 
 Les [commandes de la fenêtre PC](experiments/M03-input.md) et les [essais du menu français](experiments/M03-game.md) sont indépendants du slot Windows normal. Les tests privés utilisent les chemins absolus des captures et de la séquence de commandes.

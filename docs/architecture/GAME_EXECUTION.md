@@ -1,5 +1,7 @@
 # Contrat d’exécution du programme invité
 
+Le [début de partie](../experiments/M04-start.md) vérifie les choix aux points du scénario, puis les recoupe avec les personnages et les cases de l’étage actif. Le HUD peut ne pas être encore rempli au changement de carte.
+
 Le [menu interactif](../experiments/M03-game.md) a été rejoué sans slot en fenêtres Win32 masquées. Chaque démarrage vérifie les échantillons de commandes, les registres et interruptions des deux processeurs, les écrans et le flux audio logique.
 
 Pour les [modules EU](../experiments/M02-modules.md), contrôler la transformation avant de publier les plages. Le programme invité effectue les vrais chargements. Les [transferts](../experiments/M02-transfers.md) ne peuvent plus annoncer une fin réussie après une erreur de lecture ou d’écriture.
