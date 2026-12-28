@@ -1070,7 +1070,7 @@
       "description": "Conserver Original et activer Enhanced par défaut avec Enhanced+ en option.",
       "objective": "Séparer la qualité sonore des horloges invitées.",
       "priority": "P1",
-      "status": "REVIEW",
+      "status": "DONE",
       "milestone": "M00",
       "dependencies": [
         "AUDIO-001"
@@ -1090,7 +1090,8 @@
       "validation": "Tester les phases, les boucles et la sélection au démarrage. Compiler pour ARM64.",
       "evidence": "Tests synthétiques et mesures PC. Écoute sur appareil à qualifier séparément.",
       "proofs": [
-        "docs/experiments/EXP-0076-audio.md"
+        "docs/experiments/EXP-0076-audio.md",
+        "docs/experiments/M00-profiles.md"
       ],
       "docs": [
         "docs/architecture/AUDIO.md"
@@ -1106,7 +1107,7 @@
       "description": "Reproduire la maquette approuvée sur le second écran et conserver la session.",
       "objective": "Changer le profil sonore et le rendu depuis la manette ou le tactile.",
       "priority": "P1",
-      "status": "REVIEW",
+      "status": "BLOCKED",
       "milestone": "M00",
       "dependencies": [
         "AUDIO-001"
@@ -1126,7 +1127,8 @@
       "validation": "Tester la combinaison, les limites tactiles, les profils et les rendus. Vérifier le paquet installé.",
       "evidence": "Comparaison locale à taille égale et contrôles sans données personnelles.",
       "proofs": [
-        "docs/experiments/EXP-0081-options.md"
+        "docs/experiments/EXP-0081-options.md",
+        "docs/experiments/M00-profiles.md"
       ],
       "docs": [
         "docs/architecture/AUDIO.md",
@@ -1136,7 +1138,8 @@
         17,
         20
       ],
-      "features": []
+      "features": [],
+      "blocker": "Rejouer les commandes et comparer sur Thor le rendu actuel à la maquette approuvée. Console et images de référence absentes de ce poste."
     },
     {
       "id": "SAVE-001",
@@ -2015,7 +2018,7 @@
       "description": "Tester taille des rafales et comportement de rappel Android avec un flux silencieux.",
       "objective": "Choisir un adaptateur à faible latence sans toucher au volume système.",
       "priority": "P1",
-      "status": "READY",
+      "status": "BLOCKED",
       "milestone": "M01",
       "dependencies": [
         "AUDIO-001",
@@ -2026,7 +2029,9 @@
       "approach": "Comparer les versions candidates de cpal et Oboe au même format. Limiter le travail du rappel aux données déjà préparées, sans verrou de la simulation.",
       "files": [
         "experiments/audio-probe",
-        "crates/sky-core"
+        "crates/sky-core",
+        "experiments/audio-probe/native/silent.cpp",
+        "tools/android/silent-audio.ps1"
       ],
       "complexity": "M",
       "uncertainty": "high",
@@ -2036,7 +2041,8 @@
       "validation": "Sur appareil disponible, comparer un flux silencieux de 60 s puis vingt transitions avec le modèle de EXP-0010. Relever les erreurs du pilote et le temps de rappel.",
       "evidence": "Compteurs de rappels et transitions, sans enregistrement sonore du joueur.",
       "proofs": [
-        "docs/experiments/EXP-0010-audio.md"
+        "docs/experiments/EXP-0010-audio.md",
+        "docs/experiments/M01-native-audio.md"
       ],
       "docs": [
         "docs/architecture/AUDIO.md",
@@ -2047,7 +2053,8 @@
         12,
         17
       ],
-      "features": []
+      "features": [],
+      "blocker": "Mesurer les rappels silencieux pendant 60 secondes et vingt réouvertures sur une cible Android disponible avec sortie audio. Thor absente et téléphone connecté en veille."
     },
     {
       "id": "ROM-003",
@@ -2055,7 +2062,7 @@
       "description": "Automatiser les altérations autour des noms, tailles, sections et pointeurs de langues.",
       "objective": "Équiper les lecteurs avant l’arrivée de données modifiées.",
       "priority": "P1",
-      "status": "READY",
+      "status": "DONE",
       "milestone": "M01",
       "dependencies": [
         "ROM-001"
@@ -2065,7 +2072,8 @@
       "approach": "Générer de petits conteneurs synthétiques, tronquer à chaque frontière et réduire les échecs au plus petit cas reproductible sans donnée de joueur.",
       "files": [
         "tools/sky-inspect",
-        "experiments/entry-probe"
+        "experiments/entry-probe",
+        "tools/sky-inspect/src/tests/mutations.rs"
       ],
       "complexity": "M",
       "uncertainty": "medium",
@@ -2075,7 +2083,8 @@
       "validation": "Lancer le corpus fixe puis une campagne bornée avec graine connue et profils debug et release. Conserver seuls les contre-exemples synthétiques.",
       "evidence": "Inventaire agrégé, refus attendus et vérification locale de l’original.",
       "proofs": [
-        "docs/experiments/EXP-0001-cartridge.md"
+        "docs/experiments/EXP-0001-cartridge.md",
+        "docs/experiments/M01-mutations.md"
       ],
       "docs": [
         "docs/architecture/RESOURCES.md",
@@ -2095,7 +2104,7 @@
       "description": "Documenter l’état au transfert et qualifier les seules opérations de contrôle justifiées.",
       "objective": "Ne franchir le premier accès CP15 qu’avec une preuve indépendante.",
       "priority": "P0",
-      "status": "READY",
+      "status": "DONE",
       "milestone": "M01",
       "dependencies": [
         "EXEC-004",
@@ -2110,7 +2119,8 @@
       "files": [
         "experiments/exec-probe",
         "experiments/entry-probe",
-        "crates/sky-core"
+        "crates/sky-core",
+        "crates/sky-nds/src/machine/tests/busproof_control.rs"
       ],
       "complexity": "L",
       "uncertainty": "high",
@@ -2120,7 +2130,9 @@
       "validation": "Rejouer les cas de EXP-0017 et la trace autorisée, inverser un champ connu et localiser la divergence. Comparer avant et après chaque effet accepté.",
       "evidence": "Vecteurs synthétiques, couverture par mode et première différence ou attestation d’égalité.",
       "proofs": [
-        "docs/experiments/EXP-0017-control.md"
+        "docs/experiments/EXP-0017-control.md",
+        "docs/experiments/EXP-0029-trace.md",
+        "docs/experiments/M01-control.md"
       ],
       "docs": [
         "docs/architecture/GAME_EXECUTION.md",
@@ -2141,7 +2153,7 @@
       "description": "Relier VCOUNT, interruptions et minuteries au bus, avec lectures de largeur explicite.",
       "objective": "Éliminer les attentes actives liées à une fenêtre Android.",
       "priority": "P0",
-      "status": "READY",
+      "status": "DONE",
       "milestone": "M01",
       "dependencies": [
         "MEM-002",
@@ -2154,7 +2166,9 @@
       "files": [
         "experiments/exec-probe",
         "experiments/entry-probe",
-        "tools/sky-inspect"
+        "tools/sky-inspect",
+        "crates/sky-nds/src/machine/tests/busproof_registers.rs",
+        "crates/sky-nds/src/hardware/ports.rs"
       ],
       "complexity": "L",
       "uncertainty": "high",
@@ -2164,7 +2178,9 @@
       "validation": "Balayer les accès aux limites de ligne et de trame et reproduire les 263 départs avec des traces horodatées.",
       "evidence": "Trace ordonnée des accès, largeurs, générations, erreurs et pression mémoire.",
       "proofs": [
-        "docs/experiments/EXP-0015-entry.md"
+        "docs/experiments/EXP-0015-entry.md",
+        "docs/experiments/EXP-0030-bus.md",
+        "docs/experiments/M01-registers.md"
       ],
       "docs": [
         "docs/architecture/MEMORY.md",
@@ -2183,7 +2199,7 @@
       "description": "Relier une opération décodée et ses effets vérifiables aux sorties interprétées et générées.",
       "objective": "Limiter la duplication sans masquer les erreurs communes.",
       "priority": "P1",
-      "status": "READY",
+      "status": "DONE",
       "milestone": "M01",
       "dependencies": [
         "EXEC-003",
@@ -2198,7 +2214,8 @@
       "files": [
         "experiments/exec-probe",
         "experiments/entry-probe",
-        "crates/sky-core"
+        "crates/sky-core",
+        "experiments/exec-probe/src/bin/boundary/ir.rs"
       ],
       "complexity": "L",
       "uncertainty": "high",
@@ -2211,7 +2228,10 @@
         "docs/experiments/EXP-0002-execution.md",
         "docs/experiments/EXP-0008-scale.md",
         "docs/experiments/EXP-0011-boundaries.md",
-        "docs/experiments/EXP-0020-generated.md"
+        "docs/experiments/EXP-0020-generated.md",
+        "docs/experiments/EXP-0025-recomp.md",
+        "docs/experiments/M01-ir.md",
+        "docs/experiments/M01-arm64.md"
       ],
       "docs": [
         "docs/architecture/GAME_EXECUTION.md",
@@ -2231,7 +2251,7 @@
       "description": "Fermer les points de validation du premier jalon avec états vérifiables.",
       "objective": "Autoriser l’intégration du démarrage sur des effets connus.",
       "priority": "P0",
-      "status": "BACKLOG",
+      "status": "DONE",
       "milestone": "M01",
       "dependencies": [
         "EXEC-006",
@@ -2245,7 +2265,9 @@
       "files": [
         "tools/xtask",
         "tools/android",
-        "crates"
+        "crates",
+        "crates/sky-nds/src/machine/tests/busproof_contract.rs",
+        "tools/arm64-lab/run.ps1"
       ],
       "complexity": "M",
       "uncertainty": "medium",
@@ -2254,7 +2276,10 @@
       "acceptance": "Les traces synthétiques concordent et les préconditions nécessaires aux premiers effets EU sont explicites, sans valeur fictive.",
       "validation": "Exécuter les vecteurs de bus en debug et release puis les tests ARM64, inspecter un écart de chaque type par injection.",
       "evidence": "Liste de cas, verdicts par plateforme et tout écart reproductible.",
-      "proofs": [],
+      "proofs": [
+        "docs/experiments/M01-contract.md",
+        "docs/experiments/M01-arm64.md"
+      ],
       "docs": [
         "docs/TESTING.md",
         "docs/planning/ACCEPTANCE_CRITERIA.md"
@@ -2273,7 +2298,7 @@
       "description": "Étendre l’interpréteur sur les opcodes réellement atteints, par famille documentée.",
       "objective": "Quitter la première attente sans valeur forcée.",
       "priority": "P0",
-      "status": "BACKLOG",
+      "status": "DONE",
       "milestone": "M02",
       "dependencies": [
         "TEST-003"
@@ -2284,7 +2309,8 @@
       "files": [
         "experiments/exec-probe",
         "experiments/entry-probe",
-        "crates/sky-core"
+        "crates/sky-core",
+        "crates/sky-nds/src/machine/tests/boot_blocks.rs"
       ],
       "complexity": "L",
       "uncertainty": "high",
@@ -2293,7 +2319,9 @@
       "acceptance": "Le bloc initial débouche sur la première initialisation mémoire vérifiée, à événements vidéo identiques.",
       "validation": "Comparer les registres et accès jusqu’au prochain arrêt, puis reproduire l’arrêt sur un témoin synthétique.",
       "evidence": "Vecteurs synthétiques, couverture par mode et première différence ou attestation d’égalité.",
-      "proofs": [],
+      "proofs": [
+        "docs/experiments/M02-blocks.md"
+      ],
       "docs": [
         "docs/architecture/GAME_EXECUTION.md",
         "docs/research/RECOMPILATION.md"
@@ -2312,7 +2340,7 @@
       "description": "Modéliser la copie, les zones nulles, les éventuelles transformations locales et les références partagées.",
       "objective": "Éviter de confondre octets de fichier et instructions réellement visibles.",
       "priority": "P0",
-      "status": "BACKLOG",
+      "status": "DONE",
       "milestone": "M02",
       "dependencies": [
         "CORE-002",
@@ -2324,7 +2352,9 @@
       "files": [
         "experiments/exec-probe",
         "experiments/entry-probe",
-        "tools/sky-inspect"
+        "tools/sky-inspect",
+        "crates/sky-nds/src/boot.rs",
+        "crates/sky-nds/src/machine/tests/boot_modules.rs"
       ],
       "complexity": "L",
       "uncertainty": "high",
@@ -2333,7 +2363,9 @@
       "acceptance": "Les fenêtres réutilisées sont invalidées, les entrées vides restent sans effet et une transformation inconnue s’arrête proprement.",
       "validation": "Comparer deux chargements, un retrait, un rechargement et une entrée tronquée. Contrôler les adresses de départ EU par la trace privée.",
       "evidence": "Trace ordonnée des accès, largeurs, générations, erreurs et pression mémoire.",
-      "proofs": [],
+      "proofs": [
+        "docs/experiments/M02-modules.md"
+      ],
       "docs": [
         "docs/architecture/MEMORY.md",
         "docs/architecture/GAME_EXECUTION.md"
@@ -2352,7 +2384,7 @@
       "description": "Identifier les commandes de démarrage, échanges IPC, files, minuteurs et interruptions nécessaires.",
       "objective": "Distinguer une attente légitime d’un interblocage.",
       "priority": "P0",
-      "status": "BACKLOG",
+      "status": "DONE",
       "milestone": "M02",
       "dependencies": [
         "TEST-003"
@@ -2363,7 +2395,8 @@
       "files": [
         "experiments/exec-probe",
         "experiments/entry-probe",
-        "crates/sky-core"
+        "crates/sky-core",
+        "crates/sky-nds/src/machine/tests/boot_ipc.rs"
       ],
       "complexity": "L",
       "uncertainty": "high",
@@ -2372,7 +2405,9 @@
       "acceptance": "Les acquittements sont ordonnés et l’attente expire avec un diagnostic en cas d’absence de réponse.",
       "validation": "Répéter les échanges avec un producteur retardé, un mot manquant et une interruption simultanée, puis comparer le dialogue EU.",
       "evidence": "Vecteurs synthétiques, couverture par mode et première différence ou attestation d’égalité.",
-      "proofs": [],
+      "proofs": [
+        "docs/experiments/M02-ipc.md"
+      ],
       "docs": [
         "docs/architecture/GAME_EXECUTION.md",
         "docs/research/RECOMPILATION.md"
@@ -2390,7 +2425,7 @@
       "description": "Établir largeurs, alignements, délais de transfert et registres de fin nécessaires à la boucle.",
       "objective": "Alimenter la mémoire et notifier les processeurs sans copier arbitrairement l’image entière.",
       "priority": "P0",
-      "status": "BACKLOG",
+      "status": "DONE",
       "milestone": "M02",
       "dependencies": [
         "MEM-004",
@@ -2402,7 +2437,9 @@
       "files": [
         "experiments/exec-probe",
         "experiments/entry-probe",
-        "tools/sky-inspect"
+        "tools/sky-inspect",
+        "crates/sky-nds/src/hardware/transfer.rs",
+        "crates/sky-nds/src/machine/tests/boot_transfers.rs"
       ],
       "complexity": "L",
       "uncertainty": "high",
@@ -2411,7 +2448,9 @@
       "acceptance": "Une écriture concurrente et un transfert partiel suivent le contrat vérifié et ne débordent aucune fenêtre.",
       "validation": "Croiser les durées courtes et longues avec passage de ligne et arrêt anticipé, puis vérifier les compteurs d’accès sur le parcours privé.",
       "evidence": "Trace ordonnée des accès, largeurs, générations, erreurs et pression mémoire.",
-      "proofs": [],
+      "proofs": [
+        "docs/experiments/M02-transfers.md"
+      ],
       "docs": [
         "docs/architecture/MEMORY.md",
         "docs/architecture/GAME_EXECUTION.md"
@@ -2429,7 +2468,7 @@
       "description": "Résoudre numéros, chemins et tranches du système de fichiers de la base EU.",
       "objective": "Rendre les mêmes données disponibles aux services invités et au diagnostic local.",
       "priority": "P0",
-      "status": "BACKLOG",
+      "status": "DONE",
       "milestone": "M02",
       "dependencies": [
         "ROM-002",
@@ -2441,7 +2480,8 @@
       "approach": "Raccorder l’inventaire validé à une lecture par plages immuables et séparer la base des surcharges.",
       "files": [
         "tools/sky-inspect",
-        "experiments/entry-probe"
+        "experiments/entry-probe",
+        "tools/sky-inspect/src/resources.rs"
       ],
       "complexity": "M",
       "uncertainty": "medium",
@@ -2450,7 +2490,9 @@
       "acceptance": "L’ordre des requêtes et les octets lus concordent avec la source fournie, sans fichier extrait durable.",
       "validation": "Comparer chaque première et dernière plage demandée au lecteur indépendant, sur synthétique puis sur l’image locale seule.",
       "evidence": "Inventaire agrégé, refus attendus et vérification locale de l’original.",
-      "proofs": [],
+      "proofs": [
+        "docs/experiments/M02-resource-reader.md"
+      ],
       "docs": [
         "docs/architecture/RESOURCES.md",
         "docs/research/DECOMPILATION.md"
@@ -2469,7 +2511,7 @@
       "description": "Piloter les deux processeurs et les services observés pendant le démarrage headless.",
       "objective": "Établir la première progression mesurable du programme européen.",
       "priority": "P0",
-      "status": "BACKLOG",
+      "status": "READY",
       "milestone": "M02",
       "dependencies": [
         "MEM-005",
@@ -2551,7 +2593,7 @@
       "description": "Définir l’enveloppe locale des actions, éléments externes et origines natives.",
       "objective": "Rejouer les divergences sans instantané mémoire.",
       "priority": "P1",
-      "status": "READY",
+      "status": "DONE",
       "milestone": "M02",
       "dependencies": [
         "EXEC-004",
@@ -2562,7 +2604,8 @@
       "approach": "Joindre les versions, l’identité de contexte, les instants invités et les sources d’aléa nécessaires, avec tailles bornées.",
       "files": [
         "experiments/trace-probe",
-        "crates/sky-core"
+        "crates/sky-core",
+        "crates/sky-core/src/replay.rs"
       ],
       "complexity": "M",
       "uncertainty": "medium",
@@ -2571,7 +2614,9 @@
       "acceptance": "Une séquence synthétique reproduit ses effets et une signature étrangère est rejetée avant démarrage.",
       "validation": "Injecter un changement d’ordre, de profil et de version séparément, retrouver la première différence ou le refus sans ouvrir le slot du joueur.",
       "evidence": "Versions, instant logique de première différence et tailles, sans état mémoire complet.",
-      "proofs": [],
+      "proofs": [
+        "docs/experiments/M02-replay.md"
+      ],
       "docs": [
         "docs/architecture/REPLAYS.md",
         "docs/architecture/SIMULATION.md"

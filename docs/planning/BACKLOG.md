@@ -8,19 +8,19 @@ Ce document est produit à partir de [backlog.json](backlog.json), source de vé
 
 | Priorité | BACKLOG | READY | IN_PROGRESS | BLOCKED | REVIEW | DONE | Total |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| P0 | 38 | 2 | 0 | 0 | 0 | 28 | 68 |
-| P1 | 43 | 4 | 0 | 2 | 2 | 10 | 61 |
+| P0 | 31 | 1 | 0 | 0 | 0 | 36 | 68 |
+| P1 | 43 | 0 | 0 | 4 | 0 | 14 | 61 |
 | P2 | 17 | 0 | 0 | 0 | 0 | 8 | 25 |
 | P3 | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| Total | 99 | 6 | 0 | 2 | 2 | 46 | 155 |
+| Total | 92 | 1 | 0 | 4 | 0 | 58 | 155 |
 
 ## Progression
 
 | Jalon | Terminées | Prêtes | Bloquées explicitement | Total | Sortie attendue |
 |---|---:|---:|---:|---:|---|
-| M00 · Fondation vérifiable | 35 | 0 | 0 | 37 | L’audit, les expériences bornées, les outils et la reprise autonome sont vérifiés dans le dépôt. |
-| M01 · Référence et bus européen | 11 | 5 | 0 | 17 | Les deux processeurs, les accès et les échéances ont un contrat testable avec première divergence localisée. |
-| M02 · Démarrage reproductible | 0 | 1 | 0 | 8 | Le démarrage local EU rejoint une boucle vidéo sans attente factice, avec trace comparable sur PC. |
+| M00 · Fondation vérifiable | 36 | 0 | 1 | 37 | L’audit, les expériences bornées, les outils et la reprise autonome sont vérifiés dans le dépôt. |
+| M01 · Référence et bus européen | 16 | 0 | 1 | 17 | Les deux processeurs, les accès et les échéances ont un contrat testable avec première divergence localisée. |
+| M02 · Démarrage reproductible | 6 | 1 | 0 | 8 | Le démarrage local EU rejoint une boucle vidéo sans attente factice, avec trace comparable sur PC. |
 | M03 · Menu d’origine sur PC | 0 | 0 | 0 | 7 | Le menu répond en français, les deux images et les commandes concordent avec la référence. |
 | M04 · Nouvelle partie et sauvegarde native | 0 | 0 | 0 | 6 | Une nouvelle partie atteint la première sauvegarde normale et la recharge sur PC. |
 | M05 · Premier donjon fidèle | 0 | 0 | 0 | 6 | Un étage, un combat, un changement d’étage et une sortie réussissent depuis la même origine privée. |
@@ -599,7 +599,7 @@ Comparer des politiques de file à l’aide de marqueurs synthétiques.
 
 ### AUDIO-006
 
-**P1 · REVIEW · Sortie sonore** — Proposer trois profils de rendu sonore
+**P1 · DONE · Sortie sonore** — Proposer trois profils de rendu sonore
 
 Conserver Original et activer Enhanced par défaut avec Enhanced+ en option.
 
@@ -613,17 +613,18 @@ Conserver Original et activer Enhanced par défaut avec Enhanced+ en option.
 - **Critère.** Original conserve les vecteurs initiaux. Les deux autres produisent 48 000 paires par seconde et respectent les registres et la taille des blocs.
 - **Contrôle.** Tester les phases, les boucles et la sélection au démarrage. Compiler pour ARM64.
 - **Preuve attendue.** Tests synthétiques et mesures PC. Écoute sur appareil à qualifier séparément.
-- **Résultats disponibles.** [docs/experiments/EXP-0076-audio.md](../../docs/experiments/EXP-0076-audio.md)
+- **Résultats disponibles.** [docs/experiments/EXP-0076-audio.md](../../docs/experiments/EXP-0076-audio.md), [docs/experiments/M00-profiles.md](../../docs/experiments/M00-profiles.md)
 - **Documentation à tenir à jour.** [docs/architecture/AUDIO.md](../../docs/architecture/AUDIO.md)
 
 ### UI-004
 
-**P1 · REVIEW · Ergonomie et commandes** — Régler les options Enhanced en pause sur Thor
+**P1 · BLOCKED · Ergonomie et commandes** — Régler les options Enhanced en pause sur Thor
 
 Reproduire la maquette approuvée sur le second écran et conserver la session.
 
 - **But.** Changer le profil sonore et le rendu depuis la manette ou le tactile.
 - **Dépendances.** [AUDIO-001](#audio-001)
+- **Blocage.** Rejouer les commandes et comparer sur Thor le rendu actuel à la maquette approuvée. Console et images de référence absentes de ce poste.
 - **Prérequis.** Maquette validée avec quatre réglages, aide et actions A et B.
 - **Approche.** Suspendre le moteur à la frontière des images et changer la sortie avant la reprise.
 - **Fichiers connus.** [apps/android-player](../../apps/android-player), [crates/sky-nds](../../crates/sky-nds)
@@ -632,7 +633,7 @@ Reproduire la maquette approuvée sur le second écran et conserver la session.
 - **Critère.** Les choix sont réversibles avant validation. Les raccourcis isolés restent disponibles. Le son change sans recharger la machine.
 - **Contrôle.** Tester la combinaison, les limites tactiles, les profils et les rendus. Vérifier le paquet installé.
 - **Preuve attendue.** Comparaison locale à taille égale et contrôles sans données personnelles.
-- **Résultats disponibles.** [docs/experiments/EXP-0081-options.md](../../docs/experiments/EXP-0081-options.md)
+- **Résultats disponibles.** [docs/experiments/EXP-0081-options.md](../../docs/experiments/EXP-0081-options.md), [docs/experiments/M00-profiles.md](../../docs/experiments/M00-profiles.md)
 - **Documentation à tenir à jour.** [docs/architecture/AUDIO.md](../../docs/architecture/AUDIO.md), [docs/architecture/INPUT.md](../../docs/architecture/INPUT.md)
 
 ### SAVE-001
@@ -1057,26 +1058,27 @@ Définir un périphérique synthétique entre bus invité et image de 128 Kio.
 
 ### AUDIO-002
 
-**P1 · READY · Sortie sonore** — Éprouver une sortie silencieuse native
+**P1 · BLOCKED · Sortie sonore** — Éprouver une sortie silencieuse native
 
 Tester taille des rafales et comportement de rappel Android avec un flux silencieux.
 
 - **But.** Choisir un adaptateur à faible latence sans toucher au volume système.
 - **Dépendances.** [AUDIO-001](#audio-001), [THOR-001](#thor-001)
+- **Blocage.** Mesurer les rappels silencieux pendant 60 secondes et vingt réouvertures sur une cible Android disponible avec sortie audio. Thor absente et téléphone connecté en veille.
 - **Prérequis.** Utiliser des marqueurs ou une sortie silencieuse de test avant les données personnelles.
 - **Approche.** Comparer les versions candidates de cpal et Oboe au même format. Limiter le travail du rappel aux données déjà préparées, sans verrou de la simulation.
-- **Fichiers connus.** [experiments/audio-probe](../../experiments/audio-probe), [crates/sky-core](../../crates/sky-core)
+- **Fichiers connus.** [experiments/audio-probe](../../experiments/audio-probe), [crates/sky-core](../../crates/sky-core), [experiments/audio-probe/native/silent.cpp](../../experiments/audio-probe/native/silent.cpp), [tools/android/silent-audio.ps1](../../tools/android/silent-audio.ps1)
 - **Complexité M et incertitude forte.** La route ou le focus peut changer pendant un rappel.
 - **Performance.** Mesurer temps de rappel, sous-alimentations, profondeur de file et délai au retour.
 - **Critère.** Déconnexion, perte de focus et redémarrage ne laissent pas de file ancienne. Les fonctionnalités refusées par le pilote sont signalées.
 - **Contrôle.** Sur appareil disponible, comparer un flux silencieux de 60 s puis vingt transitions avec le modèle de EXP-0010. Relever les erreurs du pilote et le temps de rappel.
 - **Preuve attendue.** Compteurs de rappels et transitions, sans enregistrement sonore du joueur.
-- **Résultats disponibles.** [docs/experiments/EXP-0010-audio.md](../../docs/experiments/EXP-0010-audio.md)
+- **Résultats disponibles.** [docs/experiments/EXP-0010-audio.md](../../docs/experiments/EXP-0010-audio.md), [docs/experiments/M01-native-audio.md](../../docs/experiments/M01-native-audio.md)
 - **Documentation à tenir à jour.** [docs/architecture/AUDIO.md](../../docs/architecture/AUDIO.md), [docs/research/ANDROID.md](../../docs/research/ANDROID.md)
 
 ### ROM-003
 
-**P1 · READY · Image et ressources EU** — Muter systématiquement les parseurs
+**P1 · DONE · Image et ressources EU** — Muter systématiquement les parseurs
 
 Automatiser les altérations autour des noms, tailles, sections et pointeurs de langues.
 
@@ -1084,18 +1086,18 @@ Automatiser les altérations autour des noms, tailles, sections et pointeurs de 
 - **Dépendances.** [ROM-001](#rom-001)
 - **Prérequis.** Employer des échantillons synthétiques puis, en option, une image locale vérifiée en lecture seule.
 - **Approche.** Générer de petits conteneurs synthétiques, tronquer à chaque frontière et réduire les échecs au plus petit cas reproductible sans donnée de joueur.
-- **Fichiers connus.** [tools/sky-inspect](../../tools/sky-inspect), [experiments/entry-probe](../../experiments/entry-probe)
+- **Fichiers connus.** [tools/sky-inspect](../../tools/sky-inspect), [experiments/entry-probe](../../experiments/entry-probe), [tools/sky-inspect/src/tests/mutations.rs](../../tools/sky-inspect/src/tests/mutations.rs)
 - **Complexité M et incertitude moyenne.** Une table valide peut rediriger vers un contenu ou une région erronée.
 - **Performance.** Borner lectures et allocations avant de suivre les offsets, relever le pic mémoire.
 - **Critère.** Aucun plantage ni allocation proportionnelle à une taille non vérifiée. Chaque erreur reproductible a un test minimal.
 - **Contrôle.** Lancer le corpus fixe puis une campagne bornée avec graine connue et profils debug et release. Conserver seuls les contre-exemples synthétiques.
 - **Preuve attendue.** Inventaire agrégé, refus attendus et vérification locale de l’original.
-- **Résultats disponibles.** [docs/experiments/EXP-0001-cartridge.md](../../docs/experiments/EXP-0001-cartridge.md)
+- **Résultats disponibles.** [docs/experiments/EXP-0001-cartridge.md](../../docs/experiments/EXP-0001-cartridge.md), [docs/experiments/M01-mutations.md](../../docs/experiments/M01-mutations.md)
 - **Documentation à tenir à jour.** [docs/architecture/RESOURCES.md](../../docs/architecture/RESOURCES.md), [docs/research/DECOMPILATION.md](../../docs/research/DECOMPILATION.md), [docs/TESTING.md](../../docs/TESTING.md)
 
 ### EXEC-006
 
-**P0 · READY · Exécution invitée** — Établir le contexte de contrôle ARM9
+**P0 · DONE · Exécution invitée** — Établir le contexte de contrôle ARM9
 
 Documenter l’état au transfert et qualifier les seules opérations de contrôle justifiées.
 
@@ -1103,18 +1105,18 @@ Documenter l’état au transfert et qualifier les seules opérations de contrô
 - **Dépendances.** [EXEC-004](#exec-004), [MEM-002](#mem-002), [CORE-001](#core-001), [TEST-002](#test-002), [ROM-002](#rom-002)
 - **Prérequis.** Figer le jeu d’instructions considéré, ses effets observables et une référence indépendante.
 - **Approche.** Comparer les valeurs connues du témoin au modèle de démarrage, aux régions locales et aux opérations en attente. Conserver explicitement les champs inconnus.
-- **Fichiers connus.** [experiments/exec-probe](../../experiments/exec-probe), [experiments/entry-probe](../../experiments/entry-probe), [crates/sky-core](../../crates/sky-core)
+- **Fichiers connus.** [experiments/exec-probe](../../experiments/exec-probe), [experiments/entry-probe](../../experiments/entry-probe), [crates/sky-core](../../crates/sky-core), [crates/sky-nds/src/machine/tests/busproof_control.rs](../../crates/sky-nds/src/machine/tests/busproof_control.rs)
 - **Complexité L et incertitude forte.** Une faute de décodage commune ou un effet répété peut être invisible dans l’état final.
 - **Performance.** Mesurer instructions, sorties anticipées, cycles simulés et coût par tranche sur les deux hôtes.
 - **Critère.** Les préconditions de chaque effet simulé accepté sont établies et un état non documenté s’arrête sans effet. Toute incertitude sur le parcours EU bloque la promotion.
 - **Contrôle.** Rejouer les cas de EXP-0017 et la trace autorisée, inverser un champ connu et localiser la divergence. Comparer avant et après chaque effet accepté.
 - **Preuve attendue.** Vecteurs synthétiques, couverture par mode et première différence ou attestation d’égalité.
-- **Résultats disponibles.** [docs/experiments/EXP-0017-control.md](../../docs/experiments/EXP-0017-control.md)
+- **Résultats disponibles.** [docs/experiments/EXP-0017-control.md](../../docs/experiments/EXP-0017-control.md), [docs/experiments/EXP-0029-trace.md](../../docs/experiments/EXP-0029-trace.md), [docs/experiments/M01-control.md](../../docs/experiments/M01-control.md)
 - **Documentation à tenir à jour.** [docs/architecture/GAME_EXECUTION.md](../../docs/architecture/GAME_EXECUTION.md), [docs/research/RECOMPILATION.md](../../docs/research/RECOMPILATION.md), [docs/architecture/MEMORY.md](../../docs/architecture/MEMORY.md)
 
 ### MEM-004
 
-**P0 · READY · Bus, mémoire et modules** — Modéliser les premiers registres matériels
+**P0 · DONE · Bus, mémoire et modules** — Modéliser les premiers registres matériels
 
 Relier VCOUNT, interruptions et minuteries au bus, avec lectures de largeur explicite.
 
@@ -1122,18 +1124,18 @@ Relier VCOUNT, interruptions et minuteries au bus, avec lectures de largeur expl
 - **Dépendances.** [MEM-002](#mem-002), [TIME-002](#time-002), [SIM-002](#sim-002)
 - **Prérequis.** Établir la carte d’adressage par processeur, le mode et la génération de chaque zone.
 - **Approche.** Séparer état de registre, écriture déclenchante et échéance de visibilité.
-- **Fichiers connus.** [experiments/exec-probe](../../experiments/exec-probe), [experiments/entry-probe](../../experiments/entry-probe), [tools/sky-inspect](../../tools/sky-inspect)
+- **Fichiers connus.** [experiments/exec-probe](../../experiments/exec-probe), [experiments/entry-probe](../../experiments/entry-probe), [tools/sky-inspect](../../tools/sky-inspect), [crates/sky-nds/src/machine/tests/busproof_registers.rs](../../crates/sky-nds/src/machine/tests/busproof_registers.rs), [crates/sky-nds/src/hardware/ports.rs](../../crates/sky-nds/src/hardware/ports.rs)
 - **Complexité L et incertitude forte.** Un miroir, une page modifiée ou une largeur erronée peut atteindre du code périmé.
 - **Performance.** Suivre coût par lecture et invalidation, taille des tables et maximum de pages vivantes.
 - **Critère.** Les événements interviennent au bon instant invité et la boucle ne dépend d’aucun affichage.
 - **Contrôle.** Balayer les accès aux limites de ligne et de trame et reproduire les 263 départs avec des traces horodatées.
 - **Preuve attendue.** Trace ordonnée des accès, largeurs, générations, erreurs et pression mémoire.
-- **Résultats disponibles.** [docs/experiments/EXP-0015-entry.md](../../docs/experiments/EXP-0015-entry.md)
+- **Résultats disponibles.** [docs/experiments/EXP-0015-entry.md](../../docs/experiments/EXP-0015-entry.md), [docs/experiments/EXP-0030-bus.md](../../docs/experiments/EXP-0030-bus.md), [docs/experiments/M01-registers.md](../../docs/experiments/M01-registers.md)
 - **Documentation à tenir à jour.** [docs/architecture/MEMORY.md](../../docs/architecture/MEMORY.md), [docs/architecture/GAME_EXECUTION.md](../../docs/architecture/GAME_EXECUTION.md)
 
 ### EXEC-007
 
-**P1 · READY · Exécution invitée** — Qualifier une représentation intermédiaire minimale
+**P1 · DONE · Exécution invitée** — Qualifier une représentation intermédiaire minimale
 
 Relier une opération décodée et ses effets vérifiables aux sorties interprétées et générées.
 
@@ -1141,18 +1143,18 @@ Relier une opération décodée et ses effets vérifiables aux sorties interpré
 - **Dépendances.** [EXEC-003](#exec-003), [EXEC-004](#exec-004), [MEM-003](#mem-003), [SIM-002](#sim-002), [CORE-001](#core-001)
 - **Prérequis.** Figer le jeu d’instructions considéré, ses effets observables et une référence indépendante.
 - **Approche.** Versionner les entrées, barrières, coûts, effets de bus et motifs de repli. Conserver un témoin à décodage indépendant.
-- **Fichiers connus.** [experiments/exec-probe](../../experiments/exec-probe), [experiments/entry-probe](../../experiments/entry-probe), [crates/sky-core](../../crates/sky-core)
+- **Fichiers connus.** [experiments/exec-probe](../../experiments/exec-probe), [experiments/entry-probe](../../experiments/entry-probe), [crates/sky-core](../../crates/sky-core), [experiments/exec-probe/src/bin/boundary/ir.rs](../../experiments/exec-probe/src/bin/boundary/ir.rs)
 - **Complexité L et incertitude forte.** Une faute de décodage commune ou un effet répété peut être invisible dans l’état final.
 - **Performance.** Mesurer instructions, sorties anticipées, cycles simulés et coût par tranche sur les deux hôtes.
 - **Critère.** Les interruptions, changements de mode et écritures de page invalident les traductions concernées sans répéter d’effet.
 - **Contrôle.** Comparer les mutations de EXP-0011 et EXP-0020 puis calculer la variation de taille et de durée de compilation.
 - **Preuve attendue.** Vecteurs synthétiques, couverture par mode et première différence ou attestation d’égalité.
-- **Résultats disponibles.** [docs/experiments/EXP-0002-execution.md](../../docs/experiments/EXP-0002-execution.md), [docs/experiments/EXP-0008-scale.md](../../docs/experiments/EXP-0008-scale.md), [docs/experiments/EXP-0011-boundaries.md](../../docs/experiments/EXP-0011-boundaries.md), [docs/experiments/EXP-0020-generated.md](../../docs/experiments/EXP-0020-generated.md)
+- **Résultats disponibles.** [docs/experiments/EXP-0002-execution.md](../../docs/experiments/EXP-0002-execution.md), [docs/experiments/EXP-0008-scale.md](../../docs/experiments/EXP-0008-scale.md), [docs/experiments/EXP-0011-boundaries.md](../../docs/experiments/EXP-0011-boundaries.md), [docs/experiments/EXP-0020-generated.md](../../docs/experiments/EXP-0020-generated.md), [docs/experiments/EXP-0025-recomp.md](../../docs/experiments/EXP-0025-recomp.md), [docs/experiments/M01-ir.md](../../docs/experiments/M01-ir.md), [docs/experiments/M01-arm64.md](../../docs/experiments/M01-arm64.md)
 - **Documentation à tenir à jour.** [docs/architecture/GAME_EXECUTION.md](../../docs/architecture/GAME_EXECUTION.md), [docs/research/RECOMPILATION.md](../../docs/research/RECOMPILATION.md)
 
 ### TEST-003
 
-**P0 · BACKLOG · Vérification et reprise** — Vérifier le contrat des deux processeurs
+**P0 · DONE · Vérification et reprise** — Vérifier le contrat des deux processeurs
 
 Fermer les points de validation du premier jalon avec états vérifiables.
 
@@ -1160,19 +1162,20 @@ Fermer les points de validation du premier jalon avec états vérifiables.
 - **Dépendances.** [EXEC-006](#exec-006), [EXEC-005](#exec-005), [MEM-004](#mem-004), [MEM-003](#mem-003)
 - **Prérequis.** Épingler versions et paramètres, préparer témoins positifs et fautes injectées.
 - **Approche.** Accorder le journal de bus et les deux compteurs, vérifier toutes les conditions de renvoi.
-- **Fichiers connus.** [tools/xtask](../../tools/xtask), [tools/android](../../tools/android), [crates](../../crates)
+- **Fichiers connus.** [tools/xtask](../../tools/xtask), [tools/android](../../tools/android), [crates](../../crates), [crates/sky-nds/src/machine/tests/busproof_contract.rs](../../crates/sky-nds/src/machine/tests/busproof_contract.rs), [tools/arm64-lab/run.ps1](../../tools/arm64-lab/run.ps1)
 - **Complexité M et incertitude moyenne.** Une vérification partageant le même défaut que le code peut donner un faux succès.
 - **Performance.** Comparer temps de campagne et coût sans instrumentation.
 - **Critère.** Les traces synthétiques concordent et les préconditions nécessaires aux premiers effets EU sont explicites, sans valeur fictive.
 - **Contrôle.** Exécuter les vecteurs de bus en debug et release puis les tests ARM64, inspecter un écart de chaque type par injection.
 - **Preuve attendue.** Liste de cas, verdicts par plateforme et tout écart reproductible.
+- **Résultats disponibles.** [docs/experiments/M01-contract.md](../../docs/experiments/M01-contract.md), [docs/experiments/M01-arm64.md](../../docs/experiments/M01-arm64.md)
 - **Documentation à tenir à jour.** [docs/TESTING.md](../../docs/TESTING.md), [docs/planning/ACCEPTANCE_CRITERIA.md](../../docs/planning/ACCEPTANCE_CRITERIA.md)
 
 ## M02 · Démarrage reproductible
 
 ### CORE-002
 
-**P0 · BACKLOG · Exécution invitée** — Enchaîner les premiers blocs ARM9
+**P0 · DONE · Exécution invitée** — Enchaîner les premiers blocs ARM9
 
 Étendre l’interpréteur sur les opcodes réellement atteints, par famille documentée.
 
@@ -1180,17 +1183,18 @@ Fermer les points de validation du premier jalon avec états vérifiables.
 - **Dépendances.** [TEST-003](#test-003)
 - **Prérequis.** Figer le jeu d’instructions considéré, ses effets observables et une référence indépendante.
 - **Approche.** Réutiliser le bus et la trace commune. S’arrêter à chaque effet inconnu et construire un cas minimal avant extension.
-- **Fichiers connus.** [experiments/exec-probe](../../experiments/exec-probe), [experiments/entry-probe](../../experiments/entry-probe), [crates/sky-core](../../crates/sky-core)
+- **Fichiers connus.** [experiments/exec-probe](../../experiments/exec-probe), [experiments/entry-probe](../../experiments/entry-probe), [crates/sky-core](../../crates/sky-core), [crates/sky-nds/src/machine/tests/boot_blocks.rs](../../crates/sky-nds/src/machine/tests/boot_blocks.rs)
 - **Complexité L et incertitude forte.** Une faute de décodage commune ou un effet répété peut être invisible dans l’état final.
 - **Performance.** Mesurer instructions, sorties anticipées, cycles simulés et coût par tranche sur les deux hôtes.
 - **Critère.** Le bloc initial débouche sur la première initialisation mémoire vérifiée, à événements vidéo identiques.
 - **Contrôle.** Comparer les registres et accès jusqu’au prochain arrêt, puis reproduire l’arrêt sur un témoin synthétique.
 - **Preuve attendue.** Vecteurs synthétiques, couverture par mode et première différence ou attestation d’égalité.
+- **Résultats disponibles.** [docs/experiments/M02-blocks.md](../../docs/experiments/M02-blocks.md)
 - **Documentation à tenir à jour.** [docs/architecture/GAME_EXECUTION.md](../../docs/architecture/GAME_EXECUTION.md), [docs/research/RECOMPILATION.md](../../docs/research/RECOMPILATION.md)
 
 ### MEM-005
 
-**P0 · BACKLOG · Bus, mémoire et modules** — Charger les modules et les données de démarrage
+**P0 · DONE · Bus, mémoire et modules** — Charger les modules et les données de démarrage
 
 Modéliser la copie, les zones nulles, les éventuelles transformations locales et les références partagées.
 
@@ -1198,17 +1202,18 @@ Modéliser la copie, les zones nulles, les éventuelles transformations locales 
 - **Dépendances.** [CORE-002](#core-002), [ROM-002](#rom-002)
 - **Prérequis.** Établir la carte d’adressage par processeur, le mode et la génération de chaque zone.
 - **Approche.** Vérifier format, limites et destination avant chaque chargement, suivre génération et effacement.
-- **Fichiers connus.** [experiments/exec-probe](../../experiments/exec-probe), [experiments/entry-probe](../../experiments/entry-probe), [tools/sky-inspect](../../tools/sky-inspect)
+- **Fichiers connus.** [experiments/exec-probe](../../experiments/exec-probe), [experiments/entry-probe](../../experiments/entry-probe), [tools/sky-inspect](../../tools/sky-inspect), [crates/sky-nds/src/boot.rs](../../crates/sky-nds/src/boot.rs), [crates/sky-nds/src/machine/tests/boot_modules.rs](../../crates/sky-nds/src/machine/tests/boot_modules.rs)
 - **Complexité L et incertitude forte.** Un miroir, une page modifiée ou une largeur erronée peut atteindre du code périmé.
 - **Performance.** Suivre coût par lecture et invalidation, taille des tables et maximum de pages vivantes.
 - **Critère.** Les fenêtres réutilisées sont invalidées, les entrées vides restent sans effet et une transformation inconnue s’arrête proprement.
 - **Contrôle.** Comparer deux chargements, un retrait, un rechargement et une entrée tronquée. Contrôler les adresses de départ EU par la trace privée.
 - **Preuve attendue.** Trace ordonnée des accès, largeurs, générations, erreurs et pression mémoire.
+- **Résultats disponibles.** [docs/experiments/M02-modules.md](../../docs/experiments/M02-modules.md)
 - **Documentation à tenir à jour.** [docs/architecture/MEMORY.md](../../docs/architecture/MEMORY.md), [docs/architecture/GAME_EXECUTION.md](../../docs/architecture/GAME_EXECUTION.md)
 
 ### CORE-003
 
-**P0 · BACKLOG · Exécution invitée** — Synchroniser ARM7 et ARM9 au démarrage
+**P0 · DONE · Exécution invitée** — Synchroniser ARM7 et ARM9 au démarrage
 
 Identifier les commandes de démarrage, échanges IPC, files, minuteurs et interruptions nécessaires.
 
@@ -1216,17 +1221,18 @@ Identifier les commandes de démarrage, échanges IPC, files, minuteurs et inter
 - **Dépendances.** [TEST-003](#test-003)
 - **Prérequis.** Figer le jeu d’instructions considéré, ses effets observables et une référence indépendante.
 - **Approche.** Éprouver les échanges sur messages synthétiques avant intégration au bus. Refuser les services inconnus avec identifiant précis.
-- **Fichiers connus.** [experiments/exec-probe](../../experiments/exec-probe), [experiments/entry-probe](../../experiments/entry-probe), [crates/sky-core](../../crates/sky-core)
+- **Fichiers connus.** [experiments/exec-probe](../../experiments/exec-probe), [experiments/entry-probe](../../experiments/entry-probe), [crates/sky-core](../../crates/sky-core), [crates/sky-nds/src/machine/tests/boot_ipc.rs](../../crates/sky-nds/src/machine/tests/boot_ipc.rs)
 - **Complexité L et incertitude forte.** Une faute de décodage commune ou un effet répété peut être invisible dans l’état final.
 - **Performance.** Mesurer instructions, sorties anticipées, cycles simulés et coût par tranche sur les deux hôtes.
 - **Critère.** Les acquittements sont ordonnés et l’attente expire avec un diagnostic en cas d’absence de réponse.
 - **Contrôle.** Répéter les échanges avec un producteur retardé, un mot manquant et une interruption simultanée, puis comparer le dialogue EU.
 - **Preuve attendue.** Vecteurs synthétiques, couverture par mode et première différence ou attestation d’égalité.
+- **Résultats disponibles.** [docs/experiments/M02-ipc.md](../../docs/experiments/M02-ipc.md)
 - **Documentation à tenir à jour.** [docs/architecture/GAME_EXECUTION.md](../../docs/architecture/GAME_EXECUTION.md), [docs/research/RECOMPILATION.md](../../docs/research/RECOMPILATION.md)
 
 ### MEM-006
 
-**P0 · BACKLOG · Bus, mémoire et modules** — Décrire transferts directs et accès cartouche
+**P0 · DONE · Bus, mémoire et modules** — Décrire transferts directs et accès cartouche
 
 Établir largeurs, alignements, délais de transfert et registres de fin nécessaires à la boucle.
 
@@ -1234,17 +1240,18 @@ Identifier les commandes de démarrage, échanges IPC, files, minuteurs et inter
 - **Dépendances.** [MEM-004](#mem-004), [CORE-002](#core-002)
 - **Prérequis.** Établir la carte d’adressage par processeur, le mode et la génération de chaque zone.
 - **Approche.** Modéliser les transferts visibles via le bus commun, distinguer début, disponibilité, fin et requête d’interruption.
-- **Fichiers connus.** [experiments/exec-probe](../../experiments/exec-probe), [experiments/entry-probe](../../experiments/entry-probe), [tools/sky-inspect](../../tools/sky-inspect)
+- **Fichiers connus.** [experiments/exec-probe](../../experiments/exec-probe), [experiments/entry-probe](../../experiments/entry-probe), [tools/sky-inspect](../../tools/sky-inspect), [crates/sky-nds/src/hardware/transfer.rs](../../crates/sky-nds/src/hardware/transfer.rs), [crates/sky-nds/src/machine/tests/boot_transfers.rs](../../crates/sky-nds/src/machine/tests/boot_transfers.rs)
 - **Complexité L et incertitude forte.** Un miroir, une page modifiée ou une largeur erronée peut atteindre du code périmé.
 - **Performance.** Suivre coût par lecture et invalidation, taille des tables et maximum de pages vivantes.
 - **Critère.** Une écriture concurrente et un transfert partiel suivent le contrat vérifié et ne débordent aucune fenêtre.
 - **Contrôle.** Croiser les durées courtes et longues avec passage de ligne et arrêt anticipé, puis vérifier les compteurs d’accès sur le parcours privé.
 - **Preuve attendue.** Trace ordonnée des accès, largeurs, générations, erreurs et pression mémoire.
+- **Résultats disponibles.** [docs/experiments/M02-transfers.md](../../docs/experiments/M02-transfers.md)
 - **Documentation à tenir à jour.** [docs/architecture/MEMORY.md](../../docs/architecture/MEMORY.md), [docs/architecture/GAME_EXECUTION.md](../../docs/architecture/GAME_EXECUTION.md)
 
 ### ROM-004
 
-**P0 · BACKLOG · Image et ressources EU** — Ouvrir les ressources utiles à la boucle initiale
+**P0 · DONE · Image et ressources EU** — Ouvrir les ressources utiles à la boucle initiale
 
 Résoudre numéros, chemins et tranches du système de fichiers de la base EU.
 
@@ -1252,17 +1259,18 @@ Résoudre numéros, chemins et tranches du système de fichiers de la base EU.
 - **Dépendances.** [ROM-002](#rom-002), [ROM-003](#rom-003), [VFS-001](#vfs-001)
 - **Prérequis.** Employer des échantillons synthétiques puis, en option, une image locale vérifiée en lecture seule.
 - **Approche.** Raccorder l’inventaire validé à une lecture par plages immuables et séparer la base des surcharges.
-- **Fichiers connus.** [tools/sky-inspect](../../tools/sky-inspect), [experiments/entry-probe](../../experiments/entry-probe)
+- **Fichiers connus.** [tools/sky-inspect](../../tools/sky-inspect), [experiments/entry-probe](../../experiments/entry-probe), [tools/sky-inspect/src/resources.rs](../../tools/sky-inspect/src/resources.rs)
 - **Complexité M et incertitude moyenne.** Une table valide peut rediriger vers un contenu ou une région erronée.
 - **Performance.** Borner lectures et allocations avant de suivre les offsets, relever le pic mémoire.
 - **Critère.** L’ordre des requêtes et les octets lus concordent avec la source fournie, sans fichier extrait durable.
 - **Contrôle.** Comparer chaque première et dernière plage demandée au lecteur indépendant, sur synthétique puis sur l’image locale seule.
 - **Preuve attendue.** Inventaire agrégé, refus attendus et vérification locale de l’original.
+- **Résultats disponibles.** [docs/experiments/M02-resource-reader.md](../../docs/experiments/M02-resource-reader.md)
 - **Documentation à tenir à jour.** [docs/architecture/RESOURCES.md](../../docs/architecture/RESOURCES.md), [docs/research/DECOMPILATION.md](../../docs/research/DECOMPILATION.md)
 
 ### SIM-003
 
-**P0 · BACKLOG · Simulation et échéances** — Atteindre une boucle vidéo reproductible
+**P0 · READY · Simulation et échéances** — Atteindre une boucle vidéo reproductible
 
 Piloter les deux processeurs et les services observés pendant le démarrage headless.
 
@@ -1298,7 +1306,7 @@ Relever répartition CPU, lectures, mémoire et coût des traces sur le premier 
 
 ### REPLAY-001
 
-**P1 · READY · Rejeux** — Versionner les événements nécessaires au rejeu
+**P1 · DONE · Rejeux** — Versionner les événements nécessaires au rejeu
 
 Définir l’enveloppe locale des actions, éléments externes et origines natives.
 
@@ -1306,12 +1314,13 @@ Définir l’enveloppe locale des actions, éléments externes et origines nativ
 - **Dépendances.** [EXEC-004](#exec-004), [SIM-002](#sim-002)
 - **Prérequis.** Partir d’une partie neuve ou d’une sauvegarde normale isolée avec profil identifié.
 - **Approche.** Joindre les versions, l’identité de contexte, les instants invités et les sources d’aléa nécessaires, avec tailles bornées.
-- **Fichiers connus.** [experiments/trace-probe](../../experiments/trace-probe), [crates/sky-core](../../crates/sky-core)
+- **Fichiers connus.** [experiments/trace-probe](../../experiments/trace-probe), [crates/sky-core](../../crates/sky-core), [crates/sky-core/src/replay.rs](../../crates/sky-core/src/replay.rs)
 - **Complexité M et incertitude moyenne.** Un événement externe oublié invalide la reproductibilité.
 - **Performance.** Séparer le coût d’enregistrement de celui de la vérification hors ligne.
 - **Critère.** Une séquence synthétique reproduit ses effets et une signature étrangère est rejetée avant démarrage.
 - **Contrôle.** Injecter un changement d’ordre, de profil et de version séparément, retrouver la première différence ou le refus sans ouvrir le slot du joueur.
 - **Preuve attendue.** Versions, instant logique de première différence et tailles, sans état mémoire complet.
+- **Résultats disponibles.** [docs/experiments/M02-replay.md](../../docs/experiments/M02-replay.md)
 - **Documentation à tenir à jour.** [docs/architecture/REPLAYS.md](../../docs/architecture/REPLAYS.md), [docs/architecture/SIMULATION.md](../../docs/architecture/SIMULATION.md)
 
 ## M03 · Menu d’origine sur PC

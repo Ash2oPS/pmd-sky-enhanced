@@ -1,10 +1,18 @@
-# État au 27 décembre 2026
+# État au 28 décembre 2026
 
 **Sky Player 0.3.4-local sur Thor.** Le [relief facultatif](experiments/EXP-0098-places.md) s’étend aux lieux hors donjon. Les [arbres, parois et arènes](experiments/EXP-0102-scenery.md), les [escaliers](experiments/EXP-0101-flights.md) et les [ambiances](experiments/EXP-0099-ambience.md) partagent le même affichage adaptatif. La mise à jour ARM64, code 9, a été installée avec conservation des données sur la Thor en veille, API 33, pages de 4 096 octets. La signature correspond à la version précédente. L’empreinte de l’APK installé correspond au paquet compilé et les 29 fichiers privés sont inchangés. Le jeu n’a pas été lancé pendant la mise à jour. La cadence sur les deux écrans reste à qualifier.
 
 **Équilibrage expérimental sur PC.** [BAL-001](experiments/EXP-0100-balance.md) rejoue une action du meneur avec des paramètres privés temporaires. [BAL-002](experiments/EXP-0103-combat.md) vérifie la dépense de PP après refus de recrutement. [BAL-003](experiments/EXP-0103-combat.md) compare les profils défensifs et les distances. Le banc ne publie aucune espèce dans une partie. Les effets inédits et les combats prolongés restent à vérifier.
 
 ## Reprise du 28 décembre 2026
+
+**Modules et cartouche.** Le [chargeur EU](experiments/M02-modules.md) refuse les transformations non reconnues et les plages incohérentes. Les [transferts](experiments/M02-transfers.md) ont été contrôlés sur 37 045 lectures réelles. En cas d’annulation ou de défaut, le programme conserve le préfixe réussi sans annoncer de fin fictive.
+
+Les contrôles complets Windows donnent 807 réussites dans chacun des deux profils. Six tests privés restent exclus du lancement par défaut. Les cinq contrôles de démarrage ont été rejoués explicitement avec la source fournie. Le test d’équilibrage requiert son propre jeu de données. Le filtre synthétique du bus atteint 45 réussites sous Linux ARM64 émulé après les ajouts sur les modules et les transferts. Les 24 tests CPU et les 565 056 parcours de la sonde de blocs y concordent aussi.
+
+**Démarrage et rejeu.** Le [premier remplissage mémoire](experiments/M02-blocks.md), le [premier dialogue entre processeurs](experiments/M02-ipc.md) et les [17 456 lectures de ressources](experiments/M02-resource-reader.md) concordent sur Windows avec les témoins locaux. Le [journal de rejeu](experiments/M02-replay.md) rejette un contexte incompatible avant d’appeler le modèle. Aucun slot de joueur n’a été ouvert. La remise en main par le micrologiciel d’origine reste inconnue. Le [contrôle de c1](experiments/M01-control.md) qualifie seulement les effets du profil de démarrage direct.
+
+**Autres cibles.** Le [laboratoire ARM64](experiments/M01-arm64.md) a rejoué les cinq nouveaux cas synthétiques de démarrage, soit 36 tests du filtre `busproof`, 24 tests CPU et 565 056 parcours générés. Linux émulé ne fournit aucune mesure du débit Android. Le [test audio silencieux](experiments/M01-native-audio.md) attend une cible Android disponible. Les [profils de sortie](experiments/M00-profiles.md) sont vérifiés en mémoire. La validation visuelle des options actuelles reste ouverte.
 
 Les onze fiches M01 reprises sont vérifiées dans les limites des [bancs PC](TESTING.md). Le [catalogue EU](experiments/M01-memory.md) distingue quatre emplacements vides. La [sonde ARM7](experiments/M01-cpu.md) identifie la première écriture IME sans la réaliser. Le [témoin d’ordre](experiments/M01-timing.md) traite aussi le dernier demi-cycle représentable. Les [coupures de sauvegarde](experiments/M01-save.md) et les [deux images Vulkan](experiments/M01-graphics.md) concordent sur les cas synthétiques.
 
@@ -26,7 +34,7 @@ Les constats suivants décrivent le laboratoire initial. À ce stade, le premier
 ## Reprise autonome
 
 1. Lire [AGENTS](../AGENTS.md). Vérifier le dépôt local et exécuter `cargo xtask next`.
-2. Vérifier les fiches en revue lorsque les conditions sont réunies. Les deux priorités techniques suivantes sont [EXEC-006](planning/BACKLOG.md#exec-006) pour le contexte de contrôle ARM9 et [MEM-004](planning/BACKLOG.md#mem-004) pour les premiers registres matériels.
+2. Reprendre en priorité les fiches en cours puis les contrôles en revue lorsque les conditions sont réunies. Le [contrat des deux processeurs](experiments/M01-contract.md) décrit les limites du démarrage direct.
 3. La [file générée](../TODO.md) et les [dépendances](planning/DEPENDENCIES.md) identifient les travaux indépendants. La copie de sauvegarde externe et les maquettes ne bloquent pas le démarrage.
 
 Le [rapport de fondation](FOUNDATION_REPORT.md) fige les résultats de la campagne. Les [risques](RISKS.md) et le [registre des tâches](planning/backlog.json) pilotent les sessions suivantes.
