@@ -3412,7 +3412,9 @@
       "files": [
         "experiments/exec-probe",
         "experiments/entry-probe",
-        "crates/sky-core"
+        "crates/sky-core",
+        "crates/sky-nds/src/machine/tests/block_dispatch.rs",
+        "tools/performance/block-dispatch.ps1"
       ],
       "complexity": "L",
       "uncertainty": "high",
@@ -3421,7 +3423,9 @@
       "acceptance": "Chaque bloc retenu passe toutes les comparaisons et réduit un coût mesuré. Les autres restent interprétés avec motif explicite.",
       "validation": "Comparer trois processus par chemin, répéter avec une interruption en milieu de bloc et une génération périmée. Mesurer aussi la taille liée.",
       "evidence": "Vecteurs synthétiques, couverture par mode et première différence ou attestation d’égalité.",
-      "proofs": [],
+      "proofs": [
+        "docs/experiments/M05-dispatch.md"
+      ],
       "docs": [
         "docs/architecture/GAME_EXECUTION.md",
         "docs/research/RECOMPILATION.md"

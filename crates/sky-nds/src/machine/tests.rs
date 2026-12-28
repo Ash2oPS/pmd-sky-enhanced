@@ -4,6 +4,7 @@ use super::*;
 use crate::boot::{MAIN, Segment};
 
 mod balance;
+mod block_dispatch;
 mod boot_blocks;
 mod boot_ipc;
 mod boot_loop;

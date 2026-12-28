@@ -1,5 +1,7 @@
 # Contrat d’exécution du programme invité
 
+Les [contrôles de tranches courtes](../experiments/M05-dispatch.md) imposent le retour à l’ordonnanceur quand une interruption devient exécutable. Après remplacement d’une page, une entrée de cache périmée ne peut pas reprendre le bloc précédent.
+
 Le [contrôle d’inventaire et de sortie](../experiments/M05-progress.md) relie les objets à la case occupée, à l’entité et au sac. Une fiche périmée ne suffit pas à compter un objet visible. Après une défaite, comparer les indicateurs quand la confirmation de sauvegarde est refermée.
 
 Lors du [combat à plusieurs acteurs](../experiments/M05-turns.md), l’impact final et la dépense de PP ne se produisent pas à la même trame. Poursuivre la simulation jusqu’au retour en scène et vérifier séparément que le tour n’est pas débité deux fois.

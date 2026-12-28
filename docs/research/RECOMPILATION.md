@@ -1,5 +1,7 @@
 # Recompilation statique et choix du moteur d’exécution
 
+Le [banc de démarrage](../experiments/M05-dispatch.md) compare les blocs du lecteur et l’interpréteur sur trois processus. Les 807 085 observations concordent sur les cinq premières trames. Le chemin par blocs reste plus lent sur ce court départ. Le test ne justifie aucune spécialisation supplémentaire et ne détermine pas le comportement en donjon.
+
 Le [remplissage initial ARM9](../experiments/M02-blocks.md) et le [premier échange IPC](../experiments/M02-ipc.md) concordent avec leurs témoins sur PC pour chaque granularité vérifiée. Le changement de tranche modifie les dates de réponse. Les deux campagnes ne mesurent pas la fidélité aux cycles physiques.
 
 Le [banc de cinq blocs](../experiments/M01-ir.md) invalide une entrée déjà résolue sur interruption, changement de mode ou remplacement de page. Le témoin à décodage indépendant détecte aussi un défaut commun aux deux voies. L’augmentation de taille observée inclut les contrôles ajoutés.

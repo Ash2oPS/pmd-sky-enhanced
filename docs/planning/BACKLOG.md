@@ -1664,12 +1664,13 @@ Essayer sur le chemin privé uniquement les blocs dont le coût le justifie.
 - **Dépendances.** [PERF-003](#perf-003), [EXEC-007](#exec-007)
 - **Prérequis.** Figer le jeu d’instructions considéré, ses effets observables et une référence indépendante.
 - **Approche.** Générer localement à partir des entrées reconnues, invalider par identité et comparer au chemin de référence. Isoler les sorties privées du build générique.
-- **Fichiers connus.** [experiments/exec-probe](../../experiments/exec-probe), [experiments/entry-probe](../../experiments/entry-probe), [crates/sky-core](../../crates/sky-core)
+- **Fichiers connus.** [experiments/exec-probe](../../experiments/exec-probe), [experiments/entry-probe](../../experiments/entry-probe), [crates/sky-core](../../crates/sky-core), [crates/sky-nds/src/machine/tests/block_dispatch.rs](../../crates/sky-nds/src/machine/tests/block_dispatch.rs), [tools/performance/block-dispatch.ps1](../../tools/performance/block-dispatch.ps1)
 - **Complexité L et incertitude forte.** Une faute de décodage commune ou un effet répété peut être invisible dans l’état final.
 - **Performance.** Mesurer instructions, sorties anticipées, cycles simulés et coût par tranche sur les deux hôtes.
 - **Critère.** Chaque bloc retenu passe toutes les comparaisons et réduit un coût mesuré. Les autres restent interprétés avec motif explicite.
 - **Contrôle.** Comparer trois processus par chemin, répéter avec une interruption en milieu de bloc et une génération périmée. Mesurer aussi la taille liée.
 - **Preuve attendue.** Vecteurs synthétiques, couverture par mode et première différence ou attestation d’égalité.
+- **Résultats disponibles.** [docs/experiments/M05-dispatch.md](../../docs/experiments/M05-dispatch.md)
 - **Documentation à tenir à jour.** [docs/architecture/GAME_EXECUTION.md](../../docs/architecture/GAME_EXECUTION.md), [docs/research/RECOMPILATION.md](../../docs/research/RECOMPILATION.md)
 
 ### TEST-005
