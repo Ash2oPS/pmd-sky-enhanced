@@ -1,5 +1,7 @@
 # Hôtes Android et bureau
 
+La [Preview 0.3.6](../experiments/M06-preview.md) conserve le paquet et la clé de la Preview 0.3.5. Le lecteur principal reste séparé. Contrôler le nom de version, le code, la signature et les données de l’application avant une mise à jour.
+
 La [comparaison Android sur hôte](../experiments/M06-displays-host.md) vérifie que les demandes de présentation et les pertes de panneau ne modifient pas les trames invitées. Le sélecteur d’écran et les contacts sont exercés sous Android simulé, le chemin JNI sur Windows. Les fréquences réelles restent à mesurer.
 
 L’[admission Android](../experiments/M06-import.md) vérifie la cartouche avant de publier le répertoire de données privé. Une paire existante à la racine reste prioritaire et les slots restent à leur emplacement. Le service peut être testé sur JVM sans ouvrir de partie. Le sélecteur visuel et son cycle de vie nécessitent une validation distincte.

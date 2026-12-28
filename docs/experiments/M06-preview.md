@@ -1,5 +1,13 @@
 # ANDROID-002 · Variante isolée pour la Thor
 
+## Preview 0.3.6-local · Code 11
+
+Cette [mise à jour](../../apps/android-player/AndroidManifest.xml) corrige les [gestes périmés des deux panneaux](M06-displays-host.md) et les [commandes du menu après perte de focus](M00-options-host.md). Sur Windows, la construction ARM64 et les vérifications du paquet passent. La signature est identique à celle de la Preview 0.3.5. Les schémas v2 et v3 passent avec un seul signataire, le ZIP est aligné à 16 Kio. Le paquet conserve sa propre identité, sans permission ni donnée de partie. Le déploiement refuse un code supérieur à 11 et les couples incohérents de nom et de code pour 10 et 11.
+
+Les dix essais d’import, les treize essais d’activité du menu et les sept contrôles d’affichage ou de contact passent sur hôte API 35. Les six comparaisons de rendu du sélecteur ont été examinées aux deux tailles. La dernière version du paquet n’a pas encore été installée sur la Thor.
+
+## Preview 0.3.5-local · Code 10
+
 **But.** Installer une version de test avec son propre stockage lorsque la paire de signature initiale est absente. La [construction](../../tools/android/build.ps1) exige alors `-BuildPlayer -Preview`. Le laboratoire conserve sa commande et sa signature. Aucun accès à une sauvegarde de la version principale n’est nécessaire à la variante.
 
 | Variante | Paquet Android | Fichier sous `target/android` | Alias local |

@@ -1,5 +1,7 @@
 # Import Android · Contrôle des trois maquettes
 
+**Nouvelle vérification Preview 0.3.6.** Les trois états en 1 920 × 1 080 et 960 × 540 ont été comparés côte à côte, à taille égale, avec les maquettes approuvées. Le texte en bas à droite affiche désormais la version livrée. L’écart maximal de position des libellés atteint deux pixels en grand et un en petit. Pour les six couples, l’écart moyen par canal reste inférieur à 2,17. Les deux tests passent. Ces rendus Canvas ne sont pas des captures physiques de la Thor.
+
 **VERIFIED · Windows x86-64, JDK 17, Robolectric 4.16, Android API 35.** Le [dessin de l’import](../../apps/android-player/src/ImportPaint.java) est exécuté sur un `Canvas` Android avec le moteur graphique natif de Robolectric. Les deux tests passent. Les références et les résultats comparatifs restent privés.
 
 ## Comparaison visuelle
