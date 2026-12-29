@@ -6818,6 +6818,44 @@
         6
       ],
       "features": []
+    },
+    {
+      "id": "BAL-004",
+      "title": "Concevoir cinq familles de recrues pour les donjons",
+      "description": "Reconstituer une proposition de quinze formes à partir des indices des essais privés.",
+      "objective": "Comparer les styles de jeu et reproduire les progressions sans modifier une partie.",
+      "priority": "P2",
+      "status": "DONE",
+      "milestone": "M00",
+      "dependencies": [
+        "BAL-003"
+      ],
+      "domain": "Expériences",
+      "prerequisites": "Contrat des trois tables du banc et support C2SP vérifié pour les PP.",
+      "approach": "Séparer les choix de conception des mesures, comparer les profils de départ et les évolutions tardives.",
+      "files": [
+        "crates/sky-nds/src/machine/tests/balance.rs",
+        "tools/balance/families.json",
+        "tools/balance/export.ps1"
+      ],
+      "complexity": "M",
+      "uncertainty": "medium",
+      "risks": "Confondre une reconstruction avec les fiches perdues ou cumuler deux fois les bonus.",
+      "performance": "Aucun traitement en jeu.",
+      "acceptance": "Décrire quinze formes, leurs rôles, talents, évolutions et capacités. Produire les trois tables privées et vérifier les niveaux 1 à 100.",
+      "validation": "Contrôler les clés, seuils, PP, bonus, limites du banc et au moins un refus.",
+      "evidence": "Fiches de conception et vérification locale des exports.",
+      "proofs": [
+        "docs/features/FAMILLES.md",
+        "docs/experiments/BAL-004-familles.md"
+      ],
+      "docs": [
+        "docs/PROJECT_STATUS.md"
+      ],
+      "sections": [
+        6
+      ],
+      "features": []
     }
   ]
 }

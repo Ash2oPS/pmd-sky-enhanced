@@ -1,0 +1,137 @@
+{
+  "levels": [1, 5, 10, 13, 20, 30, 40, 50, 75, 100],
+  "experience": {
+    "1": 0, "2": 9, "3": 24, "4": 42, "5": 90, "6": 190, "7": 305,
+    "8": 565, "9": 1120, "10": 1700, "11": 2600, "12": 4800, "13": 7100,
+    "14": 11000, "15": 14900, "16": 19400, "20": 38500,
+    "25": 68000, "30": 120000, "36": 216000, "40": 297000, "50": 578000,
+    "60": 970000, "75": 1560000, "100": 2550000
+  },
+  "families": [
+    {
+      "iq": "D",
+      "stats": [
+        [24,5,3,3,3], [35,13,9,11,12], [49,24,17,19,21], [58,30,22,25,27],
+        [78,42,33,35,39], [100,54,45,47,51], [118,65,56,57,61],
+        [129,76,64,63,69], [153,101,87,82,89], [177,126,112,107,114]
+      ],
+      "forms": [
+        {
+          "name": "Brindibou", "dex": 722, "types": "Plante/Vol", "level": 1,
+          "role": "Guetteur", "ability": "Engrais", "native": 26,
+          "moves": [[1,154],[1,217],[4,174],[9,251],[14,451],[18,74],[23,490],[28,94],[33,486],[38,179],[45,336],[52,509]]
+        },
+        {
+          "name": "Efflèche", "dex": 723, "types": "Plante/Vol", "level": 17,
+          "role": "Duelliste aérien", "ability": "Engrais", "native": 26,
+          "moves": [[17,178],[30,181]]
+        },
+        {
+          "name": "Archéduc", "dex": 724, "types": "Plante/Spectre", "level": 34,
+          "role": "Archer de contrôle", "ability": "Engrais", "native": 26,
+          "moves": [[34,476],[42,127]]
+        }
+      ]
+    },
+    {
+      "iq": "F",
+      "stats": [
+        [21,3,5,3,4], [31,9,13,9,13], [44,17,25,16,24], [52,22,30,20,30],
+        [70,32,42,30,40], [91,44,56,42,50], [108,54,66,52,60],
+        [120,63,79,59,71], [144,85,105,78,94], [168,110,130,103,119]
+      ],
+      "forms": [
+        {
+          "name": "Feunnec", "dex": 653, "types": "Feu", "level": 1,
+          "role": "Soutien anti-contact", "ability": "Brasier", "native": 70,
+          "moves": [[1,260],[1,122],[4,262],[9,234],[13,47],[17,107],[22,259],[27,291],[32,53],[37,134],[42,223],[49,157]]
+        },
+        {
+          "name": "Roussil", "dex": 654, "types": "Feu", "level": 16,
+          "role": "Tireur de fond", "ability": "Brasier", "native": 70,
+          "moves": [[16,145],[29,319]]
+        },
+        {
+          "name": "Goupelin", "dex": 655, "types": "Feu/Psy", "level": 36,
+          "role": "Mage de protection", "ability": "Brasier", "native": 70,
+          "moves": [[36,109],[46,338]]
+        }
+      ]
+    },
+    {
+      "iq": "D",
+      "stats": [
+        [22,4,5,3,3], [32,12,13,10,9], [46,22,24,18,17], [54,28,30,24,22],
+        [73,40,41,34,32], [94,52,54,46,44], [111,63,65,56,54],
+        [123,74,75,63,61], [147,98,100,83,81], [171,123,125,108,106]
+      ],
+      "forms": [
+        {
+          "name": "Grenousse", "dex": 656, "types": "Eau", "level": 1,
+          "role": "Éclaireur de couloir", "ability": "Torrent", "native": 16,
+          "moves": [[1,250],[1,217],[4,16],[7,190],[11,120],[15,37],[20,310],[25,56],[30,432],[35,305],[41,205],[48,240]]
+        },
+        {
+          "name": "Croâporal", "dex": 657, "types": "Eau", "level": 16,
+          "role": "Intercepteur", "ability": "Torrent", "native": 16,
+          "moves": [[16,226],[28,502]]
+        },
+        {
+          "name": "Amphinobi", "dex": 658, "types": "Eau/Ténèbres", "level": 36,
+          "role": "Finisseur mobile", "ability": "Torrent", "native": 16,
+          "moves": [[36,491],[44,133]]
+        }
+      ]
+    },
+    {
+      "iq": "E",
+      "stats": [
+        [27,5,3,4,3], [39,13,7,13,8], [55,24,13,25,16], [65,31,17,31,21],
+        [85,44,24,39,31], [105,56,34,55,41], [126,66,46,61,50],
+        [138,78,61,69,57], [167,108,79,94,76], [192,133,104,119,101]
+      ],
+      "forms": [
+        {
+          "name": "Rocabot", "dex": 744, "types": "Roche", "level": 1,
+          "role": "Gardien de porte", "ability": "Regard Vif", "native": 30,
+          "moves": [[1,154],[1,224],[5,142],[9,28],[13,63],[17,195],[21,284],[26,73],[31,30],[36,106],[41,62],[49,481]]
+        },
+        {
+          "name": "Lougaroc Diurne", "dex": 745, "types": "Roche", "level": 25,
+          "item": "Ruban Soleil", "role": "Interception", "ability": "Regard Vif", "native": 30,
+          "moves": [[25,190],[33,540]]
+        },
+        {
+          "name": "Lougaroc Nocturne", "dex": 745, "types": "Roche", "level": 25,
+          "item": "Ruban Lune", "role": "Contre-attaque", "ability": "Esprit Vital", "native": 73,
+          "moves": [[25,51],[33,104]]
+        },
+        {
+          "name": "Lougaroc Crépusculaire", "dex": 745, "types": "Roche", "level": 25,
+          "item": "Pierre Nuit", "role": "Briseur de garde", "ability": "Griffe Dure", "native": 0,
+          "moves": [[25,522],[33,77]]
+        }
+      ]
+    },
+    {
+      "iq": "G",
+      "stats": [
+        [22,5,5,3,3], [32,13,12,9,10], [44,25,23,16,19], [53,31,29,21,25],
+        [72,43,41,31,35], [92,55,55,43,47], [110,65,66,53,57],
+        [121,76,79,60,64], [145,100,106,79,84], [169,125,131,104,109]
+      ],
+      "forms": [
+        {
+          "name": "Zorua", "dex": 570, "types": "Ténèbres", "level": 1,
+          "role": "Leurre", "ability": "Illusion", "native": 0,
+          "moves": [[1,260],[1,224],[5,38],[9,33],[12,167],[16,106],[20,172],[24,56],[29,491],[34,542],[40,436],[47,220]]
+        },
+        {
+          "name": "Zoroark", "dex": 571, "types": "Ténèbres", "level": 30,
+          "role": "Contre-embuscade", "ability": "Illusion", "native": 0,
+          "moves": [[30,515],[37,59]]
+        }
+      ]
+    }
+  ]
+}
