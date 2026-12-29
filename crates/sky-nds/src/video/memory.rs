@@ -21,6 +21,7 @@ pub(super) struct Memory {
     banks: [u8; 9],
     palette: [u8; 2048],
     pub oam: [u8; 2048],
+    sub_dirty: bool,
 }
 
 #[cfg(test)]
@@ -40,6 +41,7 @@ impl Memory {
             banks: [0; 9],
             palette: [0; 2048],
             oam: [0; 2048],
+            sub_dirty: false,
         }
     }
 
@@ -48,6 +50,10 @@ impl Memory {
         if bank >= 9 || self.banks[bank] == control & MASK[bank] {
             return;
         }
+        // Only C, D, H and I can drive engine B, including its extended
+        // palettes. A bank is never writable through LCDC or ARM7 while
+        // assigned here. Invalidate on both attachment and detachment.
+        self.sub_dirty |= matches!(bank, 2 | 3 | 7 | 8);
         self.banks[bank] = control & MASK[bank];
         self.pages.fill(0);
         for (i, &value) in self.banks.iter().enumerate() {
@@ -157,6 +163,9 @@ impl Memory {
         let mut pages = self.drivers(area, offset);
         while pages != 0 {
             let at = ((pages.trailing_zeros() as usize) << SHIFT) | (offset & PAGE_MASK);
+            if area.0 == BG[1].0 || area.0 == OBJ[1].0 {
+                self.sub_dirty |= self.vram[at] != data;
+            }
             self.vram[at] = data;
             pages &= pages - 1;
         }
@@ -171,6 +180,27 @@ impl Memory {
     pub fn color(&self, engine: usize, object: bool, index: usize) -> u16 {
         let at = engine * 1024 + usize::from(object) * 512 + index * 2;
         u16::from_le_bytes([self.palette[at], self.palette[at + 1]]) | 0x8000
+    }
+
+    // A 256-color palette fits in one aligned VRAM page. Only borrow it
+    // directly when there is exactly one driver. Overlaps need the bus OR.
+    #[inline]
+    pub fn background_palette(
+        &self,
+        engine: usize,
+        extended: Option<usize>,
+    ) -> Option<&[[u8; 2]; 256]> {
+        let (bytes, at) = if let Some(offset) = extended {
+            let pages = self.drivers(BG_EXT[engine], offset);
+            if !pages.is_power_of_two() {
+                return None;
+            }
+            let base = (pages.trailing_zeros() as usize) << SHIFT;
+            (&self.vram[..], base + (offset & PAGE_MASK))
+        } else {
+            (&self.palette[..], engine * 1024)
+        };
+        Some(&bytes.as_chunks::<2>().0.as_chunks::<256>().0[at / 512])
     }
 
     fn cpu_space(nine: bool, addr: u32) -> Space {
@@ -196,12 +226,24 @@ impl Memory {
         }
     }
 
+    pub fn take_sub_change(&mut self) -> bool {
+        std::mem::take(&mut self.sub_dirty)
+    }
+
     pub fn store(&mut self, nine: bool, addr: u32, data: u8) {
         let at = addr as usize;
         match addr >> 24 {
-            5 if nine => self.palette[at & 2047] = data,
+            5 if nine => {
+                let slot = &mut self.palette[at & 2047];
+                self.sub_dirty |= at & 1024 != 0 && *slot != data;
+                *slot = data;
+            }
             6 => self.put(Self::cpu_space(nine, addr), at, data),
-            7 if nine => self.oam[at & 2047] = data,
+            7 if nine => {
+                let slot = &mut self.oam[at & 2047];
+                self.sub_dirty |= at & 1024 != 0 && *slot != data;
+                *slot = data;
+            }
             _ => {}
         }
     }

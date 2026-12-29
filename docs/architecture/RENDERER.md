@@ -1,5 +1,9 @@
 # Rendu de référence et composition sur deux surfaces
 
+Le [balayage natif](../../crates/sky-nds/src/video.rs) réutilise la ligne déjà présente dans le panneau du moteur B uniquement en mode texte actif, avec les mêmes registres et le même routage. Une modification de sa mémoire vidéo, de sa palette, de ses attributs de sprites ou de ses banques invalide les lignes. Les compteurs affines continuent à avancer. Le moteur A conserve à chaque ligne ses calculs de capture, de géométrie et de provenance.
+
+Les [fonds](../../crates/sky-nds/src/video/background.rs) et [sprites](../../crates/sky-nds/src/video/objects.rs) lisent par groupes de huit pixels quand le format le permet. Une palette étendue à plusieurs banques conserve la combinaison de leurs valeurs. Le compositeur traite chaque priorité susceptible de contenir un sprite, dans l'ordre habituel.
+
 Le [menu EU à trois instants](../experiments/M03-video.md) vérifie séparément les deux surfaces complètes, le curseur, la couche de géométrie et les priorités. La prédiction scalaire part des polygones projetés. La projection initiale n’est pas validée par ce test.
 
 **Orientation de travail · [ADR-0003](../decisions/ADR-0003-rendering.md).** Partager un moteur Rust avec wgpu 31.0.1 et le backend Vulkan sur les deux cibles de la fondation. Préserver une référence native indépendante des options graphiques. Les [alternatives et leurs limites](../research/RENDERING.md) restent documentées pour réexaminer cette décision si la compatibilité ou la latence l’impose.

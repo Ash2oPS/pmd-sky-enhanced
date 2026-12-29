@@ -190,6 +190,67 @@ fn panel_order_power_blank_and_master_brightness() {
     assert_eq!(r.bottom(1)[0], RED);
 }
 
+#[test]
+fn sub_scanlines_reuse_only_identical_text_inputs() {
+    let mut r = Rig::new();
+    let check = |r: &mut Rig, line: usize| {
+        r.line(line);
+        let expected = [r.top(line).to_vec(), r.bottom(line).to_vec()];
+        r.hw.sub.valid.fill(false);
+        r.line(line);
+        assert_eq!(r.top(line), expected[0]);
+        assert_eq!(r.bottom(line), expected[1]);
+    };
+    r.mode(1, 0x1110);
+    r.reg(0x1008, 4);
+    r.put(PAL + 1026, 31);
+    r.put(BG + B + 16384, 0x0011);
+    r.line(0);
+    assert_eq!(r.bottom(0)[0], RED);
+    // Equal stores must keep the second panel eligible for reuse.
+    r.put(BG + B + 16384, 0x0011);
+    r.put(PAL + 1026, 31);
+    assert!(
+        r.hw.sub
+            .reuse(0, &r.io[0x1000..], 0x8203, r.hw.memory.take_sub_change())
+    );
+    r.put(PAL + 1026, 31 << 5);
+    check(&mut r, 0);
+    assert_eq!(r.bottom(0)[0], GREEN);
+    r.put(BG + B + 16384, 0x1100);
+    check(&mut r, 0);
+    r.reg(0x1010, 2);
+    check(&mut r, 0);
+    r.put(PAL + 1538, 31 << 10);
+    r.put(OBJ + B, 0x11);
+    check(&mut r, 0);
+    r.sprite(128, 0, 0, 0);
+    check(&mut r, 0);
+    assert_eq!(r.bottom(0)[0], BLUE);
+    r.put(OBJ + B, 0);
+    check(&mut r, 0);
+    assert_eq!(r.bottom(0)[0], GREEN);
+    r.hw.set_bank(2, 0x80);
+    check(&mut r, 0);
+    assert_eq!(r.bottom(0)[0], BLACK);
+    r.hw.set_bank(2, 0x84);
+    check(&mut r, 0);
+    r.reg(0x106c, 0x4010);
+    check(&mut r, 0);
+    r.reg(0x106c, 0);
+    check(&mut r, 0);
+    r.reg(0x304, 0x203);
+    check(&mut r, 0);
+    assert_eq!(r.top(0)[0], GREEN);
+    for mode in [0x1180, 0x1102] {
+        r.mode(1, mode);
+        r.line(0);
+        assert!(!r.hw.sub.valid[0]);
+        r.mode(1, 0x1110);
+        check(&mut r, 0);
+    }
+}
+
 fn text4_rig() -> Rig {
     let mut r = Rig::new();
     r.mode(0, 0x0100_0100);

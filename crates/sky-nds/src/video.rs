@@ -43,6 +43,7 @@ fn word(bytes: &[u8], at: usize) -> u32 {
 pub struct Video {
     memory: Memory,
     panels: [Box<[u32]>; 2],
+    sub: SubLines,
     transforms: [[Affine; 2]; 2],
     gx: gx::Gx,
     raster: geometry::Raster,
@@ -51,6 +52,37 @@ pub struct Video {
     filled: usize,
     owners: Option<Box<[u8]>>,
     record: bool,
+}
+
+// Engine B in text mode has no affine state, geometry, capture or owner
+// tags. Its last output is still in the panel if routing, memory and the
+// drawing registers for this specific line are unchanged.
+struct SubLines {
+    valid: [bool; HEIGHT],
+    keys: Box<[[u8; 0x6e]]>,
+}
+
+impl SubLines {
+    fn reuse(&mut self, line: usize, io: &[u8], power: u16, changed: bool) -> bool {
+        if changed {
+            self.valid.fill(false);
+        }
+        let display = word(io, 0);
+        if power & 0x201 != 0x201 || display & 0x10087 != 0x10000 {
+            self.valid[line] = false;
+            return false;
+        }
+        // Keep the full register range through master brightness. Use the
+        // unused status byte for routing. Never rely on a probabilistic hash.
+        let mut key = *io.first_chunk::<0x6e>().unwrap();
+        key[4] = (power >> 15) as u8;
+        if self.valid[line] && self.keys[line] == key {
+            return true;
+        }
+        self.valid[line] = true;
+        self.keys[line] = key;
+        false
+    }
 }
 
 impl Default for Video {
@@ -64,6 +96,10 @@ impl Video {
         Self {
             memory: Memory::new(),
             panels: std::array::from_fn(|_| vec![0xffff_ffff; WIDTH * HEIGHT].into_boxed_slice()),
+            sub: SubLines {
+                valid: [false; HEIGHT],
+                keys: vec![[0; 0x6e]; HEIGHT].into_boxed_slice(),
+            },
             transforms: Default::default(),
             gx: Default::default(),
             raster: Default::default(),
@@ -167,6 +203,13 @@ impl Video {
             let mut graphics = [WHITE; WIDTH];
             for (index, affine) in self.transforms[engine].iter_mut().enumerate() {
                 affine.advance(io, index, line);
+            }
+            if engine == 1
+                && self
+                    .sub
+                    .reuse(line, io, power, self.memory.take_sub_change())
+            {
+                continue;
             }
             if on && !blank && (mode == 1 || capture) {
                 let gx =

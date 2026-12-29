@@ -110,9 +110,11 @@ pub(super) fn compose<const MIN_PRIORITY: u8>(
     }
     let mut sprites = [objects::Object::default(); WIDTH];
     let mut object_window = [false; WIDTH];
-    if display & 4096 != 0 {
-        objects::draw::<MIN_PRIORITY>(memory, engine, line, io, &mut sprites, &mut object_window);
-    }
+    let priorities = if display & 4096 != 0 {
+        objects::draw::<MIN_PRIORITY>(memory, engine, line, io, &mut sprites, &mut object_window)
+    } else {
+        0
+    };
     let windows = window_masks(display, line, io, &object_window);
     let mut top = [backdrop; WIDTH];
     let mut under = [Pixel {
@@ -162,7 +164,7 @@ pub(super) fn compose<const MIN_PRIORITY: u8>(
                 };
             }
         }
-        if display & 4096 != 0 {
+        if priorities & (1 << priority) != 0 {
             for x in 0..WIDTH {
                 let obj = sprites[x];
                 if obj.color == 0 || obj.priority != priority || windows[x] & 16 == 0 {

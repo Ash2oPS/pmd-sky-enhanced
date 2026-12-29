@@ -76,6 +76,29 @@ impl Tiles<'_> {
         let row = (y & 7) ^ if entry & 2048 != 0 { 7 } else { 0 };
         let address = self.characters + ((entry & 1023) * 8 + row) * bits;
         let packed = self.memory.tile_row(BG[self.engine], address, self.wide);
+        if packed == 0 {
+            pixels.fill(0);
+            return;
+        }
+        // Most runs are whole tiles. Resolve the palette once, then let
+        // the compiler unroll the eight fixed shifts and a possible flip.
+        if pixels.len() == 8 {
+            let palette = entry >> 12;
+            let extended = self.palette_slot.map(|slot| slot * 8192 + palette * 512);
+            if let Some(colors) = self.memory.background_palette(self.engine, extended) {
+                let base = if self.wide { 0 } else { (palette * 16) as u8 };
+                let mut row: [u16; 8] = std::array::from_fn(|i| {
+                    let index = ((packed >> (i * bits)) & ((1 << bits) - 1)) as u8;
+                    let color = u16::from_le_bytes(colors[usize::from(base | index)]);
+                    if index == 0 { 0 } else { color | 0x8000 }
+                });
+                if entry & 1024 != 0 {
+                    row.reverse();
+                }
+                pixels.copy_from_slice(&row);
+                return;
+            }
+        }
         let flip = if entry & 1024 != 0 { 7 } else { 0 };
         for (i, pixel) in pixels.iter_mut().enumerate() {
             let position = ((x + i) ^ flip) * bits;
@@ -245,5 +268,56 @@ pub(super) fn draw(
             Kind::Direct => memory.half(area, bitmap + (y * width + x) * 2),
             Kind::Text => unreachable!(),
         };
+    }
+}
+
+#[test]
+fn text_spans_match_individual_samples_across_palette_mappings() {
+    let mut memory = Memory::new();
+    for (bank, mapping) in [(0, 0x81), (2, 0x84), (4, 0x80), (5, 0x80), (7, 0x80)] {
+        memory.assign(bank, mapping);
+    }
+    // Populate both engines and the last palette in slot one via LCDC.
+    for i in 0..512 {
+        for (base, salt) in [
+            (0x0500_0000, 3),
+            (0x0500_0400, 7),
+            (0x0688_3e00, 13),
+            (0x0689_3e00, 17),
+            (0x0689_be00, 19),
+        ] {
+            memory.store(true, base + i, ((i + salt) * 31) as u8);
+        }
+    }
+    for base in [0x0600_0000, 0x0620_0000] {
+        for i in 0..64 {
+            let byte = [0, 0xf0, 0x01, 0xff, 0xab, 0x12, 0x34, 0x56][i % 8];
+            memory.store(true, base + i as u32, byte ^ (i / 8) as u8);
+        }
+    }
+    // Unmapped, single driver, then two overlapping drivers on engine A.
+    for (bank, mapping) in [(4, 0), (4, 0x84), (5, 0x84)] {
+        memory.assign(bank, mapping);
+        memory.assign(7, 0x82);
+        for engine in 0..2 {
+            for (wide, palette_slot) in [(false, None), (true, None), (true, Some(1))] {
+                let tiles = Tiles {
+                    memory: &memory,
+                    engine,
+                    characters: 0,
+                    palette_slot,
+                    wide,
+                };
+                for entry in [0xf000, 0xf400, 0xf800, 0xfc00, 0xf002] {
+                    for x in 0..8 {
+                        let mut pixels = [0x5555; 8];
+                        tiles.span(entry, x, 0, &mut pixels[x..]);
+                        for (i, &color) in pixels.iter().enumerate().skip(x) {
+                            assert_eq!(color, tiles.sample(entry, i, 0));
+                        }
+                    }
+                }
+            }
+        }
     }
 }
