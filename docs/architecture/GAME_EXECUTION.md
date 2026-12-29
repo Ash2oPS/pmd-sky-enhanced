@@ -1,5 +1,7 @@
 # Contrat d’exécution du programme invité
 
+Avec les deux processeurs au repos, le [cœur](../../crates/sky-nds/src/machine.rs) peut regrouper les tranches de 32 horloges. Il s'arrête à la même fin de tranche que le premier débordement de minuteur, au plus tard à la prochaine échéance vidéo. Le son avance sur toute la durée. Une dette, un réveil en attente, une transaction active de carte ou de port série, une faute ou le mode précis conservent le pas précédent. Les [tests différentiels](../../crates/sky-nds/src/machine/tests/busproof_registers.rs) contrôlent les interruptions, les accès et le son face au pas fixe.
+
 Les [contrôles de tranches courtes](../experiments/M05-dispatch.md) imposent le retour à l’ordonnanceur quand une interruption devient exécutable. Après remplacement d’une page, une entrée de cache périmée ne peut pas reprendre le bloc précédent.
 
 Le [contrôle d’inventaire et de sortie](../experiments/M05-progress.md) relie les objets à la case occupée, à l’entité et au sac. Une fiche périmée ne suffit pas à compter un objet visible. Après une défaite, comparer les indicateurs quand la confirmation de sauvegarde est refermée.

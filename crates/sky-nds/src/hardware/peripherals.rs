@@ -10,6 +10,20 @@ pub(super) struct Timer {
 }
 
 impl Timer {
+    fn shift(&self) -> u32 {
+        [0, 6, 8, 10][(self.control & 3) as usize]
+    }
+
+    // A cascaded timer cannot advance before a clocked predecessor wraps.
+    pub(super) fn overflow_in(&self) -> Option<u32> {
+        if self.control & 0x84 != 0x80 {
+            return None;
+        }
+        let clocks = (65536 - u32::from(self.count)) << self.shift();
+        // A live prescaler change can leave more than a full tick pending.
+        Some(clocks.saturating_sub(self.remainder).max(1))
+    }
+
     fn tick(&mut self, cycles: u32, previous: u32) -> u32 {
         if self.control & 0x80 == 0 {
             return 0;
@@ -17,7 +31,7 @@ impl Timer {
         let ticks = if self.control & 4 != 0 {
             previous
         } else {
-            let shift = [0, 6, 8, 10][(self.control & 3) as usize];
+            let shift = self.shift();
             self.remainder += cycles;
             let tick = self.remainder >> shift;
             self.remainder &= (1 << shift) - 1;

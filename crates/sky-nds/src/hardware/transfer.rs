@@ -16,7 +16,7 @@ pub(super) struct Card {
     command: u8,
     at: u32,
     left: u32,
-    wait: u32,
+    pub(super) wait: u32,
     period: u32,
     latch: u32,
 }

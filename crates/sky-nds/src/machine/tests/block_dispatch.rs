@@ -125,7 +125,7 @@ fn open(translated: bool, audit: bool) -> Machine {
 }
 
 // Compare the first five qualified frames, before external firmware reads.
-// The standard scheduling path slices at 32 bus clocks or an earlier edge.
+// The active scheduling path slices at 32 bus clocks or an earlier edge.
 #[test]
 #[ignore = "explicit verified C2SP image, five initial frames only"]
 fn private_dispatch() {
@@ -204,11 +204,11 @@ fn private_dispatch() {
                 [-m.a.credit, -m.b.credit]
             );
         }
-        // Three scanline intervals per line. Each ends its last slice at
-        // the actual video boundary, even when shorter than 32 clocks.
+        // Normalize to the same nominal 32-clock units in both modes,
+        // including units that may have been grouped while idle.
         let slices = 5 * 263 * (1606_u128.div_ceil(32) + 1 + 517_u128.div_ceil(32));
         println!(
-            "total blocks={translated} ns={elapsed} slices={slices} ns_per_slice={} cache_bytes={}",
+            "total blocks={translated} ns={elapsed} nominal_slices={slices} ns_per_nominal_slice={} cache_bytes={}",
             elapsed / slices,
             m.a.engine.cache_bytes() + m.b.engine.cache_bytes()
         );

@@ -181,10 +181,8 @@ fn guest_timer_enable_and_acknowledgement_are_timed_by_issue_clock() {
     }
 }
 
-#[test]
-fn sleeping_guest_reads_the_line_and_timer_at_each_frame_scheduled_wakeup() {
-    // ARM7 wakes on IE & IF with IME clear. There is no host intervention
-    // between frame calls, and no display or synthetic line event injection.
+fn timer_sleeper() -> Machine {
+    // ARM7 wakes on IE & IF with IME clear.
     let arm7 = [
         HALT,
         0xe594_0004, // ldr r0, [r4,#4]
@@ -197,6 +195,12 @@ fn sleeping_guest_reads_the_line_and_timer_at_each_frame_scheduled_wakeup() {
     m.b.cpu.r[4] = 0x0400_0000;
     m.hw.write::<false, 2>(IE, 8, false);
     m.hw.write::<false, 4>(TM, 0xc0_0000 | PERIOD, false);
+    m
+}
+
+#[test]
+fn sleeping_guest_reads_the_line_and_timer_at_each_frame_scheduled_wakeup() {
+    let mut m = timer_sleeper();
     m.set_precise_bus(true);
     m.trace_io(2101, 0, 1);
     for _ in 0..2 {
@@ -234,6 +238,104 @@ fn sleeping_guest_reads_the_line_and_timer_at_each_frame_scheduled_wakeup() {
             );
         }
     }
+}
+
+#[test]
+fn idle_spans_keep_timer_cascades_wakeups_and_transfers_on_the_same_quantum() {
+    let mut grouped = timer_sleeper();
+    let mut fixed = timer_sleeper();
+    for m in [&mut grouped, &mut fixed] {
+        m.hw.audit = Some(Vec::new());
+        m.trace_io(8192, 0, 1);
+        m.hw.write::<false, 4>(TM + 4, 0xc4_fffe, false);
+        m.hw.write::<true, 4>(TM, 0xc1_fff3, false);
+        m.hw.write::<false, 4>(0x0400_0500, 0x807f, false);
+        m.hw.write::<false, 4>(0x0400_0488, 0xff7f, false);
+        m.hw.write::<false, 4>(0x0400_0480, 0xe240_0040, false);
+        // The card request and serial transfer complete in the same quantum.
+        m.hw.write::<true, 2>(0x0400_01a0, 0xc000, false);
+        m.hw.write::<true, 4>(0x0400_01a4, 1 << 31, false);
+        m.hw.write::<false, 4>(0x0400_01c0, 0xc000, false);
+        assert_eq!(m.hw.idle_span(1606, 32), 32);
+    }
+    for step in [1606, 7, 517, 31, 32, 33, 99].into_iter().cycle().take(350) {
+        grouped.interval(step).unwrap();
+        let mut left = step;
+        while left > 0 {
+            let n = left.min(32);
+            fixed.interval(n).unwrap();
+            left -= n;
+        }
+        assert_eq!(grouped.cycles(), fixed.cycles());
+        assert_eq!(grouped.hw.irq_flags, fixed.hw.irq_flags);
+        assert_eq!(grouped.b.cpu.r, fixed.b.cpu.r);
+        assert_eq!(grouped.b.credit, fixed.b.credit);
+        assert!(grouped.hw.audit == fixed.hw.audit);
+    }
+    assert_eq!(grouped.events(), fixed.events());
+    assert_eq!(grouped.samples(), fixed.samples());
+    assert!(grouped.samples().iter().any(|&v| v != 0));
+    assert!(grouped.b.instructions > 100);
+}
+
+#[test]
+fn idle_spans_match_a_fixed_step_timer_loop_without_tracing() {
+    let rows = if cfg!(debug_assertions) {
+        263
+    } else {
+        263 * 50
+    };
+    let mut fixed = timer_sleeper();
+    let mut grouped = timer_sleeper();
+    let started = std::time::Instant::now();
+    for _ in 0..rows {
+        for mut left in [1606_u32, 7, 517] {
+            while left != 0 {
+                let n = left.min(32);
+                fixed.a.run(&mut fixed.hw, n).unwrap();
+                fixed.b.run(&mut fixed.hw, n).unwrap();
+                fixed.hw.advance(n);
+                assert!(fixed.hw.fault.is_none());
+                left -= n;
+            }
+        }
+    }
+    let fixed_us = started.elapsed().as_micros();
+    let started = std::time::Instant::now();
+    for _ in 0..rows {
+        for step in [1606, 7, 517] {
+            grouped.interval(step).unwrap();
+        }
+    }
+    let grouped_us = started.elapsed().as_micros();
+    assert_eq!(grouped.cycles(), fixed.cycles());
+    assert_eq!(grouped.b.cpu.r, fixed.b.cpu.r);
+    assert_eq!(grouped.b.instructions, fixed.b.instructions);
+    assert_eq!(grouped.hw.irq_flags, fixed.hw.irq_flags);
+    assert_eq!(grouped.samples(), fixed.samples());
+    println!("idle rows={rows} fixed_us={fixed_us} grouped_us={grouped_us}");
+}
+
+#[test]
+fn idle_span_stops_on_a_pending_prescaler_change_debt_or_fault() {
+    let mut m = system(&[HALT], &[HALT], true);
+    m.interval(32).unwrap();
+    assert!(m.a.idle(&m.hw) && m.b.idle(&m.hw));
+    assert_eq!(m.hw.idle_span(1606, 32), 1606);
+    m.hw.write::<true, 4>(TM, 0xc3_ffff, false);
+    m.interval(769).unwrap();
+    assert_eq!(m.hw.idle_span(1606, 32), 256);
+    m.hw.write::<true, 1>(TM + 2, 0xc0, false);
+    assert_eq!(m.hw.idle_span(1606, 32), 32);
+    m.interval(32).unwrap();
+    assert_eq!(m.hw.irq_flags, [8, 0]);
+    m.a.credit = -1;
+    assert!(!m.a.idle(&m.hw));
+    m.a.credit = 0;
+    m.hw.write::<true, 4>(TM, 0, false);
+    assert_eq!(m.hw.idle_span(1606, 32), 1606);
+    m.hw.fault = Some(DeviceFault::InvalidDma);
+    assert_eq!(m.interval(1606).unwrap_err().cycle, 32 + 769 + 32 + 32);
 }
 
 #[test]

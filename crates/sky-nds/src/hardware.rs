@@ -323,6 +323,21 @@ impl Hardware {
             self.trigger_dma::<true>(2);
         }
     }
+    // Both CPUs are asleep. Keep the original boundaries for transfers and
+    // faults. Otherwise only a timer can wake either CPU before the next
+    // scan edge. Deliver its first overflow at the same end of quantum as usual.
+    pub fn idle_span(&self, left: u32, quantum: u32) -> u32 {
+        if self.card.wait != 0 || self.serial_cycles != [0; 3] || self.fault.is_some() {
+            return quantum;
+        }
+        self.timers
+            .iter()
+            .flatten()
+            .filter_map(Timer::overflow_in)
+            .min()
+            .map_or(left, |n| left.min(n.next_multiple_of(quantum)))
+    }
+
     pub fn advance(&mut self, n: u32) {
         self.cycle += n as u64;
         self.spi.advance(n);

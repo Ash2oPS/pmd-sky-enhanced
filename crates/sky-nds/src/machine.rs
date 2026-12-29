@@ -146,11 +146,22 @@ impl<const NINE: bool> Core<NINE> {
     }
 
     #[inline]
+    fn wake_pending(h: &Hardware) -> bool {
+        let p = Self::P;
+        h.irq_flags[p] & h.irq_mask[p] != 0 && (h.master[p] || !NINE)
+    }
+
+    #[inline]
+    fn idle(&self, h: &Hardware) -> bool {
+        self.credit == 0 && (self.cpu.halted || h.sleep[Self::P]) && !Self::wake_pending(h)
+    }
+
+    #[inline]
     fn run(&mut self, h: &mut Hardware, n: u32) -> Result<(), Stop> {
         let p = Self::P;
         self.credit += i64::from(n) * if NINE { 2 } else { 1 };
         while self.credit > 0 {
-            if h.irq_flags[p] & h.irq_mask[p] != 0 && (h.master[p] || !NINE) {
+            if Self::wake_pending(h) {
                 h.sleep[p] = false;
                 self.cpu.halted = false;
                 if h.master[p] && self.cpu.cpsr & 0x80 == 0 {
@@ -355,14 +366,22 @@ impl Machine {
     /// effects at the start of its guest bus clock. Advance peripherals before
     /// either CPU can observe the next clock. This preserves instruction debt
     /// and the ARM9-first policy, without modeling sub-cycle arbitration.
-    /// The player uses batches of up to 32 clocks by default.
+    /// The player uses batches of up to 32 clocks for active CPUs by default.
     pub fn set_precise_bus(&mut self, enabled: bool) {
         self.bus_quantum = if enabled { 1 } else { 32 };
     }
 
     fn interval(&mut self, mut left: u32) -> Result<(), Stop> {
         while left != 0 {
-            let n = left.min(self.bus_quantum);
+            let n = if left > self.bus_quantum
+                && self.bus_quantum > 1
+                && self.a.idle(&self.hw)
+                && self.b.idle(&self.hw)
+            {
+                self.hw.idle_span(left, self.bus_quantum)
+            } else {
+                left.min(self.bus_quantum)
+            };
             #[cfg(test)]
             let t = {
                 self.hw.meter.advance();

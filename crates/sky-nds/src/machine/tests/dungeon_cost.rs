@@ -107,7 +107,9 @@ fn cost_has_nearest_rank_tails_and_disjoint_samples() {
     let [ha, hb] = hashes.map(|h| h.finalize());
     assert!(ha == hb && a.hw.meter.counts.is_none());
     let c = b.hw.meter.counts.unwrap();
-    let expected = 3 * u64::from(LINES) * (51 + 1 + 17);
+    // The first active quantum executes both HALTs. Each remaining stretch
+    // of idle clocks ends at the next of the three scanline boundaries.
+    let expected = 1 + 3 * u64::from(LINES) * 3;
     assert_eq!(c.slices, expected);
     for total in &c.phases[..6] {
         assert!(total.count.abs_diff(expected / 251) <= 1);
