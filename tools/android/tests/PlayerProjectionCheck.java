@@ -17,6 +17,7 @@ public final class PlayerProjectionCheck {
     }
 
     private void reset() {
+        f.moveOverlay = false;
         Arrays.fill(f.data, 0);
         Arrays.fill(f.atlas, 0, STRIDE * (PLANE + 192), 0);
         Arrays.fill(f.commands, 0);
@@ -296,6 +297,48 @@ public final class PlayerProjectionCheck {
         }
     }
 
+    private void battleLog() {
+        reset();
+        int p = window(13, 8, 128, 240, 56);
+        f.data[7] = PlayerFrame.DUNGEON;
+        f.data[44] = 67;
+        f.width = 1920;
+        f.height = 1080;
+        int at = PREFIX * 10;
+        f.commands[at+4] = f.commands[at+6] = 320;
+        f.commands[at+5] = f.commands[at+7] = 60;
+        f.commands[at+8] = 1280;
+        f.commands[at+9] = 960;
+        check(view.compose(f, f.width, f.height) == PREFIX+1);
+        int[] q = view.commands;
+        check(q[at+6] == 360 && q[at+8] == 1200);
+        f.moveOverlay = true;
+        check(view.compose(f, f.width, f.height) == PREFIX+1);
+        check(q[at+6]+q[at+8] <= 1000 && q[at+8] == 960);
+        check(view.hit(q[at+6]+4, q[at+7]+8) == point(9,130));
+        int[] pixels = new int[PlayerFrame.PANEL];
+        for (int y=128;y<184;y++) Arrays.fill(pixels,y*256+8,y*256+248,0x99000427);
+        check(view.composeRelief(f.data,pixels,0,1920,1080,true) == 1);
+        check(q[6]+q[8] <= 1000 && q[8] == 960);
+        check(view.hit(q[6]+4,q[7]+8) == point(9,130));
+        // The unseparated 2D visible layer includes an effect near the party.
+        f.data[41] = 0;
+        f.atlas[pixel(86,70)] = 0xffffffff;
+        check(view.compose(f,f.width,f.height) == PREFIX+2);
+        check(q[at+6] == 320 && q[at+7] == 60 && q[at+8] == 1280);
+        check(view.hit(320+5*86,60+5*70) == point(86,70));
+        check(q[at+16]+q[at+18] <= 1000 && q[at+18] == 960);
+        check(view.hit(q[at+16]+4,q[at+17]+8) == point(9,130));
+        f.atlas[pixel(252,144)] = 0xffff0000;
+        check(view.compose(f,f.width,f.height) == 0);
+        f.atlas[pixel(252,144)] = 0;
+        f.data[p+2] = 8; // A dialogue never moves.
+        check(view.compose(f,f.width,f.height) == 0);
+        f.data[p+2] = 13;
+        f.moveOverlay = false;
+        check(view.compose(f,f.width,f.height) == 0);
+    }
+
     public static void main(String[] args) {
         PlayerProjectionCheck suite = new PlayerProjectionCheck();
         suite.mainMenu();
@@ -303,6 +346,7 @@ public final class PlayerProjectionCheck {
         suite.groups();
         suite.moves();
         suite.translucent();
+        suite.battleLog();
         suite.groundFade();
         suite.rejection();
         System.out.println("PASS sizes=" + SIZES.length + " bag_gap=4*s touch=isolated");

@@ -133,7 +133,7 @@ if ($BuildPlayer) {
     if (-not ($exports -match 'Java_org_skyfoundation_player_CartridgeImport_validateNative$')) {
         throw 'Missing cartridge preflight.'
     }
-    foreach ($method in 'open','audio','poll','frame','relief','flush','close') {
+    foreach ($method in 'open','audio','poll','frame','relief','moves','flush','close') {
         if (-not ($exports -match "Java_org_skyfoundation_player_PlayerActivity_$method$")) {
             throw "JNI export missing for $method"
         }

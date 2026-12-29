@@ -1,20 +1,23 @@
 # Raccourcis de capacités, textes et cinématiques
 
-**Spécification fonctionnelle · §§11, 12, 18 à 20.** Le joueur doit pouvoir choisir plus vite une capacité, régler la vitesse de lecture et passer une scène dès la première partie. Chaque option exige son propre contrôle de fidélité. Aucun raccourci de jeu, accélérateur de texte ou passage de scène n’est aujourd’hui validé sur une partie.
+**Spécification fonctionnelle · §§11, 12, 18 à 20.** Le [losange des capacités](../experiments/QOL-004-losange.md) a été éprouvé dans le premier donjon et pendant la rencontre sur la plage. L’accélération de texte et le passage de scène restent à qualifier.
 
 [La navigation commune](../architecture/UI.md) définit l’annulation, la confirmation unique et la reprise. Les règles propres au [sac](INVENTORY.md) et à la [carte](INTERACTIVE_MAP.md) sont séparées.
 
 ## Déclencher une capacité
 
-**Intention.** En exploration, ouvrir les quatre possibilités de l’acteur courant, lire leur nom, leurs PP disponibles, les restrictions connues et la direction, puis solliciter un emplacement. La visée et les choix obligatoires restent ceux du jeu. Quitter rend la main à l’exploration sans commande de déplacement résiduelle.
+Au tour du meneur, maintenir la gâchette et appuyer sur le bouton de la capacité. L’ordre suit les quatre lignes de « Cap. ». Réorganiser cette liste change donc les raccourcis. Le geste fonctionne dès l’appui, sans attendre la fin de l’animation. Relâcher la gâchette seule annule.
 
-| Accès proposé | Action sémantique |
+**La direction reste celle du personnage.** Aucune cible à désigner. La croix ne déplace ni ne tourne le meneur pendant le choix. Les commandes ordinaires de direction, le favori L + A, les capacités liées et les détails restent accessibles hors du losange.
+
+| Accès | Geste |
 |---|---|
-| Gâchette droite RT, aussi appelée R2 selon le profil, puis A, B, X ou Y | Solliciter respectivement l’emplacement 1, 2, 3 ou 4. Afficher les indications de la manette et du remappage actifs. |
-| Modificateur et positions 1 à 4 au clavier | Même intention. Vérifier les légendes AZERTY et QWERTY. Proposer une association utilisable sans combinaison simultanée. |
-| Commande tactile du rôle information ou sélection à la manette | Désigner l’emplacement. Donner le même accès à l’orientation, au ciblage, aux détails et au retour sur écran unique. |
+| Android en affichage adaptatif | R2 puis A, B, X ou Y pour les emplacements 1 à 4. R3 permet de revenir à l’affichage DS et aux commandes d’origine. |
+| Manette XInput sous Windows | RT puis A, B, X ou Y. Les boutons suivent la disposition Xbox. |
+| Clavier Windows | Maj puis l’une des quatre premières touches numériques au-dessus des lettres. |
+| Toucher ou clic | Toucher le rappel lorsqu’il apparaît puis une capacité. Le bouton central annule. Un glissement hors de la case annule l’appui. |
 
-Ces associations restent des propositions de [profil de contrôle](../architecture/INPUT.md). Les lettres ne fixent pas la position électrique des boutons de la Thor.
+Les [profils de contrôle](../architecture/INPUT.md) personnalisables restent un chantier distinct. Les étiquettes Android correspondent à la disposition Thor. Le mode Xbox du système et les manettes externes sur Android restent à vérifier.
 
 1. **Armer.** La gâchette seule ne lance rien. Un bouton tenu avant elle doit être relâché puis pressé de nouveau. Dans le même lot au même instant, traiter le modificateur avant le bouton. Réunir les signaux axe et bouton décrivant une même gâchette.
 2. **Choisir.** Capturer l’emplacement jusqu’au relâchement. En menu, donner la priorité au menu. Empêcher qu’une combinaison refusée en exploration produise à la place une action ordinaire. Ne mettre aucune seconde attaque en attente.

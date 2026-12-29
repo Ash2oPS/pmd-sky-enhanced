@@ -15,6 +15,7 @@ use crate::{
     memory::Stamp,
 };
 use std::collections::VecDeque;
+pub mod shortcuts;
 #[cfg(test)]
 mod tests;
 

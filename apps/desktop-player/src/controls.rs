@@ -1,6 +1,12 @@
 //! Physical events become one stable DS sample per committed guest frame.
 use sky_core::input::{InputError, Layout, Output, Phase, Pointer, Role, Router, Token};
-use sky_nds::machine::{Machine, Stop};
+use sky_nds::machine::{
+    Machine, Stop,
+    shortcuts::{Gesture, Layout as Guide},
+};
+
+mod moves;
+use moves::{Chords, Source};
 
 #[cfg(test)]
 mod tests;
@@ -82,6 +88,7 @@ impl Buttons {
 #[derive(Clone, Copy, Default)]
 struct Pad {
     active: bool,
+    trigger: bool,
     #[cfg(windows)]
     retry: u8,
     stick: u16,
@@ -107,6 +114,7 @@ pub struct Controls {
     tokens: [Option<Token>; 2],
     down: u16,
     keyboard: Buttons,
+    chords: Chords,
     pads: [Pad; 4],
     contact: Option<(u8, u8)>,
     tap: Option<(u8, u8)>,
@@ -131,9 +139,16 @@ impl Controls {
     }
 
     fn reset(&mut self) {
+        self.chords = Chords::default();
         self.down = 0;
         self.keyboard = Buttons::default();
         self.pads = [Pad::default(); 4];
+        self.cancel_pointer();
+    }
+
+    /// A native drag that started before the diamond opened must not turn
+    /// back into a stylus tap when the modifier is released.
+    pub fn cancel_pointer(&mut self) {
         self.contact = None;
         self.tap = None;
         for token in self.tokens.into_iter().flatten() {
@@ -155,6 +170,9 @@ impl Controls {
             return false;
         }
         let scan = ((lparam >> 16) & 0x1ff) as u16;
+        if self.chords.key(scan, pressed, lparam & (1 << 30) != 0) {
+            return true;
+        }
         let Some(i) = KEYS.iter().position(|&(code, _)| code == scan) else {
             return false;
         };
@@ -162,6 +180,7 @@ impl Controls {
             if lparam & (1 << 30) != 0 {
                 return true;
             }
+            self.chords.used(Source::Keys);
             self.down |= 1 << i;
         } else {
             self.down &= !(1 << i);
@@ -178,10 +197,15 @@ impl Controls {
 
     /// One XInput report. Disconnection also cancels a tap not yet sampled.
     pub fn pad(&mut self, index: usize, state: Option<(u16, i16, i16)>) {
+        self.pad_rt(index, state.map(|(bits, x, y)| (bits, x, y, 0)));
+    }
+
+    pub fn pad_rt(&mut self, index: usize, state: Option<(u16, i16, i16, u8)>) {
         let Some(pad) = self.pads.get_mut(index) else {
             return;
         };
-        let Some((bits, x, y)) = state.filter(|_| self.focused) else {
+        let Some((bits, x, y, pressure)) = state.filter(|_| self.focused) else {
+            self.chords.disconnect(index);
             *pad = Pad::default();
             return;
         };
@@ -193,11 +217,21 @@ impl Controls {
         }
         pad.stick = axis(x, RIGHT, LEFT, pad.stick) | axis(y, UP, DOWN, pad.stick);
         let next = buttons | pad.stick;
+        // Match the Android thresholds on XInput's 0..=255 trigger range.
+        let held = pressure >= if pad.trigger { 115 } else { 166 };
+        let previous = std::mem::replace(&mut pad.trigger, held);
         // A newly connected device must be neutral before it can confirm.
         if !pad.active {
-            pad.active = next == 0;
+            pad.active = next == 0 && !held;
             return;
         }
+        let edges = next & !pad.buttons.held;
+        if edges != 0 {
+            self.chords.used(Source::Pad(index));
+        }
+        let slot = [1, 2, 1024, 2048].iter().position(|bit| edges & bit != 0);
+        self.chords
+            .update(Source::Pad(index), previous, held, slot.map(|i| i as u8));
         pad.buttons.update(next);
     }
 
@@ -210,7 +244,7 @@ impl Controls {
                     continue;
                 }
                 let report = crate::xinput::state(i as u32);
-                self.pad(i, report);
+                self.pad_rt(i, report);
                 if report.is_none() {
                     self.pads[i].retry = 59;
                 }
@@ -247,6 +281,11 @@ impl Controls {
     }
 
     pub fn sample(&mut self) -> Sample {
+        self.sample_with_moves().0
+    }
+
+    /// Keep a shortcut and its ordinary DS sample on the same guest step.
+    pub fn sample_with_moves(&mut self) -> (Sample, Gesture, Guide) {
         let mut buttons = self.keyboard.sample();
         for pad in &mut self.pads {
             buttons |= pad.buttons.sample();
@@ -256,19 +295,25 @@ impl Controls {
                 buttons &= !pair;
             }
         }
-        Sample {
+        let sample = Sample {
             buttons,
             point: self.tap.take().or(self.contact),
-        }
+        };
+        let (gesture, guide) = self.chords.sample();
+        (sample, gesture, guide)
     }
 
     /// Only call at a guest deadline. A suspended view cannot consume a step.
     pub fn step(&mut self, machine: &mut Machine, render: bool) -> Result<Option<Sample>, Stop> {
-        if !self.focused || self.tokens == [None, None] {
+        if !self.ready() {
             return Ok(None);
         }
         let input = self.sample();
         machine.frame(input.buttons, input.point, render)?;
         Ok(Some(input))
+    }
+
+    pub fn ready(&self) -> bool {
+        self.focused && self.tokens != [None, None]
     }
 }

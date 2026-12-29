@@ -7,6 +7,7 @@ mod library;
 mod motions;
 mod packet;
 mod portraits;
+mod quick;
 #[cfg(test)]
 mod recruits;
 use jni_sys::{JNIEnv, jboolean, jclass, jint, jintArray, jlong, jshortArray, jstring};
@@ -66,6 +67,7 @@ struct Player {
     stage: DisplayList,
     packet: packet::Packet,
     art: portraits::Portraits,
+    quick: quick::Controls,
 }
 thread_local! {
     static SESSION: RefCell<Option<Box<Player>>>=const {RefCell::new(None)};
@@ -128,6 +130,7 @@ fn open_at(root: &Path, profile: jint) -> Result<jlong, i32> {
     pacer.pause(0);
     SESSION.with(|s| {
         *s.borrow_mut() = Some(Box::new(Player {
+            quick: quick::Controls::new(&machine),
             machine,
             store,
             handle,
@@ -308,9 +311,9 @@ unsafe extern "system" fn Java_org_skyfoundation_player_PlayerActivity_frame(
 ) -> jint {
     guarded(|| {
         if env.is_null()
-            || !(0..4096).contains(&keys)
-            || flags & !(3 | RELIEF | LOWER_MAP) != 0
-            || (flags & (RELIEF | LOWER_MAP) != 0 && flags & 3 != 3)
+            || !quick::valid(keys, flags)
+            || flags & !(3 | RELIEF | LOWER_MAP | quick::ENABLE | quick::RESERVE) != 0
+            || (flags & (RELIEF | LOWER_MAP | quick::ENABLE) != 0 && flags & 3 != 3)
         {
             return Err(BAD_ARGUMENT);
         }
@@ -361,13 +364,26 @@ unsafe extern "system" fn Java_org_skyfoundation_player_PlayerActivity_frame(
         player(handle, |p| {
             let due = p.pacer.reserved_ns().ok_or(BAD_ARGUMENT)?;
             p.stage.observe_relief(flags & RELIEF != 0);
+            p.stage.move_panel(flags & quick::RESERVE != 0);
             if let Some(size) = target {
                 p.stage.observe_windows(flags & 2 != 0);
                 p.stage.lower_map(flags & LOWER_MAP != 0);
-                p.machine
-                    .frame_present(keys as u16, point, &mut p.stage, size)
-                    .map_err(|_| ENGINE)?;
+                let mut present = |m: &mut Machine, k, t| m.frame_present(k, t, &mut p.stage, size);
+                if flags & quick::ENABLE != 0 {
+                    p.quick.moves.frame(
+                        &mut p.machine,
+                        (keys & 4095) as u16,
+                        point,
+                        quick::gesture(keys),
+                        present,
+                    )
+                } else {
+                    p.quick.moves.cancel();
+                    present(&mut p.machine, keys as u16, point)
+                }
+                .map_err(|_| ENGINE)?;
             } else {
+                p.quick.moves.cancel();
                 p.stage.discontinuity();
                 p.stage.observe_windows(false);
                 p.stage.lower_map(false);
@@ -510,6 +526,7 @@ extern "system" fn Java_org_skyfoundation_player_PlayerActivity_flush(
             p.stage.discontinuity();
             p.stage.observe_windows(false);
             p.packet.clear();
+            p.quick.moves.cancel();
             p.store.flush(&p.machine).map(|_| 0).map_err(|_| STORAGE)
         })
     })

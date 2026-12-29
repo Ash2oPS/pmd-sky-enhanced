@@ -46,6 +46,86 @@ fn keyboard_aliases_do_not_repeat_or_steal_a_release() {
 }
 
 #[test]
+fn both_shifts_and_number_row_use_fresh_physical_edges_without_ds_keys() {
+    let (mut c, t) = setup();
+    c.key(t, 2 << 16, true);
+    c.key(t, 0x2a << 16, true);
+    c.key(t, 0x36 << 16, true);
+    c.key(t, 0x2a << 16, false);
+    c.key(t, (2 << 16) | (1 << 30), true);
+    let (sample, held, layout) = c.sample_with_moves();
+    assert_eq!(sample, Sample::default());
+    assert_eq!(layout, Guide::Keyboard);
+    assert!(held.pressed && held.held && held.slot.is_none());
+    c.key(t, 2 << 16, false);
+    for slot in 0..4 {
+        let scan = (slot + 2) << 16;
+        assert!(c.key(t, scan, true));
+        c.key(t, scan, false);
+        let (sample, next, _) = c.sample_with_moves();
+        assert_eq!(sample, Sample::default());
+        assert!(next.held && !next.pressed && next.slot == Some(slot as u8));
+        assert_eq!(c.sample_with_moves().1.slot, None);
+    }
+    c.key(t, 0x36 << 16, false);
+    assert_eq!(c.sample_with_moves().1, Gesture::default());
+    for (code, down) in [(0x2a, true), (4, true), (5, true), (0x2a, false)] {
+        c.key(t, code << 16, down);
+    }
+    let quick = c.sample_with_moves().1;
+    assert!(quick.pressed && !quick.held && quick.slot == Some(2));
+    assert_eq!(c.sample_with_moves().1, Gesture::default());
+}
+
+#[test]
+fn right_trigger_owns_one_controller_and_keeps_raw_faces_for_menus() {
+    let (mut c, t) = setup();
+    c.pad_rt(0, Some((0x1000, 0, 0, 165)));
+    assert_eq!(c.sample_with_moves().1, Gesture::default());
+    c.pad_rt(0, Some((0x1000, 0, 0, 166)));
+    c.pad(1, Some((0, 0, 0)));
+    c.pad_rt(1, Some((0x4000, 0, 0, 255)));
+    c.key(t, 0x2a << 16, true);
+    c.key(t, 2 << 16, true);
+    let (sample, held, layout) = c.sample_with_moves();
+    assert_eq!(sample.buttons, 1 | 1024);
+    assert_eq!(layout, Guide::Xbox);
+    assert!(held.pressed && held.held && held.slot.is_none());
+    c.pad(1, None);
+    for (slot, (mask, expected)) in [(0x1000, 1), (0x2000, 2), (0x4000, 1024), (0x8000, 2048)]
+        .into_iter()
+        .enumerate()
+    {
+        c.pad_rt(0, Some((0, 0, 0, 115)));
+        assert!(c.sample_with_moves().1.held);
+        c.pad_rt(0, Some((mask | 1, 0, 0, 240)));
+        let (sample, g, profile) = c.sample_with_moves();
+        assert_eq!(sample.buttons, expected | UP);
+        assert_eq!(profile, Guide::Xbox);
+        assert_eq!(g.slot, Some(slot as u8));
+        assert!(g.held && !g.pressed);
+        c.pad_rt(0, Some((mask, 0, 0, 250)));
+        assert_eq!(c.sample_with_moves().1.slot, None);
+    }
+    c.pad_rt(0, Some((0, 0, 0, 114)));
+    assert_eq!(c.sample_with_moves().1, Gesture::default());
+    c.pad_rt(0, Some((0x2000, 0, 0, 255)));
+    let simultaneous = c.sample_with_moves().1;
+    assert!(simultaneous.pressed && simultaneous.slot == Some(1));
+    c.pad_rt(0, Some((0x8000, 0, 0, 240)));
+    c.pad(0, None);
+    let cancelled = c.sample_with_moves().1;
+    assert!(cancelled.cancelled && cancelled.slot.is_none());
+    c.pad_rt(0, Some((0x1000, 0, 0, 255)));
+    assert_eq!(c.sample_with_moves().1, Gesture::default());
+    c.pad(0, Some((0, 0, 0)));
+    c.pad_rt(0, Some((0x1000, 0, 0, 255)));
+    c.focus(false);
+    c.focus(true);
+    assert_eq!(c.sample_with_moves().1, Gesture::default());
+}
+
+#[test]
 fn pad_and_keyboard_can_hold_a_diagonal_and_cancel_opposite_axes() {
     let (mut c, t) = setup();
     for (report, guest) in [
@@ -137,6 +217,21 @@ fn touch_tracks_the_lower_screen_and_rejects_stale_events() {
     }
     assert_eq!(c.sample().point, Some((92, 48)));
     assert_eq!(c.sample().point, None);
+}
+
+#[test]
+fn cancelling_an_old_stylus_contact_does_not_cancel_the_shortcut() {
+    let (mut c, t) = setup();
+    c.pointer(t, MOUSE, Phase::Down((512, 0))).unwrap();
+    c.key(t, 0x2a << 16, true);
+    c.cancel_pointer();
+    c.pointer(t, MOUSE, Phase::Move((513, 10))).unwrap();
+    let (sample, gesture, _) = c.sample_with_moves();
+    assert_eq!(sample, Sample::default());
+    assert!(gesture.pressed && gesture.held);
+    c.pointer(t, MOUSE, Phase::Up((513, 10))).unwrap();
+    c.key(t, 0x2a << 16, false);
+    assert_eq!(c.sample(), Sample::default());
 }
 
 #[test]

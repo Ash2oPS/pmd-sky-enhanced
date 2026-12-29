@@ -4,6 +4,8 @@
 
 ## Conditions éliminatoires
 
+Pour le [losange des capacités](experiments/QOL-004-losange.md), garder la direction native et résoudre la capacité par le chemin L + A de l’édition contrôlée. Réserver le seul bit de favori pendant un pas, puis rétablir les affectations avant la publication du stockage. Ne jamais programmer une deuxième attaque, modifier un coût ni déduire une cible d’informations cachées. Le menu reste accessible.
+
 Pour les [ambiances des donjons](experiments/GFX-023-ambiances.md), calculer la lumière sur le décor à sa résolution d’origine. Conserver les silhouettes, les attaques et le texte dans la projection finale. Préparer les programmes dans un contexte indépendant. Deux contextes qui dessinent en partageant les mêmes objets ont provoqué des arrêts du pilote sur PC.
 
 Pour les [bassins en relief](experiments/EXP-0105-bassins.md), mesurer la distance à la rive sur les matières publiées par le moteur. Garder les hauts-fonds, les fosses sèches et les ciels peints distincts des trois matières animées. L’animation suit les pas du jeu.

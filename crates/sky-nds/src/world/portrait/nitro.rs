@@ -52,7 +52,7 @@ fn find(fnt: &[u8], id: u16, name: &[u8], directory: bool) -> Option<u16> {
     None
 }
 
-pub(super) fn file<'a>(rom: &'a [u8], directory: &[u8], name: &[u8]) -> Option<&'a [u8]> {
+pub(crate) fn file<'a>(rom: &'a [u8], directory: &[u8], name: &[u8]) -> Option<&'a [u8]> {
     if rom.get(12..16)? != b"C2SP" || *rom.get(30)? != 0 {
         return None;
     }

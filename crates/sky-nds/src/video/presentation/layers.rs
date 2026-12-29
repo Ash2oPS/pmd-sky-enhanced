@@ -54,6 +54,7 @@ pub(super) struct Layers {
     sources: Box<[u8]>,
     foreground: [bool; 256],
     pending: bool,
+    journal: bool,
     ready: bool,
     hud_pending: bool,
     hud: Option<ReadoutMask>,
@@ -67,6 +68,7 @@ impl Layers {
             sources: vec![0; AREA].into_boxed_slice(),
             foreground: [false; 256],
             pending: false,
+            journal: false,
             ready: false,
             hud_pending: false,
             hud: None,
@@ -74,6 +76,7 @@ impl Layers {
         }
     }
     pub fn clear(&mut self) {
+        self.journal = false;
         self.pending = false;
         self.ready = false;
         self.hud_pending = false;
@@ -213,8 +216,40 @@ impl Layers {
             self.foreground[128 + i] = half(&video.memory.oam, 8 * i + 4) & 0xc00 < 0x800;
         }
         self.capture(video, io, HEIGHT);
+        let mut front = windows.windows().iter().filter(|w| w.engine == 0);
+        self.journal = front
+            .next()
+            .is_some_and(|w| w.kind == super::WindowKind::Alert && w.frame == [8, 128, 240, 56])
+            && front.next().is_none();
         self.pending = true;
         true
+    }
+
+    pub fn has_log(&self) -> bool {
+        self.journal
+    }
+
+    // The full underlay was sampled before the same scanout as the window.
+    // Only undo translucency if reapplying the guest blend is exact.
+    pub fn log_pixel(
+        &self,
+        video: &Video,
+        i: usize,
+        tag: u8,
+        native: u32,
+    ) -> Option<((u8, u32), u32)> {
+        if !self.foreground[usize::from(tag)] || self.sources[i] == 0 {
+            return None;
+        }
+        let under = self.underneath(i);
+        let mut log = native;
+        if tag == 1 {
+            let (color, alpha) = video.raster.pixel(i % WIDTH, i / WIDTH);
+            if (1..31).contains(&alpha) {
+                log = unmixed(color, alpha, under.1, native).unwrap_or(native);
+            }
+        }
+        Some((under, log))
     }
 
     fn capture(&mut self, video: &Video, io: &[u8], rows: usize) {

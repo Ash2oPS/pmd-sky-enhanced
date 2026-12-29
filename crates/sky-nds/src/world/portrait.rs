@@ -3,7 +3,7 @@
 #![forbid(unsafe_code)]
 
 #[path = "portrait/nitro.rs"]
-mod nitro;
+pub(crate) mod nitro;
 #[path = "portrait/px.rs"]
 mod px;
 

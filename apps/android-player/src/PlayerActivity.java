@@ -36,6 +36,7 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
             int width, int height, int flags, int[] pixels, short[] samples,
             int[] atlas, int[] commands, int[] map, int[] data);
     static native int relief(long handle, int[] words);
+    static native int moves(long handle, int[] pixels, int refresh);
     static native int flush(long handle, long elapsed);
     static native void close(long handle);
 
@@ -48,6 +49,7 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
     private DisplayManager displays;
     private InputManager devices;
     private PlayerSurface primary;
+    private PlayerMoves diamond;
     private volatile PlayerSurface secondary;
     private Presentation presentation;
     private boolean resumed;
@@ -84,6 +86,8 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
         version.setPadding(gap, gap, gap, gap);
         root.addView(version, new android.widget.FrameLayout.LayoutParams(
                 -2, -2, android.view.Gravity.END | android.view.Gravity.BOTTOM));
+        diamond = new PlayerMoves(this);
+        root.addView(diamond, -1, -1);
         setContentView(root);
         fullscreen(getWindow(), smooth);
         if (Build.VERSION.SDK_INT >= 33) {
@@ -176,6 +180,7 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
         boolean next = options == null && resumed && hasWindowFocus() && !isFinishing() && primary != null && primary.ready();
         if (next == running) return;
         running = next;
+        if (diamond != null) diamond.reset();
         primary.cancelTouch();
         if (secondary != null) secondary.cancelTouch();
         input.clear();
@@ -184,6 +189,7 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
     }
 
     void surfaceChanged(PlayerSurface panel) {
+        if (panel == primary && diamond != null) diamond.reset();
         if (panel == secondary) primary.stack(!panel.showing());
         if (panel == primary) updateSession();
         placeOptions();
@@ -211,6 +217,7 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
     }
 
     private void back() {
+        if (diamond != null && diamond.dismiss()) return;
         if (options != null) finishOptions(false);
         else finishAndRemoveTask();
     }
@@ -317,6 +324,7 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
 
     void toggleLayout() {
         if (!running) return;
+        if (diamond != null && diamond.reservesCorner()) input.clear();
         enhanced = !enhanced;
         displayOptions.edit().putBoolean("adaptive", enhanced).apply();
         primary.output(enhanced, smooth);
@@ -359,6 +367,7 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
     @Override public void onInputDeviceChanged(int id) { onInputDeviceRemoved(id); }
     @Override public void onInputDeviceRemoved(int id) {
         int previous = input.look();
+        if (diamond != null) diamond.cancelDevice(id);
         input.onInputDeviceRemoved(id);
         if (running && depth && enhanced && previous != input.look()) primary.offer();
         clicks.cancelDevice(id);
@@ -554,7 +563,12 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
                             && lower.projects() && lower.showing()) flags |= PlayerFrame.LOWER_MAP;
                     long before = System.nanoTime();
                     int state = input.sample();
-                    int frames = frame(handle, state & 4095, PlayerInput.x(state), PlayerInput.y(state),
+                    int keys = state & 4095;
+                    if (view != null) {
+                        keys |= diamond.sample(input.moves());
+                        flags |= diamond.flags(keys);
+                    }
+                    int frames = frame(handle, keys, PlayerInput.x(state), PlayerInput.y(state),
                             w, h, flags, target.panels, samples, target.atlas, target.commands,
                             target.map, target.data);
                     if (frames < 0 || frames > samples.length / 2) {
@@ -564,6 +578,11 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
                     if (done || generation != epoch) return;
                     audio.submit(samples, frames);
                     target.finish(epoch, ++serial, origin, w, h);
+                    if (view != null && !diamond.publish(handle)) {
+                        fail("move overlay rejected");
+                        return;
+                    }
+                    target.moveOverlay = view != null && diamond.reservesCorner();
                     // The published frame is recycled. Keep one immutable face for paused menus.
                     if (menuFont == null && target.data[42] != 0) menuFont = target.font.clone();
                     if ((flags & PlayerFrame.RELIEF) != 0 && PlayerFrame.supportsRelief(target.data[7])) {

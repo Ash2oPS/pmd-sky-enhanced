@@ -2,6 +2,7 @@ package org.skyfoundation.player;
 
 import android.os.SystemClock;
 import android.util.SparseArray;
+import android.util.SparseLongArray;
 import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
@@ -9,12 +10,18 @@ import android.view.MotionEvent;
 /** Keep sources separate so releasing a key cannot release a still-held axis. */
 final class PlayerInput {
     private static final int RIGHT = 16, LEFT = 32, UP = 64, DOWN = 128;
+    // Extension to the 12 DS bits in the engine's key word, never in the touch word.
+    private static final int HELD = 1 << 12, EDGE = 1 << 13, SLOT_SHIFT = 14, CANCEL = 1 << 17;
 
     private static final class Pad {
         int keys, hat, stick, pulse;
         int look, axisX = MotionEvent.AXIS_Z, axisY = MotionEvent.AXIS_RZ;
         boolean configured;
         float flat;
+        InputDevice.MotionRange trigger, gas;
+        boolean r2Key, r2Axis;
+        long faceTime;
+        int face;
 
         private static boolean centered(InputDevice.MotionRange r) {
             return r != null && r.getMin() < 0 && r.getMax() > 0;
@@ -23,6 +30,8 @@ final class PlayerInput {
         void configure(InputDevice d) {
             configured = true;
             if (d == null) return;
+            trigger = d.getMotionRange(MotionEvent.AXIS_RTRIGGER);
+            gas = d.getMotionRange(MotionEvent.AXIS_GAS);
             InputDevice.MotionRange x = d.getMotionRange(axisX), y = d.getMotionRange(axisY);
             // Some external pads declare centred RX/RY instead of Z/RZ.
             // Never use a one-sided trigger as an alternate stick.
@@ -46,13 +55,70 @@ final class PlayerInput {
             hat = newHat;
             stick = newStick;
         }
+
+        boolean held() { return r2Key || r2Axis; }
     }
 
     private final SparseArray<Pad> pads = new SparseArray<>();
+    private final SparseLongArray connectedAt = new SparseLongArray();
     private long epoch;
     private volatile int look;
+    private Pad owner;
+    private long armedAt, releasedAt;
+    private int pendingMoves, sampledMoves;
 
     int look() { return look; }
+
+    /** The engine reads this alongside the immediately preceding sample(). */
+    synchronized int moves() { return sampledMoves; }
+
+    private void cancelMoves(Pad pad) {
+        if (owner == null || owner != pad) return;
+        owner = null;
+        pendingMoves = CANCEL;
+    }
+
+    // One gesture belongs to one connection. Axis and key reports may overlap,
+    // and a different pad already holding R2 must not take over on release.
+    private void trigger(Pad pad, boolean key, boolean axis, long time) {
+        boolean wasHeld = pad.held();
+        pad.r2Key = key;
+        pad.r2Axis = axis;
+        if (wasHeld) {
+            if (owner == pad && !pad.held()) {
+                releasedAt = time;
+                choose(pad);
+            }
+            return;
+        }
+        if (!pad.held() || (owner != null && owner != pad)
+                || pendingMoves == CANCEL) return;
+        owner = pad;
+        armedAt = time;
+        releasedAt = Long.MAX_VALUE;
+        pendingMoves |= EDGE;
+    }
+
+    // Both R2 edges can be coalesced into a motion batch. Match by event
+    // time, regardless of whether that batch or the face button arrived first.
+    private boolean matches(Pad pad) {
+        return pad == owner && pad.faceTime >= armedAt && pad.faceTime <= releasedAt;
+    }
+
+    private void choose(Pad pad) {
+        if (pad.face != 0 && matches(pad) && (pendingMoves >>> SLOT_SHIFT) == 0)
+            pendingMoves |= pad.face << SLOT_SHIFT;
+    }
+
+    private static int slot(int bit) {
+        switch (bit) {
+            case 1: return 1;
+            case 2: return 2;
+            case 1024: return 3;
+            case 2048: return 4;
+            default: return 0;
+        }
+    }
 
     private void updateLook() {
         int best = 0;
@@ -85,6 +151,8 @@ final class PlayerInput {
     }
 
     synchronized void onInputDeviceRemoved(int id) {
+        cancelMoves(pads.get(id));
+        connectedAt.put(id, SystemClock.uptimeMillis());
         pads.remove(id);
         updateLook();
         for (Contact c : contacts) {
@@ -92,8 +160,21 @@ final class PlayerInput {
         }
     }
 
+    // A held analog trigger is reported again when motion resumes. Keep its
+    // latch until neutral, but never let it re-arm an interrupted gesture.
+    private void suspendAt(int i) {
+        Pad pad = pads.valueAt(i);
+        cancelMoves(pad);
+        if (!pad.r2Axis) pads.removeAt(i);
+        else {
+            pad.keys = pad.hat = pad.stick = pad.pulse = pad.look = pad.face = 0;
+            pad.r2Key = false;
+        }
+    }
+
     synchronized void clear() {
-        pads.clear();
+        connectedAt.clear();
+        for (int i = pads.size() - 1; i >= 0; --i) suspendAt(i);
         look = 0;
         epoch = SystemClock.uptimeMillis();
         for (Contact c : contacts) if (c != null) release(c, true);
@@ -119,11 +200,30 @@ final class PlayerInput {
 
     synchronized boolean key(KeyEvent event) {
         int bit = button(event.getKeyCode());
-        if (bit == 0) return false;
-        if (event.getEventTime() < epoch || (event.getAction() == KeyEvent.ACTION_DOWN
-                && event.getRepeatCount() != 0 && !event.isCanceled())) return true;
+        if (bit == 0 && event.getKeyCode() != KeyEvent.KEYCODE_BUTTON_R2) return false;
+        long time = event.getEventTime();
+        if (time < connectedAt.get(event.getDeviceId(), epoch)
+                || (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() != 0
+                && !event.isCanceled())) return true;
         Pad pad = pad(event.getDeviceId());
         boolean pressed = event.getAction() == KeyEvent.ACTION_DOWN && !event.isCanceled();
+        if (bit == 0) {
+            if (event.isCanceled()) cancelMoves(pad);
+            trigger(pad, pressed, pad.r2Axis, time);
+            return true;
+        }
+        int slot = slot(bit);
+        if (slot != 0 && pressed && (pad.keys & bit) == 0) {
+            // Before R2 remember the most recent timestamp for simultaneous
+            // presses. Once held, retain the first newly eligible button only.
+            if (pad.face == 0 || (!matches(pad) && time > pad.faceTime)) {
+                pad.face = slot;
+                pad.faceTime = time;
+            }
+        } else if (slot != 0 && event.isCanceled()) {
+            if (pad.face == slot) pad.face = 0;
+            if (owner == pad && (pendingMoves >>> SLOT_SHIFT) == slot) pendingMoves &= EDGE;
+        }
         pad.change(pressed ? pad.keys | bit : pad.keys & ~bit, pad.hat, pad.stick);
         if (event.isCanceled()) pad.pulse &= ~bit;
         return true;
@@ -135,12 +235,24 @@ final class PlayerInput {
         return value >= hi ? positive : value <= -lo ? negative : 0;
     }
 
+    private static float pressure(MotionEvent event, int axis, int history, InputDevice.MotionRange range) {
+        float value = history < 0 ? event.getAxisValue(axis)
+                : event.getHistoricalAxisValue(axis, history);
+        if (range != null) {
+            if (range.getMax() <= range.getMin()) return 0;
+            value = (value - range.getMin()) / range.getRange();
+        }
+        return Float.isFinite(value) ? value : 0;
+    }
+
     synchronized boolean axes(MotionEvent event) {
         if (!event.isFromSource(InputDevice.SOURCE_JOYSTICK)) return false;
-        if (event.getEventTime() < epoch) return true;
         int id = event.getDeviceId();
+        long start = connectedAt.get(id, epoch);
+        if (event.getEventTime() < start) return true;
         if (event.getActionMasked() == MotionEvent.ACTION_CANCEL) {
-            pads.remove(id);
+            int i = pads.indexOfKey(id);
+            if (i >= 0) suspendAt(i);
             updateLook();
             return true;
         }
@@ -152,6 +264,16 @@ final class PlayerInput {
                 | axis(event.getAxisValue(MotionEvent.AXIS_Y), DOWN, UP, pad.stick);
         pad.change(pad.keys, hat, stick);
         if (!pad.configured) pad.configure(event.getDevice());
+        // Motion samples can be coalesced, including a complete quick press.
+        int count = event.getHistorySize();
+        for (int i = 0; i <= count; ++i) {
+            int h = i < count ? i : -1;
+            long time = h < 0 ? event.getEventTime() : event.getHistoricalEventTime(h);
+            if (time < start) continue;
+            float value = Math.max(pressure(event, MotionEvent.AXIS_RTRIGGER, h, pad.trigger),
+                    pressure(event, MotionEvent.AXIS_GAS, h, pad.gas));
+            trigger(pad, pad.r2Key, value >= (pad.r2Axis ? .45f : .65f), time);
+        }
         int next = pad.axisX < 0 ? 0 : PlayerCamera.stick(event.getAxisValue(pad.axisX),
                 event.getAxisValue(pad.axisY), pad.flat);
         if (next != pad.look) {
@@ -198,6 +320,7 @@ final class PlayerInput {
 
     synchronized int sample() {
         int keys = 0, touch = 0, tap = 0;
+        if (owner != null) choose(owner);
         for (int i = 0; i < contacts.length; i++) {
             Contact c = contacts[lastStylus ^ i];
             if (c == null) continue;
@@ -210,8 +333,12 @@ final class PlayerInput {
         for (int i = 0; i < pads.size(); i++) {
             Pad pad = pads.valueAt(i);
             keys |= pad.keys | pad.hat | pad.stick | pad.pulse;
-            pad.pulse = 0;
+            pad.pulse = pad.face = 0;
         }
+        sampledMoves = pendingMoves;
+        pendingMoves = 0;
+        if (owner != null && owner.held()) sampledMoves |= HELD;
+        else owner = null;
         if ((keys & (RIGHT | LEFT)) == (RIGHT | LEFT)) keys &= ~(RIGHT | LEFT);
         if ((keys & (UP | DOWN)) == (UP | DOWN)) keys &= ~(UP | DOWN);
         return keys | (touch != 0 ? touch : tap);

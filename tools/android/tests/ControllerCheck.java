@@ -10,6 +10,7 @@ import android.os.SystemClock;
 import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
+import java.time.Duration;
 import java.util.LinkedHashSet;
 import java.util.Set;
 import org.junit.After;
@@ -25,6 +26,7 @@ import org.robolectric.shadow.api.Shadow;
 import org.robolectric.shadows.InputDeviceBuilder;
 import org.robolectric.shadows.ShadowInputEvent;
 import org.robolectric.shadows.ShadowInputManager;
+import org.robolectric.shadows.ShadowSystemClock;
 
 /** Call only listeners the Activity registered. No controller or system input. */
 @RunWith(RobolectricTestRunner.class)
@@ -68,9 +70,12 @@ public final class ControllerCheck {
     }
 
     private void send(int pad, int key, boolean down) {
-        long time = SystemClock.uptimeMillis();
+        sendAt(pad, key, down, SystemClock.uptimeMillis(), 0, 0);
+    }
+
+    private void sendAt(int pad, int key, boolean down, long time, int repeat, int flags) {
         assertTrue(activity.dispatchKeyEvent(new KeyEvent(time, time, down ? ACTION_DOWN : ACTION_UP,
-                key, 0, 0, pad, 0, 0, InputDevice.SOURCE_GAMEPAD)));
+                key, repeat, 0, pad, 0, flags, InputDevice.SOURCE_GAMEPAD)));
     }
 
     private PlayerOptions draft() { return getField(activity, "options"); }
@@ -122,6 +127,205 @@ public final class ControllerCheck {
         MotionEvent e = event(pad, InputDevice.SOURCE_JOYSTICK, MotionEvent.ACTION_MOVE,
                 left, 0, 0, 0, x, y);
         try { assertTrue(activity.dispatchGenericMotionEvent(e)); } finally { e.recycle(); }
+    }
+
+    private static final int R2 = KEYCODE_BUTTON_R2;
+    private static final int HELD = 1 << 12, EDGE = 1 << 13, CANCEL = 1 << 17;
+
+    // Both words belong to one sample. Reading the extension must never
+    // consume another DS sample, including the last touch of a short tap.
+    private void sample(int ds, int moves) {
+        PlayerInput in = activity.input();
+        assertEquals(ds, in.sample());
+        assertEquals(moves, in.moves());
+        assertEquals(moves, in.moves());
+    }
+
+    private static MotionEvent pressureEvent(int pad, float trigger, float gas, long time) {
+        MotionEvent.PointerProperties p = new MotionEvent.PointerProperties();
+        p.id = 0;
+        MotionEvent.PointerCoords c = new MotionEvent.PointerCoords();
+        c.setAxisValue(MotionEvent.AXIS_RTRIGGER, trigger);
+        c.setAxisValue(MotionEvent.AXIS_GAS, gas);
+        return MotionEvent.obtain(time, time, MotionEvent.ACTION_MOVE, 1,
+                new MotionEvent.PointerProperties[]{p}, new MotionEvent.PointerCoords[]{c},
+                0, 0, 1, 1, pad, 0, InputDevice.SOURCE_JOYSTICK, 0);
+    }
+
+    private void pressure(int pad, float trigger, float gas, InputDevice device) {
+        MotionEvent e = pressureEvent(pad, trigger, gas, SystemClock.uptimeMillis());
+        if (device != null) Shadow.<ShadowInputEvent>extract(e).setDevice(device);
+        try { assertTrue(activity.dispatchGenericMotionEvent(e)); } finally { e.recycle(); }
+    }
+
+    @Test public void shortDigitalCombinationsKeepOneSlotAndTheOriginalDsSample() {
+        int[] keys = {KEYCODE_BUTTON_A, KEYCODE_BUTTON_B, KEYCODE_BUTTON_X, KEYCODE_BUTTON_Y};
+        int[] bits = {1, 2, 1024, 2048};
+        for (int i = 0; i < keys.length; ++i) {
+            send(7, R2, true);
+            send(7, keys[i], true);
+            send(7, keys[i], false);
+            send(7, R2, false);
+            sample(bits[i], EDGE | ((i + 1) << 14));
+            sample(0, 0);
+        }
+        send(7, R2, true);
+        send(7, R2, false);
+        sample(0, EDGE);
+        sample(0, 0);
+    }
+
+    @Test public void onlyFreshSamePadPressesCountAndSimultaneousKeysAreOrderIndependent() {
+        long start = SystemClock.uptimeMillis();
+        sendAt(7, KEYCODE_BUTTON_A, true, start, 0, 0);
+        sendAt(7, R2, true, start + 1, 0, 0);
+        sample(1, HELD | EDGE);
+        sendAt(7, KEYCODE_BUTTON_A, true, start + 2, 1, 0);
+        sendAt(7, KEYCODE_BUTTON_A, true, start + 3, 0, 0);
+        sendAt(8, KEYCODE_BUTTON_X, true, start + 4, 0, 0);
+        sample(1 | 1024, HELD);
+        reconnect(8);
+        sendAt(7, KEYCODE_BUTTON_A, false, start + 5, 0, 0);
+        sendAt(7, KEYCODE_BUTTON_A, true, start + 6, 0, 0);
+        sendAt(7, KEYCODE_BUTTON_B, true, start + 6, 0, 0);
+        sample(3, HELD | (1 << 14));
+        sample(3, HELD);
+        sendAt(7, R2, false, start + 7, 0, 0);
+        sendAt(7, KEYCODE_BUTTON_B, false, start + 8, 0, 0);
+        sendAt(7, KEYCODE_BUTTON_A, false, start + 8, 0, 0);
+        sample(0, 0);
+        sendAt(7, KEYCODE_BUTTON_Y, true, start + 9, 0, 0);
+        sendAt(7, R2, true, start + 9, 0, 0);
+        sample(2048, HELD | EDGE | (4 << 14));
+        sendAt(7, R2, false, start + 9, 0, 0);
+        sample(2048, 0);
+        sendAt(7, R2, true, start + 9, 0, 0);
+        sample(2048, HELD | EDGE);
+    }
+
+    @Test public void mixedAxisAndKeyProfilesGenerateOnlyOneEdge() {
+        pressure(7, .64f, .64f, null);
+        sample(0, 0);
+        pressure(7, .65f, .65f, null);
+        sample(0, HELD | EDGE);
+        send(7, R2, true);
+        send(7, KEYCODE_BUTTON_X, true);
+        sample(1024, HELD | (3 << 14));
+        pressure(7, 1, 1, null);
+        send(7, R2, false);
+        sample(1024, HELD);
+        pressure(7, .50f, 0, null);
+        sample(1024, HELD);
+        pressure(7, .4f, .4f, null);
+        sample(1024, 0);
+        pressure(7, 0, .8f, null);
+        sample(1024, HELD | EDGE);
+        send(7, R2, true);
+        pressure(7, 0, 0, null);
+        sample(1024, HELD);
+        send(7, R2, false);
+        sample(1024, 0);
+    }
+
+    @Test public void analogCalibrationPreservesRightStickAndIndependentTouch() {
+        int source = InputDevice.SOURCE_JOYSTICK;
+        InputDevice device = InputDeviceBuilder.newBuilder().setId(28).setName("External pad")
+                .setSources(source)
+                .addMotionRange(MotionEvent.AXIS_RTRIGGER, source, 10, 110, 0, 0, 0).build();
+        pressure(28, 73, 0, device);
+        sample(0, 0);
+        pressure(28, 78, 0, device);
+        look(7, 1, -.6f, .8f);
+        assertTrue(activity.input().look() != 0);
+        PlayerInput.Contact c = new PlayerInput.Contact(true);
+        activity.input().point(c, 9, 23, 40, true);
+        sample(16 | (24 << 12) | (41 << 21), HELD | EDGE);
+        activity.input().release(c, true);
+        pressure(28, 10, 0, device);
+        sample(16, 0);
+    }
+
+    @Test public void cancelledButtonsAndReusedOwnerDoNotLeakMoves() {
+        send(7, R2, true);
+        send(7, KEYCODE_BUTTON_A, true);
+        sendAt(7, KEYCODE_BUTTON_A, false, SystemClock.uptimeMillis(), 0, FLAG_CANCELED);
+        sample(0, HELD | EDGE);
+        send(7, KEYCODE_BUTTON_B, true);
+        send(8, R2, true);
+        reconnect(7);
+        sample(0, CANCEL);
+        send(8, KEYCODE_BUTTON_X, true);
+        send(7, KEYCODE_BUTTON_Y, true);
+        sample(1024 | 2048, 0);
+        send(8, R2, false);
+        send(7, R2, true);
+        sample(1024 | 2048, HELD | EDGE);
+        sendAt(7, R2, false, SystemClock.uptimeMillis(), 0, FLAG_CANCELED);
+        sample(1024 | 2048, CANCEL);
+        sample(1024 | 2048, 0);
+    }
+
+    @Test public void focusLossOrMotionCancellationRequiresFreshTrigger() {
+        pressure(7, .9f, 0, null);
+        sample(0, HELD | EDGE);
+        send(7, KEYCODE_BUTTON_A, true);
+        OptionsActivityCheck.Focus.granted = false;
+        activity.onWindowFocusChanged(false);
+        OptionsActivityCheck.Focus.granted = true;
+        activity.onWindowFocusChanged(true);
+        pressure(7, .9f, 0, null);
+        sample(0, CANCEL);
+        sample(0, 0);
+        pressure(7, 0, 0, null);
+        pressure(7, 1, 0, null);
+        sample(0, HELD | EDGE);
+        MotionEvent cancel = event(7, InputDevice.SOURCE_JOYSTICK, MotionEvent.ACTION_CANCEL,
+                0, 0, 0, 0);
+        try { assertTrue(activity.dispatchGenericMotionEvent(cancel)); } finally { cancel.recycle(); }
+        sample(0, CANCEL);
+        pressure(7, 1, 0, null);
+        sample(0, 0);
+        pressure(7, 0, 0, null);
+        pressure(7, 1, 0, null);
+        sample(0, HELD | EDGE);
+    }
+
+    @Test public void coalescedTriggerTapCannotStealAFacePressAfterItEnded() {
+        long start = SystemClock.uptimeMillis();
+        sendAt(7, KEYCODE_BUTTON_B, true, start + 5, 0, 0);
+        MotionEvent e = pressureEvent(7, 1, 0, start);
+        try {
+            e.addBatch(start + 2, new MotionEvent.PointerCoords[]{new MotionEvent.PointerCoords()}, 0);
+            assertEquals(1, e.getHistorySize());
+            assertTrue(activity.dispatchGenericMotionEvent(e));
+        } finally { e.recycle(); }
+        sample(2, EDGE);
+        sample(2, 0);
+    }
+
+    @Test public void buttonDeliveredAfterATriggerBatchCanStillShareItsStartTime() {
+        long start = SystemClock.uptimeMillis();
+        MotionEvent e = pressureEvent(7, 1, 0, start);
+        try {
+            e.addBatch(start + 2, new MotionEvent.PointerCoords[]{new MotionEvent.PointerCoords()}, 0);
+            assertTrue(activity.dispatchGenericMotionEvent(e));
+        } finally { e.recycle(); }
+        sendAt(7, KEYCODE_BUTTON_Y, true, start, 0, 0);
+        sample(2048, EDGE | (4 << 14));
+        sample(2048, 0);
+    }
+
+    @Test public void reconnectDiscardsLateKeysAndAxesOnlyFromThePreviousConnection() {
+        long start = SystemClock.uptimeMillis();
+        ShadowSystemClock.advanceBy(Duration.ofMillis(5));
+        reconnect(7);
+        sendAt(7, R2, true, start, 0, 0);
+        sendAt(7, KEYCODE_BUTTON_B, true, start, 0, 0);
+        MotionEvent old = pressureEvent(7, 1, 0, start);
+        try { assertTrue(activity.dispatchGenericMotionEvent(old)); } finally { old.recycle(); }
+        sendAt(8, KEYCODE_DPAD_UP, true, start, 0, 0);
+        send(7, KEYCODE_BUTTON_X, true);
+        sample(64 | 1024, 0);
     }
 
     @Test public void rightStickIsAnalogAndIndependentOfMovementAndClickChords() {

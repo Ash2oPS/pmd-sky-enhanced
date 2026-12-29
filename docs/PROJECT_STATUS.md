@@ -1,5 +1,7 @@
 # État au 29 décembre 2026
 
+**[Losange des capacités](experiments/QOL-004-losange.md).** En donjon, maintenir R2 puis choisir A, B, X ou Y. Windows accepte RT ou Maj et les positions 1 à 4. Le jeu garde sa direction et son favori L + A. Les quatre emplacements sont comparés au menu sur PC. Le combat de la plage, le clavier, les manettes simulées, le tactile et le rendu Android ont des contrôles sur hôte. La bibliothèque ARM64 compile. Aucun déploiement sur la Thor pour cette modification.
+
 **[Caméra au stick droit](experiments/GFX-025-camera.md).** Dans les six familles de vues en relief du lecteur Android, le stick droit décale le regard et le relâchement recentre la vue. Les contrôles sur PC couvrent la manette simulée, le toucher, le dessin hors écran et la reprise. La sensation du geste sur la Thor reste à vérifier.
 
 **[Décors hors donjon](experiments/GFX-024-volumes.md).** Les échelles, le mobilier et les commerces ont des pièces indépendantes en relief. Sur PC, les 273 cadrages des 51 fonds spécialisés utilisent 34 % d’instances de moins. Les [appuis du premier plan](experiments/GFX-024-appuis.md) changent sur 216 autres fonds. Le rejeu du prologue conserve les images natives. La bibliothèque du lecteur compile pour ARM64. Aucun déploiement sur la Thor.

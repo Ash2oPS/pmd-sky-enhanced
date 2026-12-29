@@ -29,11 +29,12 @@ final class PlayerFrame {
     final int[] data = new int[16384 + 224 * 13 + 24 * FACE + DECOR];
     long epoch, serial, due;
     int width, height, readers;
-    boolean continuous, paired, delayed;
+    boolean continuous, paired, delayed, moveOverlay;
     private boolean reliefMotion;
     private int used;
 
     void recycle() {
+        moveOverlay = false;
         reliefWords = 0;
         reliefMotion = false;
         if (data[42] != 0) Arrays.fill(font, 0);

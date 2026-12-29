@@ -86,6 +86,7 @@ pub struct DisplayList {
     transcript: Transcript,
     relief: Option<Box<relief::Relief>>,
     observe_windows: bool,
+    move_panel: bool,
     world_map: bool,
     story_insert: bool,
     role: Kind,
@@ -128,6 +129,7 @@ impl DisplayList {
             transcript: Transcript::new(),
             relief: None,
             observe_windows: false,
+            move_panel: false,
             world_map: false,
             story_insert: false,
             role: Kind::Original,
@@ -159,6 +161,12 @@ impl DisplayList {
             self.world_map = false;
             self.role = Kind::Original;
         }
+    }
+
+    /// Ask for a movable passive log even when unrelated combat effects
+    /// prevent a full split. Never move a decision or modify either LCD.
+    pub fn move_panel(&mut self, visible: bool) {
+        self.move_panel = visible;
     }
     /// True only when the complete upper panel is a recognized world map.
     /// The panel includes its own animated markers and must remain intact.
@@ -487,6 +495,11 @@ impl DisplayList {
             owners
         };
         let hud_ready = self.layers.hud();
+        let move_log = self.move_panel
+            && hud_ready
+            && layers.is_none()
+            && self.stats.kind == Kind::Dungeon
+            && self.layers.has_log();
         let map_ready = layers.is_none() && self.map_layer.finish(video);
         let move_map = map_ready && self.map_on_other_surface();
         let s = frame.scale;
@@ -505,6 +518,17 @@ impl DisplayList {
                 let (owner, p) = if hud_ready && self.layers.hud_pixel(index, native_tags[index]) {
                     self.pixels[hud + WIDTH + x] = native[index];
                     self.layers.underneath(index)
+                } else if move_log
+                    && (128..184).contains(&y)
+                    && (8..248).contains(&x)
+                    && let Some((background, log)) =
+                        self.layers
+                            .log_pixel(video, index, native_tags[index], native[index])
+                {
+                    // Leaving an empty priority here would exclude the old
+                    // window footprint from the floor lighting pass.
+                    self.pixels[hud + x] = log;
+                    background
                 } else if move_map && let Some(pixel) = self.map_layer.pixel(index) {
                     self.stats.map_pixels += 1;
                     pixel

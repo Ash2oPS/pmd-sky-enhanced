@@ -9,7 +9,7 @@ import java.util.Arrays;
 final class PlayerProjection {
     private static final int WORDS = PlayerFrame.WORDS;
     private static final int MENU = 1, OPTIONS = 4, BAG = 5, TEAM = 6;
-    private static final int DIALOGUE = 8, PORTRAIT = 9, TEXT = 10, AREA = 11, RANK = 15;
+    private static final int DIALOGUE = 8, PORTRAIT = 9, TEXT = 10, AREA = 11, ALERT = 13, RANK = 15;
     private static final int WIDTH = 256, HEIGHT = 192;
     final int[] commands = new int[256 * WORDS];
     private final long[] opaque = new long[WIDTH * HEIGHT / 64];
@@ -30,7 +30,7 @@ final class PlayerProjection {
                 || f.width != w || f.height != h) return 0;
         int[] d = f.data;
         int n = d[6], stride = d[4];
-        if (d[0] != PlayerFrame.VERSION || d[41] != 1 || d[17] != 1
+        if (d[0] != PlayerFrame.VERSION || d[17] != 1
                 || (d[7] != PlayerFrame.GROUND && d[7] != PlayerFrame.DUNGEON)
                 || n <= 0 || n > commands.length / WORDS || d[19] <= 0 || d[19] > roots.length
                 || stride < WIDTH || stride > 1024 || d[5] < HEIGHT || d[5] > 1024) return 0;
@@ -48,7 +48,10 @@ final class PlayerProjection {
             offsetX = WIDTH;
         }
         first = count = n - 1;
-        if (place(d, f.atlas, plane * stride, stride, false)) {
+        boolean placed = d[41] == 1
+                ? place(d, f.atlas, plane * stride, stride, false, f.moveOverlay)
+                : f.moveOverlay && d[41] == 0 && activeLog(f, last, stride);
+        if (placed) {
             System.arraycopy(f.commands, 0, commands, 0, last);
             return count;
         }
@@ -56,9 +59,38 @@ final class PlayerProjection {
         return 0;
     }
 
+    // Floating battle effects can share the last plane with the journal,
+    // preventing the normal whole-window split. Keep the entire upper strip
+    // at its original transform. Reject any other ink in the bottom strip.
+    private boolean activeLog(PlayerFrame f, int last, int stride) {
+        int[] d = f.data, q = f.commands;
+        if (d[7] != PlayerFrame.DUNGEON || d[45] != 0 || belowHud == 0) return false;
+        int alert = -1;
+        for (int i = 0; i < d[19]; i++) {
+            int p = PlayerFrame.HEADER + i * PlayerFrame.WINDOW;
+            if (d[p + 32] == 1) continue;
+            if (alert != -1 || d[p + 32] != 0 || d[p + 2] != ALERT
+                    || !rect(d, p, 8, 128, 240, 56) || d[p + 16] != -1) return false;
+            alert = p;
+        }
+        int s = q[last + 8] / WIDTH;
+        if (alert == -1 || s < 1 || s > width / WIDTH || q[last + 8] != WIDTH * s
+                || q[last + 9] != HEIGHT * s || q[last + 4] != q[last + 6]
+                || q[last + 5] != q[last + 7]) return false;
+        mark(0, 0, WIDTH, 128);
+        mark(8, 128, 240, 56);
+        return coverage(f.atlas, plane * stride, stride, true)
+                && add(0, 0, WIDTH, 128, q[last + 6], q[last + 7], s)
+                && battleLog();
+    }
+
     /** Window-only commands, relative to a 256x192 texture. A relief overlay
      * can be isolated even when the ordinary 2D layers could not be separated. */
     int composeRelief(int[] d, int[] pixels, int offset, int w, int h) {
+        return composeRelief(d, pixels, offset, w, h, false);
+    }
+
+    int composeRelief(int[] d, int[] pixels, int offset, int w, int h, boolean diamond) {
         clear();
         if (pixels == null || offset < 0 || offset > pixels.length - WIDTH * HEIGHT
                 || w < WIDTH || h < HEIGHT || w > 16384 || h > 16384) return 0;
@@ -83,7 +115,7 @@ final class PlayerProjection {
             int k = Math.min(w / 16, h / 9);
             belowHud = d[7] == PlayerFrame.DUNGEON && d[44] > 0
                     ? (h - 9 * k + 1) / 2 + (67 * k + 119) / 120 + scale(12) : 0;
-            if (place(d, pixels, offset, WIDTH, true)) return count;
+            if (place(d, pixels, offset, WIDTH, true, diamond)) return count;
             clear();
         }
         // Keep every pixel, including effects outside known window bounds.
@@ -103,7 +135,8 @@ final class PlayerProjection {
         return true;
     }
 
-    private boolean place(int[] d, int[] pixels, int offset, int stride, boolean straight) {
+    private boolean place(int[] d, int[] pixels, int offset, int stride, boolean straight,
+                          boolean diamond) {
         int menu = -1, bag = -1, area = -1, rank = -1, detail = -1;
         boolean dialogue = false, moves = false;
         for (int i = 0; i < d[19]; i++) {
@@ -126,16 +159,29 @@ final class PlayerProjection {
                 case RANK: rank = p; break;
                 case TEXT: detail = p; break;
                 case DIALOGUE:
-                case 13: dialogue = true; break;
+                case ALERT: dialogue = true; break;
                 case 14: moves |= d[p + 33] == -2; break;
                 default: break;
             }
         }
         if (windows == 0 || !coverage(pixels, offset, stride, straight)) return false;
+        if (diamond && d[7] == PlayerFrame.DUNGEON && windows == 1
+                && d[roots[0] + 2] == ALERT && rect(d, roots[0], 8, 128, 240, 56)
+                && battleLog()) return true;
         if (bag >= 0) return inventory(d, pixels, offset, stride, bag, detail, menu);
         if (menu >= 0 && area >= 0 && rank >= 0 && windows == 3)
             return mainMenu(d, menu, area, rank);
         return group(d, dialogue && !moves);
+    }
+
+    // Only the passive combat log can coexist with the move diamond.
+    // Retain every native pixel and its hit coordinates on the left.
+    private boolean battleLog() {
+        int s = Math.min(width / 480, scale(4));
+        if (s == 0) return false;
+        int x = Math.min(scale(24), Math.max(0, width/2 - 240*s + width / 80));
+        int y = height - scale(42) - 56*s;
+        return y >= belowHud && add(8, 128, 240, 56, x, y, s);
     }
 
     private static boolean valid(int[] d, int p) {

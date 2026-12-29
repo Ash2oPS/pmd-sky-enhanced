@@ -1,5 +1,7 @@
 # Interfaces, décisions et traduction française
 
+Le [losange des capacités](../experiments/QOL-004-losange.md) est une aide temporaire de l’hôte. Sa maquette du 29 décembre a été validée puis précisée par le retrait du viseur et de toute commande de visée. Chaque capacité conserve son emplacement, même vide ou inutilisable. Seuls les contrôles du jeu déterminent la portée et les cibles. Le rappel, l’ouverture et le retour ne font pas avancer le tour.
+
 L’[import Android](../experiments/M06-flow.md) n’occupe que l’écran principal. Les [maquettes de choix, progression et refus](../experiments/M06-paint.md) ont été validées le 28 décembre 2026. Le bouton A choisit le fichier. B annule la copie ou ferme l’écran. La transmission au lecteur attend la fin de validation et le retour au premier plan.
 
 **Proposition · §§8 à 11, 18 à 20.** Le joueur doit pouvoir commencer une action sur une vue, consulter son coût sur l’autre, revenir à son point de départ ou confirmer une seule fois. La disparition d’un écran ne doit ni engager l’action ni empêcher sa sortie. Ce document fixe le comportement attendu. Les maquettes en contexte, leur validation et l’implémentation restent à venir.

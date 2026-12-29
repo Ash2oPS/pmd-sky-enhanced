@@ -9,10 +9,10 @@ Ce document est produit à partir de [backlog.json](backlog.json), source de vé
 | Priorité | BACKLOG | READY | IN_PROGRESS | BLOCKED | REVIEW | DONE | Total |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | P0 | 24 | 0 | 0 | 1 | 0 | 43 | 68 |
-| P1 | 40 | 0 | 0 | 5 | 2 | 22 | 69 |
+| P1 | 40 | 0 | 0 | 5 | 2 | 23 | 70 |
 | P2 | 17 | 0 | 0 | 1 | 0 | 10 | 28 |
 | P3 | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| Total | 82 | 0 | 0 | 7 | 2 | 75 | 166 |
+| Total | 82 | 0 | 0 | 7 | 2 | 76 | 167 |
 
 ## Progression
 
@@ -29,7 +29,7 @@ Ce document est produit à partir de [backlog.json](backlog.json), source de vé
 | M08 · Fidélité étendue et accélération | 0 | 0 | 0 | 8 | La voie d’exécution choisie atteint les parcours étendus. Les vitesses qualifiées retrouvent les mêmes états. |
 | M09 · Profils SkyTemple et contenu | 0 | 0 | 0 | 8 | Chaque classe de modification testée possède un verdict par version et un repli explicite. |
 | M10 · Présentation et interfaces | 0 | 0 | 1 | 15 | La composition fidèle reste disponible, les vues approuvées et les effets activables tiennent les budgets. |
-| M11 · Confort, suivi et règles | 0 | 0 | 0 | 12 | Les aides, la progression hors ligne et les règles qualifiées sont isolées par slot et désactivables. |
+| M11 · Confort, suivi et règles | 1 | 0 | 0 | 13 | Les aides, la progression hors ligne et les règles qualifiées sont isolées par slot et désactivables. |
 | M12 · Campagne complète et endurance | 0 | 0 | 0 | 9 | Histoire, contenu secondaire, fin de jeu, reprise, incidents et consommation sont qualifiés sur les configurations annoncées. |
 | M13 · APK stable local | 0 | 0 | 0 | 4 | Le paquet hors ligne signé, ses migrations, les preuves et les notices passent une réinstallation et une mise à jour sur appareils de test. |
 | M14 · Maintenance et versions suivantes | 0 | 0 | 0 | 3 | Chaque cycle réexamine les risques, versions, compatibilités et coûts, avec un retour sûr à la version retenue. |
@@ -50,16 +50,16 @@ Les exigences sont détaillées dans [REQUIREMENTS](../REQUIREMENTS.md). Les lie
 | §8 | [DISPLAY-001](#display-001), [INPUT-001](#input-001), [GFX-003](#gfx-003), [GFX-004](#gfx-004), [DISPLAY-002](#display-002), [INPUT-002](#input-002), [GAME-001](#game-001), [DISPLAY-003](#display-003), [INPUT-003](#input-003), [THOR-002](#thor-002), [THOR-003](#thor-003), [GFX-005](#gfx-005), [GFX-006](#gfx-006), [DISPLAY-004](#display-004), [UI-001](#ui-001), [UI-002](#ui-002), [UI-003](#ui-003), [INV-001](#inv-001), [MAP-001](#map-001), [GAME-011](#game-011), [QA-001](#qa-001), [QA-002](#qa-002) |
 | §9 | [GFX-001](#gfx-001), [GFX-002](#gfx-002), [GFX-012](#gfx-012), [GFX-013](#gfx-013), [GFX-024](#gfx-024), [GFX-025](#gfx-025), [GFX-014](#gfx-014), [GFX-015](#gfx-015), [GFX-016](#gfx-016), [GFX-017](#gfx-017), [GFX-018](#gfx-018), [GFX-019](#gfx-019), [GFX-003](#gfx-003), [GFX-004](#gfx-004), [DISPLAY-003](#display-003), [GFX-005](#gfx-005), [GFX-006](#gfx-006), [GFX-007](#gfx-007), [GFX-008](#gfx-008), [GFX-009](#gfx-009), [GFX-010](#gfx-010), [GFX-011](#gfx-011), [DISPLAY-004](#display-004), [QA-002](#qa-002), [PERF-008](#perf-008), [GFX-020](#gfx-020), [GFX-021](#gfx-021), [GFX-022](#gfx-022), [GFX-023](#gfx-023) |
 | §10 | [DISPLAY-002](#display-002), [ROM-005](#rom-005), [GAME-002](#game-002), [SLOT-002](#slot-002), [GAME-008](#game-008), [MOD-001](#mod-001), [UI-001](#ui-001), [UI-002](#ui-002), [UI-003](#ui-003), [MOD-003](#mod-003), [CONFIG-002](#config-002), [INV-001](#inv-001), [MAP-001](#map-001), [ACH-004](#ach-004), [PERF-007](#perf-007), [QA-001](#qa-001), [QA-002](#qa-002) |
-| §11 | [GAME-002](#game-002), [GAME-003](#game-003), [GAME-006](#game-006), [GAME-007](#game-007), [GAME-008](#game-008), [FF-002](#ff-002), [SKY-002](#sky-002), [UI-002](#ui-002), [QOL-001](#qol-001), [QOL-002](#qol-002), [QOL-003](#qol-003), [INV-001](#inv-001), [MAP-001](#map-001), [RULE-001](#rule-001), [QA-001](#qa-001) |
+| §11 | [GAME-002](#game-002), [GAME-003](#game-003), [GAME-006](#game-006), [GAME-007](#game-007), [GAME-008](#game-008), [FF-002](#ff-002), [SKY-002](#sky-002), [UI-002](#ui-002), [QOL-004](#qol-004), [QOL-001](#qol-001), [QOL-002](#qol-002), [QOL-003](#qol-003), [INV-001](#inv-001), [MAP-001](#map-001), [RULE-001](#rule-001), [QA-001](#qa-001) |
 | §12 | [TIME-001](#time-001), [SIM-001](#sim-001), [AUDIO-001](#audio-001), [TIME-002](#time-002), [SIM-002](#sim-002), [AUDIO-002](#audio-002), [MEM-004](#mem-004), [SIM-003](#sim-003), [REPLAY-001](#replay-001), [AUDIO-003](#audio-003), [REPLAY-002](#replay-002), [GAME-005](#game-005), [AUDIO-004](#audio-004), [REPLAY-003](#replay-003), [FF-001](#ff-001), [FF-002](#ff-002), [AUDIO-005](#audio-005), [FF-003](#ff-003), [PERF-005](#perf-005), [GFX-007](#gfx-007), [QOL-002](#qol-002), [STATS-001](#stats-001), [PERF-006](#perf-006), [PERF-008](#perf-008) |
 | §13 | [SAVE-001](#save-001), [SAVE-002](#save-002), [SAVE-003](#save-003), [SAVE-004](#save-004), [SLOT-001](#slot-001), [GAME-004](#game-004), [GAME-007](#game-007), [ANDROID-002](#android-002), [ANDROID-003](#android-003), [THOR-002](#thor-002), [THOR-003](#thor-003), [SAVE-005](#save-005), [SAVE-006](#save-006), [SAVE-007](#save-007), [SLOT-002](#slot-002), [SLOT-003](#slot-003), [ANDROID-004](#android-004), [SLOT-004](#slot-004), [GAME-009](#game-009), [SKY-003](#sky-003), [SKY-004](#sky-004), [SAVE-008](#save-008), [ACH-002](#ach-002), [GAME-010](#game-010), [GAME-011](#game-011), [QA-001](#qa-001), [TEST-007](#test-007), [REL-002](#rel-002), [REL-003](#rel-003), [QA-003](#qa-003) |
 | §14 | [ACH-001](#ach-001), [SKY-003](#sky-003), [SAVE-008](#save-008), [ACH-002](#ach-002), [ACH-003](#ach-003), [STATS-001](#stats-001), [ACH-004](#ach-004), [RULE-001](#rule-001), [RAND-001](#rand-001), [RULE-002](#rule-002), [QA-001](#qa-001) |
 | §15 | [ROM-001](#rom-001), [VFS-001](#vfs-001), [ROM-002](#rom-002), [MEM-003](#mem-003), [ROM-003](#rom-003), [MEM-005](#mem-005), [ROM-004](#rom-004), [ROM-005](#rom-005), [GAME-002](#game-002), [SAVE-007](#save-007), [GAME-008](#game-008), [VFS-002](#vfs-002), [SKY-001](#sky-001), [SKY-002](#sky-002), [SKY-003](#sky-003), [SKY-004](#sky-004), [MOD-001](#mod-001), [MOD-002](#mod-002), [SAVE-008](#save-008), [GFX-006](#gfx-006), [UI-001](#ui-001), [QOL-003](#qol-003), [ACH-003](#ach-003), [RAND-001](#rand-001), [QA-001](#qa-001), [TEST-007](#test-007), [QA-003](#qa-003) |
 | §16 | [VFS-001](#vfs-001), [VFS-002](#vfs-002), [SKY-001](#sky-001), [SKY-002](#sky-002), [SKY-003](#sky-003), [MOD-001](#mod-001), [MOD-002](#mod-002), [SAVE-008](#save-008), [GFX-008](#gfx-008), [GFX-009](#gfx-009), [GFX-010](#gfx-010), [GFX-011](#gfx-011), [MOD-003](#mod-003), [CONFIG-003](#config-003), [ACH-003](#ach-003), [RULE-001](#rule-001), [RAND-001](#rand-001), [RULE-002](#rule-002), [QA-001](#qa-001), [QA-003](#qa-003) |
 | §17 | [AUDIO-001](#audio-001), [AUDIO-006](#audio-006), [UI-004](#ui-004), [AUDIO-002](#audio-002), [AUDIO-003](#audio-003), [GAME-003](#game-003), [AUDIO-004](#audio-004), [THOR-002](#thor-002), [AUDIO-005](#audio-005), [PERF-005](#perf-005), [PERF-008](#perf-008) |
-| §18 | [DISPLAY-001](#display-001), [INPUT-001](#input-001), [INPUT-002](#input-002), [GAME-001](#game-001), [GAME-006](#game-006), [INPUT-003](#input-003), [THOR-002](#thor-002), [FF-002](#ff-002), [UI-001](#ui-001), [UI-002](#ui-002), [UI-003](#ui-003), [CONFIG-003](#config-003), [INPUT-004](#input-004), [QOL-001](#qol-001), [INV-001](#inv-001), [MAP-001](#map-001), [QA-001](#qa-001) |
+| §18 | [DISPLAY-001](#display-001), [INPUT-001](#input-001), [INPUT-002](#input-002), [GAME-001](#game-001), [GAME-006](#game-006), [INPUT-003](#input-003), [THOR-002](#thor-002), [FF-002](#ff-002), [UI-001](#ui-001), [UI-002](#ui-002), [UI-003](#ui-003), [CONFIG-003](#config-003), [INPUT-004](#input-004), [QOL-004](#qol-004), [QOL-001](#qol-001), [INV-001](#inv-001), [MAP-001](#map-001), [QA-001](#qa-001) |
 | §19 | [SIM-001](#sim-001), [CONFIG-001](#config-001), [ACH-001](#ach-001), [REPLAY-001](#replay-001), [TEST-004](#test-004), [REPLAY-002](#replay-002), [SLOT-003](#slot-003), [ANDROID-004](#android-004), [SLOT-004](#slot-004), [REPLAY-003](#replay-003), [FF-001](#ff-001), [FF-003](#ff-003), [GFX-008](#gfx-008), [GFX-011](#gfx-011), [DISPLAY-004](#display-004), [CONFIG-002](#config-002), [CONFIG-003](#config-003), [INPUT-004](#input-004), [ACH-002](#ach-002), [STATS-001](#stats-001), [PERF-006](#perf-006), [PERF-007](#perf-007), [TEST-006](#test-006), [PERF-008](#perf-008), [TEST-007](#test-007), [REL-001](#rel-001), [REL-002](#rel-002), [QA-003](#qa-003) |
-| §20 | [UI-004](#ui-004), [CONFIG-001](#config-001), [ACH-001](#ach-001), [SLOT-001](#slot-001), [INPUT-003](#input-003), [SLOT-002](#slot-002), [SLOT-004](#slot-004), [FF-001](#ff-001), [FF-002](#ff-002), [AUDIO-005](#audio-005), [MOD-001](#mod-001), [GFX-005](#gfx-005), [UI-003](#ui-003), [MOD-003](#mod-003), [CONFIG-002](#config-002), [CONFIG-003](#config-003), [INPUT-004](#input-004), [QOL-001](#qol-001), [QOL-002](#qol-002), [QOL-003](#qol-003), [ACH-002](#ach-002), [ACH-003](#ach-003), [STATS-001](#stats-001), [ACH-004](#ach-004), [RULE-001](#rule-001), [RAND-001](#rand-001), [RULE-002](#rule-002), [PERF-006](#perf-006), [QA-001](#qa-001), [REL-002](#rel-002) |
+| §20 | [UI-004](#ui-004), [CONFIG-001](#config-001), [ACH-001](#ach-001), [SLOT-001](#slot-001), [INPUT-003](#input-003), [SLOT-002](#slot-002), [SLOT-004](#slot-004), [FF-001](#ff-001), [FF-002](#ff-002), [AUDIO-005](#audio-005), [MOD-001](#mod-001), [GFX-005](#gfx-005), [UI-003](#ui-003), [MOD-003](#mod-003), [CONFIG-002](#config-002), [CONFIG-003](#config-003), [INPUT-004](#input-004), [QOL-004](#qol-004), [QOL-001](#qol-001), [QOL-002](#qol-002), [QOL-003](#qol-003), [ACH-002](#ach-002), [ACH-003](#ach-003), [STATS-001](#stats-001), [ACH-004](#ach-004), [RULE-001](#rule-001), [RAND-001](#rand-001), [RULE-002](#rule-002), [PERF-006](#perf-006), [QA-001](#qa-001), [REL-002](#rel-002) |
 | §21 | [RES-001](#res-001), [LIC-001](#lic-001), [THOR-001](#thor-001), [TEST-002](#test-002), [LIC-002](#lic-002), [REL-004](#rel-004), [DOC-002](#doc-002) |
 | §22 | [RES-001](#res-001), [BUILD-001](#build-001), [LIC-001](#lic-001), [TEST-001](#test-001), [TEST-002](#test-002), [ANDROID-002](#android-002), [VFS-002](#vfs-002), [SKY-004](#sky-004), [MOD-002](#mod-002), [TEST-006](#test-006), [LIC-002](#lic-002), [REL-001](#rel-001), [REL-004](#rel-004) |
 | §23 | [ROM-001](#rom-001), [EXEC-002](#exec-002), [EXEC-004](#exec-004), [MEM-002](#mem-002), [ROM-002](#rom-002), [TEST-002](#test-002), [EXEC-005](#exec-005), [ROM-003](#rom-003), [EXEC-006](#exec-006), [MEM-005](#mem-005), [ROM-004](#rom-004), [ANDROID-002](#android-002), [MOD-002](#mod-002), [LIC-002](#lic-002) |
@@ -110,7 +110,7 @@ Les exigences sont détaillées dans [REQUIREMENTS](../REQUIREMENTS.md). Les lie
 | `ui.modern` | [UI-003](#ui-003) |
 | `ui.inventory` | [INV-001](#inv-001) |
 | `ui.map` | [MAP-001](#map-001) |
-| `controls.moves` | [QOL-001](#qol-001) |
+| `controls.moves` | [QOL-004](#qol-004), [QOL-001](#qol-001) |
 | `controls.rumble` | [INPUT-004](#input-004) |
 | `controls.remap` | [INPUT-003](#input-003) |
 | `qol.text_speed` | [QOL-002](#qol-002) |
@@ -2751,14 +2751,33 @@ Distinguer retour intégré et contrôleurs externes, intensité, catégories et
 
 ## M11 · Confort, suivi et règles
 
+### QOL-004
+
+**P1 · DONE · Ergonomie et commandes** — Utiliser les capacités du meneur avec le losange R2
+
+Afficher les quatre emplacements en donjon et conserver les actions et refus du jeu européen.
+
+- **But.** Lancer une capacité sans menu intermédiaire sur le lecteur actuel et préserver le favori L + A.
+- **Dépendances.** [INPUT-002](#input-002), [CONFIG-001](#config-001)
+- **Prérequis.** Losange validé sur la plage le 29 décembre. Reproduire les entrées du donjon et son menu des capacités.
+- **Approche.** Réutiliser la direction du meneur et le choix natif sans viseur. Afficher les PP et réserver la combinaison au tour du meneur. Conserver la sélection d’origine.
+- **Fichiers connus.** [crates/sky-nds](../../crates/sky-nds), [apps/android-player](../../apps/android-player), [apps/desktop-player](../../apps/desktop-player), [tools/android/tests](../../tools/android/tests)
+- **Complexité L et incertitude forte.** Une pression répétée, un contexte périmé ou une direction résiduelle peut dépenser un tour.
+- **Performance.** Mesurer la réponse et la composition sur PC, séparer la validation du confort sur Thor.
+- **Critère.** Lancer les quatre emplacements permis sans changer le favori. Une consultation, une annulation ou un refus ne consomme rien.
+- **Contrôle.** Comparer la sélection du menu, les PP et les tours. Vérifier direction native inchangée, maintien, refus et priorités. Comparer le losange avec la référence à taille égale.
+- **Preuve attendue.** Rejeu du donjon, contrôles des commandes et captures privées des états validés.
+- **Résultats disponibles.** [docs/experiments/QOL-004-losange.md](../../docs/experiments/QOL-004-losange.md)
+- **Documentation à tenir à jour.** [docs/architecture/UI.md](../../docs/architecture/UI.md), [docs/architecture/INPUT.md](../../docs/architecture/INPUT.md), [docs/features/QUALITY_OF_LIFE.md](../../docs/features/QUALITY_OF_LIFE.md)
+
 ### QOL-001
 
 **P1 · BACKLOG · Ergonomie et commandes** — Déclencher les quatre capacités par raccourci
 
-Associer gâchette et A, B, X ou Y à une capacité avec PP et motif d’indisponibilité.
+Étendre les contrôles du losange QOL-004 aux profils personnalisés, à la Thor et aux situations de jeu restantes.
 
 - **But.** Réduire les manipulations sans modifier les règles du tour.
-- **Dépendances.** [UI-003](#ui-003), [INPUT-003](#input-003), [GAME-006](#game-006), [CONFIG-002](#config-002)
+- **Dépendances.** [QOL-004](#qol-004), [UI-003](#ui-003), [INPUT-003](#input-003), [GAME-006](#game-006), [CONFIG-002](#config-002)
 - **Prérequis.** Décrire tâche, ouverture, données et sortie. Faire valider toute maquette en contexte avant implémentation visible.
 - **Approche.** Faire approuver les états et conflits. Utiliser le résolveur de commande d’origine avec direction, confirmation, remapping et coût.
 - **Fichiers connus.** [crates/sky-core/src/input.rs](../../crates/sky-core/src/input.rs), [crates/sky-core/src/config.rs](../../crates/sky-core/src/config.rs)

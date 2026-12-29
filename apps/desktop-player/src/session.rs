@@ -18,6 +18,7 @@ const MOUSE: Pointer = Pointer { device: 1, id: 0 };
 const FADE_MS: u128 = 110;
 type Screens<'a> = (&'a [u32], &'a [u32]);
 
+mod moves;
 #[cfg(test)]
 mod tests;
 
@@ -75,6 +76,7 @@ struct Displays {
     swapped: bool,
     views: [Option<View>; 2],
     inputs: Controls,
+    moves: Option<moves::Moves>,
     visible: bool,
 }
 
@@ -87,6 +89,7 @@ impl Displays {
             swapped: false,
             views: [None, None],
             inputs: Controls::default(),
+            moves: None,
             visible,
         };
         display.configure(Mode::Landscape, 2)?;
@@ -175,16 +178,26 @@ impl Displays {
                 painter,
             });
         }
+        if changed && let Some(menu) = &mut self.moves {
+            menu.reset();
+        }
         Ok(changed)
     }
 
     fn draw(&mut self, screens: Screens<'_>) -> Result<()> {
+        self.draw_at(screens, Instant::now())
+    }
+
+    fn draw_at(&mut self, screens: Screens<'_>, now: Instant) -> Result<()> {
         for (window, view) in [Some(&self.primary), self.secondary.as_ref()]
             .into_iter()
             .zip(&mut self.views)
         {
             if let (Some(w), Some(v)) = (window, view) {
                 v.painter.draw(v.layout, screens)?;
+                if let Some(menu) = &mut self.moves {
+                    menu.draw(&mut v.painter, now);
+                }
                 w.present(v.size, v.painter.pixels())?;
             }
         }
@@ -198,15 +211,45 @@ impl Displays {
         }
     }
 
+    fn focus(&mut self, active: bool) {
+        self.inputs.focus(active);
+        if !active && let Some(menu) = &mut self.moves {
+            menu.reset();
+        }
+    }
+
+    fn step(&mut self, machine: &mut Machine, now: Instant) -> Result<()> {
+        let compact = self.views.iter().flatten().any(|v| {
+            v.layout
+                .viewport(Role::Info)
+                .is_some_and(|view| view.scale == 1)
+        });
+        self.moves
+            .get_or_insert_with(|| moves::Moves::new(machine))
+            .step(machine, &mut self.inputs, now, compact)
+    }
+
     fn input(&mut self, index: usize, event: Event) {
         let Some(view) = &self.views[index] else {
             return;
         };
         match event {
             Event::Key(code, pressed) => {
+                if pressed
+                    && (code >> 16) & 0x1ff == 1
+                    && code & (1 << 30) == 0
+                    && self.moves.as_mut().is_some_and(moves::Moves::dismiss)
+                {
+                    return;
+                }
                 self.inputs.key(view.token, code, pressed);
             }
             Event::Mouse(phase) => {
+                if let Some(menu) = &mut self.moves
+                    && menu.pointer(view.token, view.layout, phase)
+                {
+                    return;
+                }
                 let _ = self.inputs.pointer(view.token, MOUSE, phase);
             }
             _ => {}
@@ -236,6 +279,7 @@ fn opacity(elapsed: Duration) -> u8 {
 
 fn run(machine: &mut Machine, store: &mut NativeStore) -> Result<()> {
     let mut display = Displays::new(true)?;
+    display.moves = Some(moves::Moves::new(machine));
     display.draw(machine.screens())?;
     display.opacity(0);
     display.primary.show(true);
@@ -284,7 +328,8 @@ fn run(machine: &mut Machine, store: &mut NativeStore) -> Result<()> {
                     repaint |= display.refresh()?;
                 }
                 Event::Lost => {
-                    display.inputs.focus(false);
+                    display.focus(false);
+                    repaint = true;
                     if let Some(out) = &mut audio {
                         out.clear();
                     }
@@ -305,7 +350,8 @@ fn run(machine: &mut Machine, store: &mut NativeStore) -> Result<()> {
             && display.views[0].is_some()
             && (display.secondary.is_none() || display.views[1].is_some());
         if active != running {
-            display.inputs.focus(active);
+            display.focus(active);
+            repaint |= !active;
             if active {
                 pacer.resume(nanos());
             } else {
@@ -321,10 +367,7 @@ fn run(machine: &mut Machine, store: &mut NativeStore) -> Result<()> {
             let pulse = pacer.poll(nanos());
             for _ in 0..pulse.steps {
                 display.inputs.poll_pads();
-                display
-                    .inputs
-                    .step(machine, true)?
-                    .ok_or("no current output")?;
+                display.step(machine, Instant::now())?;
                 if !pacer.commit() {
                     return Err("unexpected frame reservation".into());
                 }

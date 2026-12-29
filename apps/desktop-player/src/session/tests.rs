@@ -1,4 +1,5 @@
 use super::*;
+mod attacks;
 mod desktop;
 mod menu;
 use sky_core::input::{InputError, Phase};

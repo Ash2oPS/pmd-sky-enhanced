@@ -1,0 +1,134 @@
+//! Right trigger input and the separately cached upper-screen overlay.
+use super::{
+    BAD_ARGUMENT, ENGINE, JNIEnv, MANAGED_EXCEPTION, Machine, guarded, jclass, jint, jintArray,
+    jlong, player,
+};
+use sky_nds::{
+    machine::shortcuts::{Gesture, Layer, Layout, Shortcuts},
+    video::diamond::Mode,
+};
+
+pub const ENABLE: jint = 16;
+pub const RESERVE: jint = 32;
+const HELD: jint = 1 << 12;
+const PRESS: jint = 1 << 13;
+const CANCEL: jint = 1 << 17;
+const SLOT: jint = 14;
+const DIRTY: jint = 1 << 3;
+
+pub struct Controls {
+    pub moves: Shortcuts,
+    layer: Layer,
+}
+
+impl Controls {
+    pub fn new(m: &Machine) -> Self {
+        Self {
+            moves: Shortcuts::new(m),
+            layer: Layer::default(),
+        }
+    }
+}
+
+pub fn valid(keys: jint, flags: jint) -> bool {
+    if flags & ENABLE == 0 {
+        return flags & RESERVE == 0 && (0..4096).contains(&keys);
+    }
+    (0..1 << 18).contains(&keys)
+        && ((keys >> SLOT) & 7) <= 4
+        && (keys & CANCEL == 0 || keys >> 12 == CANCEL >> 12)
+}
+pub fn gesture(keys: jint) -> Gesture {
+    Gesture {
+        held: keys & HELD != 0,
+        pressed: keys & PRESS != 0,
+        slot: (((keys >> SLOT) & 7) as u8).checked_sub(1),
+        cancelled: keys & CANCEL != 0,
+    }
+}
+
+// SAFETY: PlayerActivity.moves borrows the engine thread's live table and its
+// local int[] for this call only. The view and producer synchronize publication.
+// A changed image is copied before returning the presentation mode.
+#[unsafe(no_mangle)]
+unsafe extern "system" fn Java_org_skyfoundation_player_PlayerActivity_moves(
+    env: *mut JNIEnv,
+    _: jclass,
+    handle: jlong,
+    pixels: jintArray,
+    refresh: jint,
+) -> jint {
+    guarded(|| {
+        if env.is_null() || pixels.is_null() || !matches!(refresh, 0 | 1) {
+            return Err(BAD_ARGUMENT);
+        }
+        player(handle, |p| {
+            let Some(view) = p.quick.moves.overlay() else {
+                return Ok(0);
+            };
+            let layer = &mut p.quick.layer;
+            let previous = layer.revision;
+            if !layer.update(&p.machine, view.display, Layout::Thor) {
+                p.quick.moves.cancel();
+                return Ok(0);
+            }
+            let mut mode = match view.display.mode {
+                Mode::Hint => 1,
+                Mode::Open => 2,
+                Mode::Selected(_) => 3,
+                Mode::Refused(_) => 4,
+            };
+            if refresh != 0 || previous != layer.revision {
+                let data = layer.pixels();
+                let count = jint::try_from(data.len()).map_err(|_| ENGINE)?;
+                // SAFETY: the VM owns this table for the duration of this native call.
+                let t = unsafe { (*env).as_ref() }.ok_or(BAD_ARGUMENT)?;
+                let ex = t.ExceptionCheck.ok_or(BAD_ARGUMENT)?;
+                let len = t.GetArrayLength.ok_or(BAD_ARGUMENT)?;
+                let copy = t.SetIntArrayRegion.ok_or(BAD_ARGUMENT)?;
+                let check = || {
+                    // SAFETY: exception polling is allowed during a pending exception.
+                    if unsafe { ex(env) } == 0 {
+                        Ok(())
+                    } else {
+                        Err(MANAGED_EXCEPTION)
+                    }
+                };
+                check()?;
+                // SAFETY: the static Java signature and null check establish a live int[].
+                let capacity = unsafe { len(env, pixels) };
+                check()?;
+                if capacity != count {
+                    return Err(BAD_ARGUMENT);
+                }
+                // SAFETY: each ARGB word is 32 bits and aligned like jint. No
+                // reference is retained and both slices have exactly count elements.
+                unsafe { copy(env, pixels, 0, count, data.as_ptr().cast()) };
+                check()?;
+                mode |= DIRTY;
+            }
+            Ok(mode)
+        })
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn move_words_require_explicit_gameplay_and_valid_edges() {
+        assert!(valid(4095, 0));
+        assert!(!valid(0, RESERVE));
+        for n in 1..=4 {
+            let keys = HELD | PRESS | (n << SLOT) | 4;
+            assert!(!valid(keys, 3));
+            assert!(valid(keys, 3 | ENABLE));
+            assert_eq!(gesture(keys).slot, Some(n as u8 - 1));
+        }
+        for word in [-1, 5 << SLOT, 1 << 18, CANCEL | HELD] {
+            assert!(!valid(word, 3 | ENABLE));
+        }
+        assert!(gesture(CANCEL).cancelled);
+        assert!(valid(CANCEL | 1, ENABLE));
+    }
+}

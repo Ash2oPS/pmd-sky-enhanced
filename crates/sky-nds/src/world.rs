@@ -9,6 +9,7 @@ pub(crate) mod secondary;
 pub(crate) mod windows;
 
 use dungeon::Dungeon;
+pub(crate) use dungeon::moves;
 pub(crate) use ground::Ground;
 pub(crate) use ground::Pulse;
 

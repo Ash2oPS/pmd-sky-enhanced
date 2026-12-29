@@ -6,6 +6,7 @@
 mod background;
 #[path = "video/compositor.rs"]
 mod compositor;
+pub mod diamond;
 #[path = "video/geometry.rs"]
 mod geometry;
 #[path = "video/gx.rs"]

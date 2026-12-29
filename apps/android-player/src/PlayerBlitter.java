@@ -73,7 +73,7 @@ final class PlayerBlitter {
                 int n = update ? pending.compose(f, view.surfaceWidth, view.surfaceHeight) : projected;
                 if (update) target.upload(f.atlas, f.data[4], f.data[5]);
                 if (n > 0) target.draw(update ? pending.commands : projection.commands, n, phase,
-                        f.data[45] == 1 || f.data[60] != 0);
+                        f.moveOverlay || f.data[45] == 1 || f.data[60] != 0);
                 else target.draw(f.commands, f.data[6], phase, f.data[60] != 0);
                 if (update) {
                     commit(n);
@@ -120,7 +120,7 @@ final class PlayerBlitter {
         int mode = f.relief[9], n = projected;
         if (update) {
             n = mode == 0 ? 0 : pending.composeRelief(f.data, f.relief,
-                    f.reliefWords - PlayerFrame.PANEL, view.surfaceWidth, view.surfaceHeight);
+                    f.reliefWords - PlayerFrame.PANEL, view.surfaceWidth, view.surfaceHeight, f.moveOverlay);
             if (mode != 0 && n == 0) return false;
         }
         int[] commands = update ? pending.commands : projection.commands;

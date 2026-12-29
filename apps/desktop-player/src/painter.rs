@@ -4,6 +4,7 @@ use std::io;
 
 #[allow(unsafe_code)]
 mod footer;
+pub mod moves;
 #[cfg(test)]
 mod tests;
 

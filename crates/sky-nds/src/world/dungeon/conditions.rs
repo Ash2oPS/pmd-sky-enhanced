@@ -71,7 +71,7 @@ impl Conditions {
         })
     }
 
-    fn decode(bytes: &[u8]) -> Option<Self> {
+    pub(super) fn decode(bytes: &[u8]) -> Option<Self> {
         let info = bytes.get(..RECORD)?;
         let state = &info[STATUS..];
         let flags = u64::from_le_bytes(info[0x218..0x220].try_into().ok()?);

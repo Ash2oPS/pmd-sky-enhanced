@@ -5652,14 +5652,60 @@
       ]
     },
     {
+      "id": "QOL-004",
+      "title": "Utiliser les capacités du meneur avec le losange R2",
+      "description": "Afficher les quatre emplacements en donjon et conserver les actions et refus du jeu européen.",
+      "objective": "Lancer une capacité sans menu intermédiaire sur le lecteur actuel et préserver le favori L + A.",
+      "priority": "P1",
+      "status": "DONE",
+      "milestone": "M11",
+      "dependencies": [
+        "INPUT-002",
+        "CONFIG-001"
+      ],
+      "domain": "Ergonomie et commandes",
+      "prerequisites": "Losange validé sur la plage le 29 décembre. Reproduire les entrées du donjon et son menu des capacités.",
+      "approach": "Réutiliser la direction du meneur et le choix natif sans viseur. Afficher les PP et réserver la combinaison au tour du meneur. Conserver la sélection d’origine.",
+      "files": [
+        "crates/sky-nds",
+        "apps/android-player",
+        "apps/desktop-player",
+        "tools/android/tests"
+      ],
+      "complexity": "L",
+      "uncertainty": "high",
+      "risks": "Une pression répétée, un contexte périmé ou une direction résiduelle peut dépenser un tour.",
+      "performance": "Mesurer la réponse et la composition sur PC, séparer la validation du confort sur Thor.",
+      "acceptance": "Lancer les quatre emplacements permis sans changer le favori. Une consultation, une annulation ou un refus ne consomme rien.",
+      "validation": "Comparer la sélection du menu, les PP et les tours. Vérifier direction native inchangée, maintien, refus et priorités. Comparer le losange avec la référence à taille égale.",
+      "evidence": "Rejeu du donjon, contrôles des commandes et captures privées des états validés.",
+      "proofs": [
+        "docs/experiments/QOL-004-losange.md"
+      ],
+      "docs": [
+        "docs/architecture/UI.md",
+        "docs/architecture/INPUT.md",
+        "docs/features/QUALITY_OF_LIFE.md"
+      ],
+      "sections": [
+        11,
+        18,
+        20
+      ],
+      "features": [
+        "controls.moves"
+      ]
+    },
+    {
       "id": "QOL-001",
       "title": "Déclencher les quatre capacités par raccourci",
-      "description": "Associer gâchette et A, B, X ou Y à une capacité avec PP et motif d’indisponibilité.",
+      "description": "Étendre les contrôles du losange QOL-004 aux profils personnalisés, à la Thor et aux situations de jeu restantes.",
       "objective": "Réduire les manipulations sans modifier les règles du tour.",
       "priority": "P1",
       "status": "BACKLOG",
       "milestone": "M11",
       "dependencies": [
+        "QOL-004",
         "UI-003",
         "INPUT-003",
         "GAME-006",

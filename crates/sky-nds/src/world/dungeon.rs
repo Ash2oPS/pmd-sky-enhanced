@@ -18,6 +18,8 @@ pub(crate) mod emission;
 mod items;
 #[path = "dungeon/minimap.rs"]
 pub(crate) mod minimap;
+#[path = "moves.rs"]
+pub(crate) mod moves;
 #[path = "dungeon/party.rs"]
 pub(crate) mod party;
 #[path = "dungeon/relief.rs"]

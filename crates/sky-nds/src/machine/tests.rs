@@ -28,6 +28,7 @@ mod menu_language;
 mod menu_video;
 mod resume_story;
 mod scanout_checks;
+mod shortcut;
 mod story;
 
 const NINE: u32 = MAIN + 0x1000;
@@ -35,7 +36,7 @@ const SEVEN: u32 = MAIN + 0x2000;
 const ID: u32 = u32::from_le_bytes(*b"TEST");
 const HALT: u32 = 0xef06_0000;
 
-fn system(arm9: &[u32], arm7: &[u32], translate: bool) -> Machine {
+pub(super) fn system(arm9: &[u32], arm7: &[u32], translate: bool) -> Machine {
     let mut bytes = vec![0; 0x200];
     let mut segment = |entry: u32, words: &[u32]| {
         assert!(!words.is_empty() && words.len() <= 256);

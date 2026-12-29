@@ -1,5 +1,7 @@
 # Limites connues
 
+Les [capacités rapides](experiments/QOL-004-losange.md) concernent le meneur dans un donjon reconnu, en affichage adaptatif sur Android. Une capacité liée reste dans le menu. Les boutons affichés sur Android suivent le profil Thor. La manette physique, la réaffectation personnalisée, les situations de fin de jeu et les capacités modifiées restent à éprouver. La validation PC ne mesure pas la latence de la console.
+
 Les [228 éclairages en relief](experiments/GFX-023-ambiances.md) ont été dessinés sur PC. Deux parcours seulement ont été rejoués dans la simulation. Les météos non neutres proviennent de scènes de test. L’état du temps figé dépend de la section. Sur un pilote sans import de programme compilé, la première entrée peut ralentir. La cadence sur deux écrans et la chauffe en jeu sur la Thor restent inconnues.
 
 La [passe de stabilité](experiments/GFX-022-stabilite.md) couvre le prologue sur PC. Une attaque ou une occultation peut encore interrompre un contour quand le corps n’est plus identifié avec certitude. La projection 3D est centrée en 16∶9, le 21∶9 est testé en 2D. Les illustrations sur deux panneaux et les transitions sans décor fiable gardent leur composition d’origine. Les vérifications GPU hors écran ne qualifient pas la Thor.
