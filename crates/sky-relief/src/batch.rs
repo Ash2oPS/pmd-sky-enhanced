@@ -381,17 +381,28 @@ impl Batch {
 
     /// Return the atlas coordinates of the top-left visible texel.
     pub fn card(&mut self, card: Card) -> Option<(usize, usize)> {
-        self.push_card(card, false)
+        self.push_card(card, false, [false; 2])
     }
 
     /// The caller has verified the off-panel texels in this submission.
     /// Two header words carry one bit per sprite, independent of terrain count.
     /// Native-only sprites keep their interpolated scanout clip.
     pub fn extended_card(&mut self, card: Card) -> Option<(usize, usize)> {
-        self.push_card(card, true)
+        self.push_card(card, true, [false; 2])
     }
 
-    fn push_card(&mut self, card: Card, extended: bool) -> Option<(usize, usize)> {
+    /// Leave one texel on either side of a split axis for the lighting
+    /// shader's neighbour reads. Return the first *visible* texel.
+    pub fn bordered_card(&mut self, card: Card, split: [bool; 2]) -> Option<(usize, usize)> {
+        self.push_card(card, true, split)
+    }
+
+    fn push_card(
+        &mut self,
+        card: Card,
+        extended: bool,
+        split: [bool; 2],
+    ) -> Option<(usize, usize)> {
         let slot = self.data[2] as usize;
         if slot >= CARDS || self.data[1] == 0 || self.data[0] != 0 {
             return None;
@@ -407,8 +418,8 @@ impl Batch {
             (-32..288).contains(&ax) && (-32..224).contains(&ay)
         };
         if !anchored
-            || !(1..=32).contains(&r.checked_sub(x)?)
-            || !(1..=32).contains(&b.checked_sub(y)?)
+            || !(1..=32 - 2 * i32::from(split[0])).contains(&r.checked_sub(x)?)
+            || !(1..=32 - 2 * i32::from(split[1])).contains(&b.checked_sub(y)?)
             || card.lift.unsigned_abs() > 24
             || card.previous.0.abs_diff(ax) > 52
             || card.previous.1.abs_diff(ay) > 52
@@ -416,8 +427,8 @@ impl Batch {
         {
             return None;
         }
-        let u = 448 + 32 * (slot % 2);
-        let v = 32 * (slot / 2);
+        let u = 448 + 32 * (slot % 2) + usize::from(split[0]);
+        let v = 32 * (slot / 2) + usize::from(split[1]);
         let role = match card.layer {
             Layer::Body => 2.,
             Layer::Shadow => 3.,

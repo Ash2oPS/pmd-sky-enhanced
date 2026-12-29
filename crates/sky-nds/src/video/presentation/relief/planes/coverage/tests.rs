@@ -105,6 +105,100 @@ fn a_joined_card_preserves_both_owners_and_the_rim_but_never_copies_the_disk_or_
 }
 
 #[test]
+fn a_replacement_can_cover_its_own_shadow_but_not_an_occluder() {
+    let (mut list, planes, mut cast) = setup();
+    let mut coverage = planes.extend(&list, &mut cast)[2].unwrap();
+    coverage.source.substitute = true;
+    list.pixels[4] = 0xff442211;
+    assert_eq!(coverage.pixel(&planes, &list, 2, 10), 0xff442211);
+    list.pixels[4] = 0xa656e5f4;
+    assert_eq!(coverage.pixel(&planes, &list, 2, 10), 0xa656e5f4);
+    assert_eq!(coverage.pixel(&planes, &list, 3, 10), 0);
+    assert_eq!(coverage.pixel(&planes, &list, 1, 11), 0);
+}
+
+#[test]
+fn a_wide_pose_and_its_rim_share_one_foot_and_light_across_card_boundaries() {
+    let (mut list, mut planes, mut cast) = setup();
+    list.current[2] = Piece::example(
+        1 << 63,
+        [-17, 7, 34, 1],
+        Some(Joined {
+            base: 4,
+            strip: None,
+        }),
+    );
+    list.pixels[..34].fill(0xff442211);
+    list.pixels[0] = 0xa656e5f4;
+    list.pixels[33] = 0xa656e5f4;
+    for x in 0..16 {
+        planes.scene[256 * 7 + x] = 0x82442211;
+    }
+    let ink = planes.extend(&list, &mut cast)[2].expect("32 pixels plus a two-sided rim");
+    let stamp = cast[2].unwrap();
+    assert_eq!(stamp.anchor, (0, 12));
+    assert!(cast[4].is_none());
+    let mut batch = Batch::default();
+    batch.begin();
+    let samples = vec![Surface::Floor.into(); (WIDTH + 2 * SIDE) * (HEIGHT + NORTH + SOUTH)];
+    batch.terrain(&samples, Camera::default()).unwrap();
+    ink.emit(
+        &planes,
+        &list,
+        &mut batch,
+        stamp,
+        (-1, 12),
+        Shadow::fixed((53, 29)),
+    )
+    .unwrap();
+    assert!(batch.seal());
+    let packet = batch.packet().unwrap();
+    assert_eq!((packet[2], packet[10]), (2, 3));
+    let mut x = -17;
+    for words in packet[packet.len() - 24..].as_chunks::<12>().0 {
+        let value = |n: usize| f32::from_bits(words[n]) as i32;
+        assert_eq!((value(0), value(1)), (LEFT as i32, TOP as i32 + 12));
+        assert_eq!((value(2), value(3)), (-1, 0));
+        assert_eq!(value(4), x);
+        let u = value(9) + value(10) * STRIDE as i32;
+        for col in (x - 1).max(-17)..(value(6) + 1).min(17) {
+            assert_eq!(
+                packet[16 + (u + col - x) as usize],
+                list.pixels[(col + 17) as usize]
+            );
+        }
+        x = value(6);
+    }
+    assert_eq!(x, 17);
+}
+
+#[test]
+fn a_large_pose_cannot_retire_the_native_parts_before_the_whole_sheet_fits() {
+    let (mut list, planes, mut cast) = setup();
+    list.current[2] = Piece::example(
+        1 << 63,
+        [-34, 0, 68, 34],
+        Some(Joined {
+            base: 4,
+            strip: Some(3),
+        }),
+    );
+    list.pixels[0] = 0xffaa3322;
+    list.pixels[33 * 512 + 67] = 0xa656e5f4;
+    for (i, slot) in cast.iter_mut().enumerate().take(CARDS).skip(6) {
+        let mut item = Stamp::new(Layer::Item, (1, 1), i as u64);
+        item.add(1, 1);
+        *slot = Some(item);
+    }
+    // Forty existing objects, three retired, six cards required.
+    assert!(planes.extend(&list, &mut cast)[2].is_none());
+    assert!(cast[2..6].iter().all(Option::is_some));
+    cast[6] = None;
+    assert!(planes.extend(&list, &mut cast)[2].is_some());
+    assert!(cast[3].is_none() && cast[4].is_none());
+}
+
+#[test]
 fn a_failed_reservation_keeps_every_native_part() {
     let (mut list, planes, mut cast) = setup();
     list.current[4] = Piece::default();
