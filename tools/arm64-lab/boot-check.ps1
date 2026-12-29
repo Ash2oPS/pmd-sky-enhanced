@@ -2,7 +2,9 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$Image,
-    [Parameter(Mandatory)][string]$ExpectedSha256
+    [Parameter(Mandatory)][string]$ExpectedSha256,
+    [string]$PrologueInputs,
+    [string]$ReferenceReport
 )
 
 $ErrorActionPreference = 'Stop'
@@ -17,6 +19,38 @@ if ($ExpectedSha256 -cnotmatch '\A[0-9a-fA-F]{64}\z' -or
     ((Get-Item -LiteralPath $path).Attributes -band [IO.FileAttributes]::ReparsePoint)) {
     throw 'Expected a local regular private image and an explicit SHA-256.'
 }
+
+$long = $PSBoundParameters.ContainsKey('PrologueInputs')
+if ($long -ne $PSBoundParameters.ContainsKey('ReferenceReport')) {
+    throw 'The prologue requires both its private commands and its known-good Windows report.'
+}
+$frames = 66
+$period = 1
+$timeout = 300000
+if ($long) {
+    $scriptFile = Get-Item -LiteralPath $PrologueInputs
+    $reportFile = Get-Item -LiteralPath $ReferenceReport
+    foreach ($item in $scriptFile,$reportFile) {
+        if ($item.PSIsContainer -or $item.Attributes.HasFlag([IO.FileAttributes]::ReparsePoint) -or
+            $item.Length -gt 1MB -or $item.Length -lt 1) { throw 'Expected a small regular file.' }
+    }
+    if ($scriptFile.Length -gt 65535) { throw 'Command record too large.' }
+    $inputBytes = [IO.File]::ReadAllBytes($scriptFile.FullName)
+    $commands = [Text.Encoding]::ASCII.GetString($inputBytes)
+    if ($commands -cnotmatch '\A[0-9,\t\r\n ]+\z' -or ($commands.Trim() -split '\s+').Count -ne 2430) {
+        throw 'Expected the original European prologue commands.'
+    }
+    $report = [IO.File]::ReadAllLines($reportFile.FullName)
+    $want = @($report -cmatch '^checks=1167 pixels=[0-9a-f]{64} audio=[0-9a-f]{64} states=[0-9a-f]{64} save=[0-9a-f]{64}$')
+    if ($want.Count -ne 1 -or $report -cnotcontains 'opened_generation=0' -or
+        $report -cnotcontains 'closed_generation=1 dirty=false' -or
+        !($report -cmatch '^frame=70050 .* save=367 video=')) { throw 'Invalid prologue reference.' }
+    $frames = 70050
+    $period = 60
+    $timeout = 21600000
+}
+$observations = [int][math]::Ceiling($frames / $period)
+$checks = [int][math]::Floor($frames / $period)
 
 function Confirm-Image([IO.FileStream]$Stream) {
     $Stream.Position = 0
@@ -38,14 +72,17 @@ function Invoke-Isolated([string]$File, [string[]]$Arguments) {
     foreach ($key in @($info.Environment.Keys)) {
         if ($key -like 'SKY_*') { $null = $info.Environment.Remove($key) }
     }
-    $info.Environment['SKY_PERIOD'] = '1'
-    $info.Environment['SKY_VERIFY'] = '1'
+    $info.Environment['SKY_PERIOD'] = [string]$period
+    $info.Environment['SKY_VERIFY'] = [string]$period
+    if ($long -and $File.EndsWith('sky-run.exe')) {
+        $info.Environment['SKY_REPLAY'] = $scriptFile.FullName
+    }
     foreach ($arg in $Arguments) { $info.ArgumentList.Add($arg) }
     $process = [Diagnostics.Process]::Start($info)
     try {
         $stdout = $process.StandardOutput.ReadToEndAsync()
         $stderr = $process.StandardError.ReadToEndAsync()
-        if (!$process.WaitForExit(300000)) { throw 'Private boot check timed out.' }
+        if (!$process.WaitForExit($timeout)) { throw 'Private comparison timed out.' }
         if ($process.ExitCode -ne 0 -or $stderr.GetAwaiter().GetResult().Length) {
             throw 'Private boot check failed or generated unexpected diagnostics.'
         }
@@ -58,20 +95,26 @@ function Invoke-Isolated([string]$File, [string[]]$Arguments) {
 
 function Get-SemanticRows([string]$Output) {
     $lines = ($Output.Replace("`r",'').TrimEnd()) -split "`n"
-    if ($lines.Count -ne 74 -or $lines[0] -cnotmatch '^image=EU revision=0 ' -or
-        $lines[67] -cnotmatch '^recompiled=' -or $lines[68] -cnotmatch '^timing_us n=66 ' -or
-        $lines[69] -cnotmatch '^checks=66 pixels=[0-9a-f]{64} audio=[0-9a-f]{64} states=[0-9a-f]{64} save=[0-9a-f]{64}$' -or
-        $lines[70] -cnotmatch '^gx_counts=' -or $lines[71] -cnotmatch '^audio_frames=\d+ ' -or
-        $lines[72] -cnotmatch '^c9 regs=' -or $lines[73] -cnotmatch '^c7 regs=') {
+    $tail = $observations + 1
+    if ($lines.Count -ne $tail + 7 -or $lines[0] -cnotmatch '^image=EU revision=0 ' -or
+        $lines[$tail] -cnotmatch '^recompiled=' -or $lines[$tail+1] -cnotmatch "^timing_us n=$frames " -or
+        $lines[$tail+2] -cnotmatch "^checks=$checks pixels=[0-9a-f]{64} audio=[0-9a-f]{64} states=[0-9a-f]{64} save=[0-9a-f]{64}$" -or
+        $lines[$tail+3] -cnotmatch '^gx_counts=' -or $lines[$tail+4] -cnotmatch '^audio_frames=\d+ ' -or
+        $lines[$tail+5] -cnotmatch '^c9 regs=' -or $lines[$tail+6] -cnotmatch '^c7 regs=') {
         throw 'Missing or unexpected verification sections.'
     }
-    foreach ($i in 1..66) {
-        if ($lines[$i] -cnotmatch "^frame=$i ms=[0-9]+ r9=.+ r7=.+ wake=.+ ins=.+ irq=.+ cart=[0-9]+ save=0 video=.+$") {
-            throw "Unexpected or incomplete frame $i."
+    if ($long -and ($lines[$tail+2] -cne $want[0] -or $lines[$observations] -cnotmatch ' save=367 video=')) {
+        throw 'Prologue effects differ from the prior Windows save route.'
+    }
+    foreach ($i in 1..$observations) {
+        $number = [math]::Min($i * $period,$frames)
+        $writes = if ($number -lt 68734) { '0' } elseif ($number -ge 68884) { '367' } else { '[0-9]+' }
+        if ($lines[$i] -cnotmatch "^frame=$number ms=[0-9]+ r9=.+ r7=.+ wake=.+ ins=.+ irq=.+ cart=[0-9]+ save=$writes video=.+$") {
+            throw "Unexpected or incomplete frame $number."
         }
         $lines[$i] = $lines[$i] -creplace ' ms=[0-9]+ ', ' '
     }
-    $lines[68] = 'host timing excluded'
+    $lines[$tail+1] = 'host timing excluded'
     return ,$lines
 }
 
@@ -89,13 +132,15 @@ boot() {
     [ "$(/bin/busybox cat /sys/block/vda/ro)" = 1 ] || return 1
     [ "$(/bin/busybox cat /sys/block/vda/size)" = 262144 ] || return 1
     echo SKY_PRIVATE_BEGIN
-    SKY_VERIFY=1 SKY_PERIOD=1 /sky-run - "$expected" 66 </dev/vda || return 1
+    if [ -f /inputs ]; then export SKY_REPLAY=/inputs; fi
+    SKY_VERIFY=INTERVAL SKY_PERIOD=INTERVAL /sky-run - "$expected" FRAMES </dev/vda || return 1
     echo SKY_PRIVATE_PASS
 }
 boot || echo SKY_PRIVATE_FAIL
 /bin/busybox poweroff -f
 '@
-    # This disposable archive contains only public binaries and the launcher.
+    $init = $init.Replace('INTERVAL',[string]$period).Replace('FRAMES',[string]$frames)
+    # Optional input is a numeric record only. No ROM or save in the archive.
     # The sole data device is the original image, read-only and never mounted.
     $relative = 'boot/check-' + [guid]::NewGuid().ToString('N') + '.cpio'
     $name = Join-Path $lab $relative
@@ -106,7 +151,8 @@ boot || echo SKY_PRIVATE_FAIL
             try { $base.CopyTo($archive) } finally { $base.Dispose() }
             Add-Record $archive 10000 'sky-run' $Program
             Add-Record $archive 10001 'sky-init' ([Text.Encoding]::ASCII.GetBytes(($init -replace "\r","") + "`n"))
-            Add-Record $archive 10002 'TRAILER!!!' @()
+            if ($long) { Add-Record $archive 10002 'inputs' $inputBytes }
+            Add-Record $archive 10003 'TRAILER!!!' @()
         } finally { $archive.Dispose() }
         $result = Invoke-Isolated "$lab/qemu/qemu-system-aarch64.exe" @(
             '-M','virt','-accel','tcg','-cpu','cortex-a72','-smp','1','-m','768',
@@ -132,16 +178,17 @@ try {
     $entered = $true
     Confirm-Image $source
     Confirm-LabTools
-    $env:CARGO_TARGET_DIR = "$root/target"
+    $env:CARGO_TARGET_DIR = "$lab/host"
     cargo build --release --locked --offline -p sky-nds --bin sky-run
     $env:CARGO_TARGET_DIR = "$lab/cargo"
     $env:CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER = 'rust-lld'
     $program = Build-Binary @('build','-p','sky-nds','--bin','sky-run') 'sky-run'
-    $windows = Get-SemanticRows (Invoke-Isolated "$root/target/release/sky-run.exe" @($path,$ExpectedSha256,'66'))
+    $windows = Get-SemanticRows (Invoke-Isolated "$lab/host/release/sky-run.exe" @($path,$ExpectedSha256,[string]$frames))
+    Write-Output "Windows verified frames=$frames checks=$checks"
     $linux = Get-SemanticRows (Invoke-Guest $program)
     for ($i=0; $i -lt $windows.Length; ++$i) {
         if (![string]::Equals($windows[$i], $linux[$i], [StringComparison]::Ordinal)) {
-            throw "Boot mismatch at row $i (1..66 are frames)."
+            throw "Comparison failed at row $i (1..$observations are frame observations)."
         }
     }
 } finally {
@@ -150,8 +197,8 @@ try {
     $env:CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER = $previousLinker
     try { Confirm-Image $source } finally { $source.Dispose() }
 }
-if ($windows[66] -cnotmatch ' ins=\[([0-9]+), ([0-9]+)\] irq=\[([0-9]+), ([0-9]+)\] cart=([0-9]+) ') {
+if ($windows[$observations] -cnotmatch ' ins=\[([0-9]+), ([0-9]+)\] irq=\[([0-9]+), ([0-9]+)\] cart=([0-9]+) ') {
     throw 'Missing final instruction, interrupt or cartridge counts.'
 }
 Write-Output "arm9=$($Matches[1]) arm7=$($Matches[2]) irq9=$($Matches[3]) irq7=$($Matches[4]) cart=$($Matches[5])"
-Write-Output 'frames=66 checks=66 windows_x64=linux_aarch64_tcg semantic_rows=73 source_unchanged=true'
+Write-Output "frames=$frames checks=$checks windows_x64=linux_aarch64_tcg semantic_rows=$($windows.Length-1) source_unchanged=true"
