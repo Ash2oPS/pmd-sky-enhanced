@@ -4,6 +4,10 @@
 
 Les tâches sont classées par priorité, jalon puis ordre technique du [registre](docs/planning/backlog.json). `cargo xtask next ID` affiche la fiche. Après toute modification du registre, lancer `cargo xtask plan --write` puis `cargo xtask plan`.
 
+## À vérifier
+
+- **P1 · M05** [PERF-009](docs/planning/BACKLOG.md#perf-009) — Réduire le coût du cœur commun sur le premier donjon. Réduire le temps du parcours mesuré sur PC avec les mêmes observations à chaque étape.
+
 ## Blocages explicites
 
 - **P0 · M06** [ANDROID-002](docs/planning/BACKLOG.md#android-002) — Créer l’hôte joueur hors ligne. Installer Preview 0.3.9 sur la Thor dès que les deux écrans sont à l’accueil éveillé. Tester sur une installation vierge le sélecteur, le refus, l’annulation et la reprise hors ligne, sans effacer les données du joueur.

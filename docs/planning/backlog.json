@@ -3470,6 +3470,45 @@
       "features": []
     },
     {
+      "id": "PERF-009",
+      "title": "Réduire le coût du cœur commun sur le premier donjon",
+      "description": "Accélérer le calcul des deux écrans et le traitement des périodes de repos.",
+      "objective": "Réduire le temps par trame sans perdre de pixel, de son ou de pas logique.",
+      "priority": "P1",
+      "status": "REVIEW",
+      "milestone": "M05",
+      "dependencies": [
+        "PERF-002"
+      ],
+      "domain": "Performance et énergie",
+      "prerequisites": "Banc du donjon sur Windows, source locale vérifiée et commandes de référence.",
+      "approach": "Comparer les effets cumulés à chaque étape avant de comparer les durées des mêmes parcours.",
+      "files": [
+        "crates/sky-nds/src/video",
+        "crates/sky-nds/src/machine.rs",
+        "crates/sky-nds/src/machine/tests/dungeon_cost.rs"
+      ],
+      "complexity": "L",
+      "uncertainty": "medium",
+      "risks": "Priorité ou transparence incorrecte, interruption retardée, comparaison sous charge.",
+      "performance": "Mesurer la boucle du jeu et les deux écrans hors fenêtre sur le même poste.",
+      "acceptance": "Réduire le temps du parcours mesuré sur PC avec les mêmes observations à chaque étape.",
+      "validation": "Confronter les cas limites à la référence, rejouer les commandes du donjon et compiler le cœur pour Android ARM64. Recontrôler le P95 de sortie sans compilation concurrente et relancer la validation globale.",
+      "evidence": "Temps avant et après, égalité des effets et limites de la mesure.",
+      "proofs": [
+        "docs/experiments/M05-core-cost.md"
+      ],
+      "docs": [
+        "docs/PROJECT_STATUS.md",
+        "docs/PERFORMANCE.md"
+      ],
+      "sections": [
+        6,
+        32
+      ],
+      "features": []
+    },
+    {
       "id": "PERF-003",
       "title": "Mesurer les chemins coûteux du premier donjon",
       "description": "Classer CPU invité, bus, IA, rendu, audio et chargement par contribution réelle.",

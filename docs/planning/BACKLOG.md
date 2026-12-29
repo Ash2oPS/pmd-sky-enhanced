@@ -9,10 +9,10 @@ Ce document est produit à partir de [backlog.json](backlog.json), source de vé
 | Priorité | BACKLOG | READY | IN_PROGRESS | BLOCKED | REVIEW | DONE | Total |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | P0 | 24 | 0 | 0 | 1 | 0 | 43 | 68 |
-| P1 | 40 | 0 | 0 | 5 | 0 | 19 | 64 |
+| P1 | 40 | 0 | 0 | 5 | 1 | 19 | 65 |
 | P2 | 17 | 0 | 0 | 1 | 0 | 10 | 28 |
 | P3 | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| Total | 82 | 0 | 0 | 7 | 0 | 72 | 161 |
+| Total | 82 | 0 | 0 | 7 | 1 | 72 | 162 |
 
 ## Progression
 
@@ -23,7 +23,7 @@ Ce document est produit à partir de [backlog.json](backlog.json), source de vé
 | M02 · Démarrage reproductible | 8 | 0 | 0 | 8 | Le démarrage local EU rejoint une boucle vidéo sans attente factice, avec trace comparable sur PC. |
 | M03 · Menu d’origine sur PC | 6 | 0 | 1 | 7 | Le menu répond en français, les deux images et les commandes concordent avec la référence. |
 | M04 · Nouvelle partie et sauvegarde native | 1 | 0 | 0 | 6 | Une nouvelle partie atteint la première sauvegarde normale et la recharge sur PC. |
-| M05 · Premier donjon fidèle | 0 | 0 | 0 | 6 | Un étage, un combat, un changement d’étage et une sortie réussissent depuis la même origine privée. |
+| M05 · Premier donjon fidèle | 0 | 0 | 0 | 7 | Un étage, un combat, un changement d’étage et une sortie réussissent depuis la même origine privée. |
 | M06 · Version jouable de test sur Thor | 0 | 0 | 1 | 8 | Un APK hors ligne réalise le même parcours jouable sur Thor, avec commandes, deux sorties, suspension et reprise. |
 | M07 · Transport, historique et slots | 0 | 0 | 1 | 7 | Le cycle réel WatermelonDS est démontré sur copies, avec profil valide et restauration après panne. |
 | M08 · Fidélité étendue et accélération | 0 | 0 | 0 | 8 | La voie d’exécution choisie atteint les parcours étendus. Les vitesses qualifiées retrouvent les mêmes états. |
@@ -45,7 +45,7 @@ Les exigences sont détaillées dans [REQUIREMENTS](../REQUIREMENTS.md). Les lie
 | §3 | [RES-001](#res-001), [DOC-001](#doc-001), [ROM-004](#rom-004), [SIM-003](#sim-003), [GFX-004](#gfx-004), [ROM-005](#rom-005), [AUDIO-003](#audio-003), [GAME-001](#game-001), [TEST-004](#test-004), [GAME-002](#game-002), [GAME-003](#game-003), [SAVE-004](#save-004), [GAME-004](#game-004), [GAME-005](#game-005), [GAME-006](#game-006), [GAME-007](#game-007), [TEST-005](#test-005), [THOR-003](#thor-003), [GAME-008](#game-008), [GAME-009](#game-009), [SKY-001](#sky-001), [SKY-002](#sky-002), [GFX-006](#gfx-006), [UI-003](#ui-003), [QOL-002](#qol-002), [QOL-003](#qol-003), [GAME-010](#game-010), [GAME-011](#game-011), [QA-001](#qa-001), [QA-002](#qa-002), [REL-003](#rel-003) |
 | §4 | [RES-001](#res-001), [BUILD-001](#build-001), [DOC-001](#doc-001) |
 | §5 | [BUILD-001](#build-001), [LIC-001](#lic-001), [RUST-001](#rust-001), [EXEC-001](#exec-001), [FFI-001](#ffi-001), [MEM-001](#mem-001), [EXEC-003](#exec-003), [ANDROID-001](#android-001), [PERF-001](#perf-001), [EXEC-004](#exec-004), [CORE-001](#core-001), [EXEC-005](#exec-005), [MEM-004](#mem-004), [EXEC-007](#exec-007), [CORE-002](#core-002), [PERF-003](#perf-003), [EXEC-008](#exec-008), [ANDROID-003](#android-003), [PERF-004](#perf-004), [SKY-004](#sky-004), [REL-001](#rel-001), [REL-004](#rel-004) |
-| §6 | [EXEC-003](#exec-003), [THOR-001](#thor-001), [GFX-001](#gfx-001), [GFX-002](#gfx-002), [GFX-012](#gfx-012), [GFX-013](#gfx-013), [GFX-014](#gfx-014), [GFX-015](#gfx-015), [GFX-016](#gfx-016), [GFX-017](#gfx-017), [GFX-018](#gfx-018), [GFX-019](#gfx-019), [PERF-001](#perf-001), [EXEC-007](#exec-007), [PERF-002](#perf-002), [TEST-004](#test-004), [PERF-003](#perf-003), [EXEC-008](#exec-008), [TEST-005](#test-005), [THOR-002](#thor-002), [PERF-004](#perf-004), [THOR-003](#thor-003), [GAME-009](#game-009), [FF-003](#ff-003), [PERF-005](#perf-005), [GFX-005](#gfx-005), [GFX-007](#gfx-007), [GFX-008](#gfx-008), [GFX-009](#gfx-009), [GFX-010](#gfx-010), [GFX-011](#gfx-011), [DISPLAY-004](#display-004), [PERF-006](#perf-006), [PERF-007](#perf-007), [TEST-006](#test-006), [QA-002](#qa-002), [PERF-008](#perf-008), [TEST-007](#test-007), [REL-003](#rel-003), [REL-004](#rel-004), [QA-003](#qa-003), [BAL-001](#bal-001), [BAL-002](#bal-002), [BAL-003](#bal-003), [BAL-004](#bal-004), [GFX-020](#gfx-020), [GFX-021](#gfx-021) |
+| §6 | [EXEC-003](#exec-003), [THOR-001](#thor-001), [GFX-001](#gfx-001), [GFX-002](#gfx-002), [GFX-012](#gfx-012), [GFX-013](#gfx-013), [GFX-014](#gfx-014), [GFX-015](#gfx-015), [GFX-016](#gfx-016), [GFX-017](#gfx-017), [GFX-018](#gfx-018), [GFX-019](#gfx-019), [PERF-001](#perf-001), [EXEC-007](#exec-007), [PERF-002](#perf-002), [TEST-004](#test-004), [PERF-009](#perf-009), [PERF-003](#perf-003), [EXEC-008](#exec-008), [TEST-005](#test-005), [THOR-002](#thor-002), [PERF-004](#perf-004), [THOR-003](#thor-003), [GAME-009](#game-009), [FF-003](#ff-003), [PERF-005](#perf-005), [GFX-005](#gfx-005), [GFX-007](#gfx-007), [GFX-008](#gfx-008), [GFX-009](#gfx-009), [GFX-010](#gfx-010), [GFX-011](#gfx-011), [DISPLAY-004](#display-004), [PERF-006](#perf-006), [PERF-007](#perf-007), [TEST-006](#test-006), [QA-002](#qa-002), [PERF-008](#perf-008), [TEST-007](#test-007), [REL-003](#rel-003), [REL-004](#rel-004), [QA-003](#qa-003), [BAL-001](#bal-001), [BAL-002](#bal-002), [BAL-003](#bal-003), [BAL-004](#bal-004), [GFX-020](#gfx-020), [GFX-021](#gfx-021) |
 | §7 | [BUILD-001](#build-001), [ANDROID-001](#android-001), [THOR-001](#thor-001), [DISPLAY-001](#display-001), [GFX-001](#gfx-001), [SAVE-002](#save-002), [GFX-003](#gfx-003), [AUDIO-002](#audio-002), [DISPLAY-002](#display-002), [GAME-001](#game-001), [GAME-004](#game-004), [ANDROID-002](#android-002), [ANDROID-003](#android-003), [DISPLAY-003](#display-003), [INPUT-003](#input-003), [AUDIO-004](#audio-004), [THOR-002](#thor-002), [PERF-004](#perf-004), [THOR-003](#thor-003), [ANDROID-004](#android-004), [DISPLAY-004](#display-004), [INPUT-004](#input-004), [PERF-006](#perf-006), [PERF-008](#perf-008), [REL-001](#rel-001), [REL-002](#rel-002), [REL-003](#rel-003) |
 | §8 | [DISPLAY-001](#display-001), [INPUT-001](#input-001), [GFX-003](#gfx-003), [GFX-004](#gfx-004), [DISPLAY-002](#display-002), [INPUT-002](#input-002), [GAME-001](#game-001), [DISPLAY-003](#display-003), [INPUT-003](#input-003), [THOR-002](#thor-002), [THOR-003](#thor-003), [GFX-005](#gfx-005), [GFX-006](#gfx-006), [DISPLAY-004](#display-004), [UI-001](#ui-001), [UI-002](#ui-002), [UI-003](#ui-003), [INV-001](#inv-001), [MAP-001](#map-001), [GAME-011](#game-011), [QA-001](#qa-001), [QA-002](#qa-002) |
 | §9 | [GFX-001](#gfx-001), [GFX-002](#gfx-002), [GFX-012](#gfx-012), [GFX-013](#gfx-013), [GFX-014](#gfx-014), [GFX-015](#gfx-015), [GFX-016](#gfx-016), [GFX-017](#gfx-017), [GFX-018](#gfx-018), [GFX-019](#gfx-019), [GFX-003](#gfx-003), [GFX-004](#gfx-004), [DISPLAY-003](#display-003), [GFX-005](#gfx-005), [GFX-006](#gfx-006), [GFX-007](#gfx-007), [GFX-008](#gfx-008), [GFX-009](#gfx-009), [GFX-010](#gfx-010), [GFX-011](#gfx-011), [DISPLAY-004](#display-004), [QA-002](#qa-002), [PERF-008](#perf-008), [GFX-020](#gfx-020), [GFX-021](#gfx-021) |
@@ -71,7 +71,7 @@ Les exigences sont détaillées dans [REQUIREMENTS](../REQUIREMENTS.md). Les lie
 | §29 | [DOC-001](#doc-001), [DOC-002](#doc-002) |
 | §30 | [DOC-001](#doc-001), [DOC-002](#doc-002) |
 | §31 | [DOC-001](#doc-001), [REL-004](#rel-004), [DOC-002](#doc-002) |
-| §32 | [EXEC-001](#exec-001), [SIM-001](#sim-001), [SAVE-001](#save-001), [PERF-001](#perf-001), [TEST-001](#test-001), [TEST-002](#test-002), [SIM-002](#sim-002), [SAVE-003](#save-003), [GFX-003](#gfx-003), [ROM-003](#rom-003), [TEST-003](#test-003), [MEM-006](#mem-006), [PERF-002](#perf-002), [REPLAY-001](#replay-001), [GAME-001](#game-001), [TEST-004](#test-004), [GAME-004](#game-004), [REPLAY-002](#replay-002), [GAME-005](#game-005), [PERF-003](#perf-003), [TEST-005](#test-005), [THOR-003](#thor-003), [SAVE-005](#save-005), [SAVE-006](#save-006), [SLOT-003](#slot-003), [GAME-009](#game-009), [REPLAY-003](#replay-003), [PERF-005](#perf-005), [GAME-010](#game-010), [GAME-011](#game-011), [TEST-006](#test-006), [QA-001](#qa-001), [QA-002](#qa-002), [PERF-008](#perf-008), [TEST-007](#test-007), [QA-003](#qa-003) |
+| §32 | [EXEC-001](#exec-001), [SIM-001](#sim-001), [SAVE-001](#save-001), [PERF-001](#perf-001), [TEST-001](#test-001), [TEST-002](#test-002), [SIM-002](#sim-002), [SAVE-003](#save-003), [GFX-003](#gfx-003), [ROM-003](#rom-003), [TEST-003](#test-003), [MEM-006](#mem-006), [PERF-002](#perf-002), [REPLAY-001](#replay-001), [GAME-001](#game-001), [TEST-004](#test-004), [GAME-004](#game-004), [REPLAY-002](#replay-002), [GAME-005](#game-005), [PERF-009](#perf-009), [PERF-003](#perf-003), [TEST-005](#test-005), [THOR-003](#thor-003), [SAVE-005](#save-005), [SAVE-006](#save-006), [SLOT-003](#slot-003), [GAME-009](#game-009), [REPLAY-003](#replay-003), [PERF-005](#perf-005), [GAME-010](#game-010), [GAME-011](#game-011), [TEST-006](#test-006), [QA-001](#qa-001), [QA-002](#qa-002), [PERF-008](#perf-008), [TEST-007](#test-007), [QA-003](#qa-003) |
 | §33 | [TEST-001](#test-001), [DOC-001](#doc-001), [TEST-003](#test-003), [TEST-004](#test-004), [TEST-005](#test-005), [THOR-003](#thor-003), [SAVE-006](#save-006), [PERF-008](#perf-008), [TEST-007](#test-007), [LIC-002](#lic-002), [REL-001](#rel-001), [REL-002](#rel-002), [REL-003](#rel-003), [REL-004](#rel-004), [DOC-002](#doc-002) |
 | §34 | [RES-001](#res-001), [BUILD-001](#build-001), [DOC-001](#doc-001) |
 | §35 | [RES-001](#res-001), [DOC-001](#doc-001) |
@@ -1749,6 +1749,25 @@ Exercer une collecte, une utilisation, un changement d’étage et une sortie de
 - **Preuve attendue.** Liste des points de passage et première divergence par scène, sans dialogue ni capture dans Git.
 - **Résultats disponibles.** [docs/experiments/M05-progress.md](../../docs/experiments/M05-progress.md), [docs/experiments/M04-normal.md](../../docs/experiments/M04-normal.md)
 - **Documentation à tenir à jour.** [docs/architecture/GAME_EXECUTION.md](../../docs/architecture/GAME_EXECUTION.md), [docs/architecture/SIMULATION.md](../../docs/architecture/SIMULATION.md), [docs/TESTING.md](../../docs/TESTING.md)
+
+### PERF-009
+
+**P1 · REVIEW · Performance et énergie** — Réduire le coût du cœur commun sur le premier donjon
+
+Accélérer le calcul des deux écrans et le traitement des périodes de repos.
+
+- **But.** Réduire le temps par trame sans perdre de pixel, de son ou de pas logique.
+- **Dépendances.** [PERF-002](#perf-002)
+- **Prérequis.** Banc du donjon sur Windows, source locale vérifiée et commandes de référence.
+- **Approche.** Comparer les effets cumulés à chaque étape avant de comparer les durées des mêmes parcours.
+- **Fichiers connus.** [crates/sky-nds/src/video](../../crates/sky-nds/src/video), [crates/sky-nds/src/machine.rs](../../crates/sky-nds/src/machine.rs), [crates/sky-nds/src/machine/tests/dungeon_cost.rs](../../crates/sky-nds/src/machine/tests/dungeon_cost.rs)
+- **Complexité L et incertitude moyenne.** Priorité ou transparence incorrecte, interruption retardée, comparaison sous charge.
+- **Performance.** Mesurer la boucle du jeu et les deux écrans hors fenêtre sur le même poste.
+- **Critère.** Réduire le temps du parcours mesuré sur PC avec les mêmes observations à chaque étape.
+- **Contrôle.** Confronter les cas limites à la référence, rejouer les commandes du donjon et compiler le cœur pour Android ARM64. Recontrôler le P95 de sortie sans compilation concurrente et relancer la validation globale.
+- **Preuve attendue.** Temps avant et après, égalité des effets et limites de la mesure.
+- **Résultats disponibles.** [docs/experiments/M05-core-cost.md](../../docs/experiments/M05-core-cost.md)
+- **Documentation à tenir à jour.** [docs/PROJECT_STATUS.md](../../docs/PROJECT_STATUS.md), [docs/PERFORMANCE.md](../../docs/PERFORMANCE.md)
 
 ### PERF-003
 
