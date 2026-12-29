@@ -10,7 +10,7 @@ use crate::FRAME_CYCLES;
 mod tests;
 
 const SECOND_NS: u64 = 1_000_000_000;
-const BUS_HZ: u64 = 33_513_982;
+pub(crate) const BUS_HZ: u64 = 33_513_982;
 const PERIOD: u64 = FRAME_CYCLES as u64 * SECOND_NS;
 const MAX_PENDING: u64 = 4;
 const MAX_BATCH: u8 = 2;

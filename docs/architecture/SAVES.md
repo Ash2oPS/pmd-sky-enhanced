@@ -1,5 +1,7 @@
 # Sauvegarde native et transport
 
+Les deux lecteurs [choisissent une partie avant la session](SAVE_SLOTS.md#catalogue-du-lecteur). Le jeu conserve ses propres commandes et ses points de sauvegarde. L’identité de la partie demeure fixe tant que la session possède son verrou. Une nouvelle partie utilise une mémoire vierge. L’aperçu animé de l’équipe utilise les ressources déjà vérifiées sans faire progresser le jeu.
+
 Lors des [deux sauvegardes normales](../experiments/M04-normal.md), un contrôle valide en mémoire peut encore précéder un échec de stockage. Attendre la confirmation du rédacteur avant de déclarer la génération disponible. Vérifier la réouverture dans un processus neuf.
 
 Le [contrôle de copie native](../experiments/M07-native-copy.md) compare chaque octet après deux lectures indépendantes et réexport vers une destination neuve. Seules des générations créées par le lecteur ont été vérifiées. La provenance WatermelonDS reste à confirmer.

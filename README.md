@@ -10,6 +10,22 @@ Fondations indépendantes en Rust pour l’édition européenne personnelle, sur
 
 Avec la source locale autorisée et son empreinte dans le dossier privé, ouvrir `target/release/sky-desktop.exe` dans le dépôt. La fenêtre regroupe les deux écrans. Les sauvegardes du lecteur restent dans `private/desktop`. Pour reconstruire le programme, voir [la préparation](docs/BUILD.md).
 
+## Sauvegardes sur Windows et Android
+
+Au lancement, la dernière partie jouée est sélectionnée. Les flèches haut et bas changent de ligne. Gauche et droite changent de page. Au toucher, choisir une ligne puis valider en bas de l’écran. La fiche montre les informations vérifiées et le duo au repos à l’étape actuelle de l’histoire.
+
+| Dans le sélecteur | Effet |
+|---|---|
+| A ou Entrée | Ouvrir la partie, puis suivre le menu du jeu |
+| Y | Commencer une nouvelle partie indépendante. Elle apparaît dans la liste à la première sauvegarde |
+| X | Renommer la fiche, dupliquer une partie, consulter la version précédente ou accéder aux archives |
+| R sur un seul écran | Consulter la fiche, puis le profil |
+| B ou Échap | Revenir ou quitter le sélecteur |
+
+En jeu, sauvegarder normalement. Pour revenir à la liste, attendre le menu principal du jeu puis utiliser Retour sur Android ou Échap sur Windows. Une interruption en donjon reste à usage unique. L’[historique](docs/architecture/SAVE_SLOTS.md) permet de retrouver une sauvegarde normale dans une autre partie. L’archivage se défait sous **X → Archives**.
+
+## Commandes Windows en jeu
+
 | Action | Commande |
 |---|---|
 | Valider, revenir | Entrée, Échap |

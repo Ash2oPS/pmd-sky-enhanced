@@ -4,6 +4,8 @@
 
 ## Conditions éliminatoires
 
+Pour les [sauvegardes du lecteur](architecture/SAVE_SLOTS.md#catalogue-du-lecteur), séparer choix de partie et choix du jeu. Charger une génération vérifiée dans une machine vierge. Inventorier et afficher sans exécuter de pas. En cas de retour, attendre le menu d’origine et la fin des écritures. Toute copie doit conserver sa source. Un échec de lecture ne vaut jamais permission de recommencer à zéro.
+
 Pour le [losange des capacités](experiments/QOL-004-losange.md), garder la direction native et résoudre la capacité par le chemin L + A de l’édition contrôlée. Réserver le seul bit de favori pendant un pas, puis rétablir les affectations avant la publication du stockage. Ne jamais programmer une deuxième attaque, modifier un coût ni déduire une cible d’informations cachées. Le menu reste accessible.
 
 Pour les [ambiances des donjons](experiments/GFX-023-ambiances.md), calculer la lumière sur le décor à sa résolution d’origine. Conserver les silhouettes, les attaques et le texte dans la projection finale. Préparer les programmes dans un contexte indépendant. Deux contextes qui dessinent en partageant les mêmes objets ont provoqué des arrêts du pilote sur PC.

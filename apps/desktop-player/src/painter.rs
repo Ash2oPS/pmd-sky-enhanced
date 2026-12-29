@@ -47,6 +47,12 @@ impl Painter {
         &self.pixels
     }
 
+    /// The pre-boot menu uses different source sizes and the same host footer.
+    pub fn menu_canvas(&mut self) -> &mut [u32] {
+        self.last = None;
+        &mut self.pixels[..self.canvas]
+    }
+
     /// Validate both views before replacing any part of the last good frame.
     pub fn draw(&mut self, layout: Layout, screens: (&[u32], &[u32])) -> io::Result<()> {
         let views = [

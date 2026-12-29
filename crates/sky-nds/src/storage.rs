@@ -11,6 +11,7 @@ use std::path::Path;
 use std::sync::mpsc::{self, Receiver, SyncSender, TryRecvError};
 use std::thread::{self, JoinHandle};
 
+pub mod catalog;
 mod promotion;
 pub use promotion::{promote_trial, verify_promotion};
 
@@ -269,19 +270,30 @@ impl NativeStore {
         if machine.frames() != 0 || machine.cycles() != 0 || machine.revision() != 0 {
             return Err(Failure::WrongSession);
         }
-        let fingerprint = machine.fingerprint();
-        let id = context(fingerprint);
+        let id = context(machine.fingerprint());
         let slot = Slot::open(root, profile, slot_id, id)?;
+        Self::from_locked(slot, machine)
+    }
+
+    // Keep the lock acquired during selection through the entire session.
+    // Start the worker before loading the machine: an error must leave the
+    // unstepped machine available to the menu for another selection.
+    fn from_locked(slot: Slot, machine: &mut Machine) -> Result<Self> {
+        let fingerprint = machine.fingerprint();
         let generation = slot.history()?.first().copied().unwrap_or(0);
-        if generation != 0 {
-            let image = slot.load(generation)?;
-            if !acceptable(&image, id) || !machine.load_save(image.raw()) {
-                return Err(Failure::InvalidNativeData);
-            }
+        let image = (generation != 0)
+            .then(|| slot.load(generation))
+            .transpose()?;
+        let mut writer = Writer::new(slot, generation, 0)?;
+        if let Some(image) = image
+            && (!acceptable(&image, context(fingerprint)) || !machine.load_save(image.raw()))
+        {
+            return Err(Failure::InvalidNativeData);
         }
         let current = machine.revision();
+        writer.confirmed = current;
         Ok(Self {
-            writer: Writer::new(slot, generation, current)?,
+            writer,
             fingerprint,
             current,
             submitted: current,

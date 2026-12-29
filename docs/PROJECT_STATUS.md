@@ -1,5 +1,7 @@
 # État au 29 décembre 2026
 
+**[Sauvegardes multiples](experiments/SLOT-005-selection.md).** Le lecteur permet de choisir, renommer, dupliquer, archiver et récupérer une partie. La fiche montre le duo endormi sur ses paillasses selon la progression. Deux parties indépendantes et la reprise unique ont été rejouées sur PC. Les 44 vues utilisent des étapes de test. L’interface Android est vérifiée sur hôte et la bibliothèque ARM64 compile. La Thor reste à qualifier.
+
 **[Losange des capacités](experiments/QOL-004-losange.md).** En donjon, maintenir R2 puis choisir A, B, X ou Y. Windows accepte RT ou Maj et les positions 1 à 4. Le jeu garde sa direction et son favori L + A. Les quatre emplacements sont comparés au menu sur PC. Le combat de la plage, le clavier, les manettes simulées, le tactile et le rendu Android ont des contrôles sur hôte. La bibliothèque ARM64 compile. Aucun déploiement sur la Thor pour cette modification.
 
 **[Caméra au stick droit](experiments/GFX-025-camera.md).** Dans les six familles de vues en relief du lecteur Android, le stick droit décale le regard et le relâchement recentre la vue. Les contrôles sur PC couvrent la manette simulée, le toucher, le dessin hors écran et la reprise. La sensation du geste sur la Thor reste à vérifier.

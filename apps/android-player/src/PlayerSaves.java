@@ -1,0 +1,303 @@
+package org.skyfoundation.player;
+
+import android.graphics.Bitmap;
+import android.os.SystemClock;
+import android.view.KeyEvent;
+import android.widget.FrameLayout;
+import java.text.Normalizer;
+import java.util.TimeZone;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.locks.LockSupport;
+
+/** The UI owns both views. The engine is the sole caller of the native menu.
+ * A command owns the spare images until the main thread receives its reply.
+ * No lock, I/O, native drawing or bitmap conversion on the UI thread. */
+final class PlayerSaves {
+    static final int WIDTH = 1920, DETAIL = 1240, HEIGHT = 1080;
+    static final int FIRST_MS = 25, SECOND_MS = 26, NEW_POSE = 27, HEADER = 28;
+    static final int SLEEP_Y = 196, SLEEP_HEIGHT = 393, SLEEP_WORDS = DETAIL * SLEEP_HEIGHT;
+    static final int CAPACITY = HEADER + (WIDTH + DETAIL) * HEIGHT + SLEEP_WORDS;
+    static final int DRAW = 0, UP = 1, DOWN = 2, LEFT = 3, RIGHT = 4, CONFIRM = 5, BACK = 6,
+            MANAGE = 7, NEW = 8, DETAILS = 9, TAP = 10, SCROLL = 11, RENAME = 12, REFRESH = 13;
+    static final int STAY = 0, PLAY = 1, QUIT = 2, MISS = 3;
+    private static final int SYSTEM = Integer.MIN_VALUE;
+
+    static final class Sleep {
+        final int firstMs, secondMs;
+        final Bitmap alternate;
+
+        Sleep(int[] pixels, boolean single) {
+            firstMs = pixels[FIRST_MS];
+            secondMs = pixels[SECOND_MS];
+            int offset = HEADER + (single ? WIDTH : WIDTH + DETAIL) * HEIGHT;
+            alternate = Bitmap.createBitmap(pixels, offset, DETAIL, DETAIL, SLEEP_HEIGHT,
+                    Bitmap.Config.ARGB_8888);
+            alternate.setDensity(Bitmap.DENSITY_NONE);
+            alternate.prepareToDraw();
+        }
+    }
+
+    static final class Picture {
+        private Bitmap top, bottom;
+        private String name;
+        private Sleep sleep;
+
+        private static Bitmap copy(Bitmap image, int width, int[] pixels, int offset) {
+            if (image == null) {
+                image = Bitmap.createBitmap(width, HEIGHT, Bitmap.Config.ARGB_8888);
+                image.setDensity(Bitmap.DENSITY_NONE);
+                image.setHasAlpha(false);
+            }
+            image.setPixels(pixels, offset, width, 0, 0, width, HEIGHT);
+            image.prepareToDraw();
+            return image;
+        }
+
+        void read(int[] pixels, boolean single, Sleep cached) {
+            if (pixels[0] < -1 || pixels[0] >= FIRST_MS)
+                throw new IllegalStateException("Invalid label length");
+            name = pixels[0] < 0 ? null : new String(pixels, 1, pixels[0]);
+            top = copy(top, WIDTH, pixels, HEADER);
+            if (!single) bottom = copy(bottom, DETAIL, pixels, HEADER + WIDTH * HEIGHT);
+            sleep = null;
+            if (pixels[FIRST_MS] > 0 && pixels[SECOND_MS] > 0) {
+                if (pixels[NEW_POSE] == 1) sleep = new Sleep(pixels, single);
+                else if (cached != null && cached.firstMs == pixels[FIRST_MS]
+                        && cached.secondMs == pixels[SECOND_MS]) sleep = cached;
+            }
+        }
+    }
+
+    static final class Request {
+        final int code, first, last, device;
+        final String name;
+        final boolean single;
+        final Picture picture;
+
+        Request(int code, int first, int last, int device, String name, boolean single, Picture spare) {
+            this.code = code;
+            this.first = first;
+            this.last = last;
+            this.device = device;
+            this.name = name;
+            this.single = single;
+            this.picture = spare;
+        }
+    }
+
+    private final PlayerActivity owner;
+    private final Thread engine;
+    private final AtomicReference<Request> pending = new AtomicReference<>();
+    private int[] pixels; // Engine thread only. No copies while the menu is idle.
+    private Sleep cached;
+    private final PlayerSavePanel top;
+    private PlayerSavePanel bottom;
+    private Picture front, spare = new Picture();
+    private boolean active, busy, dirty = true, detached, closing, play;
+    private long acceptAfter;
+
+    PlayerSaves(PlayerActivity owner, PlayerSurface primary, Thread engine) {
+        this.owner = owner;
+        this.engine = engine;
+        top = new PlayerSavePanel((FrameLayout) primary.getParent(), this, WIDTH);
+    }
+
+    // Called exclusively by the owning engine. Taking a request is the commit
+    // point for input delivery. A pause cannot replay an accepted operation.
+    boolean process(long handle) {
+        Request r = pending.getAndSet(null);
+        if (r == null) return false;
+        if (pixels == null) pixels = new int[CAPACITY];
+        int offset = TimeZone.getDefault().getOffset(System.currentTimeMillis()) / 60000;
+        int status = PlayerActivity.choose(handle, r.code, r.first, r.last,
+                r.name, r.single, offset, pixels);
+        if (status < STAY || status > MISS) throw new IllegalStateException("Save menu failed");
+        if (status == STAY) {
+            // Even a superseded request may carry a new pose. Keep its
+            // immutable pixels ready for the subsequent layout revision.
+            r.picture.read(pixels, r.single, cached);
+            cached = r.picture.sleep;
+        } else if (status != MISS) {
+            pixels = null;
+            cached = null;
+        }
+        owner.runOnUiThread(() -> complete(r, status));
+        return true;
+    }
+
+    private void post(int code, int a, int b, int device, String label) {
+        top.cancelTouch();
+        busy = true;
+        syncSleep();
+        pending.set(new Request(code, a, b, device, label, bottom == null, spare));
+        spare = null;
+        LockSupport.unpark(engine);
+    }
+
+    private void redraw() {
+        if (dirty && active && !busy && !closing && !detached) {
+            dirty = false;
+            post(DRAW, 0, 0, SYSTEM, null);
+        } else syncSleep();
+    }
+
+    private void syncSleep() {
+        top.syncSleep();
+        if (bottom != null) bottom.syncSleep();
+    }
+
+    private void revoke() {
+        top.cancelTouch();
+        Request r = pending.getAndSet(null);
+        if (r != null) {
+            busy = false;
+            spare = r.picture;
+            if (r.code == DRAW) dirty = true;
+        }
+    }
+
+    void activate(boolean running) {
+        active = running;
+        acceptAfter = SystemClock.uptimeMillis();
+        if (!running && closing) owner.finishSaves(this, play);
+        else if (!running) {
+            revoke();
+            syncSleep();
+        }
+        else redraw();
+    }
+
+    void layout(PlayerSurface secondary) {
+        if (detached || closing) return;
+        revoke();
+        FrameLayout host = secondary != null && secondary.ready()
+                ? (FrameLayout) secondary.getParent() : null;
+        if (bottom != null && bottom.getParent() != host) {
+            bottom.detach();
+            bottom = null;
+            dirty = true;
+        }
+        if (host != null && bottom == null) {
+            bottom = new PlayerSavePanel(host, this, DETAIL);
+            dirty = true;
+        }
+        redraw();
+    }
+
+    void cancelDevice(int device) {
+        top.cancelDevice(device);
+        Request r = pending.get();
+        if (r != null && r.device == device && pending.compareAndSet(r, null)) {
+            spare = r.picture;
+            busy = false;
+            syncSleep();
+        }
+    }
+
+    void detach() {
+        detached = true;
+        revoke();
+        top.detach();
+        if (bottom != null) bottom.detach();
+        front = spare = null;
+    }
+
+    private void complete(Request request, int status) {
+        if (detached) return;
+        busy = false;
+        if (status == PLAY || status == QUIT) {
+            closing = true;
+            play = status == PLAY;
+            if (!active) {
+                owner.finishSaves(this, play);
+                return;
+            }
+            if (bottom != null) bottom.fadeOut(null);
+            top.fadeOut(() -> owner.finishSaves(this, play));
+            return;
+        }
+        if (dirty || status == MISS) {
+            spare = request.picture;
+            redraw();
+            return;
+        }
+        spare = front != null ? front : new Picture();
+        front = request.picture;
+        boolean animate = request.code >= CONFIRM && request.code != SCROLL
+                && (request.code != TAP || request.first / WIDTH >= 896
+                    || front.name != null || top.editing());
+        top.present(front.top, front.name, animate, bottom == null ? front.sleep : null);
+        if (bottom != null) bottom.present(front.bottom, null, animate, front.sleep);
+    }
+
+    boolean ready() {
+        return active && !busy && !dirty && !detached && !closing && front != null
+                && owner.hasWindowFocus() && !owner.isFinishing();
+    }
+
+    private void send(int code, int a, int b, int device) {
+        if (!ready()) return;
+        String label = null;
+        if (top.editing()) {
+            if (code == CONFIRM) code = RENAME;
+            if (code == RENAME || code == TAP) {
+                label = Normalizer.normalize(top.name().trim(), Normalizer.Form.NFC);
+            } else if (code != BACK) return;
+        }
+        post(code, a, b, device, label);
+    }
+
+    void back() {
+        if (active && front == null && !closing) owner.finishSaves(this, false);
+        else send(BACK, 0, 0, SYSTEM);
+    }
+    void enterName() { send(CONFIRM, 0, 0, SYSTEM); }
+    void tap(int first, int last, int device) { send(TAP, first, last, device); }
+    void scroll(int lines, int device) { send(SCROLL, lines, 0, device); }
+
+    void move(int device, float x, float y) {
+        int direction = Math.abs(y) >= Math.abs(x) ? (y > 0 ? DOWN : UP) : (x > 0 ? RIGHT : LEFT);
+        send(direction, 0, 0, device);
+    }
+
+    boolean key(KeyEvent event) {
+        int key = event.getKeyCode();
+        int code;
+        switch (key) {
+            case KeyEvent.KEYCODE_BUTTON_A:
+            case KeyEvent.KEYCODE_DPAD_CENTER:
+            case KeyEvent.KEYCODE_ENTER:
+            case KeyEvent.KEYCODE_NUMPAD_ENTER: code = CONFIRM; break;
+            case KeyEvent.KEYCODE_ESCAPE:
+            case KeyEvent.KEYCODE_BUTTON_B: code = BACK; break;
+            default:
+                // Text, accents, spaces and cursor movement belong to the editor.
+                if (top.editing()) return KeyEvent.isGamepadButton(key);
+                switch (key) {
+                    case KeyEvent.KEYCODE_DPAD_UP: code = UP; break;
+                    case KeyEvent.KEYCODE_DPAD_DOWN: code = DOWN; break;
+                    case KeyEvent.KEYCODE_PAGE_UP:
+                    case KeyEvent.KEYCODE_DPAD_LEFT: code = LEFT; break;
+                    case KeyEvent.KEYCODE_PAGE_DOWN:
+                    case KeyEvent.KEYCODE_DPAD_RIGHT: code = RIGHT; break;
+                    case KeyEvent.KEYCODE_SPACE:
+                    case KeyEvent.KEYCODE_A: code = CONFIRM; break;
+                    case KeyEvent.KEYCODE_B: code = BACK; break;
+                    case KeyEvent.KEYCODE_X:
+                    case KeyEvent.KEYCODE_BUTTON_X: code = MANAGE; break;
+                    case KeyEvent.KEYCODE_Y:
+                    case KeyEvent.KEYCODE_BUTTON_Y: code = NEW; break;
+                    case KeyEvent.KEYCODE_R:
+                    case KeyEvent.KEYCODE_BUTTON_R1: code = DETAILS; break;
+                    default: return KeyEvent.isGamepadButton(key);
+                }
+        }
+        if (event.getAction() == KeyEvent.ACTION_DOWN && !event.isCanceled()
+                && event.getEventTime() >= acceptAfter && !event.isCtrlPressed()
+                && !event.isAltPressed() && !event.isMetaPressed()
+                && (event.getRepeatCount() == 0 || code <= RIGHT)) {
+            send(code, 0, 0, event.getDeviceId());
+        }
+        return true;
+    }
+}

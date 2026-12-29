@@ -20,9 +20,8 @@ fn find(fnt: &[u8], id: u16, name: &[u8], directory: bool) -> Option<u16> {
     let mut data = fnt.get(offset..)?;
     let mut file_id = half(fnt, index * 8 + 4)?;
     let mut result = None;
-    // Both directories in this profile are small. A missing terminator
-    // must not turn a single portrait request into a full table scan.
-    for _ in 0..1024 {
+    // MAP_BG has 1477 entries. Bound searches even on an absent terminator.
+    for _ in 0..2048 {
         let (&tag, rest) = data.split_first()?;
         if tag == 0 {
             return result;

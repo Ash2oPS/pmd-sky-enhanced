@@ -60,6 +60,8 @@ public final class OptionsActivityCheck {
         controller.create();
         engine.join(2000);
         assertFalse(engine.isAlive());
+        // These tests start in the guest, after interactive slot selection.
+        activity.finishSaves(getField(activity, "saves"), true);
         assertEquals(0, epoch());
         controller.start().resume();
         primary = getField(activity, "primary");

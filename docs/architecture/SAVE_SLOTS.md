@@ -1,5 +1,17 @@
 # Emplacements et historique de sauvegarde
 
+## Catalogue du lecteur
+
+Le [sélecteur](../../crates/sky-nds/src/selection.rs) consulte le [catalogue](../../crates/sky-nds/src/storage/catalog.rs) de la cartouche vérifiée avant le premier pas. Sur le profil local, `main` conserve le numéro 1 et toutes ses générations. Chaque nouvelle partie reçoit un identifiant `adventure-N`. La liste montre trois lignes à la fois et garde l’ordre des numéros. Les libellés identiques affichent un numéro supplémentaire. Le nombre de parties dépend du stockage disponible.
+
+Le catalogue ne déplace aucune ancienne sauvegarde. Un répertoire vide réservé à une partie abandonnée avant sa première sauvegarde reste invisible et réutilisable. Le mode de laboratoire activé par une graine explicite `trial.sav` reste isolé. Le retrait du sélecteur d’essai après [adoption](../experiments/EXP-0079-adoption.md) laisse son historique privé hors de la liste.
+
+Le [répertoire du profil](../../crates/sky-saves/src/store/directory.rs) conserve le libellé, l’archivage, la filiation, l’ordre des ouvertures et la dernière utilisation dans `profiles/local/catalog/<id>.json`. L’absence de libellé laisse le nom d’équipe vérifié ou « Partie » suivi du numéro. Les libellés de 1 à 24 caractères n’entrent jamais dans les chemins. Un verrou court sérialise les réservations et les changements du catalogue. La publication remplace le libellé après synchronisation et relecture d’un fichier temporaire privé. Un numéro d’ordre croissant trie les ouvertures, même si l’horloge recule.
+
+Chaque opération vérifie la fiche présentée, sa révision, le contexte et les identités des générations sous le verrou de la partie. Le lecteur transmet ce même verrou à l’unique rédacteur. Une modification concurrente impose une nouvelle lecture et un nouveau choix. L’inventaire et le dessin ne lancent aucune simulation. La [lecture de la progression](../experiments/SLOT-005-lecture.md) ne consomme donc pas une interruption.
+
+**Dupliquer** et **Historique** publient une génération normale vérifiée sous un nouvel identifiant. Une interruption active ou consommée ne peut devenir une nouvelle partie. Si le dernier contenu est abîmé, une déclaration reconnue et compatible permet de rechercher une version normale antérieure. La récupération exige une confirmation et préserve même les octets endommagés. Sans identité vérifiable, aucune récupération automatique. L’archivage masque la partie et son historique. Les archives permettent de la réafficher. Le sélecteur ne propose aucun effacement définitif.
+
 Le [parcours de deux sauvegardes](../experiments/M04-normal.md) conserve le même emplacement entre sept processus. La première génération survit à un refus de partage Windows avant publication de la seconde. Après nouvelle tentative, les deux restent lisibles et les deux reprises retrouvent la plus récente.
 
 La [vérification interprocessus](../experiments/M04-slot-isolation.md) ouvre deux slots de même nom dans deux profils. Sur Windows, un échec juste avant publication laisse la première génération intacte. Une reprise fraîche retrouve chaque profil séparément.

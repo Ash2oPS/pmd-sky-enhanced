@@ -19,6 +19,7 @@ const FADE_MS: u128 = 110;
 type Screens<'a> = (&'a [u32], &'a [u32]);
 
 mod moves;
+mod picker;
 #[cfg(test)]
 mod tests;
 
@@ -277,8 +278,9 @@ fn opacity(elapsed: Duration) -> u8 {
     (elapsed.as_millis().min(FADE_MS) * 255 / FADE_MS) as u8
 }
 
-fn run(machine: &mut Machine, store: &mut NativeStore) -> Result<()> {
-    let mut display = Displays::new(true)?;
+fn run(mut display: Displays, machine: &mut Machine, store: &mut NativeStore) -> Result<bool> {
+    display.visible = true;
+    display.configure(Mode::Landscape, 2)?;
     display.moves = Some(moves::Moves::new(machine));
     display.draw(machine.screens())?;
     display.opacity(0);
@@ -292,6 +294,7 @@ fn run(machine: &mut Machine, store: &mut NativeStore) -> Result<()> {
     let mut transition = Instant::now();
     let mut last_alpha = 0;
     let mut closing = false;
+    let mut choose_again = false;
     let mut running = false;
     loop {
         let mut repaint = false;
@@ -367,6 +370,12 @@ fn run(machine: &mut Machine, store: &mut NativeStore) -> Result<()> {
             let pulse = pacer.poll(nanos());
             for _ in 0..pulse.steps {
                 display.inputs.poll_pads();
+                if display.inputs.back_pressed() && !store.dirty() && machine.at_main_menu() {
+                    choose_again = true;
+                    closing = true;
+                    transition = Instant::now();
+                    break;
+                }
                 display.step(machine, Instant::now())?;
                 if !pacer.commit() {
                     return Err("unexpected frame reservation".into());
@@ -395,7 +404,7 @@ fn run(machine: &mut Machine, store: &mut NativeStore) -> Result<()> {
         }
         wake.wait(wait);
     }
-    Ok(())
+    Ok(choose_again)
 }
 
 pub fn play() -> Result<()> {
@@ -408,8 +417,17 @@ pub fn play() -> Result<()> {
     let mut machine = Machine::new(game);
     let home = root.join("desktop");
     fs::create_dir_all(&home)?;
-    let mut store = NativeStore::open(&home, "main", &mut machine)?;
-    let result = run(&mut machine, &mut store);
-    store.flush(&machine)?;
-    result
+    loop {
+        let display = Displays::new(false)?;
+        let Some(mut store) = picker::choose(&display.primary, &home, &mut machine)? else {
+            return Ok(());
+        };
+        let result = run(display, &mut machine, &mut store);
+        store.flush(&machine)?;
+        drop(store);
+        if !result? {
+            return Ok(());
+        }
+        machine = Machine::new(machine.into_cartridge());
+    }
 }

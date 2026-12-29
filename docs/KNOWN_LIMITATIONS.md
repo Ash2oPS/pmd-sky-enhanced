@@ -1,5 +1,7 @@
 # Limites connues
 
+Le [sélecteur de sauvegardes](experiments/SLOT-005-selection.md) a été vérifié sur Windows et sur le banc Android du poste. Les parties de test jouées couvrent les deux premiers chapitres. Les étapes suivantes et les évolutions utilisent des fiches de test. Le décor de repli garde deux paillasses lorsque le scénario ne permet pas de confirmer la halte. Le lecteur Android n’a pas été déployé sur la Thor pour cette vérification.
+
 Les [capacités rapides](experiments/QOL-004-losange.md) concernent le meneur dans un donjon reconnu, en affichage adaptatif sur Android. Une capacité liée reste dans le menu. Les boutons affichés sur Android suivent le profil Thor. La manette physique, la réaffectation personnalisée, les situations de fin de jeu et les capacités modifiées restent à éprouver. La validation PC ne mesure pas la latence de la console.
 
 Les [228 éclairages en relief](experiments/GFX-023-ambiances.md) ont été dessinés sur PC. Deux parcours seulement ont été rejoués dans la simulation. Les météos non neutres proviennent de scènes de test. L’état du temps figé dépend de la section. Sur un pilote sans import de programme compilé, la première entrée peut ralentir. La cadence sur deux écrans et la chauffe en jeu sur la Thor restent inconnues.

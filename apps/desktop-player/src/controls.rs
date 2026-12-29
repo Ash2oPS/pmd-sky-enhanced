@@ -280,6 +280,13 @@ impl Controls {
         Ok(())
     }
 
+    /// Only a new B/Escape press can leave the verified native root.
+    pub fn back_pressed(&self) -> bool {
+        self.focused
+            && (self.keyboard.pending[1] > 0
+                || self.pads.iter().any(|pad| pad.buttons.pending[1] > 0))
+    }
+
     pub fn sample(&mut self) -> Sample {
         self.sample_with_moves().0
     }

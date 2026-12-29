@@ -5,7 +5,7 @@
 #[path = "portrait/nitro.rs"]
 pub(crate) mod nitro;
 #[path = "portrait/px.rs"]
-mod px;
+pub(crate) mod px;
 
 const COUNT: usize = 1155;
 const ROW: usize = 40 * 4;

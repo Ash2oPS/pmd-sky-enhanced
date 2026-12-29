@@ -117,6 +117,7 @@ fn private_menu() {
         assert!(m.frame(keys, touch, true).is_ok());
         let elapsed = start.elapsed();
         let reference = capture(&Path::new(&root).join(format!("{frame}.bmp")));
+        assert_eq!(m.at_main_menu(), frame != 1302, "root selection {frame}");
         let owners = m.hw.video.take_layer_owners();
         let (a, b) = m.screens();
         let native = a.iter().chain(b);

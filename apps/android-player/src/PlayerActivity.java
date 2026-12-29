@@ -29,7 +29,12 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
         InputManager.InputDeviceListener {
     static final String TAG = "SkyPlayer";
     private static final Object SESSION = new Object();
+    // Headless replays use open. Interactive sessions enter through openMenu.
     static native long open(String filesDir, int audioProfile);
+    static native long openMenu(String filesDir, int audioProfile);
+    static native int choose(long handle, int command, int first, int last,
+            String name, boolean single, int offsetMinutes, int[] pixels);
+    static native int atMenu(long handle);
     static native int audio(long handle, int profile);
     static native int poll(long handle, long elapsed);
     static native int frame(long handle, int keys, int touchX, int touchY,
@@ -59,6 +64,8 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
     private final PlayerOptions.Clicks clicks = new PlayerOptions.Clicks();
     private PlayerOptions options;
     private PlayerOptionsView menu;
+    private volatile PlayerSaves saves;
+    private volatile boolean leavingGame;
     private final SparseBooleanArray heldSticks = new SparseBooleanArray();
     private boolean enhanced = true, smooth = true;
     private volatile boolean depth;
@@ -94,6 +101,7 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
                     OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::back);
         }
+        showSaves();
         engine.start();
     }
 
@@ -171,13 +179,16 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
 
     @Override public void onDestroy() {
         engine.shutdown();
+        if (saves != null) saves.detach();
+        saves = null;
         dropSecondary();
         primary.release();
         super.onDestroy();
     }
 
     private void updateSession() {
-        boolean next = options == null && resumed && hasWindowFocus() && !isFinishing() && primary != null && primary.ready();
+        boolean next = !leavingGame && options == null && resumed && hasWindowFocus()
+                && !isFinishing() && primary != null && primary.ready();
         if (next == running) return;
         running = next;
         if (diamond != null) diamond.reset();
@@ -186,12 +197,14 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
         input.clear();
         Log.i(TAG, running ? "resume" : "pause");
         engine.activate(running);
+        if (saves != null) saves.activate(next);
     }
 
     void surfaceChanged(PlayerSurface panel) {
         if (panel == primary && diamond != null) diamond.reset();
         if (panel == secondary) primary.stack(!panel.showing());
         if (panel == primary) updateSession();
+        if (saves != null) saves.layout(secondary);
         placeOptions();
     }
 
@@ -201,7 +214,7 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
     }
 
     boolean acceptsTouch(PlayerSurface panel) {
-        return running && (panel == primary || panel == secondary);
+        return running && saves == null && (panel == primary || panel == secondary);
     }
 
     PlayerInput input() { return input; }
@@ -219,7 +232,33 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
     private void back() {
         if (diamond != null && diamond.dismiss()) return;
         if (options != null) finishOptions(false);
-        else finishAndRemoveTask();
+        else if (saves != null) saves.back();
+        else if (running) {
+            // Stop the guest and finish any accepted write before deciding
+            // whether the native main menu is a safe return to the file list.
+            leavingGame = true;
+            updateSession();
+        } else if (!leavingGame) finishAndRemoveTask();
+    }
+
+    private void showSaves() {
+        menuFont = null;
+        saves = new PlayerSaves(this, primary, engine);
+        saves.layout(secondary);
+    }
+
+    void finishSaves(PlayerSaves source, boolean play) {
+        if (saves != source) return;
+        if (!play) {
+            engine.shutdown();
+            finishAndRemoveTask();
+        }
+        source.detach();
+        input.clear();
+        clicks.clear();
+        if (play && running && depth) primary.warmRelief();
+        saves = null;
+        LockSupport.unpark(engine);
     }
 
     private void placeOptions() {
@@ -280,6 +319,7 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
     }
 
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
+        if (saves != null) return saves.key(event) || super.dispatchKeyEvent(event);
         int key = event.getKeyCode();
         boolean down = event.getAction() == KeyEvent.ACTION_DOWN;
         boolean press = down && event.getRepeatCount() == 0 && !event.isCanceled();
@@ -336,7 +376,7 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
 
     @Override public boolean dispatchGenericMotionEvent(MotionEvent event) {
         int id = event.getDeviceId();
-        if ((options != null || heldSticks.get(id))
+        if ((saves != null || options != null || heldSticks.get(id))
                 && event.isFromSource(android.view.InputDevice.SOURCE_JOYSTICK)) {
             float x = event.getAxisValue(MotionEvent.AXIS_HAT_X);
             float y = event.getAxisValue(MotionEvent.AXIS_HAT_Y);
@@ -346,15 +386,17 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
             }
             float size = Math.max(Math.abs(x), Math.abs(y));
             if (size < 0.35f || event.getActionMasked() == MotionEvent.ACTION_CANCEL) heldSticks.delete(id);
-            else if (size > 0.55f && !heldSticks.get(id) && options != null) {
+            else if (size > 0.55f && !heldSticks.get(id) && (options != null || saves != null)) {
                 heldSticks.put(id, true);
-                if (acceptsOptions(menu)) {
+                if (saves != null) saves.move(id, x, y);
+                else if (acceptsOptions(menu)) {
                     if (Math.abs(y) >= Math.abs(x)) moveOptions(y > 0 ? 1 : -1, 0);
                     else moveOptions(0, x > 0 ? 1 : -1);
                 }
             }
             return true;
         }
+        if (saves != null) return super.dispatchGenericMotionEvent(event);
         int previous = input.look();
         if (!running || !input.axes(event)) return super.dispatchGenericMotionEvent(event);
         if (depth && enhanced && previous != input.look()) primary.offer();
@@ -372,6 +414,7 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
         if (running && depth && enhanced && previous != input.look()) primary.offer();
         clicks.cancelDevice(id);
         heldSticks.delete(id);
+        if (saves != null) saves.cancelDevice(id);
         if (menu != null) menu.cancelDevice(id);
         if (primary != null) primary.cancelDevice(id);
         if (secondary != null) secondary.cancelDevice(id);
@@ -389,6 +432,7 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
         if (panel != null) panel.release();
         if (old != null) old.dismiss();
         primary.stack(true);
+        if (saves != null) saves.layout(null);
         placeOptions();
     }
 
@@ -493,23 +537,44 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
 
         private void execute() {
             long handle = 0;
+            boolean flushed = true;
             try {
                 while (!done) {
                     long epoch = generation;
                     if ((epoch & 1) == 0) {
+                        if (leavingGame && handle != 0) {
+                            boolean safe = flushed && atMenu(handle) == 1;
+                            close(handle);
+                            handle = 0;
+                            main.post(() -> {
+                                if (done || isFinishing()) return;
+                                if (safe) {
+                                    showSaves();
+                                    leavingGame = false;
+                                    updateSession();
+                                } else finishAndRemoveTask();
+                            });
+                            continue;
+                        }
                         LockSupport.park();
                         continue;
                     }
                     if (handle == 0) {
-                        if (depth) primary.warmRelief();
                         System.loadLibrary("sky_player");
-                        handle = open(getFilesDir().getAbsolutePath(), audioProfile);
+                        handle = openMenu(getFilesDir().getAbsolutePath(), audioProfile);
                         if (handle == 0) {
                             fail("open failed");
                             return;
                         }
                     }
                     if (done || generation != epoch) continue;
+                    PlayerSaves browser = saves;
+                    if (browser != null) {
+                        // No guest steps, mixer, polling or periodic wakeups
+                        // while displaying an unchanged menu.
+                        if (!browser.process(handle)) LockSupport.park();
+                        continue;
+                    }
                     int profile = audioProfile;
                     if (audio(handle, profile) != 0) {
                         fail("audio profile rejected");
@@ -521,7 +586,8 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
                     } finally {
                         output = null;
                         long stop = generation != epoch ? pausedAt : System.nanoTime() - origin;
-                        if (flush(handle, stop) < 0) Log.e(TAG, "flush failed");
+                        flushed = flush(handle, stop) == 0;
+                        if (!flushed) Log.e(TAG, "flush failed");
                     }
                 }
             } finally {

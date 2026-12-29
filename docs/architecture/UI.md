@@ -8,6 +8,10 @@ L’[import Android](../experiments/M06-flow.md) n’occupe que l’écran princ
 
 ## Périmètre vérifié
 
+L’écran **Sauvegardes** s’ouvre après la vérification de la cartouche et avant la première commande du jeu. La sélection agit sur la fiche. Une validation distincte ouvre la session. Le [catalogue](SAVE_SLOTS.md#catalogue-du-lecteur) reste le seul à décider des opérations autorisées. Le [rendu commun](../../crates/sky-nds/src/selection/view.rs) utilise la police de la cartouche, les portraits des membres et les cadres du lecteur. Sur un seul écran, la fiche occupe le centre et B rend la main à la ligne sélectionnée.
+
+La zone animée du panneau de 1 240 × 1 080 occupe les lignes 196 à 588. Le [décor de repos](../experiments/SLOT-005-selection.md) suit la progression de la partie sélectionnée. Deux sprites de paillasse restent sous le duo, même en extérieur. La pose de sommeil de chaque membre vient de son propre jeu d’animations. Les deux images sont préparées au changement de duo ou de halte. Le rendu alterne selon la durée des poses. L’horloge de présentation s’arrête en arrière-plan. La sélection, le sommeil et le retrait d’une dalle ne font avancer aucun processeur invité.
+
 - [EXP-0013](../experiments/EXP-0013-input.md) vérifie huit tests du routeur Rust sur Windows et sur Thor. Composition, inversion, marges, capture d’un contact par rôle et rejet d’une ancienne sortie sont couverts sur des séquences synthétiques. Le pincement, la latence et le parcours tactile physique restent ouverts.
 - [EXP-0004](../experiments/EXP-0004-thor.md) caractérise les sorties de la Thor et les limites du laboratoire. Le [contrôle des ressources](RESOURCES.md) reconnaît les tables linguistiques dans 3 760 scripts européens. Il n’atteste ni la qualité du texte français, ni sa mise en page, ni la fidélité des commandes de dialogue.
 - L’accès aux données de jeu, les opérations sémantiques décrites ci-dessous et les interfaces modernes sont **à valider**. Une image native composable, une structure décodable et une commande sûre sont trois capacités distinctes.

@@ -121,6 +121,13 @@ impl<'a> Letters<'a> {
         }
         let start = (pointer - 0x0200_0000) as usize;
         let font = ram[..0x002d_cb80].get(start..start + 4 + RECORD * COUNT)?;
+        Self::from_file(font)
+    }
+
+    pub(crate) fn from_file(font: &'a [u8]) -> Option<Self> {
+        if font.len() != 4 + RECORD * COUNT {
+            return None;
+        }
         if word(font, 0) != COUNT as u32 {
             return None;
         }

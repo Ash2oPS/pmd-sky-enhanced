@@ -248,6 +248,17 @@ impl Machine {
     pub fn fingerprint(&self) -> [u8; 32] {
         self.hw.cart.fingerprint
     }
+
+    /// The launcher borrows only named files in the already checked cartridge.
+    pub(crate) fn menu_file(&self, directory: &[u8], name: &[u8]) -> Option<&[u8]> {
+        crate::world::portrait::nitro::file(&self.hw.cart.bytes, directory, name)
+    }
+
+    /// Discard the entire guest session when returning to the launcher. No
+    /// live memory or pending button state survives into the new machine.
+    pub fn into_cartridge(self) -> Cartridge {
+        self.hw.cart
+    }
     pub fn overlay_catalogue(&self) -> &[crate::boot::Overlay] {
         &self.hw.cart.overlays
     }
@@ -351,6 +362,42 @@ impl Machine {
     }
     pub fn screens(&self) -> (&[u32], &[u32]) {
         self.hw.video.screens()
+    }
+
+    /// Only the root menu may hand control back to the slot selector.
+    /// A controls page alone is also visible during ordinary play. Require
+    /// both visible panels, the opening instructions and a root item.
+    pub fn at_main_menu(&self) -> bool {
+        let (top, bottom) = self.screens();
+        if self.failed.is_some() || !self.save_idle() || self.frames() == 0 {
+            return false;
+        }
+        let Some(face) = crate::world::letters::Letters::read(&self.hw.mem.bytes) else {
+            return false;
+        };
+        let mut rows = [0; 224 * 13];
+        face.rows(&mut rows);
+        let matches = |screen: &[u32], mut x: usize, y: usize, label: &[u8]| {
+            for byte in label {
+                let i = (usize::from(*byte) - 32) * 13;
+                let width = usize::from(rows[i]);
+                for dy in 0..12 {
+                    let bits = rows[i + dy + 1];
+                    for dx in 0..width {
+                        let at = (y + dy) * crate::WIDTH + x + dx;
+                        if (screen[at] == u32::MAX) != (bits & (1 << dx) != 0) {
+                            return false;
+                        }
+                    }
+                }
+                x += width;
+            }
+            true
+        };
+        matches(top, 102, 18, b"Commandes")
+            && matches(top, 28, 44, b"D\xe9placer le curseur")
+            && (matches(bottom, 29, 18, b"Nouvelle partie")
+                || matches(bottom, 29, 18, b"Continuer"))
     }
     pub fn trace_io(&mut self, limit: usize, from: u64, until: u64) {
         self.hw.diag_limit = limit.min(1_000_000);

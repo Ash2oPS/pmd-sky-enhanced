@@ -274,10 +274,39 @@ pub enum Event {
     Cycle,
     Swap,
     Key(isize, bool),
+    MenuKey(u32),
+    Character(char),
+    Wheel(i32),
     Mouse(Phase<(i32, i32)>),
 }
 
 pub fn next(primary: &Window, secondary: Option<&Window>) -> Option<(usize, Event)> {
+    read_event(primary, secondary, None)
+}
+
+pub fn selection(primary: &Window, editing: bool) -> Option<Event> {
+    read_event(primary, None, Some(editing)).map(|(_, event)| event)
+}
+
+pub fn utc_offset_minutes() -> i32 {
+    use windows_sys::Win32::System::Time::{GetTimeZoneInformation, TIME_ZONE_INFORMATION};
+    let mut zone = TIME_ZONE_INFORMATION::default();
+    // SAFETY: kernel32 fills this owned, aligned struct synchronously.
+    // The returned bias is minutes from local to UTC, not the reverse.
+    let extra = match unsafe { GetTimeZoneInformation(&mut zone) } {
+        0 => 0,
+        1 => zone.StandardBias,
+        2 => zone.DaylightBias,
+        _ => return 0,
+    };
+    zone.Bias.saturating_add(extra).saturating_neg()
+}
+
+fn read_event(
+    primary: &Window,
+    secondary: Option<&Window>,
+    menu: Option<bool>,
+) -> Option<(usize, Event)> {
     let mut m = MSG::default();
     // SAFETY: process only messages from the UI thread. user32 lends the
     // arguments through DispatchMessage. Nothing references them afterwards.
@@ -313,6 +342,27 @@ pub fn next(primary: &Window, secondary: Option<&Window>) -> Option<(usize, Even
                     } else {
                         Event::Swap
                     }
+                }
+                WM_KEYDOWN if menu.is_some() => {
+                    // The native layout and its dead keys belong to the OS.
+                    // Never translate game controls into the next name field.
+                    if menu == Some(true) && !matches!(m.wParam, 8 | 13 | 27 | 46) {
+                        TranslateMessage(&m);
+                    }
+                    if m.lParam & (1 << 30) != 0 && !matches!(m.wParam, 8 | 37..=40 | 46) {
+                        continue;
+                    }
+                    Event::MenuKey(m.wParam as u32)
+                }
+                WM_CHAR if menu == Some(true) => {
+                    let Some(c) = char::from_u32(m.wParam as u32).filter(|c| !c.is_control())
+                    else {
+                        continue;
+                    };
+                    Event::Character(c)
+                }
+                WM_MOUSEWHEEL if menu.is_some() => {
+                    Event::Wheel(-i32::from((m.wParam >> 16) as i16))
                 }
                 WM_KEYDOWN | WM_KEYUP => Event::Key(m.lParam, m.message == WM_KEYDOWN),
                 WM_LBUTTONDOWN => {

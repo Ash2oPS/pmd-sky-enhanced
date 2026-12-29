@@ -3,6 +3,7 @@
 use super::*;
 use sha2::{Digest, Sha256};
 use std::{io::Read, path::Path};
+mod slots;
 
 const END: usize = 70_050;
 const RESUME: usize = 3050;
@@ -246,7 +247,9 @@ fn journey(directory: &Path, reference: &[u8], pass: usize) -> Result<()> {
         &path("SKY_MENU_IMAGE")?,
         &env::var("SKY_MENU_SHA")?,
     )?);
-    let mut store = NativeStore::open(directory, "campaign", &mut m)?;
+    // Exercise the same selector as the launch path, including the first
+    // creation and both reopens. No input from the host enters this run.
+    let mut store = picker::test_launch(directory, &mut m)?;
     assert_eq!(store.generation(), u64::from(resume));
     if resume {
         assert!(m.save() == reference);
@@ -347,7 +350,7 @@ fn private_desktop_full_route() -> Result<()> {
     let directory = tempfile::tempdir_in(target)?;
     for pass in 0..3 {
         journey(directory.path(), reference.raw(), pass)?;
-        let slot = directory.path().join("profiles/local/saves/campaign");
+        let slot = directory.path().join("profiles/local/saves/main");
         let current = sky_nds::storage::check_trial(&slot.join("g00000000000000000001/save.sav"))?;
         assert!(
             current.raw() == reference.raw() && !slot.join("g00000000000000000002").try_exists()?

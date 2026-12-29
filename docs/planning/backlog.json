@@ -4195,6 +4195,51 @@
       "features": []
     },
     {
+      "id": "SLOT-005",
+      "title": "Choisir et gérer les sauvegardes du lecteur",
+      "description": "Afficher le sélecteur validé au lancement de Windows et Android. Conserver la sauvegarde native de chaque partie.",
+      "objective": "Reconnaître son équipe, reprendre une partie, en créer une autre et revenir à une copie vérifiée sans écraser sa progression.",
+      "priority": "P1",
+      "status": "DONE",
+      "milestone": "M07",
+      "dependencies": [
+        "SAVE-001",
+        "SAVE-002"
+      ],
+      "domain": "Sauvegardes et slots",
+      "prerequisites": "Maquette approuvée avec le titre Sauvegardes. Contrôles sur copies de laboratoire et sessions isolées.",
+      "approach": "Catalogue privé et écran commun aux deux lecteurs. Choisir avant le premier pas. Montrer le duo endormi sur deux paillasses dans la halte du scénario. Archiver de façon réversible et récupérer sur un nouvel emplacement.",
+      "files": [
+        "crates/sky-nds/src",
+        "crates/sky-saves/src",
+        "apps/android-player/src",
+        "apps/desktop-player/src",
+        "tools/android/tests"
+      ],
+      "complexity": "XL",
+      "uncertainty": "high",
+      "risks": "Choix périmé, confusion entre copies de même nom, consommation prématurée d’une interruption ou confirmation rejouée.",
+      "performance": "Mesurer la lecture du catalogue et le rendu sur poste. Aucune lecture de fichier à chaque trame de jeu.",
+      "acceptance": "Sélecteur et gestion vérifiés sur hôte, deux parties indépendantes, conservation de l’original, apparence conforme à la maquette. La qualification physique reste dans SLOT-002.",
+      "validation": "Alterner deux parties et rouvrir, provoquer un conflit et une corruption, annuler puis confirmer une archive. Comparer les panneaux à taille réelle, le repli mono et les deux poses de sommeil dans les 44 vues et sur fond neutre.",
+      "evidence": "Relevés du stockage, états et comparaisons visuelles sur hôte, compilation du lecteur ARM64 et limites explicites.",
+      "proofs": [
+        "docs/experiments/SLOT-005-selection.md",
+        "docs/experiments/SLOT-005-lecture.md",
+        "docs/experiments/SLOT-005-haltes.md"
+      ],
+      "docs": [
+        "docs/architecture/SAVE_SLOTS.md",
+        "docs/architecture/UI.md"
+      ],
+      "sections": [
+        10,
+        13,
+        20
+      ],
+      "features": []
+    },
+    {
       "id": "SLOT-002",
       "title": "Gérer les emplacements du joueur",
       "description": "Créer, choisir, renommer, dupliquer et supprimer après confirmation, sans quota arbitraire.",

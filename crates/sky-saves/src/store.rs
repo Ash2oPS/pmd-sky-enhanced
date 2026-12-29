@@ -9,6 +9,7 @@ use std::fs::{self, File, Metadata, TryLockError};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 
+pub(crate) mod directory;
 #[cfg(test)]
 mod tests;
 
@@ -38,6 +39,8 @@ pub enum StoreError {
         generation: u64,
         source: io::Error,
     },
+    /// The new catalog record is visible. Refresh instead of replaying the edit.
+    DetailsUnconfirmed(io::Error),
 }
 
 impl From<io::Error> for StoreError {
@@ -65,6 +68,12 @@ impl fmt::Display for StoreError {
                     "generation {generation} published, durability unconfirmed: {source}"
                 )
             }
+            Self::DetailsUnconfirmed(source) => {
+                write!(
+                    f,
+                    "slot details published, durability unconfirmed: {source}"
+                )
+            }
             other => write!(f, "save storage error: {other:?}"),
         }
     }
@@ -73,7 +82,9 @@ impl fmt::Display for StoreError {
 impl std::error::Error for StoreError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            Self::Io(error) | Self::PublishedUnconfirmed { source: error, .. } => Some(error),
+            Self::Io(error)
+            | Self::DetailsUnconfirmed(error)
+            | Self::PublishedUnconfirmed { source: error, .. } => Some(error),
             _ => None,
         }
     }
@@ -135,22 +146,17 @@ impl Slot {
             sync_parent(&dir)?;
             dir = child;
         }
-        let path = dir.join(LOCK);
-        match check_path(&path, false) {
-            Err(StoreError::Io(e)) if e.kind() == io::ErrorKind::NotFound => (),
-            result => result?,
-        }
-        let lock = File::options()
-            .create(true)
-            .truncate(false)
-            .read(true)
-            .write(true)
-            .open(path)?;
-        match lock.try_lock() {
-            Ok(()) => (),
-            Err(TryLockError::WouldBlock) => return Err(StoreError::Busy),
-            Err(TryLockError::Error(e)) => return Err(e.into()),
-        }
+        Self::acquire(dir, profile, id, context, true)
+    }
+
+    fn acquire(
+        dir: PathBuf,
+        profile: &str,
+        id: &str,
+        context: [u8; 32],
+        create: bool,
+    ) -> Result<Self> {
+        let lock = exclusive(&dir.join(LOCK), create)?;
         Ok(Self {
             dir,
             profile: profile.to_owned(),
@@ -353,6 +359,24 @@ impl Slot {
                 source: public_io_error(source),
             })?;
         Ok(generation)
+    }
+}
+
+fn exclusive(path: &Path, create: bool) -> Result<File> {
+    match check_path(path, false) {
+        Err(StoreError::Io(e)) if e.kind() == io::ErrorKind::NotFound && create => (),
+        result => result?,
+    }
+    let lock = File::options()
+        .create(create)
+        .truncate(false)
+        .read(true)
+        .write(true)
+        .open(path)?;
+    match lock.try_lock() {
+        Ok(()) => Ok(lock),
+        Err(TryLockError::WouldBlock) => Err(StoreError::Busy),
+        Err(TryLockError::Error(e)) => Err(e.into()),
     }
 }
 

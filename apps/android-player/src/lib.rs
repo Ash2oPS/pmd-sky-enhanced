@@ -10,6 +10,7 @@ mod portraits;
 mod quick;
 #[cfg(test)]
 mod recruits;
+mod saves;
 use jni_sys::{JNIEnv, jboolean, jclass, jint, jintArray, jlong, jshortArray, jstring};
 use sky_nds::pacing::Pacer;
 use sky_nds::video::presentation::{
@@ -69,8 +70,20 @@ struct Player {
     art: portraits::Portraits,
     quick: quick::Controls,
 }
+enum Session {
+    Selecting(Box<saves::Selector>),
+    Playing(Box<Player>),
+}
+impl Session {
+    fn handle(&self) -> jlong {
+        match self {
+            Self::Selecting(s) => s.handle,
+            Self::Playing(p) => p.handle,
+        }
+    }
+}
 thread_local! {
-    static SESSION: RefCell<Option<Box<Player>>>=const {RefCell::new(None)};
+    static SESSION: RefCell<Option<Session>> = const {RefCell::new(None)};
 }
 static NEXT: AtomicI64 = AtomicI64::new(1);
 
@@ -110,7 +123,7 @@ fn dungeon_art(
     portraits::Portraits::new(forms, faces)
 }
 
-fn open_at(root: &Path, profile: jint) -> Result<jlong, i32> {
+fn open_at(root: &Path, profile: jint, select: bool) -> Result<jlong, i32> {
     if !root.is_absolute() || !root.is_dir() {
         return Err(BAD_ARGUMENT);
     }
@@ -119,36 +132,46 @@ fn open_at(root: &Path, profile: jint) -> Result<jlong, i32> {
     }
     let game = cartridge::load(root, false)?;
     let mut machine = Machine::with_audio_profile(game, audio_profile(profile)?);
-    let store = NativeStore::selected(root, &mut machine).map_err(|_| STORAGE)?;
     let handle = NEXT
         .try_update(Ordering::Relaxed, Ordering::Relaxed, |v| v.checked_add(1))
         .map_err(|_| NOT_OPEN)?;
+    let session = if select {
+        Session::Selecting(Box::new(saves::Selector::new(handle, root, machine)))
+    } else {
+        // Existing replay tools have no display or interactive selection.
+        let store = NativeStore::selected(root, &mut machine).map_err(|_| STORAGE)?;
+        start(handle, root, machine, store)
+    };
+    SESSION.with(|s| *s.borrow_mut() = Some(session));
+    Ok(handle)
+}
+
+fn start(handle: jlong, root: &Path, machine: Machine, store: NativeStore) -> Session {
     let mut stage = DisplayList::new();
     let art = dungeon_art(root, library::Forms::from_machine(&machine), &mut stage);
     stage.dungeon_atmosphere(true, true);
     let mut pacer = Pacer::new(0);
     pacer.pause(0);
-    SESSION.with(|s| {
-        *s.borrow_mut() = Some(Box::new(Player {
-            quick: quick::Controls::new(&machine),
-            machine,
-            store,
-            handle,
-            pacer,
-            lost: 0,
-            stage,
-            packet: packet::Packet::default(),
-            art,
-        }))
-    });
-    Ok(handle)
+    Session::Playing(Box::new(Player {
+        quick: quick::Controls::new(&machine),
+        machine,
+        store,
+        handle,
+        pacer,
+        lost: 0,
+        stage,
+        packet: packet::Packet::default(),
+        art,
+    }))
 }
 
 fn player<T>(id: jlong, f: impl FnOnce(&mut Player) -> Result<T, i32>) -> Result<T, i32> {
     SESSION.with(|s| {
         let mut slot = s.try_borrow_mut().map_err(|_| NOT_OPEN)?;
-        let game = slot.as_mut().filter(|v| v.handle == id).ok_or(NOT_OPEN)?;
-        f(game)
+        match slot.as_mut() {
+            Some(Session::Playing(p)) if p.handle == id => f(p),
+            _ => Err(NOT_OPEN),
+        }
     })
 }
 fn guarded(f: impl FnOnce() -> Result<jint, i32> + std::panic::UnwindSafe) -> jint {
@@ -159,10 +182,10 @@ fn guarded(f: impl FnOnce() -> Result<jint, i32> + std::panic::UnwindSafe) -> ji
     }
 }
 
-// SAFETY: the two static JNI callers lend a String reference and their VM
+// SAFETY: the static JNI callers lend a String reference and their VM
 // table on the calling thread only. Return an owned copy, never a JNI borrow.
-unsafe fn private_root(env: *mut JNIEnv, root: jstring) -> Result<String, i32> {
-    if root.is_null() || env.is_null() {
+unsafe fn read_string(env: *mut JNIEnv, text: jstring, label: bool) -> Result<String, i32> {
+    if text.is_null() || env.is_null() {
         return Err(BAD_ARGUMENT);
     }
     // SAFETY: VM supplies a live JNI table. Check every fallible call.
@@ -177,21 +200,27 @@ unsafe fn private_root(env: *mut JNIEnv, root: jstring) -> Result<String, i32> {
         }
     };
     check()?;
-    // SAFETY: root is a non-null String according to the native signature.
-    let n = unsafe { table.GetStringLength.ok_or(BAD_ARGUMENT)?(env, root) };
+    // SAFETY: text is a non-null String according to the native signature.
+    let n = unsafe { table.GetStringLength.ok_or(BAD_ARGUMENT)?(env, text) };
     check()?;
-    if !(1..=1024).contains(&n) {
+    let valid = if label { 0..=48 } else { 1..=1024 };
+    if !valid.contains(&n) {
         return Err(BAD_ARGUMENT);
     }
     let mut chars = [0u16; 1024];
     // SAFETY: n UTF-16 code units fit the initialized local array.
-    unsafe { table.GetStringRegion.ok_or(BAD_ARGUMENT)?(env, root, 0, n, chars.as_mut_ptr()) };
+    unsafe { table.GetStringRegion.ok_or(BAD_ARGUMENT)?(env, text, 0, n, chars.as_mut_ptr()) };
     check()?;
-    let path = String::from_utf16(&chars[..n as usize]).map_err(|_| BAD_ARGUMENT)?;
-    if path.contains('\0') {
+    // A malformed draft stays editable. The catalog rejects replacement
+    // characters and embedded NULs without modifying any stored name.
+    if label {
+        return Ok(String::from_utf16_lossy(&chars[..n as usize]));
+    }
+    let value = String::from_utf16(&chars[..n as usize]).map_err(|_| BAD_ARGUMENT)?;
+    if value.contains('\0') {
         return Err(BAD_ARGUMENT);
     }
-    Ok(path)
+    Ok(value)
 }
 
 // SAFETY: CartridgeImport.validateNative(String, boolean) -> int. Only the
@@ -205,7 +234,7 @@ unsafe extern "system" fn Java_org_skyfoundation_player_CartridgeImport_validate
 ) -> jint {
     guarded(|| {
         // SAFETY: the VM owns env and root for the synchronous call above.
-        let path = unsafe { private_root(env, root) }?;
+        let path = unsafe { read_string(env, root, false) }?;
         cartridge::load(Path::new(&path), staged != 0)?;
         Ok(0)
     })
@@ -222,8 +251,8 @@ unsafe extern "system" fn Java_org_skyfoundation_player_PlayerActivity_open(
 ) -> jlong {
     let result = catch_unwind(|| {
         // SAFETY: the VM owns env and root for the synchronous call above.
-        let path = unsafe { private_root(env, root) }?;
-        open_at(Path::new(&path), profile)
+        let path = unsafe { read_string(env, root, false) }?;
+        open_at(Path::new(&path), profile, false)
     });
     result.ok().and_then(Result::ok).unwrap_or(0)
 }
@@ -541,8 +570,8 @@ extern "system" fn Java_org_skyfoundation_player_PlayerActivity_close(
     let _ = catch_unwind(|| {
         SESSION.with(|s| {
             let mut slot = s.borrow_mut();
-            if slot.as_ref().is_some_and(|p| p.handle == handle)
-                && let Some(mut p) = slot.take()
+            if slot.as_ref().is_some_and(|p| p.handle() == handle)
+                && let Some(Session::Playing(mut p)) = slot.take()
             {
                 let _ = p.store.flush(&p.machine);
             }
