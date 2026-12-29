@@ -16,6 +16,7 @@ pub struct Form(pub u16, pub u16);
 pub struct Forms {
     primary: [u16; 600],
     unique: [u16; 493],
+    pub team: [Option<Form>; 4],
 }
 
 impl Forms {
@@ -23,6 +24,7 @@ impl Forms {
         let mut result = Self {
             primary: [0; 600],
             unique: [0; 493],
+            team: [None; 4],
         };
         for n in 1..600 {
             if let Some(id) = machine.art_identity(n) {
@@ -34,13 +36,58 @@ impl Forms {
 
     fn insert(&mut self, id: ArtIdentity) {
         self.primary[usize::from(id.primary)] = id.national;
-        let slot = &mut self.unique[usize::from(id.national)];
-        *slot = if *slot == 0 { id.primary } else { u16::MAX };
+        if let Some(slot) = self.unique.get_mut(usize::from(id.national)) {
+            *slot = if *slot == 0 { id.primary } else { u16::MAX };
+        }
+    }
+
+    // A preview never changes a native identity. Only the two artwork
+    // consumers with a validated party position can opt into this lookup.
+    fn preview(&self, bytes: &[u8]) -> Option<[Option<Form>; 4]> {
+        let mut team = [None; 4];
+        let input = std::str::from_utf8(bytes).ok()?;
+        for line in input.lines() {
+            let mut fields = line.split('\t');
+            let mut number = || {
+                let s = fields.next()?;
+                if s.starts_with('0') || !s.bytes().all(|b| b.is_ascii_digit()) {
+                    return None;
+                }
+                s.parse::<u16>().ok()
+            };
+            let index = usize::from(number()?.checked_sub(1)?);
+            let form = Form(number()?, number()?);
+            let existing = *self.primary.get(usize::from(form.1))?;
+            if fields.next().is_some()
+                || !(493..=1025).contains(&form.0)
+                || !(537..=551).contains(&form.1)
+                || (existing != 0 && existing != form.0)
+                || team
+                    .iter()
+                    .flatten()
+                    .any(|&Form(n, p)| p == form.1 && n != form.0)
+                || team.get_mut(index)?.replace(form).is_some()
+            {
+                return None;
+            }
+        }
+        team.iter().any(Option::is_some).then_some(team)
+    }
+
+    pub fn load_preview(&mut self, root: &Path) {
+        if let Some(team) = read_art(root, "team.tsv", 64).and_then(|b| self.preview(&b)) {
+            self.team = team;
+        }
     }
 
     pub fn valid(&self, form: Form) -> bool {
         let Form(n, p) = form;
-        (1..=492).contains(&n)
+        if n > 492 {
+            return (493..=1025).contains(&n)
+                && (537..=551).contains(&p)
+                && (self.primary[usize::from(p)] == n || self.team.contains(&Some(form)));
+        }
+        n != 0
             && if p == 0 {
                 (1..600).contains(&self.unique[usize::from(n)])
             } else {
@@ -56,6 +103,15 @@ impl Forms {
         };
         let n = self.primary[usize::from(p)];
         (n != 0).then_some(Form(n, p))
+    }
+
+    pub fn actor(&self, kind: u16, member: Option<u8>) -> Option<Form> {
+        let native = self.resolve(kind)?;
+        Some(
+            member
+                .and_then(|m| self.team.get(usize::from(m)).copied().flatten())
+                .unwrap_or(native),
+        )
     }
 }
 
@@ -90,6 +146,10 @@ fn key(record: &[u8]) -> (Form, u8) {
 pub struct Faces(Vec<u8>);
 
 impl Faces {
+    pub fn has_neutral(&self, form: Form) -> bool {
+        self.lookup(form, 0).is_some()
+    }
+
     pub fn open(root: &Path, forms: &Forms) -> Option<Self> {
         Self::parse(read_art(root, "faces.sky", 12 + MAX_COUNT * ENTRY)?, forms)
     }
@@ -176,6 +236,7 @@ mod tests {
         let mut forms = Forms {
             primary: [0; 600],
             unique: [0; 493],
+            team: [None; 4],
         };
         for (n, p) in [(39, 39), (201, 201), (201, 202), (492, 535)] {
             forms.insert(ArtIdentity {
@@ -216,6 +277,70 @@ mod tests {
             assert!(!forms.valid(f));
         }
     }
+    #[test]
+    fn preview_is_exact_by_party_position_and_never_steals_a_native_slot() {
+        let mut forms = index();
+        forms.insert(ArtIdentity {
+            national: 1025,
+            primary: 551,
+            kind: 551,
+        });
+        assert!(forms.valid(Form(1025, 551)));
+        assert_eq!(forms.resolve(1151), Some(Form(1025, 551)));
+        assert!(!forms.valid(Form(1025, 0)));
+        assert!(!forms.valid(Form(493, 537)));
+        forms.team = forms
+            .preview(b"1\t493\t537\r\n2\t493\t538\n4\t493\t537\n")
+            .unwrap();
+        assert_eq!(forms.actor(39, Some(0)), Some(Form(493, 537)));
+        assert_eq!(forms.actor(639, Some(1)), Some(Form(493, 538)));
+        assert_eq!(forms.actor(39, Some(2)), Some(Form(39, 39)));
+        assert_eq!(forms.actor(39, Some(3)), Some(Form(493, 537)));
+        assert_eq!(forms.actor(39, None), Some(Form(39, 39)));
+        assert_eq!(forms.actor(0, Some(0)), None);
+        assert_eq!(forms.resolve(537), None);
+        assert!(!forms.valid(Form(493, 0)) && !forms.valid(Form(493, 539)));
+        for bad in [
+            "",
+            "1\t493\t536",
+            "1\t493\t552",
+            "1\t492\t537",
+            "1\t1026\t537",
+            "1\t499\t551",
+            "0\t493\t537",
+            "5\t493\t537",
+            "1\t493\t537\n1\t493\t538",
+            "1\t493\t537\n2\t494\t537",
+            "1\t493\t537\n\n",
+            "1\t493\t537\t1",
+            "1\t493\t0",
+        ] {
+            assert!(forms.preview(bad.as_bytes()).is_none());
+        }
+    }
+
+    #[test]
+    fn extended_portraits_do_not_fall_back_to_a_sibling() {
+        let mut forms = index();
+        forms.team = forms.preview(b"1\t493\t537\n2\t493\t538").unwrap();
+        let mut bytes = sample(&[(0, 1), (0, 1)]);
+        for (i, p) in [537u16, 538].into_iter().enumerate() {
+            let offset = 12 + i * ENTRY;
+            bytes[offset..offset + 2].copy_from_slice(&493u16.to_le_bytes());
+            bytes[offset + 2..offset + 4].copy_from_slice(&p.to_le_bytes());
+            bytes[offset + 8] = 4 + i as u8;
+        }
+        let faces = Faces::parse(bytes.clone(), &forms).unwrap();
+        let mut out = [0; FACE];
+        for (i, id) in forms.team.iter().flatten().enumerate() {
+            assert!(faces.has_neutral(*id) && faces.draw(*id, 0, true, &mut out));
+            assert_eq!(out[39], 0xff000004 + i as u32);
+        }
+        assert!(!faces.has_neutral(Form(493, 539)));
+        bytes[14..16].fill(0);
+        assert!(Faces::parse(bytes, &forms).is_none());
+    }
+
     #[test]
     fn honor_variant_rank_before_mirrored_fallback() {
         let faces = Faces::parse(

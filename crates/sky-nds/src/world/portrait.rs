@@ -41,7 +41,12 @@ pub(crate) fn identity(rom: &[u8], kind: u16) -> Option<Identity> {
     }
     let number = |id: u16| nitro::half(table, 8 + 68 * usize::from(id) + 4);
     let national = number(kind)?;
-    if !(1..=492).contains(&national) || national != number(primary)? {
+    // Extended forms must be declared in both records. Never reinterpret
+    // a stock species, a blank slot or a script actor as a new form.
+    let extra = (537..=551).contains(&primary)
+        && (493..=1025).contains(&national)
+        && number(primary + 600)? == national;
+    if national != number(primary)? || (!(1..=492).contains(&national) && !extra) {
         return None;
     }
     Some(Identity {

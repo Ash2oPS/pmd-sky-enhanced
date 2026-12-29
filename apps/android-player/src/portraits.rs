@@ -4,7 +4,6 @@
 use super::library::{FACE, Faces, Forms};
 use sky_nds::machine::Machine;
 use sky_nds::video::presentation::{Conditions as State, Member, Party, PortraitRequest, Readout};
-use std::path::Path;
 
 #[cfg(test)]
 #[path = "portraits/tests.rs"]
@@ -158,7 +157,7 @@ impl Team {
 }
 
 pub struct Portraits {
-    pub forms: Forms,
+    pub(super) forms: Forms,
     faces: Option<Faces>,
     team: Team,
     cached: [Option<(u16, Mood)>; 4],
@@ -168,10 +167,9 @@ pub struct Portraits {
 }
 
 impl Portraits {
-    pub fn new(root: &Path, machine: &Machine) -> Self {
-        let forms = Forms::from_machine(machine);
+    pub fn new(forms: Forms, faces: Option<Faces>) -> Self {
         Self {
-            faces: Faces::open(root, &forms),
+            faces,
             forms,
             team: Team::default(),
             cached: [None; 4],
@@ -194,14 +192,15 @@ impl Portraits {
             let out = &mut self.pixels[i * FACE..(i + 1) * FACE];
             out.fill(0);
             let Some((kind, mood)) = key else { continue };
-            let form = self.forms.resolve(kind);
+            let form = self.forms.actor(kind, Some(i as u8));
+            let preview = form.is_some() && self.forms.team[i] == form;
             for &emotion in mood.options() {
                 let found = self
                     .faces
                     .as_ref()
                     .zip(form)
                     .is_some_and(|(lib, id)| lib.draw(id, emotion, false, out));
-                if found || machine.portrait(kind, emotion, out) {
+                if found || (!preview && machine.portrait(kind, emotion, out)) {
                     self.expressions[i] = i32::from(emotion) + 1;
                     break;
                 }

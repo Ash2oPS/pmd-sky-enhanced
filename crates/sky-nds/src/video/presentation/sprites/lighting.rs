@@ -389,6 +389,8 @@ fn reserve(
 #[derive(Clone, Copy, Debug)]
 pub struct Action {
     pub kind: u16,
+    /// Validated dungeon party index. An enemy of the same kind has none.
+    pub member: Option<u8>,
     pub animation: u8,
     pub direction: u8,
     pub frame: u8,
@@ -484,6 +486,7 @@ impl Lighting {
             .and_then(|(provider, m)| {
                 provider.drawing(Action {
                     kind: m.kind,
+                    member: m.member,
                     animation: m.animation,
                     direction: m.direction,
                     frame: m.frame,

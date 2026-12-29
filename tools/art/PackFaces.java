@@ -44,8 +44,10 @@ public final class PackFaces {
     private static final int PNG_LIMIT = 64 * 1024;
     private static final int CREDIT_LIMIT = 256 * 1024;
     private static final int REPORT_LIMIT = 16 * 1024 * 1024;
+    private static final int FIRST_EXTRA = 537;
+    private static final int LAST_EXTRA = 551;
     private static final Pattern ROW = Pattern.compile(
-        "[1-9][0-9]{0,2}\\t(?:0|[1-9][0-9]{0,2})\\t[123]\\t[0-9]{4}(?:/[0-9]{4}){0,7}");
+        "[1-9][0-9]{0,3}\\t(?:0|[1-9][0-9]{0,2})\\t[123]\\t[0-9]{4}(?:/[0-9]{4}){0,7}");
     private static final String ATTRIBUTION = """
         Local files supplied by the user. Source attribution follows the supplied credits.
         PMDCollab SpriteCollab https://github.com/PMDCollab/SpriteCollab
@@ -163,6 +165,7 @@ public final class PackFaces {
         String text = utf8(read(file, 2 * 1024 * 1024));
         if (text.startsWith("\ufeff")) text = text.substring(1);
         Map<Integer, List<Row>> groups = new TreeMap<>();
+        int[] owners = new int[LAST_EXTRA - FIRST_EXTRA + 1];
         int number = 0;
         for (Iterator<String> it = text.lines().iterator(); it.hasNext();) {
             String line = it.next();
@@ -172,9 +175,17 @@ public final class PackFaces {
             int national = Integer.parseInt(fields[0]);
             int primary = Integer.parseInt(fields[1]);
             int rank = Integer.parseInt(fields[2]);
-            require(national <= 492 && primary <= 599
+            boolean extra = primary >= FIRST_EXTRA && primary <= LAST_EXTRA;
+            require(primary <= 599 && (national <= 492 || (national <= 1025 && extra))
                     && Integer.parseInt(fields[3].substring(0, 4)) == national,
                     "Out of range or incompatible catalog row " + number + ".");
+            // A species may have multiple forms and each form may have several art ranks.
+            if (extra) {
+                int owner = owners[primary - FIRST_EXTRA];
+                require(owner == 0 || owner == national,
+                        "Conflicting form at catalog row " + number + ".");
+                owners[primary - FIRST_EXTRA] = national;
+            }
             groups.computeIfAbsent(national * 600 + primary, key -> new ArrayList<>())
                     .add(new Row(number, national, primary, rank, fields[3]));
         }

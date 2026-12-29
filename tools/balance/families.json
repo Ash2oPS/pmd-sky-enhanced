@@ -17,17 +17,17 @@
       ],
       "forms": [
         {
-          "name": "Brindibou", "dex": 722, "types": "Plante/Vol", "level": 1,
+          "name": "Brindibou", "dex": 722, "types": "Plante/Vol", "level": 1, "primary": 537,
           "role": "Guetteur", "ability": "Engrais", "native": 26,
           "moves": [[1,154],[1,217],[4,174],[9,251],[14,451],[18,74],[23,490],[28,94],[33,486],[38,179],[45,336],[52,509]]
         },
         {
-          "name": "Efflèche", "dex": 723, "types": "Plante/Vol", "level": 17,
+          "name": "Efflèche", "dex": 723, "types": "Plante/Vol", "level": 17, "primary": 538,
           "role": "Duelliste aérien", "ability": "Engrais", "native": 26,
           "moves": [[17,178],[30,181]]
         },
         {
-          "name": "Archéduc", "dex": 724, "types": "Plante/Spectre", "level": 34,
+          "name": "Archéduc", "dex": 724, "types": "Plante/Spectre", "level": 34, "primary": 539,
           "role": "Archer de contrôle", "ability": "Engrais", "native": 26,
           "moves": [[34,476],[42,127]]
         }
@@ -42,17 +42,17 @@
       ],
       "forms": [
         {
-          "name": "Feunnec", "dex": 653, "types": "Feu", "level": 1,
+          "name": "Feunnec", "dex": 653, "types": "Feu", "level": 1, "primary": 540,
           "role": "Soutien anti-contact", "ability": "Brasier", "native": 70,
           "moves": [[1,260],[1,122],[4,262],[9,234],[13,47],[17,107],[22,259],[27,291],[32,53],[37,134],[42,223],[49,157]]
         },
         {
-          "name": "Roussil", "dex": 654, "types": "Feu", "level": 16,
+          "name": "Roussil", "dex": 654, "types": "Feu", "level": 16, "primary": 541,
           "role": "Tireur de fond", "ability": "Brasier", "native": 70,
           "moves": [[16,145],[29,319]]
         },
         {
-          "name": "Goupelin", "dex": 655, "types": "Feu/Psy", "level": 36,
+          "name": "Goupelin", "dex": 655, "types": "Feu/Psy", "level": 36, "primary": 542,
           "role": "Mage de protection", "ability": "Brasier", "native": 70,
           "moves": [[36,109],[46,338]]
         }
@@ -67,17 +67,17 @@
       ],
       "forms": [
         {
-          "name": "Grenousse", "dex": 656, "types": "Eau", "level": 1,
+          "name": "Grenousse", "dex": 656, "types": "Eau", "level": 1, "primary": 543,
           "role": "Éclaireur de couloir", "ability": "Torrent", "native": 16,
           "moves": [[1,250],[1,217],[4,16],[7,190],[11,120],[15,37],[20,310],[25,56],[30,432],[35,305],[41,205],[48,240]]
         },
         {
-          "name": "Croâporal", "dex": 657, "types": "Eau", "level": 16,
+          "name": "Croâporal", "dex": 657, "types": "Eau", "level": 16, "primary": 544,
           "role": "Intercepteur", "ability": "Torrent", "native": 16,
           "moves": [[16,226],[28,502]]
         },
         {
-          "name": "Amphinobi", "dex": 658, "types": "Eau/Ténèbres", "level": 36,
+          "name": "Amphinobi", "dex": 658, "types": "Eau/Ténèbres", "level": 36, "primary": 545,
           "role": "Finisseur mobile", "ability": "Torrent", "native": 16,
           "moves": [[36,491],[44,133]]
         }
@@ -92,22 +92,22 @@
       ],
       "forms": [
         {
-          "name": "Rocabot", "dex": 744, "types": "Roche", "level": 1,
+          "name": "Rocabot", "dex": 744, "types": "Roche", "level": 1, "primary": 546,
           "role": "Gardien de porte", "ability": "Regard Vif", "native": 30,
           "moves": [[1,154],[1,224],[5,142],[9,28],[13,63],[17,195],[21,284],[26,73],[31,30],[36,106],[41,62],[49,481]]
         },
         {
-          "name": "Lougaroc Diurne", "dex": 745, "types": "Roche", "level": 25,
+          "name": "Lougaroc Diurne", "dex": 745, "types": "Roche", "level": 25, "primary": 547,
           "item": "Ruban Soleil", "role": "Interception", "ability": "Regard Vif", "native": 30,
           "moves": [[25,190],[33,540]]
         },
         {
-          "name": "Lougaroc Nocturne", "dex": 745, "types": "Roche", "level": 25,
+          "name": "Lougaroc Nocturne", "dex": 745, "types": "Roche", "level": 25, "primary": 548, "variant": "Midnight",
           "item": "Ruban Lune", "role": "Contre-attaque", "ability": "Esprit Vital", "native": 73,
           "moves": [[25,51],[33,104]]
         },
         {
-          "name": "Lougaroc Crépusculaire", "dex": 745, "types": "Roche", "level": 25,
+          "name": "Lougaroc Crépusculaire", "dex": 745, "types": "Roche", "level": 25, "primary": 549, "variant": "Dusk",
           "item": "Pierre Nuit", "role": "Briseur de garde", "ability": "Griffe Dure", "native": 0,
           "moves": [[25,522],[33,77]]
         }
@@ -122,12 +122,12 @@
       ],
       "forms": [
         {
-          "name": "Zorua", "dex": 570, "types": "Ténèbres", "level": 1,
+          "name": "Zorua", "dex": 570, "types": "Ténèbres", "level": 1, "primary": 550,
           "role": "Leurre", "ability": "Illusion", "native": 0,
           "moves": [[1,260],[1,224],[5,38],[9,33],[12,167],[16,106],[20,172],[24,56],[29,491],[34,542],[40,436],[47,220]]
         },
         {
-          "name": "Zoroark", "dex": 571, "types": "Ténèbres", "level": 30,
+          "name": "Zoroark", "dex": 571, "types": "Ténèbres", "level": 30, "primary": 551,
           "role": "Contre-embuscade", "ability": "Illusion", "native": 0,
           "moves": [[30,515],[37,59]]
         }

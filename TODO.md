@@ -12,5 +12,6 @@ Les tâches sont classées par priorité, jalon puis ordre technique du [registr
 - **P1 · M03** [AUDIO-003](docs/planning/BACKLOG.md#audio-003) — Synchroniser les événements sonores invités. La comparaison PC sous perte de sortie passe. Terminer l’essai de rappel natif Android AUDIO-002 avant la qualification du chemin mobile.
 - **P1 · M07** [SAVE-005](docs/planning/BACKLOG.md#save-005) — Caractériser une copie WatermelonDS de référence. Les deux copies créées par le lecteur passent les contrôles. Il manque une copie réellement utilisée par WatermelonDS, avec version et méthode d’export.
 - **P1 · M10** [UI-003](docs/planning/BACKLOG.md#ui-003) — Intégrer les vues approuvées et les polices lisibles. Validation explicite des maquettes requise après UI-002, avant toute nouvelle interface.
+- **P2 · M00** [GFX-021](docs/planning/BACKLOG.md#gfx-021) — Vérifier les visuels fournis des quinze nouvelles formes. Fournir les sources locales des portraits et animations des nouvelles formes. Les motifs synthétiques ne valident pas leur apparence.
 
 Voir les [jalons](docs/planning/MILESTONES.md), les [dépendances](docs/planning/DEPENDENCIES.md) et les [critères de fin](docs/planning/ACCEPTANCE_CRITERIA.md). Une tâche prête ne garantit ni un parcours de jeu validé, ni la disponibilité immédiate du matériel.

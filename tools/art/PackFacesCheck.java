@@ -204,6 +204,32 @@ public final class PackFacesCheck {
         clean();
     }
 
+    private void extended() throws IOException {
+        Files.write(folder("0493").resolve("Normal.png"), image(21, false));
+        Files.write(folder("1025").resolve("Normal.png"), image(22, false));
+        Files.write(folder("1025/0001").resolve("Normal.png"), image(23, false));
+        Files.write(folder("1025/0002").resolve("Normal.png"), image(24, false));
+        String catalogRows = "1025\t551\t1\t1025/0001\n493\t537\t1\t0493\n"
+                + "1025\t550\t1\t1025\n1025\t550\t3\t1025/0002\n";
+        Files.writeString(catalog, catalogRows);
+        check(pack().status == 0, "extended portraits");
+        var data = ByteBuffer.wrap(Files.readAllBytes(output)).order(ByteOrder.LITTLE_ENDIAN);
+        check(data.position(8).getInt() == 3, "extended count");
+        record(data, 493, 537, 0, 1, 21);
+        record(data, 1025, 550, 0, 3, 24);
+        record(data, 1025, 551, 0, 1, 23);
+        check(!data.hasRemaining(), "extended trailing bytes");
+        clean();
+        // Keep valid artwork present so a missing directory cannot explain a refusal.
+        for (String invalid : new String[] {
+                "493\t0\t1\t0493", "493\t536\t1\t0493", "1025\t552\t1\t1025",
+                "1026\t538\t1\t1026", "1025\t538\t1\t1024", "0493\t538\t1\t0493",
+                "1025\t537\t1\t1025", "39\t551\t1\t0039"}) {
+            Files.writeString(catalog, catalogRows + invalid);
+            reject(pack());
+        }
+    }
+
     private static byte[] twoTone(int color) throws IOException {
         int samples = color == 2 ? 3 : color == 4 ? 2 : 1;
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
@@ -359,13 +385,14 @@ public final class PackFacesCheck {
         try {
             PackFacesCheck suite = new PackFacesCheck(work);
             suite.positive();
+            suite.extended();
             suite.formats();
             suite.negative();
             suite.links();
             suite.race();
             boolean stress = Arrays.equals(args, new String[]{"--limit"});
             if (stress) suite.limit();
-            System.out.printf("PASS records=46 refusals=%d symlink_checks=%d concurrent_winners=1 limit=%b%n",
+            System.out.printf("PASS records=46 extended=3 refusals=%d symlink_checks=%d concurrent_winners=1 limit=%b%n",
                     suite.refusals, suite.links, stress);
         } finally {
             check(work.getParent().equals(parent) && !Files.isSymbolicLink(work), "scratch root");

@@ -6856,6 +6856,80 @@
         6
       ],
       "features": []
+    },
+    {
+      "id": "GFX-020",
+      "title": "Charger les portraits et mouvements des formes supplémentaires en donjon",
+      "description": "Associer les deux ressources locales à une forme exacte et éprouver leur rendu sur un membre de l’équipe.",
+      "objective": "Vérifier le rendu en situation avant toute modification des rencontres ou de la sauvegarde.",
+      "priority": "P2",
+      "status": "DONE",
+      "milestone": "M00",
+      "dependencies": [
+        "BAL-004"
+      ],
+      "domain": "Rendu et composition",
+      "prerequisites": "Importateurs hors ligne des portraits et mouvements, trajet du premier donjon.",
+      "approach": "Accepter une fiche explicite par forme et isoler la sélection visuelle des membres de toute identité de combat.",
+      "files": [
+        "tools/art",
+        "apps/android-player/src",
+        "crates/sky-nds/src/video/presentation/sprites/lighting.rs"
+      ],
+      "complexity": "M",
+      "uncertainty": "medium",
+      "risks": "Confusion de branches, substitution sur un ennemi ou mélange avec le portrait natif.",
+      "performance": "Charger une fois avant le premier pas. Aucun accès disque par image.",
+      "acceptance": "Vérifier un portrait et des poses dans le lecteur avec des ressources de test. Conserver le rendu natif en leur absence.",
+      "validation": "Contrôler les bornes, les branches, les refus et un rejeu hors écran du donjon.",
+      "evidence": "Packs synthétiques, tests Java et Rust et relevé des remplacements.",
+      "proofs": [
+        "docs/experiments/GFX-020-equipe.md"
+      ],
+      "docs": [
+        "docs/PROJECT_STATUS.md"
+      ],
+      "sections": [
+        6,
+        9
+      ],
+      "features": []
+    },
+    {
+      "id": "GFX-021",
+      "title": "Vérifier les visuels fournis des quinze nouvelles formes",
+      "description": "Contrôler les silhouettes, expressions et mouvements de chaque forme en donjon.",
+      "objective": "Valider les dessins de chaque branche avant de les associer à des recrues persistantes.",
+      "priority": "P2",
+      "status": "BLOCKED",
+      "milestone": "M00",
+      "dependencies": [
+        "GFX-020"
+      ],
+      "domain": "Rendu et composition",
+      "prerequisites": "Dossiers locaux des portraits et sprites avec crédits, durées et ancres.",
+      "approach": "Importer les dessins fournis, comparer les directions et les expressions puis les tester sur le parcours privé.",
+      "files": [
+        "tools/art/recruits.ps1",
+        "apps/android-player/src/recruits.rs"
+      ],
+      "complexity": "M",
+      "uncertainty": "medium",
+      "risks": "Forme ambiguë, animation absente ou pied décalé à l’impact.",
+      "performance": "Mesurer la mémoire et le rendu avec les planches finales.",
+      "acceptance": "Vérifier chaque branche et les quatre animations obligatoires à huit directions sur les dessins fournis.",
+      "validation": "Contrôler les ancres, la position des alliés et le repli sans lot.",
+      "evidence": "Captures privées et couverture par forme.",
+      "proofs": [],
+      "docs": [
+        "docs/experiments/GFX-020-equipe.md"
+      ],
+      "sections": [
+        6,
+        9
+      ],
+      "features": [],
+      "blocker": "Fournir les sources locales des portraits et animations des nouvelles formes. Les motifs synthétiques ne valident pas leur apparence."
     }
   ]
 }

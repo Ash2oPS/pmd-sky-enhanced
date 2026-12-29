@@ -1,6 +1,6 @@
 # État au 29 décembre 2026
 
-**Conception de cinq familles.** Les [quinze formes proposées](features/FAMILLES.md) sont reconstituées à partir des indices du banc. Le [contrôle BAL-004](experiments/BAL-004-familles.md) couvre les niveaux 1 à 100 et les trois tables privées. Aucun profil ajouté à une partie. Il reste à réenregistrer le parcours de combat puis à comparer les partenaires et les évolutions tardives.
+**Aperçu de l'équipe en donjon.** Le [lecteur Android testé sur PC](experiments/GFX-020-equipe.md) associe portraits et animations aux places de l'équipe. Le premier donjon a été rejoué avec des points de test. Les dessins des [quinze formes proposées](features/FAMILLES.md) restent à fournir. Les [profils de combat](experiments/BAL-004-familles.md) demeurent séparés. Aucune nouvelle recrue dans une sauvegarde, aucune modification sur la Thor.
 
 **Rendu local sur PC.** Les [corrections de lumière et de relief](experiments/EXP-0104-contours.md) ont été vérifiées hors écran sur les deux premiers étages. Les contrôles portent sur le cadrage, les halos, le partenaire sous le voile et l’escalier. La version installée sur la Thor reste inchangée.
 

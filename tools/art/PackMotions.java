@@ -35,6 +35,7 @@ public final class PackMotions {
     private static final int MAX_BYTES = 128 * 1024 * 1024;
     private static final int MAX_XML = 256 * 1024;
     private static final int MAX_PNG = 5 * 1024 * 1024;
+    private static final List<Integer> TEAM_INDICES = List.of(0, 1, 6, 7);
     private static final String[] SUFFIX = {"-Anim.png", "-Offsets.png", "-Shadow.png"};
     private static final Pattern NAME = Pattern.compile("[A-Za-z][A-Za-z0-9]{0,31}");
     private static final Pattern NUMBER = Pattern.compile("[0-9]{1,5}");
@@ -66,8 +67,10 @@ public final class PackMotions {
     }
 
     static int run(String[] args, PrintStream out, PrintStream err) {
-        if (args.length != 3 && !(args.length == 4 && args[3].equals("--modified"))) {
-            err.println("Usage: PackMotions ROOT CATALOG.tsv DESTINATION/motions.sky [--modified]");
+        Set<String> flags = new HashSet<>();
+        for (int i = 3; i < args.length; i++) flags.add(args[i]);
+        if (flags.size() != args.length - 3 || !Set.of("--modified", "--team").containsAll(flags)) {
+            err.println("Usage: PackMotions ROOT CATALOG.tsv DESTINATION/motions.sky [--modified] [--team]");
             return 2;
         }
         try {
@@ -79,8 +82,10 @@ public final class PackMotions {
                 put(pack, ByteBuffer.wrap("SKYMOTN1".getBytes(StandardCharsets.US_ASCII)));
                 put(pack, ByteBuffer.allocate(4));
                 PackFaces.attribution(report, "SKYMOTN1 local sprite credits",
-                        "motions and trimming fully transparent margins", args.length == 4);
-                for (var rows : groups.values()) group(sprites, rows, pack, report, result);
+                        "motions and trimming fully transparent margins", flags.contains("--modified"));
+                for (var rows : groups.values()) {
+                    group(sprites, rows, pack, report, result, flags.contains("--team"));
+                }
                 require(result.count > 0, "No supported animations found.");
                 result.bytes = pack.position();
                 require(pack.size() == result.bytes, "Unexpected file size.");
@@ -113,7 +118,7 @@ public final class PackMotions {
 
     // Only the WAN indices verified against the live pose reader have a consumer.
     private static boolean supported(int index) {
-        return index == 0 || index == 1 || index == 4 || index == 6 || index == 7;
+        return index == 4 || TEAM_INDICES.contains(index);
     }
 
     private static Element document(byte[] bytes) throws IOException {
@@ -292,7 +297,7 @@ public final class PackMotions {
     }
 
     private static void group(Path sprites, List<PackFaces.Row> rows, FileChannel pack,
-            FileChannel report, Summary result) throws IOException {
+            FileChannel report, Summary result, boolean team) throws IOException {
         rows.sort(Comparator.comparingInt(PackFaces.Row::rank).reversed());
         Map<Integer, Choice> winners = new TreeMap<>();
         Map<Integer, Integer> first = new HashMap<>();
@@ -312,7 +317,13 @@ public final class PackMotions {
                             + ". Catalog row " + prior + " precedes row " + row.line() + ".\n");
                 }
                 // Validate lower-ranked input too. Never retain all sheets in memory.
-                if (winners.putIfAbsent(index, candidate) != null) encode(sprites, candidate, null);
+                if (winners.putIfAbsent(index, candidate) != null) encode(sprites, candidate, null, false);
+            }
+        }
+        if (team) {
+            for (int index : TEAM_INDICES) {
+                require(winners.containsKey(index),
+                        "Catalog row " + rows.get(0).line() + ". Missing team index " + index + ".");
             }
         }
         for (var row : rows) {
@@ -328,12 +339,13 @@ public final class PackMotions {
         }
         for (Choice chosen : winners.values()) {
             require(++result.count <= LIMIT, "More than 20000 animations.");
-            result.poses += encode(sprites, chosen, pack);
+            result.poses += encode(sprites, chosen, pack, team && TEAM_INDICES.contains(chosen.animation.index));
             result.ranks[chosen.row.rank()]++;
         }
     }
 
-    private static int encode(Path sprites, Choice chosen, FileChannel pack) throws IOException {
+    private static int encode(Path sprites, Choice chosen, FileChannel pack, boolean eightDirections)
+            throws IOException {
         Sheet sheet = chosen.source;
         int frames = sheet.ends.length;
         int width = sheet.width * frames;
@@ -347,6 +359,7 @@ public final class PackMotions {
             require((height == sheet.height || height == sheet.height * 8)
                     && width * height <= 1_048_576, "Expected one or eight rows within the pixel limit.");
             int directions = height / sheet.height;
+            require(!eightDirections || directions == 8, "Team animation requires eight directions.");
             int[] pixels = PackFaces.raster(data, width, height);
             int[] offsets = markers(folder, sheet, 1, width, height);
             int[] shadow = markers(folder, sheet, 2, width, height);

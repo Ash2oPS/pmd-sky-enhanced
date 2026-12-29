@@ -49,6 +49,33 @@ fn first() -> Request {
 }
 
 #[test]
+fn extended_team_needs_complete_directions_and_never_borrows_a_sibling_action() {
+    let a = Form(745, 548);
+    let b = Form(745, 549);
+    let rows = [a, b]
+        .into_iter()
+        .flat_map(|form| {
+            [0, 1, 6, 7].into_iter().map(move |action| {
+                let directions = if form == b && action == 6 { 1 } else { 8 };
+                animation(form, action, directions, &[1, 3])
+            })
+        })
+        .collect::<Vec<_>>();
+    let art = Motions::parse(pack(&rows), |form| form == a || form == b).unwrap();
+    assert!(art.covers_team_form(a));
+    assert!(!art.covers_team_form(b));
+    assert!(!art.covers_team_form(Form(745, 547)));
+    let hit = Request {
+        animation: 6,
+        direction: 7,
+        ..first()
+    };
+    assert!(art.pose(a, hit).is_some());
+    assert!(art.pose(b, hit).is_none());
+    assert!(art.pose(Form(745, 0), hit).is_none());
+}
+
+#[test]
 fn exact_form_precedes_unique_fallback_without_crossing_forms() {
     let mut exact = animation(SINGLE, 0, 1, &[1]);
     exact[16] = 123;

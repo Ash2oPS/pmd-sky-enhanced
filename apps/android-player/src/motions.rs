@@ -119,6 +119,12 @@ pub struct Motions {
 }
 
 impl Motions {
+    pub fn covers_team_form(&self, form: Form) -> bool {
+        [0, 1, 6, 7]
+            .into_iter()
+            .all(|index| self.entry(form, index).is_some_and(|a| a.directions == 8))
+    }
+
     pub fn open(root: &Path, forms: &Forms) -> Option<Self> {
         Self::parse(read_art(root, "motions.sky", MAX_BYTES)?, |form| {
             forms.valid(form)

@@ -43,7 +43,11 @@ public final class PackMotionsCheck {
     private record Result(int status, String text) {}
 
     private Result pack() {
-        String[] args = {source.toString(), catalog.toString(), output.toString(), "--modified"};
+        return pack("--modified");
+    }
+
+    private Result pack(String flag) {
+        String[] args = {source.toString(), catalog.toString(), output.toString(), flag};
         var log = new ByteArrayOutputStream();
         try (var stream = new PrintStream(log, true, StandardCharsets.UTF_8)) {
             int status = PackMotions.run(args, stream, stream);
@@ -62,7 +66,10 @@ public final class PackMotionsCheck {
     }
 
     private Result reject(String reason) throws IOException {
-        Result r = pack();
+        return reject(reason, pack());
+    }
+
+    private Result reject(String reason, Result r) throws IOException {
         check(r.status == 1 && r.text.contains("Import refused."), reason);
         check(Files.notExists(output) && Files.notExists(notes), "partial output");
         clean();
@@ -206,6 +213,105 @@ public final class PackMotionsCheck {
         clean();
         check(pack().status == 0 && Arrays.equals(raw, Files.readAllBytes(output))
                 && report.equals(Files.readString(notes)), "repeatability");
+    }
+
+    private void extended() throws IOException {
+        clean();
+        int seed = 41;
+        for (String id : new String[] {"0493", "1025", "1025/0001"}) {
+            Path p = folder(id);
+            Files.writeString(p.resolve("AnimData.xml"), doc(anim("Walk", 0, 2)));
+            sheets(p, "Walk", 2, 8, seed++);
+        }
+        String rows = "1025\t551\t1\t1025/0001\n493\t537\t1\t0493\n1025\t550\t1\t1025\n";
+        Files.writeString(catalog, rows);
+        check(pack().status == 0, "extended motions");
+        var data = ByteBuffer.wrap(Files.readAllBytes(output)).order(ByteOrder.LITTLE_ENDIAN);
+        check(data.position(8).getInt() == 3, "extended count");
+        verify(data, 493, 537, 0, 1, 8, 2, 41);
+        verify(data, 1025, 550, 0, 1, 8, 2, 42);
+        verify(data, 1025, 551, 0, 1, 8, 2, 43);
+        check(!data.hasRemaining(), "extended trailing bytes");
+        clean();
+        for (String invalid : new String[] {
+                "493\t0\t1\t0493", "493\t536\t1\t0493", "1025\t552\t1\t1025",
+                "1026\t538\t1\t1026", "493\t551\t1\t0493", "39\t537\t1\t0039"}) {
+            Files.writeString(catalog, invalid + "\n" + rows);
+            reject("extended row");
+        }
+    }
+
+    private static void teamFixture(Path root) throws IOException {
+        int seed = 60;
+        for (String id : new String[] {"0656", "0745", "0745/0002", "0745/0003"}) {
+            Path faces = Files.createDirectories(root.resolve("portrait").resolve(id));
+            Path sprite = Files.createDirectories(root.resolve("sprite").resolve(id));
+            for (Path dir : new Path[] {faces, sprite}) {
+                Files.writeString(dir.resolve("credits.txt"), "Synthetic geometry only\n");
+            }
+            BufferedImage portrait = new BufferedImage(40, 40, BufferedImage.TYPE_INT_ARGB);
+            portrait.setRGB(19, 20, 0xff000000 | seed << 16);
+            png(faces.resolve("Normal.png"), portrait);
+            StringBuilder body = new StringBuilder();
+            for (int index : new int[] {0, 1, 4, 6, 7}) {
+                String name = "Test" + index;
+                body.append(anim(name, index, 2));
+                sheets(sprite, name, 2, 8, seed++);
+            }
+            Files.writeString(sprite.resolve("AnimData.xml"), doc(body.toString()));
+        }
+        Files.writeString(root.resolve("tracker.json"), """
+                {"0656":{"subgroups":{}},"0745":{"subgroups":{
+                    "0002":{"name":"Midnight"},"0003":{"name":"Dusk"}
+                }}}
+                """);
+    }
+
+    private void team() throws IOException {
+        teamFixture(source);
+        String rows = "656\t543\t1\t0656\n745\t547\t1\t0745\n"
+                + "745\t548\t1\t0745/0002\n745\t549\t1\t0745/0003\n";
+        Files.writeString(catalog, rows);
+        Result result = pack("--team");
+        check(result.status == 0 && result.text.contains("motions=20 poses=320"), "team pack");
+        check(!Files.readString(notes).contains("modifications"), "team flag changed provenance");
+        var data = ByteBuffer.wrap(Files.readAllBytes(output)).order(ByteOrder.LITTLE_ENDIAN);
+        check(data.position(8).getInt() == 20, "team count");
+        int seed = 60;
+        for (int primary : new int[] {543, 547, 548, 549}) {
+            for (int index : new int[] {0, 1, 4, 6, 7}) {
+                verify(data, primary == 543 ? 656 : 745, primary, index, 1, 8, 2, seed++);
+            }
+        }
+        check(!data.hasRemaining(), "team trailing bytes");
+        clean();
+        Path branch = source.resolve("sprite/0745/0003");
+        Path xml = branch.resolve("AnimData.xml");
+        String complete = Files.readString(xml);
+        Files.writeString(xml, complete.replace(anim("Test4", 4, 2), ""));
+        check(pack("--team").status == 0, "optional index 4");
+        clean();
+        for (int index : new int[] {0, 1, 6, 7}) {
+            String name = "Test" + index;
+            Files.writeString(xml, complete.replace(anim(name, index, 2), ""));
+            reject("missing team index " + index, pack("--team"));
+            Files.writeString(xml, complete);
+            sheets(branch, name, 2, 1, 80);
+            reject("missing team directions " + index, pack("--team"));
+            sheets(branch, name, 2, 8, 80);
+        }
+        Files.writeString(catalog, rows + "745\t550\t1\t0745/0009\n");
+        reject("missing team form", pack("--team"));
+        Path alternate = folder("0656/0001");
+        Files.writeString(alternate.resolve("AnimData.xml"), doc(anim("Walk", 0, 2)));
+        sheets(alternate, "Walk", 2, 1, 81);
+        Files.writeString(catalog, rows + "656\t543\t3\t0656/0001\n");
+        reject("single direction winner", pack("--team"));
+        check(pack().status == 0, "legacy partial coverage");
+        clean();
+        Files.writeString(catalog, rows + "656\t543\t1\t0656/0001\n");
+        check(pack("--team").status == 0, "single direction losing candidate");
+        clean();
     }
 
     private void negative() throws IOException {
@@ -363,9 +469,17 @@ public final class PackMotionsCheck {
     }
 
     public static void main(String[] args) throws Exception {
+        if (args.length == 2 && args[0].equals("--team-fixture")) {
+            Path root = PackFaces.local(args[1]);
+            check(root.getParent() != null, "expected a new directory");
+            PackFaces.inspect(root.getParent(), true, false);
+            teamFixture(Files.createDirectory(root));
+            System.out.println("PASS team fixture forms=4");
+            return;
+        }
         boolean fixture = Arrays.equals(args, new String[] {"--fixture"});
         boolean stress = Arrays.equals(args, new String[] {"--limit"});
-        check(args.length == 0 || stress || fixture, "expected --fixture or --limit");
+        check(args.length == 0 || stress || fixture, "expected --fixture, --team-fixture DIR or --limit");
         Path parent = Path.of("target/evidence/pack-audit").toAbsolutePath().normalize();
         Files.createDirectories(parent);
         Path work = Files.createTempDirectory(parent, "motion-");
@@ -378,11 +492,13 @@ public final class PackMotionsCheck {
                 System.out.println("PASS fixture=" + work.getFileName());
                 return;
             }
+            suite.extended();
+            suite.team();
             suite.negative();
             suite.bounds();
             if (stress) suite.limit();
-            System.out.printf("PASS motions=7 poses=106 boundary_poses=65 refusals=%d limit=%b%n",
-                    suite.refusals, stress);
+            System.out.printf("PASS motions=7 poses=106 extended_poses=48 team_poses=320 "
+                    + "boundary_poses=65 refusals=%d limit=%b%n", suite.refusals, stress);
         } finally {
             if (!keep) {
                 check(work.getParent().equals(parent) && !Files.isSymbolicLink(work), "scratch root");

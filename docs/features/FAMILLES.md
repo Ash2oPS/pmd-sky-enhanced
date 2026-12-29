@@ -4,6 +4,8 @@
 
 ## Une porte, cinq décisions
 
+Le [premier essai de rendu](../experiments/GFX-020-equipe.md) associe désormais une clé visuelle à chaque forme. Il permet de contrôler des packs locaux sur l'équipe existante sans écrire les identités dans la sauvegarde.
+
 Deux ennemis arrivent en file indienne. Le partenaire n'a presque plus de PV. Que faire du prochain tour ?
 
 | Meneur au niveau 20 | Décision | Ce que je risque |

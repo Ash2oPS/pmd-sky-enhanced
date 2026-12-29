@@ -11,7 +11,8 @@ param(
     [string]$ExpectedSaveSha256,
     [string[]]$Art,
     [switch]$Main,
-    [switch]$Run
+    [switch]$Run,
+    [string]$TeamArt
 )
 . "$PSScriptRoot/common.ps1"
 $package = if ($Preview) { 'org.skyfoundation.player.preview' } else { 'org.skyfoundation.player' }
@@ -184,7 +185,7 @@ function Send-PlayerStream([IO.Stream]$Source,[string]$Name,[bool]$IsArt) {
 }
 function Publish-Private([IO.Stream]$Source,[string]$Name,[string]$Hash) {
     $folder = 'files'
-    if ($Name -cmatch '^files/art/(faces|motions)\.sky(\.credits\.txt)?$') {
+    if ($Name -cmatch '^files/art/((faces|motions)\.sky(\.credits\.txt)?|team\.tsv)$') {
         $folder = 'files/art'
     } elseif ($Name -cnotin @('files/game.nds','files/game.sha256','files/trial-origin.sav')) {
         throw 'Unexpected destination.'
@@ -236,12 +237,36 @@ if ($Image -or $ExpectedSha256) {
 # Local art stays separate from the distributable package. Refuse incomplete
 # pairs before any install. The Rust player validates each record on load.
 $inputs = @()
+if ($TeamArt) {
+    if ($Art) { throw 'Supply either a team art directory or individual packs.' }
+    $dir = Get-Item -LiteralPath $TeamArt -ErrorAction Stop
+    if (!$dir.PSIsContainer -or $dir.LinkType) { throw 'Expected a local team art directory.' }
+    $team = Get-Item -LiteralPath (Join-Path $dir.FullName 'team.tsv') -ErrorAction Stop
+    if ($team.LinkType -or $team -isnot [IO.FileInfo] -or $team.Length -notin 1..64) {
+        throw 'Invalid team selection.'
+    }
+    $members = @{}
+    $slots = @{}
+    foreach ($line in [IO.File]::ReadAllLines($team.FullName,[Text.UTF8Encoding]::new($false,$true))) {
+        if ($line -cnotmatch '\A([1-4])\t([1-9][0-9]{2,3})\t([1-9][0-9]{2})\z') {
+            throw 'Invalid team selection.'
+        }
+        $position,$number,$primary = [int]$Matches[1],[int]$Matches[2],[int]$Matches[3]
+        if ($members.ContainsKey($position) -or $number -notin 493..1025 -or $primary -notin 537..551 -or
+            ($slots.ContainsKey($primary) -and $slots[$primary] -ne $number)) {
+            throw 'Conflicting team selection.'
+        }
+        $members[$position] = $number
+        $slots[$primary] = $number
+    }
+    $Art = 'faces.sky','motions.sky' | ForEach-Object { Join-Path $dir.FullName $_ }
+}
 foreach ($bundle in $Art) {
     $file = Get-Item -LiteralPath $bundle -ErrorAction Stop
     $credit = Get-Item -LiteralPath ($file.FullName + '.credits.txt') -ErrorAction Stop
     if ($file.Name -cnotin @('faces.sky','motions.sky') -or $file.Length -le 12 -or
             $file.Length -gt 128MB -or $credit.Length -lt 8 -or $credit.Length -gt 64MB -or
-            $file.LinkType -eq 'SymbolicLink' -or $credit.LinkType -eq 'SymbolicLink' -or
+            $file.LinkType -or $credit.LinkType -or
             $file.Name -cin $inputs.Name) { throw 'Unsupported local art bundle.' }
     $magic = if ($file.Name -ceq 'faces.sky') { 'SKYFACE1' } else { 'SKYMOTN1' }
     foreach ($asset in @($credit, $file)) {
@@ -254,6 +279,7 @@ foreach ($bundle in $Art) {
         $inputs += $asset
     }
 }
+if ($TeamArt) { $inputs += $team } # Publish the opt-in only after both packs and their credits.
 $signer = Get-PlayerSigner $apk
 $meta = Invoke-SkyCommand "$buildTools/aapt.exe" @('dump','badging',$apk)
 if (-not ($meta -clike "package: name='$package' versionCode='13' versionName='0.3.8-local'*") -or

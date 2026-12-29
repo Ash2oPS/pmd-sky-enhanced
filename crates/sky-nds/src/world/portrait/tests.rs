@@ -208,6 +208,29 @@ fn national_number_does_not_determine_primary_row_or_species_placeholder() {
 }
 
 #[test]
+fn extended_identity_requires_a_reserved_pair_and_matching_records() {
+    let mut rom = fixture();
+    let md = nitro::word(&rom, FAT + 8).unwrap();
+    for (p, n, allowed) in [
+        (536, 500, false),
+        (537, 493, true),
+        (551, 1025, true),
+        (552, 500, false),
+        (538, 1026, false),
+    ] {
+        put(&mut rom, md + 8 + p * 68 + 4, n);
+        assert!(identity(&rom, p as u16).is_none());
+        put(&mut rom, md + 8 + (p + 600) * 68 + 4, n);
+        for kind in [p as u16, p as u16 + 600] {
+            assert_eq!(
+                identity(&rom, kind).map(|id| (id.national, id.primary)),
+                allowed.then_some((n as u16, p as u16))
+            );
+        }
+    }
+}
+
+#[test]
 fn nine_patterns_and_overlapping_backreferences_are_bit_exact() {
     let mut data = vec![
         0, 0x15, 0x25, 0x35, 0x45, 0x55, 0x65, 0x75, 0x85, 0x7f, 0x95,

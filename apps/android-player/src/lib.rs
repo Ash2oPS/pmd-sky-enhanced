@@ -7,6 +7,8 @@ mod library;
 mod motions;
 mod packet;
 mod portraits;
+#[cfg(test)]
+mod recruits;
 use jni_sys::{JNIEnv, jboolean, jclass, jint, jintArray, jlong, jshortArray, jstring};
 use sky_nds::pacing::Pacer;
 use sky_nds::video::presentation::{
@@ -36,7 +38,7 @@ struct Costumes {
 impl DungeonArt for Costumes {
     fn drawing(&self, a: Action) -> Option<Drawing<'_>> {
         let p = self.motions.pose(
-            self.forms.resolve(a.kind)?,
+            self.forms.actor(a.kind, a.member)?,
             motions::Request {
                 animation: a.animation,
                 direction: a.direction,
@@ -80,6 +82,32 @@ fn audio_profile(profile: jint) -> Result<sky_nds::sound::AudioProfile, i32> {
     }
 }
 
+fn dungeon_art(
+    root: &Path,
+    mut forms: library::Forms,
+    stage: &mut DisplayList,
+) -> portraits::Portraits {
+    forms.load_preview(root);
+    let faces = library::Faces::open(root, &forms);
+    let motions = motions::Motions::open(root, &forms);
+    // Both consumers share a single, all-or-nothing selection. An incomplete
+    // pair must not change the party panel or hide unrelated stock artwork.
+    if !forms.team.iter().flatten().all(|&id| {
+        faces.as_ref().is_some_and(|f| f.has_neutral(id))
+            && motions.as_ref().is_some_and(|m| m.covers_team_form(id))
+    }) {
+        forms.team = [None; 4];
+    }
+    let drawings = motions.map(|motions| {
+        Box::new(Costumes {
+            forms: forms.clone(),
+            motions,
+        }) as Box<dyn DungeonArt>
+    });
+    stage.dungeon_lighting(true, drawings);
+    portraits::Portraits::new(forms, faces)
+}
+
 fn open_at(root: &Path, profile: jint) -> Result<jlong, i32> {
     if !root.is_absolute() || !root.is_dir() {
         return Err(BAD_ARGUMENT);
@@ -93,15 +121,8 @@ fn open_at(root: &Path, profile: jint) -> Result<jlong, i32> {
     let handle = NEXT
         .try_update(Ordering::Relaxed, Ordering::Relaxed, |v| v.checked_add(1))
         .map_err(|_| NOT_OPEN)?;
-    let art = portraits::Portraits::new(root, &machine);
     let mut stage = DisplayList::new();
-    let drawings = motions::Motions::open(root, &art.forms).map(|motions| {
-        Box::new(Costumes {
-            forms: art.forms.clone(),
-            motions,
-        }) as Box<dyn DungeonArt>
-    });
-    stage.dungeon_lighting(true, drawings);
+    let art = dungeon_art(root, library::Forms::from_machine(&machine), &mut stage);
     stage.dungeon_atmosphere(true, true);
     let mut pacer = Pacer::new(0);
     pacer.pause(0);
