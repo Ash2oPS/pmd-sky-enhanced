@@ -4,6 +4,8 @@
 
 ## Préparer une équipe
 
+Le [registre de provenance](../research/LICENSES.md#pmd-sprite-repository) consigne les autorisations déclarées pour les ressources de PMD Sprite Repository.
+
 Le [générateur local](../../tools/art/recruits.ps1) lit le dossier fourni par le joueur, sans connexion réseau. Les noms complets, les variantes et les clés sont dans [families.json](../../tools/balance/families.json). Les quatre places suivent l'ordre de l'équipe de donjon, y compris si le meneur change. Donner de un à quatre noms. Le même nom peut occuper plusieurs places.
 
 | Entrée locale | Contrôle |

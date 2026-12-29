@@ -2,6 +2,12 @@
 
 **Revue du 27 décembre 2026.** Le dépôt est un développement indépendant non publié. Aucun choix de licence publique pour ses propres sources n’a été effectué. Les champs `publish = false` empêchent la publication ordinaire de ces paquets Cargo. Ils ne constituent pas une licence. Les [conseils GitHub](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/licensing-a-repository) et les [identifiants SPDX](https://spdx.org/licenses/) permettent de repérer les notices à étudier avant toute redistribution. Ce registre décrit les vérifications techniques réalisées. Une diffusion demanderait une analyse spécifique des droits et des conditions effectives.
 
+## PMD Sprite Repository
+
+Le 29 décembre 2026, le responsable du projet a déclaré disposer des autorisations nécessaires pour récupérer sur [PMD Sprite Repository](https://sprites.pmdcollab.org/) et intégrer au jeu les sprites, portraits et animations des [quinze formes](../features/FAMILLES.md) des familles de Brindibou, Feunnec, Grenousse, Rocabot et Zorua.
+
+Cette déclaration concerne leur utilisation dans ce projet. Aucun justificatif n'a été examiné et les conditions de redistribution restent à préciser. Lors de [l'import local](../experiments/GFX-020-equipe.md), conserver les crédits par forme et par ressource avec les fichiers privés correspondants.
+
 ## Frontières de provenance
 
 | Origine | Observation vérifiée ou documentée | Traitement dans ce dépôt |
