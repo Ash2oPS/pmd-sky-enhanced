@@ -260,7 +260,7 @@ final class PlayerInk {
         return at < 0 ? 4 : font[at];
     }
 
-    int len(String t) {
+    int len(CharSequence t) {
         int width = 0;
         for (int i = 0; i < t.length(); ++i) {
             int at = position(t.charAt(i));
@@ -269,11 +269,11 @@ final class PlayerInk {
         return width;
     }
 
-    void line(String t, int x, int y, int s, int color) {
+    void line(CharSequence t, int x, int y, int s, int color) {
         line(t, x, y, s, color, s);
     }
 
-    void line(String t, int x, int y, int s, int color, int shadowX) {
+    void line(CharSequence t, int x, int y, int s, int color, int shadowX) {
         if (s <= 0 || font == null) return;
         for (int pass = 1; pass >= 0; --pass) {
             int left = x + pass * shadowX;
@@ -302,7 +302,7 @@ final class PlayerInk {
         }
     }
 
-    void middle(String t, int centerX, int centerY, int s, int color) {
+    void middle(CharSequence t, int centerX, int centerY, int s, int color) {
         line(t, centerX - len(t) * s / 2, centerY - 6 * s, s, color);
     }
 

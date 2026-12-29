@@ -150,6 +150,106 @@ public final class OptionsPaintCheck {
         return pixels(bitmap);
     }
 
+    // Open the second entry by pad and by touch, returning with B each time.
+    // Request relief and a wider output midway, keeping the same lower panel.
+    private void adventure(long id, PlayerFrame initial) throws Exception {
+        PlayerLayout view = new PlayerLayout(W, H, false);
+        PlayerBoard board = new PlayerBoard(), interrupted = new PlayerBoard();
+        Bitmap bitmap = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(bitmap);
+        PlayerFrame next = new PlayerFrame();
+        short[] sink = new short[2048];
+        int[] before = new int[W * H], after = new int[W * H];
+        int retiring = 0, touch = -1, erased = 0;
+        boolean changing = false;
+        for (int i = STEP; i <= 1470; i++) {
+            PlayerFrame f = i == STEP ? initial : next;
+            if (i > STEP) {
+                f.recycle();
+                long now = (i * 560190000000000L + 33513981) / 33513982;
+                int plan = PlayerActivity.poll(id, now);
+                assertTrue(plan >= 0 && (plan & 3) == 1);
+                int keys = i >= 1251 && i <= 1254 ? 128 : i >= 1279 && i <= 1282 ? 1 :
+                        (i >= 1334 && i <= 1337 || i >= 1442 && i <= 1446) ? 2 : 0;
+                int width = i < 1370 ? 1920 : 2560;
+                int flags = PlayerFrame.EXTEND | PlayerFrame.READ_WINDOWS | PlayerFrame.LOWER_MAP;
+                if (i >= 1370) flags |= PlayerFrame.RELIEF;
+                if (i == 1388) {
+                    touch = board.hit(370, 296);
+                    assertEquals(57 | 38 << 8, touch);
+                }
+                boolean down = i >= 1388 && i <= 1392;
+                int n = PlayerActivity.frame(id, keys, down ? touch & 255 : -1,
+                        down ? touch >>> 8 : -1, width, H, flags, f.panels, sink,
+                        f.atlas, f.commands, f.map, f.data);
+                assertTrue(n >= 0 && n <= sink.length / 2);
+                f.finish(1, i, 0, width, H);
+            }
+            if (f.data[41] == 0 && !changing) {
+                bitmap.getPixels(before, 0, W, 0, 0, W, H);
+                assertEquals(PlayerBoard.NATIVE, board.select(f, false));
+                ++f.epoch;
+                assertEquals(PlayerBoard.NATIVE, board.select(f, true));
+                --f.epoch;
+                for (int pos : new int[]{0, 256 * 10 + 16, 256 * 144 + 16}) {
+                    f.panels[PlayerFrame.PANEL + pos] ^= 1;
+                    assertEquals(PlayerBoard.NATIVE, board.select(f, true));
+                    f.panels[PlayerFrame.PANEL + pos] ^= 1;
+                }
+            }
+            int mode = board.select(f, true);
+            assertEquals("adventure panel dropped at " + i, PlayerBoard.START, mode);
+            if (i == 1279 || i == 1280) {
+                assertEquals(mode, interrupted.select(f, true));
+                interrupted.draw(canvas, f, view, mode);
+                if (i == 1279) interrupted.posted(f, mode, view);
+                // Simulate a failed submission with no posted() at 1280.
+            } else if (i == 1281) {
+                assertEquals(PlayerBoard.NATIVE, interrupted.select(f, true));
+            }
+            board.draw(canvas, f, view, mode);
+            board.posted(f, mode, view);
+            assertEquals(1, canvas.getSaveCount());
+            assertEquals(PlayerBoard.SWITCH, board.hit(900, 50));
+            changing = f.data[41] == 0;
+            if (changing) {
+                ++retiring;
+                assertEquals(-1, board.hit(370, 296));
+                assertEquals(-1, board.hit(1020, 1020));
+                bitmap.getPixels(after, 0, W, 0, 0, W, H);
+                if (verifyList(f, before, after)) ++erased;
+            } else {
+                assertEquals(57 | 38 << 8, board.hit(370, 296));
+                assertEquals(PlayerBoard.KEY | 1, board.hit(1020, 1020));
+            }
+        }
+        assertEquals(57, retiring);
+        assertEquals(42, erased);
+        System.out.println("adventure transitions=" + retiring + " erased=" + erased);
+        bitmap.recycle();
+    }
+
+    private static boolean verifyList(PlayerFrame f, int[] before, int[] after) {
+        // The larger of the two lists is 120 x 64. No other visible element
+        // should move, including the French description and all shortcuts.
+        for (int i = 0; i < after.length; i++) {
+            if (before[i] == after[i]) continue;
+            if (i % W < 125 || i % W >= 725 || i / W < 146 || i / W >= 466)
+                fail("change outside list at " + i);
+        }
+        // Check a common interior at the list scale until it disappears.
+        // The underlying scene must then be visible at its own scale.
+        boolean erased = f.panels[PlayerFrame.PANEL + 11 * 256 + 16] != 0xfff7fff7;
+        for (int y = 16; y < 48; ++y) {
+            for (int x = 16; x < 104; ++x) {
+                int u = erased ? 108 + 4 * x : 125 + 5 * (x - 8);
+                int v = erased ? 146 + 4 * y : 146 + 5 * (y - 8);
+                assertEquals(f.panels[PlayerFrame.PANEL + 256 * y + x], after[v * W + u]);
+            }
+        }
+        return erased;
+    }
+
     private static BufferedImage stack(BufferedImage top, BufferedImage bottom) {
         BufferedImage result = new BufferedImage(top.getWidth(), 2*H, BufferedImage.TYPE_INT_ARGB);
         result.getRaster().setRect(0, 0, top.getRaster());
@@ -224,7 +324,10 @@ public final class OptionsPaintCheck {
             assertEquals(CartridgeImport.Result.IMPORTED, CartridgeImport.install(scratch.toFile(),
                     Files.newInputStream(image), new CartridgeImport.Cancellation(), null));
             long handle = PlayerActivity.open(scratch.toString(), 1);
-            try { font = advance(handle, frame); }
+            try {
+                font = advance(handle, frame);
+                adventure(handle, frame);
+            }
             finally { if (handle > 0) PlayerActivity.close(handle); }
         } finally {
             try (Stream<Path> files = Files.walk(scratch)) {
