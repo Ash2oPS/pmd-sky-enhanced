@@ -109,6 +109,11 @@ impl Dungeon<'_> {
     // match a unique, complete, on-panel OBJ and use only its owner pixels.
     // This evidence grants neither a replacement nor a projected shadow.
     pub(crate) fn native_team_body(&self, slot: usize) -> Option<(Fragment, bool)> {
+        let (actor, leader) = self.team_candidate(slot)?;
+        Some((actor.pose(self.ram)?.body, leader))
+    }
+
+    fn team_candidate(&self, slot: usize) -> Option<(Candidate<'_>, bool)> {
         if slot >= 4 || self.pending_scroll() || self.scene.targeting() {
             return None;
         }
@@ -127,7 +132,7 @@ impl Dungeon<'_> {
         {
             return None;
         }
-        Some((actor.pose(self.ram)?.body, data[info + 7] == 1))
+        Some((actor, data[info + 7] == 1))
     }
 
     pub(crate) fn fragments(&self) -> impl Iterator<Item = Fragment> + '_ {

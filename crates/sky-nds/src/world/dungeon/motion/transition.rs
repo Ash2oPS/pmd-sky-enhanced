@@ -27,7 +27,7 @@ impl Dungeon<'_> {
             || actor.kind != foot.kind
             || (actor.x - self.origin.0, actor.y - self.origin.1) != (foot.x, foot.y)
             || actor.height != 0
-            || current.animation != 1
+            || !matches!(current.animation, 1 | 4)
         {
             return None;
         }

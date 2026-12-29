@@ -6,7 +6,7 @@ use sky_relief::batch::Layer;
 #[derive(Clone, Copy)]
 pub(in super::super) struct Joined {
     pub base: u8,
-    pub strip: Option<u8>,
+    pub strips: [Option<u8>; 4],
 }
 
 #[derive(Clone, Copy)]

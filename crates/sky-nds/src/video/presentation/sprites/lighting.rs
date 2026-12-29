@@ -39,7 +39,7 @@ struct Subject {
     foot: Footing,
     motion: Option<Motion>,
     shadow: u64,
-    strip: Option<u64>,
+    strips: [Option<u64>; 4],
 }
 
 pub(in crate::video::presentation) struct Lighting {
@@ -115,7 +115,7 @@ impl Lighting {
                 foot,
                 motion,
                 shadow: shadow.identity,
-                strip: strip.map(|s| s.identity),
+                strips: [strip.map(|s| s.identity), None, None, None],
             });
         }
     }
@@ -202,7 +202,7 @@ impl DisplayList {
                         foot,
                         motion: None,
                         shadow: shadow.identity,
-                        strip: None,
+                        strips: [None; 4],
                     });
                 } else {
                     (*cursor, self.height) = old;
@@ -500,13 +500,19 @@ impl Lighting {
         let Some(original) = Patch::from_piece(piece) else {
             return;
         };
-        let strip = subject.strip.and_then(|id| find(&*list.current, id));
-        if strip.is_some() != subject.strip.is_some()
-            || !piece.visible && !strip.is_some_and(|i| list.current[i].visible)
+        let strips = subject
+            .strips
+            .map(|part| part.and_then(|id| find(&*list.current, id)));
+        if strips.map(|s| s.is_some()) != subject.strips.map(|s| s.is_some())
+            || !piece.visible
+                && !strips
+                    .into_iter()
+                    .flatten()
+                    .any(|i| list.current[i].visible)
         {
             return;
         }
-        let extra = strip.and_then(|i| Patch::from_piece(list.current[i]));
+        let extras = strips.map(|slot| slot.and_then(|i| Patch::from_piece(list.current[i])));
         let Some(ground) = Patch::from_piece(list.current[base]) else {
             return;
         };
@@ -549,24 +555,29 @@ impl Lighting {
                         )
                     })
             });
-        let ext = extra.unwrap_or(original);
         let (left, top, right, bottom) = if let Some(d) = &replacement {
             let l = foot.x - d.anchor_x;
             let t = foot.y - d.anchor_y;
             (l, t, l + d.width as i32, t + d.height as i32)
         } else {
-            (
-                original.x.min(ext.x),
-                original.y.min(ext.y),
-                (original.x + original.w).max(ext.x + ext.w),
-                (original.y + original.h).max(ext.y + ext.h),
-            )
+            let bounds = (
+                original.x,
+                original.y,
+                original.x + original.w,
+                original.y + original.h,
+            );
+            extras
+                .into_iter()
+                .flatten()
+                .fold(bounds, |(l, t, r, b), p| {
+                    (l.min(p.x), t.min(p.y), r.max(p.x + p.w), b.max(p.y + p.h))
+                })
         };
         let outline = foot.member.is_some();
         let substitute = replacement.is_some();
         // Allocate through a local cursor to avoid borrowing a drawing provider mutably.
         let old = (self.cursor, list.height);
-        let result = if outline || extra.is_some() || substitute {
+        let result = if outline || strips[0].is_some() || substitute {
             let Some(dest) = reserve(
                 &mut self.cursor,
                 list,
@@ -588,7 +599,7 @@ impl Lighting {
                 }
             } else {
                 dest.copy::<false>(list, original);
-                if let Some(extra) = extra {
+                for extra in extras.into_iter().flatten() {
                     dest.copy::<true>(list, extra);
                 }
             }
@@ -616,11 +627,11 @@ impl Lighting {
         }
         list.current[body].joined = Some(super::ink::Joined {
             base: base as u8,
-            strip: strip.map(|i| i as u8),
+            strips: strips.map(|part| part.map(|i| i as u8)),
         });
         list.current[body].patch = Some(result);
         list.current[body].visible = true;
-        if let Some(i) = strip {
+        for i in strips.into_iter().flatten() {
             list.current[i].visible = false;
         }
     }

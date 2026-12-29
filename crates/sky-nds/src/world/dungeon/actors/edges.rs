@@ -19,6 +19,9 @@ mod border;
 pub(crate) mod motion;
 #[path = "edges/split.rs"]
 mod split;
+#[path = "edges/strike.rs"]
+mod strike;
+pub(crate) use strike::Strike;
 #[path = "edges/sprint.rs"]
 mod sprint;
 

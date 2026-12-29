@@ -105,7 +105,51 @@ impl DisplayList {
                 foot,
                 motion: None,
                 shadow: disk.identity,
-                strip: None,
+                strips: [None; 4],
+            });
+        }
+    }
+
+    pub(in super::super) fn strike_contact(
+        &mut self,
+        map: &Dungeon<'_>,
+        memory: &Memory,
+        display: u32,
+        cursor: &mut (usize, usize),
+        strike: crate::world::dungeon::motion::Strike,
+    ) {
+        let Some(light) = self.light.as_ref() else {
+            return;
+        };
+        let slots = strike.body..strike.body + strike.count;
+        if light.subjects.len() >= SUBJECTS
+            || light
+                .subjects
+                .iter()
+                .any(|s| s.foot.member == strike.foot.member)
+            || self.current[slots.clone()].iter().any(|p| p.pose.is_some())
+            || self.current[strike.disk].pose.is_some()
+        {
+            return;
+        }
+        let old = (*cursor, self.height);
+        let mut pieces = [super::Piece::default(); 6];
+        let parts = &strike.parts[..strike.count];
+        for (dst, fragment) in pieces.iter_mut().zip(parts.iter().chain([&strike.ground])) {
+            let Some(piece) = self.side_piece(map, memory, display, *fragment, cursor) else {
+                (*cursor, self.height) = old;
+                return;
+            };
+            *dst = piece;
+        }
+        self.current[slots].copy_from_slice(&pieces[..strike.count]);
+        self.current[strike.disk] = pieces[strike.count];
+        if let Some(light) = self.light.as_mut() {
+            light.subjects.push(Subject {
+                foot: strike.foot,
+                motion: None,
+                shadow: strike.ground.identity,
+                strips: std::array::from_fn(|i| parts.get(i + 1).map(|p| p.identity)),
             });
         }
     }

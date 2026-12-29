@@ -13,7 +13,7 @@ fn setup() -> (DisplayList, Planes, Cast) {
         [-2, 10, 6, 2],
         Some(Joined {
             base: 4,
-            strip: Some(3),
+            strips: [Some(3), None, None, None],
         }),
     );
     list.current[4] = Piece::example(3 << 62, [-4, 8, 8, 8], None);
@@ -105,6 +105,35 @@ fn a_joined_card_preserves_both_owners_and_the_rim_but_never_copies_the_disk_or_
 }
 
 #[test]
+fn five_spell_fragments_share_the_body_but_keep_their_own_opaque_pixels() {
+    let (mut list, mut planes, mut cast) = setup();
+    for (slot, x) in [(6, 4), (7, 5)] {
+        let mut part = Stamp::new(Layer::Body, (0, 12), slot as u64);
+        part.add(x, 10);
+        cast[slot] = Some(part);
+        planes.scene[2560 + x as usize] = (((128 + slot) as u32) << 24) | 0x112233;
+    }
+    list.current[2] = Piece::example(
+        1 << 63,
+        [-2, 10, 6, 2],
+        Some(Joined {
+            base: 4,
+            strips: [Some(3), Some(5), Some(6), Some(7)],
+        }),
+    );
+    let mut selected = planes.extend(&list, &mut cast);
+    let ink = selected[2].unwrap();
+    assert!(cast[3..8].iter().all(Option::is_none));
+    assert_eq!(ink.pixel(&planes, &list, 5, 10), 0xff112233);
+    assert_eq!(ink.pixel(&planes, &list, 3, 10), 0xffabcdef);
+    assert_eq!(ink.pixel(&planes, &list, 2, 10), 0);
+    planes.scene[2560 + 3] = 0x88123456;
+    assert_eq!(ink.pixel(&planes, &list, 3, 10), 0);
+    selected[2].as_mut().unwrap().source.substitute = true;
+    assert_eq!(selected[2].unwrap().pixel(&planes, &list, 3, 10), 0);
+}
+
+#[test]
 fn a_replacement_can_cover_its_own_shadow_but_not_an_occluder() {
     let (mut list, planes, mut cast) = setup();
     let mut coverage = planes.extend(&list, &mut cast)[2].unwrap();
@@ -125,7 +154,7 @@ fn a_wide_pose_and_its_rim_share_one_foot_and_light_across_card_boundaries() {
         [-17, 7, 34, 1],
         Some(Joined {
             base: 4,
-            strip: None,
+            strips: [None; 4],
         }),
     );
     list.pixels[..34].fill(0xff442211);
@@ -180,7 +209,7 @@ fn a_large_pose_cannot_retire_the_native_parts_before_the_whole_sheet_fits() {
         [-34, 0, 68, 34],
         Some(Joined {
             base: 4,
-            strip: Some(3),
+            strips: [Some(3), None, None, None],
         }),
     );
     list.pixels[0] = 0xffaa3322;
@@ -208,7 +237,7 @@ fn a_failed_reservation_keeps_every_native_part() {
         [-40, 10, 42, 1],
         Some(Joined {
             base: 4,
-            strip: Some(3),
+            strips: [Some(3), None, None, None],
         }),
     );
     assert!(planes.extend(&list, &mut cast)[2].is_none());

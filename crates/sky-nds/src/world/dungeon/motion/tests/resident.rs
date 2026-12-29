@@ -565,6 +565,111 @@ fn a_hovering_attack_follows_the_submitted_disk_only_with_the_matching_asset() {
 }
 
 #[test]
+fn a_three_piece_spell_requires_the_last_half_tile_and_end_marker() {
+    let (mut r, mut attrs) = attack(4);
+    r[M + 0x220] = 1;
+    for (i, (a, b, offset)) in [
+        (0x01dc, 0x80ed, 0),
+        (0x81dc, 0x410d, 4),
+        (0x41fc, 0x08ed, 5),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let part = FIRST + 10 * i;
+        short(&mut r, part, i as u16);
+        short(&mut r, part + 4, a);
+        short(&mut r, part + 6, b);
+        short(&mut r, part + 8, 0xc00 + offset);
+    }
+    let end = B + 32;
+    write(&mut r, RUNS + 8, RAM_BASE + end as u32);
+    write(&mut r, A + 4, 512);
+    write(&mut r, B, RAM_BASE + DATA as u32 + 512);
+    write(&mut r, B + 4, 128);
+    write(&mut r, end, RAM_BASE + DATA as u32 + 640);
+    write(&mut r, end + 4, 64);
+    r[DATA..DATA + 704].fill(0x33);
+    attrs[0] = [72, 0x8000 | 109, 0xc50];
+    attrs[1] = [0x8000 | 72, 0x4000 | 141, 0xc54];
+    attrs[2] = [0x4000 | 104, 109, 0xc55];
+    attrs[3] = [0x6000 | 104, 120, 0xc00 | 469];
+    prepare(&mut r, &attrs[..4]);
+    let read = |r: &[u8]| {
+        panel(r).strike(0, &attrs, |at| {
+            if (469 * 128..469 * 128 + 96).contains(&at) {
+                return (at % 3 + 1) as u8;
+            }
+            if (0x50 * 128..0x50 * 128 + 704).contains(&at) {
+                0x33
+            } else {
+                0
+            }
+        })
+    };
+    let spell = read(&r).unwrap();
+    assert_eq!((spell.count, spell.disk), (3, 3));
+    for at in [FIRST + 27, FIRST + 28, DATA + 703, LIST + 16] {
+        r[at] ^= 8;
+        assert!(read(&r).is_none());
+        r[at] ^= 8;
+    }
+}
+
+#[test]
+fn a_two_piece_spell_needs_one_common_foot_and_both_uploaded_tiles() {
+    let (mut r, mut attrs) = attack(3);
+    r[M + 0x220] = 1;
+    for (offset, value) in [
+        (4, 0x01ea),
+        (6, 0x80f7),
+        (10, 1),
+        (14, 0x81ed),
+        (16, 0x88f7),
+        (18, 0xc04),
+    ] {
+        short(&mut r, FIRST + offset, value);
+    }
+    write(&mut r, A + 4, 512);
+    write(&mut r, B, RAM_BASE + DATA as u32 + 512);
+    r[DATA..DATA + 512].fill(0x33);
+    r[DATA + 512..DATA + 768].fill(0x77);
+    attrs[0] = [86, 0x8000 | 119, 0xc50];
+    attrs[1] = [0x8000 | 89, 0x8000 | 119, 0xc54];
+    attrs[2] = [0x6000 | 104, 120, 0xc00 | 469];
+    prepare(&mut r, &attrs[..3]);
+    let read = |r: &[u8], attrs: &Commands, bad: usize| {
+        panel(r).strike(0, attrs, |at| {
+            if at == bad {
+                return 0;
+            }
+            if (469 * 128..469 * 128 + 96).contains(&at) {
+                return (at % 3 + 1) as u8;
+            }
+            match at.checked_sub(0x50 * 128) {
+                Some(0..512) => 0x33,
+                Some(512..768) => 0x77,
+                _ => 0,
+            }
+        })
+    };
+    let entry = read(&r, &attrs, 0).unwrap();
+    assert_eq!((entry.count, entry.body, entry.disk), (2, 0, 2));
+    assert_eq!((entry.foot.x, entry.foot.y), (128, 108));
+    for at in [0x50 * 128, 0x50 * 128 + 767] {
+        assert!(read(&r, &attrs, at).is_none());
+    }
+    for field in [M + 6, E + 0x20, FIRST + 14, FIRST + 18, LIST + 8] {
+        r[field] ^= 1;
+        assert!(read(&r, &attrs, 0).is_none());
+        r[field] ^= 1;
+    }
+    attrs[2][1] += 1;
+    prepare(&mut r, &attrs[..3]);
+    assert!(read(&r, &attrs, 0).is_none());
+}
+
+#[test]
 fn overlapping_four_bit_attack_exports_only_the_native_attachment() {
     let (mut r, mut attrs) = attack(2);
     r[M + 0x220] = 1;

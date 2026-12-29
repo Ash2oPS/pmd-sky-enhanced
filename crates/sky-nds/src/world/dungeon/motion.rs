@@ -9,6 +9,7 @@ use super::{
 mod exchange;
 #[path = "motion/footing.rs"]
 mod footing;
+pub(crate) use super::Strike;
 pub(crate) use footing::Footing;
 #[path = "motion/menu.rs"]
 mod menu;

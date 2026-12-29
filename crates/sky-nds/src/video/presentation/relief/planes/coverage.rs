@@ -33,8 +33,7 @@ impl Coverage {
         let own = tag == self.owner
             || source
                 .joined
-                .and_then(|j| j.strip)
-                .is_some_and(|s| tag == s + 128);
+                .is_some_and(|j| j.strips.into_iter().flatten().any(|s| tag == s + 128));
         if own && planes.shaded(i) {
             let alpha = if source.layer == Layer::Body {
                 super::DIMMED
@@ -77,8 +76,10 @@ impl Coverage {
             }
         };
         include(slot);
-        if let Some(i) = source.joined.and_then(|j| j.strip) {
-            include(usize::from(i));
+        if let Some(group) = source.joined {
+            for i in group.strips.into_iter().flatten() {
+                include(usize::from(i));
+            }
         }
         let mut result = Stamp::new(source.layer, pivot.unwrap_or_default(), source.id);
         result.marker =
@@ -188,9 +189,15 @@ impl Planes {
             let Some(stamp) = candidate.measure(self, list, cast) else {
                 continue;
             };
-            let parts = source.joined.map_or([None; 2], |g| [Some(g.base), g.strip]);
+            let parts = source.joined.map_or([None; 5], |g| {
+                let [a, b, c, d] = g.strips;
+                [Some(g.base), a, b, c, d]
+            });
             let retired = parts.into_iter().flatten().map(usize::from);
-            if parts[0].is_some() && parts[0] == parts[1]
+            if parts
+                .iter()
+                .enumerate()
+                .any(|(i, p)| p.is_some() && parts[..i].contains(p))
                 || retired.clone().any(|k| k == i || consumed[k])
             {
                 continue;

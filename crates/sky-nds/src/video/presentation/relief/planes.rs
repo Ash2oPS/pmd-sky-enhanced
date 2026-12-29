@@ -77,8 +77,10 @@ impl Planes {
                 && ink.layer == Layer::Body
             {
                 self.witnesses[i] = true;
-                if let Some(strip) = ink.joined.and_then(|g| g.strip) {
-                    self.witnesses[usize::from(strip)] = true;
+                if let Some(group) = ink.joined {
+                    for part in group.strips.into_iter().flatten() {
+                        self.witnesses[usize::from(part)] = true;
+                    }
                 }
             }
         }

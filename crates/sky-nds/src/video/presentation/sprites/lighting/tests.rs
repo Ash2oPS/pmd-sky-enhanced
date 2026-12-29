@@ -94,7 +94,7 @@ fn subject() -> Subject {
         },
         motion: None,
         shadow: 9,
-        strip: None,
+        strips: [None; 4],
     }
 }
 
@@ -283,7 +283,7 @@ fn refused_or_ambiguous_pairs_preserve_native_artwork() {
         match case {
             0 => list.current[0] = list.current[2],
             1 => s.foot.y += 1,
-            2 => s.strip = Some(5),
+            2 => s.strips[0] = Some(5),
             3 => list.current[2].visible = false,
             4 => list.height = MAX_SIDE - 11,
             _ => s.shadow = 91,

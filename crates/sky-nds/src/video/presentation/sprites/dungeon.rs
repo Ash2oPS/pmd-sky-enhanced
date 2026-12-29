@@ -240,6 +240,13 @@ impl DisplayList {
         );
         self.menu_lighting(map, memory, attrs, display, &mut cursor);
         self.attack_contact(map, memory, attrs, display, &mut cursor);
+        if self.light.is_some() {
+            for slot in 0..4 {
+                if let Some(strike) = map.strike(slot, attrs, |n| memory.byte(OBJ[0], n)) {
+                    self.strike_contact(map, memory, display, &mut cursor, strike);
+                }
+            }
+        }
     }
 
     pub(super) fn side_piece(
