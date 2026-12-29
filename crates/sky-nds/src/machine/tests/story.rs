@@ -12,6 +12,7 @@ use std::{
 };
 
 mod outputs;
+mod rendering;
 use outputs::Outputs;
 const ASK: usize = 68638;
 const CONFIRM: usize = 68696;
