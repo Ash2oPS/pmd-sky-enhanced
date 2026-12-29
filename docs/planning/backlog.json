@@ -1103,6 +1103,44 @@
       "features": []
     },
     {
+      "id": "GFX-019",
+      "title": "Animer les bassins et les gouffres en relief",
+      "description": "Reprendre les berges, les veines de lave et la brume validées sur la maquette.",
+      "objective": "Rendre les profondeurs lisibles en conservant les contours et les commandes de chaque donjon.",
+      "priority": "P1",
+      "status": "DONE",
+      "milestone": "M00",
+      "dependencies": [
+        "GFX-018"
+      ],
+      "domain": "Rendu et composition",
+      "prerequisites": "Maquette des trois matières validée et paquets témoins du deuxième donjon.",
+      "approach": "Calculer les distances depuis les contours publiés. Partager les matières entre les tuiles et les salles peintes en conservant leurs appuis propres.",
+      "files": [
+        "crates/sky-relief",
+        "crates/sky-nds/src/video/presentation/relief",
+        "apps/android-player/src"
+      ],
+      "complexity": "L",
+      "uncertainty": "medium",
+      "risks": "Création de trous aux raccords, perte de lisibilité, changement de couleur sous le voile ou corruption de la carte.",
+      "performance": "Borner le calcul aux pixels logiques et mesurer la préparation et le dessin hors écran.",
+      "acceptance": "L’eau, la lave et le vide reprennent la maquette sur la scène témoin. Les autres surfaces, les plans natifs et les cartes restent distincts.",
+      "validation": "Comparer les trois matières à cadrage identique, la variation dans le temps, les bordures, les salles fixes et les programmes du lecteur.",
+      "evidence": "Rejeu PC hors écran, tests de géométrie et contrôles des programmes graphiques.",
+      "proofs": [
+        "docs/experiments/EXP-0105-bassins.md"
+      ],
+      "docs": [
+        "docs/features/VISUAL_ENHANCEMENTS.md"
+      ],
+      "sections": [
+        6,
+        9
+      ],
+      "features": []
+    },
+    {
       "id": "AUDIO-001",
       "title": "Tester les retours à la vitesse normale sans sortie sonore",
       "description": "Comparer des politiques de file à l’aide de marqueurs synthétiques.",

@@ -4,6 +4,8 @@
 
 ## Conditions éliminatoires
 
+Pour les [bassins en relief](experiments/EXP-0105-bassins.md), mesurer la distance à la rive sur les matières publiées par le moteur. Garder les hauts-fonds, les fosses sèches et les ciels peints distincts des trois matières animées. L’animation suit les pas du jeu.
+
 Pour les [contours de lumière](experiments/EXP-0104-contours.md), distinguer le site découvert, la silhouette du rocher et le voile mobile. Un changement du voile ne déplace aucune source. Ne jamais éclairer un pixel caché ni déduire une marche du seul état logique.
 
 Dans les [lieux peints](experiments/EXP-0098-places.md), isoler le sol des silhouettes du premier plan. Garder les couleurs actives, les formes ancrées à la carte et les repères de caméra communs au toucher et au dessin. Une couleur seule ne détermine aucune hauteur.

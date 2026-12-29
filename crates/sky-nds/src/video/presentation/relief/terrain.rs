@@ -192,6 +192,9 @@ pub(super) fn raster(
     let dark = pal.map(|c| compositor::output(veil(c), profile.brightness));
     let inks = roles(memory, profile, &pal);
     atlas[TINT * STRIDE] = inks.average;
+    // R is set by the shore pass. G stores the guest fade, so procedural
+    // pigments disappear with the source even when ambience is disabled.
+    atlas[TINT * STRIDE + 10] = u32::from((profile.brightness & 31).min(16)) << 8;
     let vegetation = sky_relief::batch::tree_ground(profile.theme);
     if let Some(slot) = vegetation {
         atlas[TINT * STRIDE + 446] = colors[slot];

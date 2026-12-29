@@ -68,10 +68,10 @@ impl Surface {
         match self {
             Self::Wall => (4 * UNIT + i16::from(distance.saturating_sub(12)) * 7).min(24 * UNIT),
             Self::Floor => 0,
-            Self::Water => -3 * UNIT,
-            Self::Lava => -4 * UNIT,
+            Self::Water => -9 * UNIT,
+            Self::Lava => -8 * UNIT,
             Self::Recess => -10 * UNIT,
-            Self::Void => -28 * UNIT,
+            Self::Void => -25 * UNIT,
             Self::Shoal => 3 * UNIT,
         }
     }

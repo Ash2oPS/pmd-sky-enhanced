@@ -2,7 +2,7 @@
 
 **Aperçu de l'équipe en donjon.** Le [lecteur Android testé sur PC](experiments/GFX-020-equipe.md) associe portraits et animations aux places de l'équipe. Le premier donjon a été rejoué avec des points de test. Les dessins des [quinze formes proposées](features/FAMILLES.md) restent à fournir. Les [profils de combat](experiments/BAL-004-familles.md) demeurent séparés. Aucune nouvelle recrue dans une sauvegarde, aucune modification sur la Thor.
 
-**Rendu local sur PC.** Les [corrections de lumière et de relief](experiments/EXP-0104-contours.md) ont été vérifiées hors écran sur les deux premiers étages. Les contrôles portent sur le cadrage, les halos, le partenaire sous le voile et l’escalier. La version installée sur la Thor reste inchangée.
+**Rendu local sur PC.** Les [bassins et gouffres animés](experiments/EXP-0105-bassins.md) complètent les [corrections de lumière et de relief](experiments/EXP-0104-contours.md). Les contrôles hors écran couvrent l’eau du deuxième donjon et deux variantes de matière sur la même scène. La version installée sur la Thor reste inchangée.
 
 **Sky Player Preview 0.3.8-local est installé sur la Thor.** L’[APK signé](experiments/M06-preview.md), code 13, et la cartouche envoyée séparément ont été vérifiés sur l’appareil. Les 31 fichiers des profils existants et l’APK du lecteur principal restent identiques. Preview dispose de son propre stockage. Le jeu n’a pas été lancé pendant l’installation.
 

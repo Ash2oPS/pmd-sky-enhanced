@@ -16,6 +16,8 @@ Les [parois et les salles spéciales](../experiments/EXP-0102-scenery.md) suiven
 
 Sur les [hauteurs rocheuses](../experiments/EXP-0104-contours.md), le contraste des facettes diminue vers le sommet pour garder les aplats du dessin.
 
+Les [bassins et gouffres](../experiments/EXP-0105-bassins.md) suivent les contours du décor. L’eau descend de 9 pixels et dépose un peu d’écume sur les rives. La lave descend de 8 pixels, avec des veines dorées entre les croûtes et une lueur sur la roche. Les gouffres descendent de 25 pixels dans une brume animée. Les salles peintes conservent les dénivelés déjà présents. Les commandes et les règles de traversée ne changent pas.
+
 En affichage adaptatif, le menu L3 + R3 permet d’activer le relief. Le raccourci est un appui long sur R3 ou F6. La [qualification hors écran](../experiments/EXP-0086-relief.md) distingue les étages observés des décors d’essai. Les menus, la carte, les chiffres et le journal ont des couches dédiées. La prochaine vérification porte sur les combats avec les deux sorties de la Thor, avec et sans relief.
 
 ## Ambiances des donjons

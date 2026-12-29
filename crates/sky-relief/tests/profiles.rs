@@ -35,14 +35,44 @@ fn the_same_obstacle_can_be_a_cliff_or_a_drop() {
 fn secondary_uses_the_effective_override_and_never_its_hue() {
     let mut field = Field::default();
     for (active, surface, depth) in [
-        (Secondary::Water, Surface::Water, -3.),
-        (Secondary::Lava, Surface::Lava, -4.),
-        (Secondary::Void, Surface::Void, -28.),
+        (Secondary::Water, Surface::Water, -9.),
+        (Secondary::Lava, Surface::Lava, -8.),
+        (Secondary::Void, Surface::Void, -25.),
     ] {
         let s = Surface::resolve(Cell::Secondary, None, Some(active)).unwrap();
         assert_eq!(s, surface);
         field.rebuild(&[s.into()], 1, 1, false).unwrap();
         assert_eq!(field.get(0, 0).unwrap().elevation(), depth);
+    }
+}
+
+#[test]
+fn material_rims_follow_both_neighbours_even_when_lava_is_above_water() {
+    use Surface::{Floor, Lava, Recess, Shoal, Void, Water};
+    let materials = [Floor, Shoal, Water, Lava, Recess, Void, Floor];
+    let levels = [0., 3., -9., -8., -10., -25., 0.];
+    for w in [1, materials.len()] {
+        let g = field(&materials, w);
+        let mut out = Vec::new();
+        g.mesh(&mut out, 13).unwrap();
+        let mut i = 0;
+        for q in out {
+            let Face::Edge { upper, lower, .. } = q.face else {
+                continue;
+            };
+            let (lo, hi) = if levels[i] < levels[i + 1] {
+                (i, i + 1)
+            } else {
+                (i + 1, i)
+            };
+            assert_eq!((upper, lower), (materials[hi], materials[lo]));
+            assert_eq!(
+                q.vertices.map(|v| v.position[2]),
+                [levels[lo], levels[lo], levels[hi], levels[hi]]
+            );
+            i += 1;
+        }
+        assert_eq!(i, materials.len() - 1);
     }
 }
 

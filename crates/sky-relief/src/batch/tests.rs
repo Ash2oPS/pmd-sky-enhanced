@@ -45,6 +45,32 @@ fn returning_from_a_painted_scene_rebuilds_even_an_identical_floor() {
 }
 
 #[test]
+fn animated_banks_preserve_the_map_fade_and_dry_scene_after_reuse() {
+    let mut batch = Batch::default();
+    let pitch = WIDTH + 2 * SIDE;
+    let mut scene = samples(Surface::Floor);
+    let flags = TINT * STRIDE + 10;
+    for theme in [1, 182, 1] {
+        for surface in [Surface::Lava, Surface::Floor, Surface::Water] {
+            scene[NORTH * pitch + SIDE] = surface.into();
+            batch.begin();
+            batch.map_pixel(0, 0, 0xff556677).unwrap();
+            batch.atlas_mut()[flags] = 0x0800;
+            batch.dungeon(theme, &scene, Camera::default()).unwrap();
+            let atlas = batch.atlas_mut();
+            let wet = surface != Surface::Floor;
+            assert_eq!(
+                atlas[TINT * STRIDE + 1],
+                255 * u32::from(surface == Surface::Lava)
+            );
+            assert_eq!(atlas[flags], 0x800 | u32::from(wet));
+            assert_eq!(atlas[HEIGHT * STRIDE] >> 24, 0x77);
+            assert_eq!(atlas[672 * STRIDE] & 255, if wet { 20 } else { 0 });
+        }
+    }
+}
+
+#[test]
 fn fixed_rooms_preserve_visibility_and_map_channels_in_both_pipelines() {
     let mut batch = Batch::default();
     let cam = Camera {
@@ -84,9 +110,9 @@ fn a_submerged_shore_does_not_accumulate_depth_or_recolour_the_dry_floor() {
     let mut dry = None;
     for (s, drop) in [
         (Surface::Floor, 0),
-        (Surface::Water, 3),
-        (Surface::Lava, 4),
-        (Surface::Void, 5),
+        (Surface::Water, 9),
+        (Surface::Lava, 8),
+        (Surface::Void, 25),
         (Surface::Recess, 5),
         (Surface::Floor, 0),
     ] {
@@ -96,6 +122,108 @@ fn a_submerged_shore_does_not_accumulate_depth_or_recolour_the_dry_floor() {
         assert_eq!(batch.data[at], u32::from(index(s)) << 8);
         let z = batch.data[START + 2] & 8191;
         assert_eq!(*dry.get_or_insert(z), z + drop * 32);
+    }
+}
+
+// Reproduce the painted camera projection at opposite sprint limits.
+// Triangle winding alternates along each strip.
+fn assert_no_folds(band: &[u32; QUAD], n: usize) {
+    let c = 5. / 6.;
+    let s = 11_f64.sqrt() / 6.;
+    for (dx, dy) in [(-26., -26.), (26., -26.), (-26., 26.), (26., 26.)] {
+        let project = |i: usize| {
+            let x = f64::from(band[0]) + (4 * (i / 2)) as f64 - 4. - 212. + dx;
+            let y = f64::from(band[1] & 65535) - (4 * (i % 2)) as f64 - 172. + dy;
+            let z = f64::from(band[i + 2] & 8191) / 32. - 64.;
+            let rise = f64::from((band[i + 2] >> 13) & 1023) / 32. - 16.;
+            let scale = 1. - 0.00135 * (y * s + (z - rise * s) / c);
+            (x / scale, (c * y - rise) / scale)
+        };
+        let (mut a, mut b) = (project(0), project(1));
+        for i in 2..2 * n + 2 {
+            let p = project(i);
+            let area = (b.0 - a.0) * (p.1 - a.1) - (b.1 - a.1) * (p.0 - a.0);
+            assert!(
+                if i % 2 == 0 { area > 0. } else { area < 0. },
+                "{a:?} {b:?} {p:?}"
+            );
+            (a, b) = (b, p);
+        }
+    }
+}
+
+#[test]
+fn painted_shores_have_no_cracks_or_carry_into_the_shadow_channel() {
+    let pitch = WIDTH + 2 * SIDE;
+    let mut batch = Batch::default();
+    for (theme, wet, drop) in [
+        (170, Surface::Water, 9),
+        (174, Surface::Water, 9),
+        (177, Surface::Water, 9),
+        (182, Surface::Lava, 8),
+        (189, Surface::Void, 25),
+        (191, Surface::Water, 9),
+        (195, Surface::Recess, 5),
+    ] {
+        let dry = samples(Surface::Floor);
+        let mut basin = dry.clone();
+        let mut previous = std::collections::BTreeMap::new();
+        for shift in 0..=4 {
+            let cam = Camera {
+                origin: (100 + shift, 180 + shift),
+                ..Camera::default()
+            };
+            for (i, sample) in basin.iter_mut().enumerate() {
+                let x = (i % pitch) as i32 - SIDE as i32 + cam.origin.0;
+                let y = (i / pitch) as i32 - NORTH as i32 + cam.origin.1;
+                *sample = if (155..=300).contains(&x) && y > 172 {
+                    wet
+                } else {
+                    Surface::Floor
+                }
+                .into();
+            }
+            batch.begin();
+            batch.dungeon(theme, &dry, cam).unwrap();
+            let original = batch.data[START..].to_vec();
+            batch.begin();
+            batch.dungeon(theme, &basin, cam).unwrap();
+            assert!(batch.seal());
+            assert_eq!(batch.data[12], 4);
+            assert_eq!(batch.data[START..].len(), original.len());
+            let mut deepest = 0;
+            for (a, b) in original
+                .as_chunks::<QUAD>()
+                .0
+                .iter()
+                .zip(batch.data[START..].as_chunks::<QUAD>().0)
+            {
+                assert_eq!(&a[..2], &b[..2]);
+                let n = (a[1] >> 16) as usize;
+                assert_no_folds(b, n);
+                for i in 0..2 * n + 2 {
+                    let x = a[0] as i32 + cam.origin.0 - 4 + 4 * (i / 2) as i32;
+                    let y = (a[1] & 65535) as i32 + cam.origin.1 - 4 * (i % 2) as i32;
+                    let (before, after) = (a[i + 2], b[i + 2]);
+                    let dz = (before & 8191) - (after & 8191);
+                    assert!(dz <= drop * 32);
+                    deepest = deepest.max(dz);
+                    assert_eq!(before >> 23, after >> 23);
+                    let rise = |v: u32| (v >> 13) & 1023;
+                    assert_eq!(
+                        rise(before) - rise(after),
+                        if theme == 195 { dz / 4 } else { (dz + 8) / 16 }
+                    );
+                    if !(153..=302).contains(&x) || y <= 170 {
+                        assert_eq!(before, after);
+                    }
+                    if let Some(other) = previous.insert((x, y), after) {
+                        assert_eq!(after, other, "seam {theme} {x} {y}");
+                    }
+                }
+            }
+            assert_eq!(deepest, drop * 32);
+        }
     }
 }
 

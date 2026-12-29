@@ -44,7 +44,7 @@ fn publish(gc: &mut GroundCast, video: &Video, list: &DisplayList, camera: Camer
 
 fn quad(batch: &Batch, n: usize) -> [f32; 12] {
     let p = batch.packet().unwrap();
-    let start = 16 + 672 * STRIDE + 12 * (p[1] as usize + n);
+    let start = 16 + sky_relief::batch::ATLAS_ROWS * STRIDE + 12 * (p[1] as usize + n);
     std::array::from_fn(|i| f32::from_bits(p[start + i]))
 }
 

@@ -7,7 +7,7 @@ public final class PlayerReliefCheck implements PlayerTarget {
     private static final int ONE = PlayerFrame.ONE;
     private static final long HALF = (PlayerClock.STEP + 1) / 2;
     private static final int HUD = 16 + 640 * 512;
-    private static final int USED = 16 + 672 * 512 + 12;
+    private static final int USED = 16 + 739 * 512 + 12;
     private static final int WITH_OVERLAY = USED + PlayerFrame.PANEL;
     private static final int[] COLUMNS = {8, 63, 64, 127, 128, 191, 192, 255};
     private static final IllegalStateException FAULT = new IllegalStateException("Injected upload failure");
@@ -451,7 +451,23 @@ public final class PlayerReliefCheck implements PlayerTarget {
         check(PlayerReliefShaders.variant(0, 1, -1, -1) < 0, "unsigned bounds");
     }
 
+    private static void shoreUploads() {
+        int[] words = new int[USED];
+        int at = 16 + 649 * 512 + 10;
+        for (int kind = 0; kind <= 5; kind++) {
+            words[12] = kind;
+            words[at] = 0x1000;
+            check(PlayerFrame.reliefRows(words) == 672, "dry or fading scene");
+            words[at] |= 1;
+            check(PlayerFrame.reliefRows(words) == (kind == 0 || kind == 4 ? 739 : 672),
+                    "shoreline rows only in modular or painted dungeons");
+        }
+        check(PlayerFrame.RELIEF_QUADS == 16 + 739 * 512, "shoreline tail before geometry");
+        check(16 + 672 * 512 + 424 * 320 / 4 <= PlayerFrame.RELIEF_QUADS, "last distance");
+    }
+
     public static void main(String[] args) {
+        shoreUploads();
         lighting();
         independentMotion();
         check(PlayerFrame.RELIEF_CAPACITY == WITH_OVERLAY + (32768 - 1) * 12, "packet capacity");

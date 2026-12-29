@@ -13,7 +13,9 @@ final class PlayerFrame {
     static final int ORIGINAL = 0, GROUND = 1, DUNGEON = 2;
     static final int EXTEND = 1, READ_WINDOWS = 2, RELIEF = 4, LOWER_MAP = 8;
     // Header, atlas, 12 floats per instance, then an optional straight-alpha overlay.
-    static final int RELIEF_WIDTH = 512, RELIEF_HEIGHT = 672;
+    static final int RELIEF_WIDTH = 512, RELIEF_BASE_ROWS = 672;
+    static final int RELIEF_HEIGHT = RELIEF_BASE_ROWS + (424 * 320 + 2047) / 2048;
+    private static final int SHORE_FLAGS = 16 + 649 * RELIEF_WIDTH + 10;
     static final int RELIEF_QUADS = 16 + RELIEF_WIDTH * RELIEF_HEIGHT;
     static final int RELIEF_LIMIT = 32768, RELIEF_WORDS = 12;
     static final int RELIEF_CAPACITY = RELIEF_QUADS + RELIEF_LIMIT * RELIEF_WORDS + PANEL;
@@ -139,6 +141,12 @@ final class PlayerFrame {
         if ((words[12] & 1) == 0) return 0;
         float top = words[4] - remaining * words[6];
         return -Math.max(0, Math.min(20, words[15] - 192) - top);
+    }
+
+    // Called after validation. The same addresses store other data in towns.
+    static int reliefRows(int[] words) {
+        return (words[12] == 0 || words[12] == 4) && (words[SHORE_FLAGS] & 1) != 0
+                ? RELIEF_HEIGHT : RELIEF_BASE_ROWS;
     }
 
     static boolean validRelief(int[] words, int used) {

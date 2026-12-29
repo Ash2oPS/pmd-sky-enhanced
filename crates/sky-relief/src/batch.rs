@@ -3,6 +3,7 @@
 
 use crate::{Error, Face, Field, Quad, Sample, Surface};
 mod grove;
+mod shore;
 mod stairs;
 #[cfg(test)]
 mod tests;
@@ -10,7 +11,7 @@ mod walls;
 pub use grove::tree_ground;
 pub use stairs::{Direction, Stairs};
 
-// Guard the far lip at z = -28 and a 26 px sprint in either direction.
+// Guard the far lip at z = -25 and a 26 px sprint in either direction.
 // The optical axis is at (LEFT + 128, TOP + 92) in this crop.
 pub const WIDTH: usize = 424;
 pub const HEIGHT: usize = 320;
@@ -21,7 +22,9 @@ pub const HUD: usize = 2 * HEIGHT;
 pub const TINT: usize = HUD + 9;
 pub const CARDS: usize = 42;
 const HEADER: usize = 16;
-const TEXTURE: usize = STRIDE * 672;
+// Four distance samples per texel, separate from the minimap and lighting.
+pub const ATLAS_ROWS: usize = 672 + (WIDTH * HEIGHT).div_ceil(4 * STRIDE);
+const TEXTURE: usize = STRIDE * ATLAS_ROWS;
 const START: usize = HEADER + TEXTURE;
 const QUAD: usize = 12;
 const LIMIT: usize = 32768;
@@ -104,12 +107,12 @@ pub struct Card {
 /// Keeps geometry while the visible contours are identical. Dynamic colours,
 /// light masks, overlays and actor texels must still be supplied every frame.
 pub struct Batch {
+    shore: shore::Shore,
     field: Field,
     faces: Vec<Quad>,
     cached: Vec<Sample>,
     data: Vec<u32>,
     count: usize,
-    lava: bool,
     stencil: Vec<u8>,
     layout: (u16, (i32, i32)),
     fixed: crate::ground::Landscape,
@@ -121,12 +124,12 @@ impl Default for Batch {
         let mut data = Vec::with_capacity(MAX_WORDS);
         data.resize(START, 0);
         Self {
+            shore: shore::Shore::default(),
             field: Field::default(),
             faces: Vec::with_capacity(8192),
             cached: Vec::new(),
             data,
             count: 0,
-            lava: false,
             stencil: Vec::new(),
             layout: (0, (0, 0)),
             fixed: crate::ground::Landscape::default(),
@@ -169,7 +172,7 @@ impl Batch {
         Some(())
     }
     pub fn terrain(&mut self, samples: &[Sample], cam: Camera) -> Result<(), Error> {
-        self.tiles(samples, cam, 0)
+        self.dungeon(0, samples, cam)
     }
 
     fn tiles(&mut self, samples: &[Sample], cam: Camera, theme: u16) -> Result<(), Error> {
@@ -205,15 +208,10 @@ impl Batch {
             }
             self.count = (self.data.len() - START) / QUAD;
             self.layout = layout;
-            self.lava = self
-                .faces
-                .iter()
-                .any(|q| q.face == Face::Cap(Surface::Lava));
             self.cached.extend_from_slice(samples);
         } else {
             self.data.truncate(START + self.count * QUAD);
         }
-        self.data[HEADER + TINT * STRIDE + 1] = if self.lava { 255 } else { 0 };
         let (colors, meta) = self.data[HEADER..START].split_at_mut(HEIGHT * STRIDE);
         for ((points, colors), meta) in self
             .field
@@ -284,9 +282,6 @@ impl Batch {
     /// The two fixed summit arenas share their painting with the field
     /// renderer. Preserve the dungeon readout, visibility and menu channels.
     pub fn dungeon(&mut self, theme: u16, samples: &[Sample], cam: Camera) -> Result<(), Error> {
-        if theme < 170 {
-            return self.tiles(samples, cam, theme);
-        }
         let pitch = WIDTH + 2 * crate::SIDE;
         if samples.len() != pitch * (HEIGHT + crate::NORTH + crate::SOUTH)
             || cam.delta.0.unsigned_abs() > 26
@@ -296,10 +291,17 @@ impl Batch {
             return Err(Error::Incomplete);
         }
         match theme {
+            0..170 => self.tiles(samples, cam, theme),
             179 => self.monument(72, cam, Some(samples)),
             183 => self.monument(73, cam, Some(samples)),
             _ => self.painted_room(theme, samples, cam),
+        }?;
+        let banks = self.shore.write(&mut self.data[HEADER..START]);
+        self.data[HEADER + TINT * STRIDE + 1] = banks.tint();
+        if banks.wet() {
+            self.data[HEADER + TINT * STRIDE + 10] |= 1;
         }
+        Ok(())
     }
 
     fn painted_room(&mut self, theme: u16, samples: &[Sample], cam: Camera) -> Result<(), Error> {
@@ -320,7 +322,7 @@ impl Batch {
         }
         self.count = self.fixed.emit(&mut self.data, cam.origin)?;
         if matches!(theme, 170 | 174 | 177 | 182 | 189 | 191 | 195) {
-            submerge(&mut self.data[START..], samples);
+            submerge(&mut self.data[START..], samples, theme);
         }
         let materials = &mut self.data[HEADER + HEIGHT * STRIDE..][..HEIGHT * STRIDE];
         let stride = WIDTH + 2 * crate::SIDE;
@@ -471,34 +473,86 @@ impl Batch {
     }
 }
 
-// Lower the water or the far side of the rim, preserving all four-pixel
-// seams. The shader still resolves the shore from the original palette at
-// full resolution. The tall drop on the high ridge is already in its mesh.
-fn submerge(strips: &mut [u32], samples: &[Sample]) {
+// The painted surface has one vertex every four pixels. Bound each step
+// towards a basin to four units, even across a diagonal. The halo covers
+// every neighbour that can affect the deepest basin at any scroll phase.
+fn submerge(strips: &mut [u32], samples: &[Sample], theme: u16) {
+    const PAD: usize = 6;
+    const COLS: usize = WIDTH / 4 + 2 + 2 * PAD;
+    const ROWS: usize = HEIGHT / 4 + 2 + 2 * PAD;
+    const {
+        assert!(crate::SIDE >= 4 * PAD + 6);
+        assert!(crate::NORTH >= 4 * PAD + 6 && crate::SOUTH >= 4 * PAD + 6);
+    }
     let pitch = WIDTH + 2 * crate::SIDE;
-    for band in strips.as_chunks_mut::<QUAD>().0 {
-        let x = band[0] as usize + crate::SIDE - 4;
-        let y = (band[1] & 65535) as usize + crate::NORTH;
-        let n = (band[1] >> 16) as usize;
-        for (i, p) in band[2..2 * n + 4].iter_mut().enumerate() {
-            let center = (y - 4 * (i % 2)) * pitch + x + 4 * (i / 2);
-            let mut drop = 0;
+    let x0 = strips[0] as usize;
+    let y0 = (strips[1] & 65535) as usize;
+    let left = x0 + crate::SIDE - 4 * (PAD + 1);
+    let top = y0 + crate::NORTH - 4 * (PAD + 1);
+    // Each entry is an average of four surrounding materials in Q2 units.
+    let mut depth = [[0u8; COLS]; ROWS];
+    for (j, row) in depth.iter_mut().enumerate() {
+        for (i, drop) in row.iter_mut().enumerate() {
+            let center = (top + 4 * j) * pitch + left + 4 * i;
             for corner in [
                 center - 2 * pitch - 2,
                 center - 2 * pitch + 1,
                 center + pitch - 2,
                 center + pitch + 1,
             ] {
-                drop += match samples[corner].surface {
-                    Surface::Water => 3,
-                    Surface::Lava => 4,
-                    Surface::Void | Surface::Recess => 5,
+                *drop += match samples[corner].surface {
+                    s @ (Surface::Water | Surface::Lava | Surface::Void) => {
+                        (-s.level(0) / crate::UNIT) as u8
+                    }
+                    Surface::Recess => 5,
                     _ => 0,
                 };
             }
-            // Q5 elevation and projected rise. The lowest painted vertex
-            // is at -38, well within both signed ranges after submersion.
-            *p -= drop * (8 + (2 << 13));
+        }
+    }
+    if theme != 195 {
+        // Opposite sweeps give the same depth at shared strip vertices.
+        for reverse in [false, true] {
+            for j in 0..ROWS {
+                let y = if reverse { ROWS - 1 - j } else { j };
+                let prev = if reverse {
+                    (y + 1).min(ROWS - 1)
+                } else {
+                    y.saturating_sub(1)
+                };
+                let mut side = u8::MAX;
+                for i in 0..COLS {
+                    let x = if reverse { COLS - 1 - i } else { i };
+                    let row = &depth[prev];
+                    let near = side
+                        .min(row[x])
+                        .min(row[x.saturating_sub(1)])
+                        .min(row[(x + 1).min(COLS - 1)]);
+                    side = depth[y][x].min(near + 16);
+                    depth[y][x] = side;
+                }
+            }
+        }
+    }
+    for band in strips.as_chunks_mut::<QUAD>().0 {
+        let x = (band[0] as usize - x0) / 4 + PAD;
+        let y = ((band[1] & 65535) as usize - y0) / 4 + PAD + 1;
+        let n = (band[1] >> 16) as usize;
+        for (i, p) in band[2..2 * n + 4].iter_mut().enumerate() {
+            let drop = u32::from(depth[y - i % 2][x + i / 2]);
+            if drop == 0 {
+                continue;
+            }
+            if theme == 195 {
+                // This dry recess keeps its original projected rise.
+                *p -= drop * (8 + (2 << 13));
+                continue;
+            }
+            // Count the authored cliff towards the target. Both Q5 fields
+            // stay in range. Match the painting's ~6% projected displacement.
+            let existing = (64u32 * 32).saturating_sub(*p & 8191);
+            let dz = (drop * 8).saturating_sub(existing);
+            *p -= dz + (((dz + 8) / 16) << 13);
         }
     }
 }

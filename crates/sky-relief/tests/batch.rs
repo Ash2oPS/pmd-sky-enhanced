@@ -5,7 +5,7 @@ use sky_relief::{
     },
 };
 
-const START: usize = 16 + 512 * 672;
+const START: usize = 16 + STRIDE * sky_relief::batch::ATLAS_ROWS;
 const SIZE: usize = (WIDTH + 2 * SIDE) * (HEIGHT + NORTH + SOUTH);
 
 fn actor() -> Card {
@@ -22,7 +22,7 @@ fn actor() -> Card {
 fn the_camera_keeps_the_crop_even_at_the_far_lip_during_a_sprint() {
     let c = 5.0 / 6.0;
     let s = 11_f64.sqrt() / 6.0;
-    for z in [-28., 24.] {
+    for z in [-25., 24.] {
         for py in [-90., 90.] {
             let q = (py + (s - py * c * 0.00135) * z) / (c + py * s * 0.00135);
             let half = 160. * (1. - 0.00135 * (q * s + z * c));
@@ -90,7 +90,7 @@ fn cards_and_flat_map_never_overwrite_depth_or_each_other() {
         ]
     );
     let a = &p[16..START];
-    assert_eq!(a[0] >> 24, 29);
+    assert_eq!(a[0] >> 24, 23);
     assert_eq!(a[HUD * STRIDE + 8], 0xff001122);
     assert_eq!(a[HEIGHT * STRIDE], 0x23ff0200);
     for corner in [0, 127 * STRIDE + 223] {

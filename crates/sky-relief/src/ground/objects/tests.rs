@@ -33,7 +33,7 @@ fn the_receiving_floor_is_independent_of_the_original_foreground() {
         assert!(b.seal());
         let data = b.packet().unwrap();
         assert_eq!(&data[12..16], &[5, 1, 792, 384]);
-        let faces = &data[16 + 672 * STRIDE..];
+        let faces = &data[16 + crate::batch::ATLAS_ROWS * STRIDE..];
         assert_eq!(faces.len(), data[1] as usize * 12);
         assert_eq!(faces[4] >> 24, 0);
         if mesh.is_empty() {

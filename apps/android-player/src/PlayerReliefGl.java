@@ -247,10 +247,12 @@ final class PlayerReliefGl {
     }
 
     private void upload(int[] words, int count) {
+        // Dry floors and non-dungeon scenes never sample the shoreline tail.
+        int rows = PlayerFrame.reliefRows(words);
         staging.clear();
-        staging.put(words, HEADER, WIDTH * HEIGHT);
+        staging.put(words, HEADER, WIDTH * rows);
         staging.flip();
-        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, WIDTH, HEIGHT, GL_RGBA, GL_UNSIGNED_BYTE, staging);
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, WIDTH, rows, GL_RGBA, GL_UNSIGNED_BYTE, staging);
         staging.clear();
         staging.put(words, QUADS, count * WORDS);
         staging.flip();
