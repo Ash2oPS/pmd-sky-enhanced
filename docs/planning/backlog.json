@@ -947,6 +947,43 @@
       "features": []
     },
     {
+      "id": "GFX-025",
+      "title": "Diriger la caméra en relief avec le stick droit",
+      "description": "Permettre de regarder un peu plus loin dans les décors 3D, y compris les donjons, puis revenir doucement au centre.",
+      "objective": "Garder le nord en haut, les commandes indépendantes et les informations de jeu à leur position.",
+      "priority": "P1",
+      "status": "DONE",
+      "milestone": "M00",
+      "dependencies": [
+        "GFX-013"
+      ],
+      "domain": "Rendu et composition",
+      "prerequisites": "Projection des décors, cartes de personnages et contrôles du lecteur Android.",
+      "approach": "Séparer les axes droits de l’entrée DS, amortir selon le temps de présentation et partager la projection avec le toucher.",
+      "files": [
+        "apps/android-player/src",
+        "tools/android/tests"
+      ],
+      "complexity": "M",
+      "uncertainty": "medium",
+      "risks": "Dérive du stick, déplacement des menus, rupture de cadrage ou information révélée hors du champ autorisé.",
+      "performance": "Réutiliser les données de l’image entre deux pas, sans allocation par rafraîchissement.",
+      "acceptance": "Tous les modes en relief répondent avec une amplitude bornée et un retour doux. La vue neutre, le toucher et les commandes de jeu restent cohérents.",
+      "validation": "Tester le contrôleur Android sur hôte, les transitions, les angles extrêmes, le toucher et le rendu GLES hors écran.",
+      "evidence": "Réponse mesurée selon la cadence, essais des familles de décors et limites physiques.",
+      "proofs": [
+        "docs/experiments/GFX-025-camera.md"
+      ],
+      "docs": [
+        "docs/features/VISUAL_ENHANCEMENTS.md"
+      ],
+      "sections": [
+        6,
+        9
+      ],
+      "features": []
+    },
+    {
       "id": "GFX-014",
       "title": "Éclairer les donjons selon le lieu et l’étage",
       "description": "Donner à chaque secteur une ambiance et des particules assorties aux matériaux visibles.",

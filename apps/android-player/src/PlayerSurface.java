@@ -220,7 +220,7 @@ final class PlayerSurface extends SurfaceView implements SurfaceHolder.Callback,
                 if (!bottom && !canvasOnly) {
                     try {
                         connectGl(current);
-                        post = blitter.draw(f, current, world, paced, sample);
+                        post = blitter.draw(f, current, world, paced, sample, owner.input().look(), vsync);
                     } catch (RuntimeException error) {
                         retireGl();
                         Log.w(PlayerActivity.TAG, "using projection canvas after GL failure");
@@ -244,7 +244,8 @@ final class PlayerSurface extends SurfaceView implements SurfaceHolder.Callback,
                 }
                 // Follow VSYNC while the engine is publishing. The next publication
                 // also wakes us after suspension or a prolonged host delay.
-                if (paced && vsync - f.due < 50000000L) offer();
+                if ((paced && vsync - f.due < 50000000L)
+                        || (!bottom && !canvasOnly && blitter.cameraMoving() && owner.acceptsTouch(this))) offer();
             } catch (RuntimeException unavailable) {
                 if (!failed) Log.w(PlayerActivity.TAG, "surface submission failed");
                 shown = null;

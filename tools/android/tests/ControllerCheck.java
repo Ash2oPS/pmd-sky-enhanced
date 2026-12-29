@@ -21,6 +21,9 @@ import org.robolectric.annotation.Config;
 import org.robolectric.annotation.Implementation;
 import org.robolectric.annotation.Implements;
 import org.robolectric.annotation.LooperMode;
+import org.robolectric.shadow.api.Shadow;
+import org.robolectric.shadows.InputDeviceBuilder;
+import org.robolectric.shadows.ShadowInputEvent;
 import org.robolectric.shadows.ShadowInputManager;
 
 /** Call only listeners the Activity registered. No controller or system input. */
@@ -83,6 +86,16 @@ public final class ControllerCheck {
     }
 
     private static MotionEvent event(int pad, int source, int action, float x, float y, float hatX, float hatY) {
+        return event(pad, source, action, x, y, hatX, hatY, 0, 0);
+    }
+
+    private static MotionEvent event(int pad, int source, int action, float x, float y,
+            float hatX, float hatY, float z, float rz) {
+        return event(pad, source, action, x, y, hatX, hatY, z, rz, 0, 0);
+    }
+
+    private static MotionEvent event(int pad, int source, int action, float x, float y,
+            float hatX, float hatY, float z, float rz, float rx, float ry) {
         MotionEvent.PointerProperties p = new MotionEvent.PointerProperties();
         p.id = 0;
         p.toolType = source == InputDevice.SOURCE_TOUCHSCREEN ? MotionEvent.TOOL_TYPE_FINGER : MotionEvent.TOOL_TYPE_UNKNOWN;
@@ -91,6 +104,10 @@ public final class ControllerCheck {
         c.y = y;
         c.setAxisValue(MotionEvent.AXIS_HAT_X, hatX);
         c.setAxisValue(MotionEvent.AXIS_HAT_Y, hatY);
+        c.setAxisValue(MotionEvent.AXIS_Z, z);
+        c.setAxisValue(MotionEvent.AXIS_RZ, rz);
+        c.setAxisValue(MotionEvent.AXIS_RX, rx);
+        c.setAxisValue(MotionEvent.AXIS_RY, ry);
         long time = SystemClock.uptimeMillis();
         return MotionEvent.obtain(time, time, action, 1, new MotionEvent.PointerProperties[]{p},
                 new MotionEvent.PointerCoords[]{c}, 0, 0, 1, 1, pad, 0, source, 0);
@@ -99,6 +116,73 @@ public final class ControllerCheck {
     private void move(int pad, float y) {
         MotionEvent e = event(pad, InputDevice.SOURCE_JOYSTICK, MotionEvent.ACTION_MOVE, 0, y, 0, 0);
         try { assertTrue(activity.dispatchGenericMotionEvent(e)); } finally { e.recycle(); }
+    }
+
+    private void look(int pad, float left, float x, float y) {
+        MotionEvent e = event(pad, InputDevice.SOURCE_JOYSTICK, MotionEvent.ACTION_MOVE,
+                left, 0, 0, 0, x, y);
+        try { assertTrue(activity.dispatchGenericMotionEvent(e)); } finally { e.recycle(); }
+    }
+
+    @Test public void rightStickIsAnalogAndIndependentOfMovementAndClickChords() {
+        PlayerInput in = activity.input();
+        look(7, 0, .08f, -.06f);
+        assertEquals(0, in.look());
+        look(7, 0, .47f, -.65f);
+        int right = in.look();
+        assertTrue((short) right > 0 && (right >> 16) < 0);
+        assertEquals(0, in.sample());
+        assertEquals(right, in.look());
+        look(7, -1, .47f, -.65f);
+        assertEquals(32, in.sample());
+        assertEquals(right, in.look());
+        look(7, 0, .47f, -.65f);
+        assertEquals(0, in.sample());
+        open();
+        assertEquals(0, in.look());
+        look(7, 0, 1, 1);
+        assertEquals(0, draft().row);
+        assertEquals(0, in.look());
+    }
+
+    @Test public void lookCannotStickAfterCancellationReuseOrFocusLoss() {
+        PlayerInput in = activity.input();
+        look(7, 0, -.54f, 0);
+        int first = in.look();
+        assertTrue((short) first < 0);
+        look(8, 0, 0, 1);
+        assertTrue(in.look() >> 16 > 0);
+        look(7, 0, -.54f, 0);
+        assertTrue(in.look() >> 16 > 0);
+        reconnect(8);
+        assertEquals(first, in.look());
+        MotionEvent cancel = event(7, InputDevice.SOURCE_JOYSTICK, MotionEvent.ACTION_CANCEL, 0, 0, 0, 0);
+        try { assertTrue(activity.dispatchGenericMotionEvent(cancel)); } finally { cancel.recycle(); }
+        assertEquals(0, in.look());
+        look(7, 0, 1, 0);
+        OptionsActivityCheck.Focus.granted = false;
+        activity.onWindowFocusChanged(false);
+        assertEquals(0, in.look());
+        OptionsActivityCheck.Focus.granted = true;
+        activity.onWindowFocusChanged(true);
+        assertEquals(0, in.look());
+    }
+
+    @Test public void alternateCenteredAxesRespectTheReportedDeadZoneAndIgnoreTriggers() {
+        int source = InputDevice.SOURCE_JOYSTICK;
+        InputDevice device = InputDeviceBuilder.newBuilder().setId(28).setName("External pad")
+                .setSources(source)
+                .addMotionRange(MotionEvent.AXIS_Z, source, 0, 1, 0, 0, 0)
+                .addMotionRange(MotionEvent.AXIS_RZ, source, 0, 1, 0, 0, 0)
+                .addMotionRange(MotionEvent.AXIS_RX, source, -1, 1, .25f, 0, 0)
+                .addMotionRange(MotionEvent.AXIS_RY, source, -1, 1, .25f, 0, 0).build();
+        for (float x : new float[]{.2f, .6f, 0}) {
+            MotionEvent e = event(28, source, MotionEvent.ACTION_MOVE, 0, 0, 0, 0, 1, 1, x, 0);
+            Shadow.<ShadowInputEvent>extract(e).setDevice(device);
+            try { assertTrue(activity.dispatchGenericMotionEvent(e)); } finally { e.recycle(); }
+            assertEquals(PlayerCamera.stick(x, 0, .25f), activity.input().look());
+            assertEquals(0, activity.input().sample());
+        }
     }
 
     private void touch(PlayerOptionsView v, int device, int action) {

@@ -332,13 +332,14 @@ final class PlayerGl implements AutoCloseable, PlayerTarget {
         relief = prepared;
     }
 
-    @Override public boolean relief(int[] words, int used, int phase, boolean fresh, int[] overlay, int count) {
+    @Override public boolean relief(int[] words, int used, int phase, boolean fresh,
+            int[] overlay, int count, PlayerCamera camera) {
         requireOpen();
         if (!PlayerFrame.validRelief(words, used) || (words[9] == 0) != (count == 0)
                 || count < 0 || count > LIMIT
                 || (count > 0 && (overlay == null || overlay.length < count * WORDS))) return false;
         if (relief == null) relief = new PlayerReliefGl();
-        boolean drawn = relief.draw(words, used, width, height, phase, fresh);
+        boolean drawn = relief.draw(words, used, width, height, phase, fresh, camera);
         // Restore the ordinary pass even after a failed first compilation.
         glUseProgram(rectanglesProgram);
         glBindTexture(GL_TEXTURE_2D, rectanglesTexture);

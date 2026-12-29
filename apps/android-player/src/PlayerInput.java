@@ -12,6 +12,33 @@ final class PlayerInput {
 
     private static final class Pad {
         int keys, hat, stick, pulse;
+        int look, axisX = MotionEvent.AXIS_Z, axisY = MotionEvent.AXIS_RZ;
+        boolean configured;
+        float flat;
+
+        private static boolean centered(InputDevice.MotionRange r) {
+            return r != null && r.getMin() < 0 && r.getMax() > 0;
+        }
+
+        void configure(InputDevice d) {
+            configured = true;
+            if (d == null) return;
+            InputDevice.MotionRange x = d.getMotionRange(axisX), y = d.getMotionRange(axisY);
+            // Some external pads declare centred RX/RY instead of Z/RZ.
+            // Never use a one-sided trigger as an alternate stick.
+            if (!centered(x) || !centered(y)) {
+                boolean declared = x != null || y != null;
+                x = d.getMotionRange(MotionEvent.AXIS_RX);
+                y = d.getMotionRange(MotionEvent.AXIS_RY);
+                if (!centered(x) || !centered(y)) {
+                    if (declared) axisX = -1;
+                    return;
+                }
+                axisX = MotionEvent.AXIS_RX;
+                axisY = MotionEvent.AXIS_RY;
+            }
+            flat = Math.max(x.getFlat(), y.getFlat());
+        }
 
         void change(int newKeys, int newHat, int newStick) {
             pulse |= (newKeys | newHat | newStick) & ~(keys | hat | stick);
@@ -23,6 +50,18 @@ final class PlayerInput {
 
     private final SparseArray<Pad> pads = new SparseArray<>();
     private long epoch;
+    private volatile int look;
+
+    int look() { return look; }
+
+    private void updateLook() {
+        int best = 0;
+        for (int i = 0; i < pads.size(); i++) {
+            int current = pads.valueAt(i).look;
+            if (PlayerCamera.strength(current) > PlayerCamera.strength(best)) best = current;
+        }
+        look = best;
+    }
 
     // A surface can be replaced while its last tap is still pending. Device
     // IDs alone cannot distinguish panels or successive views on one panel.
@@ -47,6 +86,7 @@ final class PlayerInput {
 
     synchronized void onInputDeviceRemoved(int id) {
         pads.remove(id);
+        updateLook();
         for (Contact c : contacts) {
             if (c != null && id == c.device) release(c, true);
         }
@@ -54,6 +94,7 @@ final class PlayerInput {
 
     synchronized void clear() {
         pads.clear();
+        look = 0;
         epoch = SystemClock.uptimeMillis();
         for (Contact c : contacts) if (c != null) release(c, true);
     }
@@ -100,6 +141,7 @@ final class PlayerInput {
         int id = event.getDeviceId();
         if (event.getActionMasked() == MotionEvent.ACTION_CANCEL) {
             pads.remove(id);
+            updateLook();
             return true;
         }
         if (event.getActionMasked() != MotionEvent.ACTION_MOVE) return false;
@@ -109,6 +151,13 @@ final class PlayerInput {
         int stick = axis(event.getAxisValue(MotionEvent.AXIS_X), RIGHT, LEFT, pad.stick)
                 | axis(event.getAxisValue(MotionEvent.AXIS_Y), DOWN, UP, pad.stick);
         pad.change(pad.keys, hat, stick);
+        if (!pad.configured) pad.configure(event.getDevice());
+        int next = pad.axisX < 0 ? 0 : PlayerCamera.stick(event.getAxisValue(pad.axisX),
+                event.getAxisValue(pad.axisY), pad.flat);
+        if (next != pad.look) {
+            pad.look = next;
+            updateLook();
+        }
         return true;
     }
 

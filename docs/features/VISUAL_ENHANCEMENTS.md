@@ -10,6 +10,8 @@ Le [rendu](../architecture/RENDERER.md) conserve les deux images de référence.
 
 ## Relief facultatif des lieux et des donjons
 
+Avec le lecteur Android en affichage adaptatif, maintenir R3 ou utiliser F6 pour activer le relief. Incliner le [stick droit](../experiments/GFX-025-camera.md) vers le côté à regarder, dans un village ou en donjon. Le relâcher pour revenir au centre. Le nord reste en haut, le stick gauche garde le déplacement et les menus restent fixes. L3 + R3 ouvre les options.
+
 Le [mobilier en volume](../experiments/GFX-024-volumes.md) apparaît avec le réglage de relief existant. Les barreaux se détachent des poteaux dans la guilde. Les étals, les coffres et le pont ont leurs propres appuis à Bourg Trésor. Sur les autres cartes, les [silhouettes](../experiments/GFX-024-appuis.md) qui se frôlent peuvent se dresser séparément. Les menus, la logique et les sauvegardes restent indépendants de ces formes.
 
 Sur les [cartes hors donjon](../experiments/EXP-0098-places.md), la perspective légère respecte le dessin des façades et les zones de marche. Les bâtiments, les rochers et le mobilier des lieux les plus fréquentés ont des formes indépendantes. Les autres cartes utilisent les plans et les contours reconnus. Les dialogues passent au premier plan.

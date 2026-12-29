@@ -41,6 +41,8 @@ public final class PlayerReliefGlCheck {
 
     public static void main(String[] args) {
         int[] words = packet();
+        PlayerCamera camera = new PlayerCamera();
+        camera.project(words, PlayerFrame.ONE);
         ByteBuffer rgba = ByteBuffer.allocateDirect(WIDTH * HEIGHT * 4);
         try (PlayerGl gl = PlayerGl.pbuffer(WIDTH, HEIGHT)) {
             for (int map = 0; map < 2; map++) {
@@ -48,7 +50,7 @@ public final class PlayerReliefGlCheck {
                 for (int fade : new int[]{0, 0xff001000, 0x00ff1000, 0}) {
                     words[FADE] = fade;
                     words[HUD] = fade == 0 ? 0xff667788 : 0;
-                    if (!gl.relief(words, words.length, PlayerFrame.ONE, true, null, 0))
+                    if (!gl.relief(words, words.length, PlayerFrame.ONE, true, null, 0, camera))
                         throw new AssertionError("Relief rejected");
                     GLES30.glReadPixels(0, 0, WIDTH, HEIGHT, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, rgba);
                     if (GLES30.glGetError() != GLES30.GL_NO_ERROR) throw new AssertionError("Readback");

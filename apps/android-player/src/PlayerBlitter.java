@@ -15,6 +15,7 @@ final class PlayerBlitter {
     private boolean relief, modal;
     private int scrollX, scrollY;
     private float panX, panY;
+    private final PlayerCamera camera = new PlayerCamera();
     private final long[] readout = new long[8 * 4];
     private final long[] mapInk = new long[224 * 128 / 64];
     private boolean hasMap;
@@ -29,16 +30,27 @@ final class PlayerBlitter {
     void replaceTarget(PlayerTarget replacement) {
         target = replacement;
         needsUpload = true;
+        camera.reset();
     }
+
+    boolean cameraMoving() { return relief && camera.moving(); }
 
     /** Returns 0 for an unchanged image, 1 for a new frame and 2 for a later phase. */
     int draw(PlayerFrame f, PlayerLayout view, boolean world, boolean smooth, long sample) {
+        return draw(f, view, world, smooth, sample, 0, sample);
+    }
+
+    int draw(PlayerFrame f, PlayerLayout view, boolean world, boolean smooth,
+            long sample, int stick, long vsync) {
         boolean wide = world && f.fits(view);
         boolean route = world && !wide && view.rows == 192 && f.routed();
         boolean sameMode = adaptive == world && interpolating == smooth;
         boolean fresh = !sameMode || routed != route || uploaded != f.serial
                 || epoch != f.epoch || layout != view || expanded != wide;
-        if (!needsUpload && !fresh
+        if (epoch != f.epoch || layout != view || !wide) camera.reset();
+        boolean look = wide && (fresh || needsUpload || relief) && f.matchesRelief(f.reliefWords)
+                && camera.advance(f.relief[12], stick, vsync);
+        if (!needsUpload && !fresh && !look
                 && (!smooth || !wide || !f.interpolates() || lastPhase == PlayerFrame.ONE)) return 0;
         if (needsUpload || view != layout) target.resize(view.surfaceWidth, view.surfaceHeight);
         int phase;
@@ -49,11 +61,12 @@ final class PlayerBlitter {
                     && expanded && layout == view);
             phase = smooth && follows ? f.phase(sample) : PlayerFrame.ONE;
             if (!fresh && phase <= lastPhase) {
-                if (!needsUpload) return 0;
+                if (!needsUpload && !look) return 0;
                 phase = lastPhase;
             }
             depth = drawRelief(f, view, phase, fresh || needsUpload);
             if (!depth) {
+                camera.reset();
                 // A failed pass, including during interpolation, needs the
                 // fallback texture belonging to this exact publication.
                 boolean update = fresh || needsUpload || relief;
@@ -87,7 +100,7 @@ final class PlayerBlitter {
                 target.draw(single, 1, phase, false);
             }
         }
-        boolean later = !fresh && phase > lastPhase;
+        boolean later = !fresh && (phase > lastPhase || (look && depth));
         needsUpload = false;
         adaptive = world;
         interpolating = smooth;
@@ -111,10 +124,10 @@ final class PlayerBlitter {
             if (mode != 0 && n == 0) return false;
         }
         int[] commands = update ? pending.commands : projection.commands;
-        if (!target.relief(f.relief, f.reliefWords, phase, update, commands, n)) return false;
-        float remaining = 1f - phase / 65536f;
-        panX = PlayerFrame.panX(f.relief, remaining);
-        panY = PlayerFrame.panY(f.relief, remaining);
+        camera.project(f.relief, phase);
+        if (!target.relief(f.relief, f.reliefWords, phase, update, commands, n, camera)) return false;
+        panX = camera.panX;
+        panY = camera.panY;
         if (update) {
             commit(n);
             modal = mode == 2;

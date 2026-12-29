@@ -1,5 +1,7 @@
 # État au 29 décembre 2026
 
+**[Caméra au stick droit](experiments/GFX-025-camera.md).** Dans les six familles de vues en relief du lecteur Android, le stick droit décale le regard et le relâchement recentre la vue. Les contrôles sur PC couvrent la manette simulée, le toucher, le dessin hors écran et la reprise. La sensation du geste sur la Thor reste à vérifier.
+
 **[Décors hors donjon](experiments/GFX-024-volumes.md).** Les échelles, le mobilier et les commerces ont des pièces indépendantes en relief. Sur PC, les 273 cadrages des 51 fonds spécialisés utilisent 34 % d’instances de moins. Les [appuis du premier plan](experiments/GFX-024-appuis.md) changent sur 216 autres fonds. Le rejeu du prologue conserve les images natives. La bibliothèque du lecteur compile pour ARM64. Aucun déploiement sur la Thor.
 
 **[Stabilité du rendu adaptatif](experiments/GFX-022-stabilite.md).** Sur PC, les 52 paires de captures du prologue concordent et le combat de la plage garde son relief sur les 2 920 trames. Les contrôles ciblés couvrent les fondus, le travelling, les menus et le dessin de Racaillou sur un allié. Le lecteur ARM64 compile. Les autres parcours, les effets de combat et la présentation physique sur Thor restent à contrôler.

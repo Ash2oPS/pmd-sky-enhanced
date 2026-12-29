@@ -10,6 +10,8 @@ Les [mesures Windows](experiments/M02-startup-cost.md) et le [rejeu Linux ARM64 
 
 ## Lecteur Android expérimental
 
+La [caméra au stick droit](experiments/GFX-025-camera.md) concerne les scènes en relief du lecteur Android. Les limites se resserrent au bord d’une carte ou pendant un grand déplacement. La manette, la latence et la cadence réelles restent à qualifier sur Thor.
+
 Sur les [volumes hors donjon](experiments/GFX-024-volumes.md), les pales suivent les tuiles animées. L’ombre portée du bâti reste fixe. Le passage par un lieu peut coûter davantage à la première reconstruction des [silhouettes génériques](experiments/GFX-024-appuis.md). Le catalogue comprend des décors de scénario non parcourus en partie. Le coût GPU varie selon le cadrage.
 
 Le [relief des lieux](experiments/EXP-0098-places.md) a été vérifié sur le catalogue avec des cadrages de test. Parmi les 465 fonds assez grands, 51 disposent d’objets en volume et cinq d’une architecture dédiée au Pinacle. Sur les autres, un dessin sans séparation fiable peut rester plat. Les illustrations sans acteur, les transitions indéterminées et les six petits fonds restent en 2D.

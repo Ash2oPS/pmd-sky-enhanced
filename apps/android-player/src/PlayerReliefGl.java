@@ -18,12 +18,13 @@ final class PlayerReliefGl {
     private IntBuffer staging;
     private static final int SKY = HEADER + 649 * WIDTH + 3;
     private static final class World {
-        final int id, frame, scroll, extensions, climate;
+        final int id, frame, scroll, lean, extensions, climate;
 
         World(String fragment) {
             id = program(PlayerReliefShaders.WORLD_VERTEX, fragment);
             frame = uniform(id, "frame");
             scroll = uniform(id, "scroll");
+            lean = uniform(id, "lean");
             extensions = uniform(id, "extensions");
             climate = uniform(id, "climate");
             int error = glGetError();
@@ -37,6 +38,7 @@ final class PlayerReliefGl {
     private int lens, lensNoMap, uploadedLens;
     private int scenery, camera, motion, bounds, sceneryClimate;
     private int summit, summitFrame, summitScroll, summitClimate;
+    private int sceneryLean, summitLean;
     private int atlas, scene, instances, geometry, strips, cards, fullscreen, framebuffer, depth;
     private int allocated, uploaded, terrain;
     private boolean failed;
@@ -44,7 +46,8 @@ final class PlayerReliefGl {
     private boolean summitFailed;
 
     /** A later phase reuses the GPU upload. No borrowed frame survives the call. */
-    boolean draw(int[] words, int used, int width, int height, int phaseQ16, boolean fresh) {
+    boolean draw(int[] words, int used, int width, int height, int phaseQ16,
+            boolean fresh, PlayerCamera view) {
         if (failed) return false;
         int scale = Math.min(width / 16, height / 9);
         if (scale < 1 || phaseQ16 < 0 || phaseQ16 > 65536 || !PlayerFrame.validRelief(words, used)) {
@@ -61,7 +64,7 @@ final class PlayerReliefGl {
             if (fresh || uploaded != count || terrain != words[1]) upload(words, count);
             glDisable(GL_BLEND);
             glClearColor(0, 0, 0, 1);
-            drawWorld(words, phaseQ16, Math.min(scale, 120));
+            drawWorld(words, phaseQ16, Math.min(scale, 120), view);
             drawLens(width, height, scale);
         } catch (RuntimeException | OutOfMemoryError failure) {
             failed = true;
@@ -96,6 +99,7 @@ final class PlayerReliefGl {
             scenery = program(PlayerSceneryShaders.VERTEX, PlayerSceneryShaders.FRAGMENT);
             camera = uniform(scenery, "frame");
             motion = uniform(scenery, "scroll");
+            sceneryLean = uniform(scenery, "lean");
             bounds = uniform(scenery, "bounds");
             sceneryClimate = uniform(scenery, "climate");
             return true;
@@ -114,6 +118,7 @@ final class PlayerReliefGl {
             summit = program(PlayerSummitShaders.VERTEX, PlayerSummitShaders.FRAGMENT);
             summitFrame = uniform(summit, "frame");
             summitScroll = uniform(summit, "scroll");
+            summitLean = uniform(summit, "lean");
             summitClimate = uniform(summit, "climate");
             return true;
         } catch (RuntimeException failure) {
@@ -296,7 +301,7 @@ final class PlayerReliefGl {
         else glUniform3ui(location, words[SKY], words[SKY + 1], words[SKY + 2]);
     }
 
-    private void drawWorld(int[] words, int phaseQ16, int scale) {
+    private void drawWorld(int[] words, int phaseQ16, int scale, PlayerCamera view) {
         glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
         if (allocated != scale) resize(scale);
         glViewport(0, 0, 16 * scale, 9 * scale);
@@ -305,12 +310,12 @@ final class PlayerReliefGl {
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
         boolean painted = painted(words[12]);
         float remaining = 1f - phaseQ16 / 65536f;
-        float panX = PlayerFrame.panX(words, remaining);
-        float panY = PlayerFrame.panY(words, remaining);
+        float panX = view.panX, panY = view.panY;
         if (words[12] == 0 || words[2] > 0) {
             glUseProgram(world.id);
             glUniform4f(world.frame, words[3], words[4], remaining, words[7] / 60f);
             glUniform4f(world.scroll, words[5], words[6], panX, panY);
+            glUniform2f(world.lean, view.leanX, view.leanY);
             glUniform2ui(world.extensions, words[10], words[11]);
             lighting(world.climate, words);
         }
@@ -319,12 +324,14 @@ final class PlayerReliefGl {
             lighting(sceneryClimate, words);
             glUniform4f(camera, words[3], words[4], remaining, words[7] / 60f);
             glUniform4f(motion, words[5], words[6], panX, panY);
+            glUniform2f(sceneryLean, view.leanX, view.leanY);
             glUniform4f(bounds, words[14], words[15], words[13], words[12] == 5 ? 2 : words[12] == 4 ? 1 : 0);
         } else if (words[12] >= 2) {
             glUseProgram(summit);
             lighting(summitClimate, words);
             glUniform4f(summitFrame, words[3], words[4], remaining, words[7] / 60f);
             glUniform4f(summitScroll, words[5], words[6], panX, panY);
+            glUniform2f(summitLean, view.leanX, view.leanY);
         }
         glBindVertexArray(painted ? strips : geometry);
         if (painted) glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, words[12] == 5 ? 4 : 10, terrain);

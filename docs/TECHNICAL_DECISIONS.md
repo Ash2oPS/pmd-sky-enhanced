@@ -12,6 +12,8 @@ Dans les [lieux peints](experiments/EXP-0098-places.md), isoler le sol des silho
 
 Pour les [pièces indépendantes](experiments/GFX-024-volumes.md), conserver le composite des plans, limiter les réparations aux empreintes et choisir les poses des pales depuis la tuile active. Dissocier les [appuis](experiments/GFX-024-appuis.md) sans dresser les réserves du fond. Contrôler séparément le coût d’entrée, la projection, les faces transmises et le temps graphique.
 
+Le [regard au stick droit](experiments/GFX-025-camera.md) suit le temps de présentation. Garder la carte orientée au nord, limiter le déplacement au décor disponible et appliquer au toucher la dernière projection acceptée. Entre deux trames du jeu, seul le point de vue change.
+
 Pour les [salles fixes et les parois](experiments/EXP-0102-scenery.md), partager les appuis avec le scénario seulement après vérification des deux fonds. Séparer la géométrie des arbres de la surface continue sous leur feuillage. Invalider sa réutilisation dès que la visibilité, les tuiles, le thème ou le cadrage changent.
 
 Pour le [relief des donjons](experiments/EXP-0086-relief.md), appliquer les transformations dans le lecteur après l’observation des plans natifs. Une fenêtre ou un effet non reconnu conserve ses pixels. Le choix graphique ne modifie ni la simulation ni les sauvegardes.

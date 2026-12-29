@@ -347,7 +347,10 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
             }
             return true;
         }
-        return (running && input.axes(event)) || super.dispatchGenericMotionEvent(event);
+        int previous = input.look();
+        if (!running || !input.axes(event)) return super.dispatchGenericMotionEvent(event);
+        if (depth && enhanced && previous != input.look()) primary.offer();
+        return true;
     }
 
     // The main looper owns the views and their pending gestures. Remove only
@@ -355,7 +358,9 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
     @Override public void onInputDeviceAdded(int id) { onInputDeviceRemoved(id); }
     @Override public void onInputDeviceChanged(int id) { onInputDeviceRemoved(id); }
     @Override public void onInputDeviceRemoved(int id) {
+        int previous = input.look();
         input.onInputDeviceRemoved(id);
+        if (running && depth && enhanced && previous != input.look()) primary.offer();
         clicks.cancelDevice(id);
         heldSticks.delete(id);
         if (menu != null) menu.cancelDevice(id);

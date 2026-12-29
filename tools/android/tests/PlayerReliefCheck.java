@@ -16,6 +16,7 @@ public final class PlayerReliefCheck implements PlayerTarget {
     private final int[] batch = new int[6 * PlayerFrame.WORDS];
     private int pieces;
     private boolean refuse, failUpload, fresh, blended;
+    private float dx, dy, leanX, leanY;
 
     private static void check(boolean ok, String reason) {
         if (!ok) throw new AssertionError(reason);
@@ -26,12 +27,17 @@ public final class PlayerReliefCheck implements PlayerTarget {
         height = h;
     }
 
-    @Override public boolean relief(int[] words, int used, int t, boolean update, int[] overlay, int n) {
+    @Override public boolean relief(int[] words, int used, int t, boolean update,
+            int[] overlay, int n, PlayerCamera camera) {
         check(width > 0 && height > 0 && used == (n == 0 ? USED : WITH_OVERLAY) + words[2] * PlayerFrame.RELIEF_WORDS
                 && words[0] == 0x524c4631 && (words[9] == 0) == (n == 0), "relief packet");
         calls++;
         fresh = update;
         if (refuse) return false;
+        dx = camera.panX;
+        dy = camera.panY;
+        leanX = camera.leanX;
+        leanY = camera.leanY;
         System.arraycopy(overlay, 0, batch, 0, n * PlayerFrame.WORDS);
         pieces = n;
         passes++;
@@ -466,7 +472,116 @@ public final class PlayerReliefCheck implements PlayerTarget {
         check(16 + 672 * 512 + 424 * 320 / 4 <= PlayerFrame.RELIEF_QUADS, "last distance");
     }
 
+    private static void lookAround() {
+        PlayerLayout v = new PlayerLayout(1920, 1080, false);
+        int right = PlayerCamera.stick(1f, 0, 0);
+        check(PlayerCamera.stick(.1f, .1f, 0) == 0 && PlayerCamera.stick(.2f, 0, .25f) == 0,
+                "radial and hardware dead zones");
+        check(PlayerCamera.stick(Float.NaN, 0, 0) == 0 && PlayerCamera.stick(0, Float.POSITIVE_INFINITY, 0) == 0,
+                "invalid stick");
+        int diagonal = PlayerCamera.stick(1, -1, 0);
+        check(Math.abs(PlayerCamera.strength(diagonal) - PlayerCamera.strength(right)) < 65536,
+                "bounded diagonal");
+        check(PlayerCamera.strength(PlayerCamera.stick(.5f, 0, 0)) < PlayerCamera.strength(right) / 5,
+                "fine control");
+        // Verify all terrain families on a stationary publication, even
+        // with guest motion interpolation off. HUD coordinates stay fixed.
+        PlayerFrame f = new PlayerFrame();
+        for (int kind = 0; kind <= 5; kind++) {
+            PlayerReliefCheck t = new PlayerReliefCheck();
+            PlayerBlitter b = new PlayerBlitter(t);
+            boolean ground = (kind & 1) != 0;
+            publish(f, v, 2, ground ? PlayerFrame.GROUND : PlayerFrame.DUNGEON, true);
+            int[] p = f.relief;
+            p[3] = p[4] = 100;
+            p[5] = p[6] = 0;
+            p[12] = kind;
+            p[13] = kind == 2 || kind == 3 ? 72 : 1;
+            p[14] = 552;
+            p[15] = 576;
+            check(f.finishRelief(USED), "stationary look packet");
+            int fingerprint = Arrays.hashCode(p);
+            check(b.draw(f, v, true, false, 0, 0, 0) == 1, "initial look view");
+            check(t.dx == 0 && t.dy == 0 && t.leanX == 0 && t.leanY == 0, "neutral camera");
+            float previous = 0;
+            for (int i = 1; i <= 45; i++) {
+                int post = b.draw(f, v, true, false, 0, diagonal, i * 1000000000L / 60);
+                check(post == 0 || (post == 2 && !t.fresh), "reused upload");
+                check(t.dx <= previous && previous - t.dx < 3f && t.dx >= -17f, "smooth pan");
+                previous = t.dx;
+            }
+            check(!b.cameraMoving() && t.dx < -11 && t.dy > 7 && t.leanX < 0 && t.leanY > 0,
+                    "north-east hold");
+            check(b.draw(f, v, true, false, 0, diagonal, 800000000L) == 0, "resting look");
+            for (int y : new int[]{8, 41, 92, 161}) {
+                for (int x : new int[]{8, 93, 128, 237}) {
+                    double q = y + .5 - 92 + t.dy;
+                    double w = 1 - .00135 * q * Math.sqrt(11) / 6;
+                    int px = (int)Math.floor(6 * (160 + (x + .5 - 128 + t.dx) / w));
+                    int py = (int)Math.floor(6 * (90 + (5. / 6) * q / w));
+                    hit(b, px, py, x | (y << 8));
+                }
+            }
+            if (!ground) hit(b, 32 + 5 * (63 - 8) + 2, 29, 63);
+            check(b.draw(f, v, true, false, 0, 0, 816666667L) == 2 && t.dx < -9 && b.cameraMoving(),
+                    "soft release");
+            for (int i = 1; i <= 60; i++) b.draw(f, v, true, false, 0, 0, 816666667L + i * 16666667L);
+            check(!b.cameraMoving() && t.dx == 0 && t.dy == 0 && t.leanX == 0 && t.leanY == 0,
+                    "exact return to neutral");
+            check(Arrays.hashCode(p) == fingerprint, "look mutated publication");
+            check(b.draw(f, v, true, false, 0, right, 1900000000L) == 2, "resume pan");
+            f.epoch++;
+            check(b.draw(f, v, true, false, 0, 0, 1920000000L) == 1 && t.dx == 0, "new epoch");
+            check(b.draw(f, v, false, false, 0, right, 1940000000L) == 1 && !b.cameraMoving(),
+                    "native fallback");
+            check(b.draw(f, v, false, false, 0, right, 1960000000L) == 0, "native rest");
+        }
+    }
+
+    private static void lookTiming() {
+        int[] words = new int[16];
+        int right = PlayerCamera.stick(1, 0, 0);
+        float base = 0;
+        for (int hz : new int[]{60, 90, 120}) {
+            PlayerCamera c = new PlayerCamera();
+            c.advance(0, 0, 0);
+            for (int i = 1; i <= hz / 10; i++) c.advance(0, right, i * 1000000000L / hz);
+            c.project(words, ONE);
+            if (hz == 60) base = c.panX;
+            check(base < -13 && base > -16 && Math.abs(base - c.panX) < .001, "time-based response");
+            check(!c.advance(0, 0, 90000000L), "stale VSYNC");
+            c.advance(0, PlayerCamera.stick(-1, 0, 0), 116666667L);
+            c.project(words, ONE);
+            check(Math.abs(c.panX - base) < 4, "continuous reversal");
+            c.advance(5, 0, 133333333L);
+            words[12] = 5;
+            words[14] = 432;
+            words[15] = 336;
+            c.project(words, ONE);
+            check(c.panX == -16 && c.panY == -20, "unchanged edge at scene cut");
+            for (int i = 1; i <= hz; i++)
+                c.advance(5, PlayerCamera.stick(-1, -1, 0), 133333333L + i * 1000000000L / hz);
+            c.project(words, ONE);
+            check(c.panX == -16 && c.panY == -20, "no extra exposure beyond map");
+            words[12] = words[14] = words[15] = 0;
+        }
+        PlayerCamera c = new PlayerCamera();
+        c.advance(4, 0, 0);
+        c.advance(4, right, 2000000000L);
+        words[12] = 4;
+        c.project(words, ONE);
+        check(c.panX < 0 && c.panX > -1, "first look after an idle period");
+        for (int j = 1; j <= 60; j++) c.advance(4, right, 2000000000L + j * 16666667L);
+        words[5] = -26;
+        c.project(words, 0);
+        check(c.panX == 0, "protect the far corner above a deep cliff on a sprint");
+        c.project(words, ONE);
+        check(c.panX == -17 && c.panY == 0, "restore travel after the sprint");
+    }
+
     public static void main(String[] args) {
+        lookAround();
+        lookTiming();
         shoreUploads();
         lighting();
         independentMotion();
