@@ -72,7 +72,6 @@ impl Scene<'_> {
             && io.len() >= 0x106e
             && half(io, 0x6c) == half(io, 0x106c)
             && d[CAMERA + 0x23] == 0
-            && d[CAMERA + 0x24] == 1
             && d[CAMERA + 0x2d] == 0
             && point(d, CAMERA + 4) == self.focus
             && point(d, CAMERA + 8) == now
@@ -87,16 +86,17 @@ impl Scene<'_> {
             && placed(d, ENTITIES + 12, now)
             && placed(d, ENTITIES + 20, now)
             && point(d, ENTITIES + 0x2c + 0x1c) == (128, 108)
-            && ((half(io, 0x6c) == 0x8001
+            && ((d[CAMERA + 0x24] == 1
+                && half(io, 0x6c) == 0x8001
                 && d[CAMERA + 0x31] == 1
                 && point(d, ENTITIES + 4) == self.focus
                 && point(d, ENTITIES + 8) == self.focus)
                 || self.spawn_latch(half(io, 0x6c)))
     }
 
-    // At floor entry the first four previous tiles are (-2,-2). This is
-    // only a sentinel, never a world position. Require all four displayed
-    // poses on the initial formation, including the first reservation while
+    // At floor entry previous tiles are (-2,-2). This is only a sentinel,
+    // never a world position. Require all occupied party slots on the
+    // initial formation, including the first reservation while
     // the camera, feet and animation controllers are still stationary.
     fn spawn_latch(&self, brightness: u16) -> bool {
         let d = self.data;
@@ -106,9 +106,10 @@ impl Scene<'_> {
         {
             return false;
         }
-        let starting = match (d[CAMERA + 0x31], brightness) {
-            (1, 0x8001 | 0) => false,
-            (0, 0) => true,
+        let starting = match (d[CAMERA + 0x24], d[CAMERA + 0x31], brightness) {
+            (1, 1, 0x8001 | 0) => false,
+            (1, 0, 0) => true,
+            (0, 1, 0) if matches!(d[CAMERA + 0x21], 1 | 2) => false,
             _ => return false,
         };
         let mut origins = [(0, 0); 4];
@@ -116,6 +117,17 @@ impl Scene<'_> {
         let mut following = false;
         for i in 0..4 {
             let at = ENTITIES + i * ENTITY_SIZE;
+            // A short party leaves unused entity slots. The compact active
+            // list may already contain enemies at those same indices.
+            if word(d, at) == 0 {
+                return !starting
+                    && (i..4).all(|j| {
+                        let vacant = ENTITIES + j * ENTITY_SIZE;
+                        word(d, vacant) == 0
+                            && word(d, vacant + 0xb4) == 0
+                            && word(d, TABLE + 4 * j) == self.address + vacant as u32
+                    });
+            }
             let generation = half(d, at + 0x26);
             let dest = point(d, at + 4);
             let previous = point(d, at + 8);
@@ -177,10 +189,16 @@ impl Scene<'_> {
             && placed(d, at + 12, (x, y))
             && placed(d, at + 20, (x, y))
             && point(d, c + 0x1c) == (x + 128 - ox, y + 108 - oy)
-            && word(d, c) == 0x0231_8000
             && half(d, c + 0x1a) == 0x0c00
             && half(d, c + 0x3a) < 1024
-            && half(d, c + 0x3a) == half(d, c + 0x3c)
+            && half(d, c + 0x3c) < 1024
+            // A new idle frame may be queued while the feet are stationary.
+            // This admits the camera only. Art still needs live OAM evidence.
+            && if half(d, c + 0x3a) == half(d, c + 0x3c) {
+                word(d, c) == 0x0231_8000
+            } else {
+                shown == dest && word(d, c) == 0x0231_8800
+            }
             && half(d, at + 0xae) == 0x0707
             && half(d, c + 0x76) == 7
             && d[at + 0xb1] < 8

@@ -99,6 +99,59 @@ fn the_spawn_pose_stays_on_screen_through_the_first_reservation() {
 }
 
 #[test]
+fn a_dim_floor_keeps_the_two_member_formation_during_an_idle_pose_change() {
+    let mut f = formation(false);
+    f.ram[CAM + 0x21] = 2;
+    f.ram[CAM + 0x24] = 0;
+    // Two empty party slots. The active table already has enemies here.
+    for (i, (x, y)) in [(2, EAST), (3, SOUTH)] {
+        let a = ACTOR + i * ENTITY_SIZE;
+        f.ram[a..a + ENTITY_SIZE].fill(0);
+        write32(&mut f.ram, tile(x, y) + 12, 0);
+        let other = a + 2 * ENTITY_SIZE;
+        write32(&mut f.ram, START + 0x12b78 + i * 4, RAM_BASE + other as u32);
+    }
+    for pending in [false, true] {
+        if pending {
+            write32(&mut f.ram, CTRL, 0x0231_8800);
+            write16(&mut f.ram, CTRL + 0x3a, 11);
+        }
+        let d = probe(&f, 0, 0).unwrap();
+        assert_eq!(d.camera(), center(HOME));
+        assert_eq!(d.actors().count(), 2);
+        assert!(!d.pending_scroll());
+        assert!(d.party().is_none() && d.panel_party().is_none());
+        assert!(
+            d.extension(center(HOME).0 - 1, center(HOME).1 + 96)
+                .is_some()
+        );
+        for at in [
+            CAM + 4,
+            CAM + 12,
+            CAM + 0x31,
+            START + GEN + 0x8c1c,
+            ACTOR + 8,
+            PARTNER + 20,
+            PARTNER + 0x26,
+            CTRL,
+            CTRL + 1,
+            ACTOR + 2 * ENTITY_SIZE + 0xb4,
+            ACTOR + 3 * ENTITY_SIZE,
+        ] {
+            f.ram[at] ^= 1;
+            assert!(probe(&f, 0, 0).is_none(), "{pending} {at:#x}");
+            f.ram[at] ^= 1;
+        }
+        f.ram[CTRL + 1] ^= 8;
+        assert!(probe(&f, 0, 0).is_none());
+        f.ram[CTRL + 1] ^= 8;
+        assert!(probe(&f, 0, 0x8001).is_none());
+    }
+    write16(&mut f.ram, CTRL + 0x3c, 1024);
+    assert!(probe(&f, 0, 0).is_none());
+}
+
+#[test]
 fn other_fades_and_inconsistent_party_or_spawn_states_keep_native() {
     for starting in [false, true] {
         let mut f = formation(starting);
