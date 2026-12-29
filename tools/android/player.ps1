@@ -63,7 +63,8 @@ function Get-PlayerVersion {
         $codes.Count -ne 1 -or $versions.Count -ne 1 -or
         $codes[0] -cnotmatch '^\s*versionCode=([0-9]+)\b') { throw 'Ambiguous installed version or Android users.' }
     $code = [long]$Matches[1]
-    if ($code -lt 1 -or $code -gt 13 -or $versions[0] -cnotmatch '^\s*versionName=0\.[0-9]+\.[0-9]+-local\s*$' -or
+    if ($code -lt 1 -or $code -gt 14 -or $versions[0] -cnotmatch '^\s*versionName=0\.[0-9]+\.[0-9]+-local\s*$' -or
+        ($code -eq 14 -and $versions[0] -cnotmatch '^\s*versionName=0\.3\.9-local\s*$') -or
         ($code -eq 13 -and $versions[0] -cnotmatch '^\s*versionName=0\.3\.8-local\s*$') -or
         ($code -eq 12 -and $versions[0] -cnotmatch '^\s*versionName=0\.3\.7-local\s*$') -or
         ($code -eq 11 -and $versions[0] -cnotmatch '^\s*versionName=0\.3\.6-local\s*$') -or
@@ -282,7 +283,7 @@ foreach ($bundle in $Art) {
 if ($TeamArt) { $inputs += $team } # Publish the opt-in only after both packs and their credits.
 $signer = Get-PlayerSigner $apk
 $meta = Invoke-SkyCommand "$buildTools/aapt.exe" @('dump','badging',$apk)
-if (-not ($meta -clike "package: name='$package' versionCode='13' versionName='0.3.8-local'*") -or
+if (-not ($meta -clike "package: name='$package' versionCode='14' versionName='0.3.9-local'*") -or
     -not ($meta -clike "launchable-activity: name='org.skyfoundation.player.ImportActivity'*") -or
     -not ($meta -eq "native-code: 'arm64-v8a'") -or ($meta -like 'uses-permission*')) {
     throw 'Wrong player package, ABI or permission.'
@@ -291,8 +292,8 @@ if ($Install) { Install-Player $signer }
 $installed = Get-PlayerBase
 $digest = ((Invoke-PlayerShell @('sha256sum',$installed)) -split '\s+')[0]
 if ($digest -ne (Get-FileHash -LiteralPath $apk).Hash) { throw 'Installed player differs from local APK.' }
-if ((Get-PlayerVersion) -ne 13) { throw 'Wrong installed version.' }
-"Verified installed $package 0.3.8-local (arm64-v8a)."
+if ((Get-PlayerVersion) -ne 14) { throw 'Wrong installed version.' }
+"Verified installed $package 0.3.9-local (arm64-v8a)."
 if ($Image -and !(Confirm-PlayerData)) {
     Assert-Available
     Invoke-Private @('mkdir','-p','files')

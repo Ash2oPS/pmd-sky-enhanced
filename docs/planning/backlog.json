@@ -3647,7 +3647,7 @@
         23
       ],
       "features": [],
-      "blocker": "Preview 0.3.8 et la cartouche sont installées et vérifiées sur Thor. Tester sur une installation vierge le sélecteur, le refus, l’annulation et la reprise hors ligne, sans effacer les données du joueur."
+      "blocker": "Installer Preview 0.3.9 sur la Thor dès que les deux écrans sont à l’accueil éveillé. Tester sur une installation vierge le sélecteur, le refus, l’annulation et la reprise hors ligne, sans effacer les données du joueur."
     },
     {
       "id": "ANDROID-003",

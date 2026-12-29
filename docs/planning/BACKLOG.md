@@ -1816,7 +1816,7 @@ Produire un paquet de test distinct du laboratoire avec entrée explicite du mat
 
 - **But.** Démarrer la version EU sur ARM64 sans incorporer de ressource dans Git ou l’APK générique.
 - **Dépendances.** [ANDROID-001](#android-001), [SAVE-002](#save-002), [GAME-001](#game-001)
-- **Blocage.** Preview 0.3.8 et la cartouche sont installées et vérifiées sur Thor. Tester sur une installation vierge le sélecteur, le refus, l’annulation et la reprise hors ligne, sans effacer les données du joueur.
+- **Blocage.** Installer Preview 0.3.9 sur la Thor dès que les deux écrans sont à l’accueil éveillé. Tester sur une installation vierge le sélecteur, le refus, l’annulation et la reprise hors ligne, sans effacer les données du joueur.
 - **Prérequis.** Choisir explicitement l’appareil autorisé. Attendre la disponibilité avant d’ouvrir une activité.
 - **Approche.** Valider la maquette d’import avant l’interface. Utiliser le sélecteur système, vérifier l’image dans le stockage privé et isoler tout produit local généré.
 - **Fichiers connus.** [apps/android-lab](../../apps/android-lab), [tools/android](../../tools/android), [apps/android-player/src/CartridgeImport.java](../../apps/android-player/src/CartridgeImport.java), [apps/android-player/src/cartridge.rs](../../apps/android-player/src/cartridge.rs), [apps/android-player/src/ImportActivity.java](../../apps/android-player/src/ImportActivity.java), [apps/android-player/src/ImportView.java](../../apps/android-player/src/ImportView.java)

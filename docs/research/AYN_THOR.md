@@ -1,5 +1,7 @@
 # AYN Thor Base et ses deux écrans
 
+**29 décembre 2026.** Le certificat de la [Preview 0.3.9](../experiments/M06-preview.md) correspond à celui de la 0.3.8 installée. Les deux lecteurs sont arrêtés. La console est en veille. Le contrôle de déploiement attend l’accueil éveillé avant de remplacer le paquet.
+
 La [création et les deux reprises via JNI](../experiments/M06-jni-resume.md) ont été contrôlées dans trois processus distincts sur Windows. Sur Thor, comparer les écrans, les échantillons, le fichier privé de test et la chronologie de pause au même parcours.
 
 **Hôte, 28 décembre 2026.** Les [trois parcours JNI](../experiments/M06-displays-host.md) et les [commandes du menu](../experiments/M00-options-host.md) passent après correction de la gestion des contacts et du focus. La [Preview 0.3.8](../experiments/M06-preview.md) est installée avec la cartouche, dans un espace distinct du lecteur principal. Aucune partie lancée pendant le déploiement.

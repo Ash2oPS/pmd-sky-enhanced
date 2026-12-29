@@ -1,5 +1,15 @@
 # ANDROID-002 · Variante isolée pour la Thor
 
+## Preview 0.3.9-local · Code 14
+
+Le 29 décembre 2026, la construction ARM64 du [lecteur](../../apps/android-player/AndroidManifest.xml) intègre les [contours de lumière](EXP-0104-contours.md), les [bassins animés](EXP-0105-bassins.md) et la prise en charge des [portraits et animations d’équipe](GFX-020-equipe.md). Les dessins des formes supplémentaires restent externes.
+
+Le paquet `org.skyfoundation.player.preview` cible l’API 36 avec un minimum de 26. Les sept entrées de l’APK signé excluent toute cartouche et toute sauvegarde. Aucune permission demandée. Les signatures v2 et v3, l’alignement ELF et ZIP à 16 Kio et Clippy ARM64 passent. Le [contrôle de déploiement](../../tools/android/tests/player-package.ps1) accepte les versions 0.3.5 à 0.3.9 avec leurs codes respectifs et refuse les incohérences ainsi que le code 15.
+
+Sur Windows, `cargo xtask validate` et `cargo xtask test --release` donnent chacun 878 réussites et 35 tests ignorés. Les deux tests de [rendu de l’import](M06-paint.md) passent avec la bibliothèque Kotlin 2.2.10 du cache local, la 2.2.20 étant absente. La substitution est limitée à cette exécution sur PC. Par rapport à la 0.3.8, les trois états diffèrent uniquement sur le dernier chiffre en bas à droite, sur 200 pixels en 1 920 × 1 080 et 66 en 960 × 540.
+
+Le certificat de l’APK correspond à celui de la Preview 0.3.8 lue sur la Thor. Le [script de déploiement](../../tools/android/player.ps1) exige l’accueil éveillé. En veille, les vérifications sont restées en lecture seule. La mise à jour et les essais en jeu restent à faire.
+
 ## Preview 0.3.8-local · Code 13
 
 Nouvelle construction ARM64 du 28 décembre 2026 pour la Thor. Les fonctions de jeu et le certificat de la 0.3.7 sont conservés. Le numéro affiché provient du manifeste. Le contrôle de déploiement accepte les couples de version des codes 10 à 13 et refuse un nom contradictoire ou une rétrogradation. Le paquet conserve sa propre identité `org.skyfoundation.player.preview`, indépendante de `org.skyfoundation.player`.

@@ -1,10 +1,12 @@
 # État au 29 décembre 2026
 
+**Sky Player Preview 0.3.9-local, code 14.** L’[APK ARM64](experiments/M06-preview.md) est signé avec le même certificat que la 0.3.8 de la Thor. La mise à jour attend l’accueil éveillé sur les deux écrans. La console en veille conserve les versions 0.3.8 de Preview et 0.3.4 du lecteur principal.
+
 **Aperçu de l'équipe en donjon.** Le [lecteur Android testé sur PC](experiments/GFX-020-equipe.md) associe portraits et animations aux places de l'équipe. Le premier donjon a été rejoué avec des points de test. Les dessins des [quinze formes proposées](features/FAMILLES.md) restent à fournir. Les [profils de combat](experiments/BAL-004-familles.md) demeurent séparés. Aucune nouvelle recrue dans une sauvegarde, aucune modification sur la Thor.
 
 **Rendu local sur PC.** Les [bassins et gouffres animés](experiments/EXP-0105-bassins.md) complètent les [corrections de lumière et de relief](experiments/EXP-0104-contours.md). Les contrôles hors écran couvrent l’eau du deuxième donjon et deux variantes de matière sur la même scène. La version installée sur la Thor reste inchangée.
 
-**Sky Player Preview 0.3.8-local est installé sur la Thor.** L’[APK signé](experiments/M06-preview.md), code 13, et la cartouche envoyée séparément ont été vérifiés sur l’appareil. Les 31 fichiers des profils existants et l’APK du lecteur principal restent identiques. Preview dispose de son propre stockage. Le jeu n’a pas été lancé pendant l’installation.
+**Première installation de Preview le 28 décembre.** L’[APK signé](experiments/M06-preview.md), code 13, et la cartouche envoyée séparément ont été vérifiés sur l’appareil. Les 31 fichiers des profils existants et l’APK du lecteur principal étaient inchangés à l’issue du contrôle. Preview dispose de son propre stockage. Le jeu n’a pas été lancé pendant l’installation.
 
 **Parcours vérifié sur PC.** Le [lecteur Windows](experiments/M05-desktop.md) franchit quatre étages, un combat et la première sauvegarde normale, puis reprend deux fois. Les 72 paires d’images concordent. Les [200 tours et le dernier débit de PP](experiments/M05-turns.md), [l’inventaire après défaite](experiments/M05-progress.md) et [deux sauvegardes avec un refus de publication](experiments/M04-normal.md) ont des contrôles séparés. Le P95 de la partie neuve varie de 13,568 à 17,320 ms selon la campagne. La suite du jeu et la cadence soutenue restent à qualifier.
 
@@ -14,7 +16,7 @@
 
 Les [quatre réglages](experiments/M00-options-paint.md) correspondent aux références approuvées. Les [déconnexions de manettes](experiments/M06-controller.md), les [changements de sortie audio](experiments/M06-focus.md), les [gestes sur deux écrans](experiments/M06-displays-host.md) et les [options en pause](experiments/M00-options-host.md) ont été corrigés et contrôlés sur hôte. Les essais de [l’import hors ligne](experiments/M06-flow.md) et des [trois états approuvés](experiments/M06-paint.md) passent également. Le [lecteur JNI](experiments/M06-jni-resume.md) publie la première génération et la reprend dans deux processus neufs.
 
-Les dernières validations Windows et Android compilé, puis les tests release, donnent 853 réussites et aucun échec dans chacun des deux profils Windows. Les 34 essais privés sont exclus de la commande par défaut. Les parcours privés exécutés séparément sont décrits dans leurs comptes rendus.
+Le 29 décembre, les tests Windows donnent 878 réussites, aucun échec et 35 tests ignorés dans chacun des deux profils. Le lecteur Android ARM64 passe la compilation et Clippy. Les parcours privés exécutés séparément sont décrits dans leurs comptes rendus.
 
 **En attente.** Le [test audio silencieux](experiments/M01-native-audio.md) doit être exécuté sur la Thor avant la qualification mobile. Pour [WatermelonDS](experiments/M07-native-copy.md), il faut une copie réellement utilisée par cet émulateur avec sa version et sa méthode d’export. Le [tableau à jour](../TODO.md) distingue les blocages des vérifications effectuées.
 

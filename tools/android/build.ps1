@@ -61,7 +61,7 @@ if ($BuildPlayer) {
     $launcher = @($activities | Where-Object { $_.GetAttribute('name',$ns) -ceq 'org.skyfoundation.player.ImportActivity' })
     $player = @($activities | Where-Object { $_.GetAttribute('name',$ns) -ceq 'org.skyfoundation.player.PlayerActivity' })
     if ($base.GetAttribute('package') -cne 'org.skyfoundation.player' -or
-        $base.GetAttribute('versionCode',$ns) -cne '13' -or $base.GetAttribute('versionName',$ns) -cne '0.3.8-local' -or
+        $base.GetAttribute('versionCode',$ns) -cne '14' -or $base.GetAttribute('versionName',$ns) -cne '0.3.9-local' -or
         $app.GetAttribute('label',$ns) -cne 'Sky Player' -or $activities.Count -ne 2 -or
         $launcher.Count -ne 1 -or $launcher[0].GetAttribute('exported',$ns) -cne 'true' -or
         $player.Count -ne 1 -or $player[0].GetAttribute('exported',$ns) -cne 'false') {
@@ -110,7 +110,7 @@ Invoke-SkyCommand "$buildTools/apksigner.bat" @('sign','--ks',$key,'--ks-pass',$
 Invoke-SkyCommand "$buildTools/apksigner.bat" @('verify','--verbose',"$work/signed.apk")
 Invoke-SkyCommand "$buildTools/zipalign.exe" @('-c','-P','16','4',"$work/signed.apk")
 $badging = Invoke-SkyCommand "$buildTools/aapt.exe" @('dump','badging',"$work/signed.apk")
-$version = if ($BuildPlayer) { 13 } else { 1 }
+$version = if ($BuildPlayer) { 14 } else { 1 }
 if (-not ($badging -like "package: name='$package' versionCode='$version'*") -or
     -not ($badging -eq "native-code: 'arm64-v8a'") -or ($badging -like 'uses-permission*')) {
     $badging
@@ -122,7 +122,7 @@ if ($BuildPlayer) {
     # aapt badging returns an empty label for a literal without a strings
     # resource. Check the single label in the compiled manifest itself.
     $labels = @($manifest -cmatch '^\s*A: android:label\(')
-    if (-not ($badging -clike "package: name='$package' versionCode='13' versionName='0.3.8-local'*") -or
+    if (-not ($badging -clike "package: name='$package' versionCode='14' versionName='0.3.9-local'*") -or
         $labels.Count -ne 1 -or $labels[0] -cnotmatch ('^\s*A: android:label\(0x01010001\)="' + [regex]::Escape($label) + '"(?:\s|$)') -or
         -not ($badging -clike "launchable-activity: name='org.skyfoundation.player.ImportActivity'*") -or
         -not ($manifest -match 'android.intent.category.LAUNCHER') -or
