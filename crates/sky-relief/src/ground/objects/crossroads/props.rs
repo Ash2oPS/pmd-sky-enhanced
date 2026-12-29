@@ -1,6 +1,28 @@
-//! Foreground masks on the two paths. Moving blades, flowers and the
-//! reflection in the well keep sampling the current foreground plane.
-use super::{Map, Model, Paint, Uv, rect, surface};
+//! Foreground props on the two paths. Flowers and the reflection in the
+//! well keep sampling the current foreground plane.
+use super::{Map, Model, Paint, Point, Uv, rect, surface};
+
+pub(super) fn beds(id: u16) -> &'static [[i32; 4]] {
+    if id == 225 {
+        &[
+            [0, 168, 24, 184],
+            [72, 160, 96, 176],
+            [256, 184, 280, 200],
+            [176, 224, 200, 240],
+            [24, 288, 48, 304],
+        ]
+    } else {
+        &[
+            [96, 136, 120, 152],
+            [64, 224, 104, 240],
+            [320, 216, 344, 240],
+            [376, 216, 400, 240],
+            [136, 264, 160, 280],
+            [136, 280, 168, 296],
+            [264, 280, 288, 304],
+        ]
+    }
+}
 
 fn panel(m: &mut Model, uv: [Uv; 4], z: [f32; 4]) {
     // Keep even the lowest visible texel in front of the receiver.
@@ -37,65 +59,95 @@ fn flowers(m: &mut Model, beds: &[[i32; 4]]) {
     }
 }
 
-fn arrows(m: &mut Model) {
-    // Separate boards on the post, with the upper arrow tilted.
-    for (l, t, b, top, foot) in [
-        (112., 96., 116., 68., 42.),
-        (112., 116., 136., 42., 17.),
-        (120., 136., 149., 17., 0.),
-    ] {
-        let tilt = if t < 116. { 3. } else { 0. };
-        panel(m, rect(l, t, 158., b), [top - tilt, top + tilt, foot, foot]);
-    }
-}
-
 fn well(m: &mut Model) {
-    // The painted roof slopes away to the right. Follow the individual
-    // planks out from the ridge then fold under the eaves. The posts and
-    // recessed basin below have their own contact points.
-    let joints: [(f32, f32, f32, f32, f32); 8] = [
-        (270., 106., 40., 31., 129.),
-        (282., 109., 52., 39., 129.),
-        (292., 111., 62., 46., 137.),
-        (303., 114., 65., 45., 138.),
-        (311., 118., 58., 40., 145.),
-        (322., 122., 49., 32., 145.),
-        (329., 119., 46., 30., 135.),
-        (339., 115., 42., 27., 131.),
+    use super::{
+        lift,
+        timber::{beam, board},
+    };
+    let wood = [146, 147, 150, 152];
+    // Four staggered planks bridge two rows of posts. The roof face follows
+    // the painted grain, while the eaves and supports have real thickness.
+    let seams = [
+        ([274., 103.5], [295., 92.5], 32.),
+        ([285., 106.8], [305., 92.5], 35.),
+        ([296., 111.5], [315., 98.], 34.5),
+        ([307., 116.], [326., 105.], 31.),
+        ([319., 121.5], [337., 113.5], 30.),
     ];
-    for ends in joints.windows(2) {
-        let (l, v0, ridge0, eave0, base0) = ends[0];
-        let (r, v1, ridge1, eave1, base1) = ends[1];
-        panel(
-            m,
-            [[l, 92.], [r, 92.], [r, v1], [l, v0]],
-            [ridge0, ridge1, eave1, eave0],
+    for (i, &[(a, b, z), (d, c, h)]) in seams.array_windows::<2>().enumerate() {
+        let raised = if i % 2 == 0 { 0. } else { 1.2 };
+        let uv = [a, b, c, d];
+        let face = [lift(a, z), lift(b, z + 2.), lift(c, h + 2.), lift(d, h)]
+            .map(|[x, y, z]| [x, y, z + raised]);
+        board(m, uv, face, [0., 0., -3.5], wood);
+    }
+    for (foot, cap) in [
+        ([273., 128., 0.], lift([277., 105.], 30.)),
+        ([295., 118., 0.], lift([295., 95.], 32.)),
+        ([314., 143., 0.], lift([317., 121.], 28.)),
+        ([334., 129., 0.], lift([335., 113.], 30.)),
+    ] {
+        beam(m, foot, cap, 4.8, wood);
+        beam(m, foot, [foot[0], foot[1], 3.], 5.8, [145, 146, 147, 148]);
+    }
+    // A recessed water surface follows the live ripples. The two stone
+    // courses have separate outer faces and a bevel around the opening.
+    let rim = |z: f32, rx: f32, ry: f32| -> [Point; 12] {
+        core::array::from_fn(|i| {
+            let (s, c) = (i as f32 * core::f32::consts::TAU / 12.).sin_cos();
+            [301.0 + rx * c, 130.3 + ry * s, z]
+        })
+    };
+    let base = rim(0., 14.4, 8.);
+    let side = rim(5.5, 15.5, 9.);
+    let top = rim(10.8, 15.8, 9.);
+    let lip = rim(10.5, 10.8, 6.6);
+    let water = rim(9., 10.8, 6.6);
+    // The far right of the water painting is partially hidden by a plank.
+    // Map the live reflection around that corner instead of reflecting wood.
+    let uv = [
+        [311.4, 122.4],
+        [311., 125.5],
+        [307., 126.8],
+        [302., 127.8],
+        [297., 126.8],
+        [294., 124.],
+        [293.1, 123.5],
+        [293.5, 120.],
+        [297., 117.1],
+        [303., 117.1],
+        [307.8, 119.],
+        [307.9, 122.],
+    ];
+    for i in 0..12 {
+        let j = (i + 1) % 12;
+        m.quad(
+            [base[i], base[j], side[j], side[i]],
+            Paint::Ink([146, 148, 147][i % 3]),
         );
-        panel(
-            m,
-            [[l, v0], [r, v1], [r, v1 + 2.], [l, v0 + 2.]],
-            [eave0, eave1, eave1 - 4., eave0 - 4.],
+        m.quad([side[i], side[j], lip[j], lip[i]], Paint::Ink(145));
+        let inset = |a: Point, b: Point| {
+            [
+                a[0] * 0.955 + b[0] * 0.045,
+                a[1] * 0.955 + b[1] * 0.045,
+                a[2] + [0., 0.6, 1.][i % 3],
+            ]
+        };
+        let a = inset(top[i], top[j]);
+        let b = inset(top[j], top[i]);
+        m.quad([side[i], side[j], b, a], Paint::Ink([148, 149, 147][i % 3]));
+        m.quad(
+            [a, b, lip[j], lip[i]],
+            Paint::Detail(if i % 3 == 1 { 155 } else { 154 }),
         );
-        if (282. ..311.).contains(&l) {
-            let mut u = v0 + 2.;
-            let mut v = v1 + 2.;
-            for (p, q) in [(124., 124.), (128., 128.), (base0, base1)] {
-                let stone = |x: f32, y: f32| ((138. - y) * 0.86 + (x - 301.).abs() * 0.22).max(0.);
-                panel(
-                    m,
-                    [[l, u], [r, v], [r, q], [l, p]],
-                    [stone(l, u), stone(r, v), stone(r, q), stone(l, p)],
-                );
-                u = p;
-                v = q;
-            }
-        } else {
-            panel(
-                m,
-                [[l, v0 + 2.], [r, v1 + 2.], [r, base1], [l, base0]],
-                [eave0 - 4., eave1 - 4., 0., 0.],
-            );
-        }
+        m.quad([lip[i], lip[j], water[j], water[i]], Paint::Ink(145));
+    }
+    for i in (0..12).step_by(2) {
+        let j = (i + 2) % 12;
+        m.quad(
+            [[301., 130.3, 9.], water[i], water[i + 1], water[j]],
+            Paint::Texture([[302.4, 122.3], uv[i], uv[i + 1], uv[j]]),
+        );
     }
 }
 
@@ -112,17 +164,8 @@ fn windmill(m: &mut Model) {
 }
 
 pub(super) fn build(m: &mut Model, map: &Map<'_>) {
+    flowers(m, beds(map.id));
     if map.id == 225 {
-        flowers(
-            m,
-            &[
-                [0, 168, 24, 184],
-                [72, 160, 96, 176],
-                [256, 184, 280, 200],
-                [176, 224, 200, 240],
-                [24, 288, 48, 304],
-            ],
-        );
         for bounds in [
             [104, 144, 125, 159],
             [114, 128, 128, 143],
@@ -138,24 +181,14 @@ pub(super) fn build(m: &mut Model, map: &Map<'_>) {
         stone(m, [128, 128, 160, 159], 23.);
         return;
     }
-    flowers(
-        m,
-        &[
-            [96, 136, 120, 152],
-            [64, 224, 104, 240],
-            [320, 216, 344, 240],
-            [376, 216, 400, 240],
-            [136, 264, 160, 280],
-            [136, 280, 168, 296],
-            [264, 280, 288, 304],
-        ],
-    );
-    arrows(m);
+    super::arrows(m, false);
     well(m);
-    windmill(m);
-    panel(m, rect(16., 216., 64., 238.), [27., 27., 0., 0.]);
+    if !super::mill::build(m, map) {
+        windmill(m);
+    }
+    super::timber::fence(m);
     if map.id == 226 {
-        panel(m, rect(161., 208., 184., 230.), [26., 26., 0., 0.]);
+        super::timber::shortcut(m);
         patch(m, [121, 221, 159, 249], 4, |x, y| {
             let d = ((x - 140.) / 17.).hypot((y - 235.) / 12.);
             (5. - (d - 0.8).abs() * 16.).max(0.)

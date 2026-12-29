@@ -3,7 +3,60 @@
 //! contains real scenery, including the hedges behind the shop crests.
 use super::Map;
 
-// The flower on a tent and the pots on the ground share a palette.
+// The flowers and the pots share a palette. Verify both the dark mouth
+// and the bright ceramic rim before lifting a pot out of the near layer.
+pub(super) fn jars<'a>(map: &'a Map<'_>) -> impl Iterator<Item = (i32, i32)> + 'a {
+    let positions: &[(i32, i32)] = if map.width == 552 {
+        &[
+            (136, 160),
+            (128, 168),
+            (144, 168),
+            (224, 160),
+            (216, 168),
+            (232, 168),
+            (8, 272),
+            (40, 272),
+            (72, 272),
+            (208, 400),
+            (200, 408),
+            (216, 408),
+        ]
+    } else {
+        &[
+            (360, 104),
+            (376, 104),
+            (368, 112),
+            (600, 272),
+            (632, 272),
+            (664, 272),
+            (280, 392),
+            (312, 392),
+            (328, 392),
+            (320, 400),
+        ]
+    };
+    positions
+        .iter()
+        .copied()
+        .filter(|&(x, y)| map.front(x, y + 3) == 161 && map.front(x, y + 6) == 175)
+}
+
+pub(super) fn hearths(map: &Map<'_>) -> impl Iterator<Item = (i32, i32)> {
+    let positions: &[(i32, i32)] = if map.width == 552 {
+        &[(248, 412)]
+    } else {
+        &[(312, 108), (136, 348)]
+    };
+    positions
+        .iter()
+        .copied()
+        .filter(|&(x, y)| matches!((map.ink(x, y), map.ink(x + 8, y)), (98, 101) | (179, 183)))
+}
+
+pub(super) fn bulb(map: &Map<'_>, x: i32) -> bool {
+    map.at(x, 350) == [0, 111]
+}
+
 fn crown(east: bool, x: i32, y: i32) -> bool {
     if east {
         matches!(
@@ -39,10 +92,26 @@ pub(super) fn floor(map: &Map<'_>, x: i32, y: i32) -> Option<u8> {
         _ => return None,
     };
     let front = map.front(x, y);
+    let ash = || {
+        hearths(map).any(|(u, v)| (u - 16..u + 16).contains(&x) && (v - 12..v + 12).contains(&y))
+    };
     let lift = match (east, front >> 4) {
-        (_, 10) => crown(east, x, y),
-        (true, 6) => y < 168,
-        (true, 7 | 11) => x >= 464 && y < 184,
+        (_, 10) => {
+            crown(east, x, y)
+                || jars(map).any(|(u, v)| (u - 6..u + 6).contains(&x) && (v..v + 16).contains(&y))
+        }
+        (false, 1) => {
+            (208..272).contains(&x) && (353..375).contains(&y) && super::river::rubble(map)
+        }
+        (false, 4) => (336..352).contains(&y) && matches!(x, 192..=215 | 264..=287),
+        (true, 6) => {
+            y < 168
+                || (344..356).contains(&y)
+                    && [244, 300]
+                        .into_iter()
+                        .any(|u| (u - 5..u + 5).contains(&x) && bulb(map, u))
+        }
+        (true, 7 | 11) => (x >= 464 && y < 184) || ash(),
         (true, 8 | 9) | (false, 5 | 7..=9 | 11) => true,
         _ => false,
     };
@@ -66,11 +135,30 @@ pub(super) fn floor(map: &Map<'_>, x: i32, y: i32) -> Option<u8> {
 
     let back = map.back(x, y);
     let hidden = match back >> 4 {
-        4 => sign(east, x, y),
+        4 => {
+            sign(east, x, y)
+                || matches!(
+                    (east, x, y),
+                    (true, 552..=575, 56..=79) | (true, 280..=303, 72..=95)
+                        | (true, 96..=119, 328..=351) | (true, 0..=7, 288..=311)
+                        | (false, 104..=127, 64..=87) | (false, 120..=143, 240..=263)
+                        | (false, 408..=487, 264..=319) | (false, 16..=39, 344..=367)
+                        | (false, 192..=215 | 264..=287, 352..=359)
+                        | (false, 64..=87, 360..=383) | (false, 352..=375, 368..=391)
+                        | (false, 168..=191, 400..=423)
+                )
+        }
         // The small flower stands beside the central path also use this bank.
-        5 => y < 184 || y >= if east { 352 } else { 280 },
+        5 => y < 184 || y >= if east { 352 } else { 280 } || super::market::covers(map, x, y),
+        6 if !east => ash(),
         7 if east => (464..576).contains(&x) && (80..160).contains(&y),
         9 if east => (256..288).contains(&x) && (312..344).contains(&y),
+        // The narrow stems cross a grassy tile. Keep its non-wood texels.
+        10 => {
+            matches!(back, 162 | 166 | 169 | 172)
+                && (240..296).contains(&y)
+                && super::market::covers(map, x, y)
+        }
         1 | 11 if east => matches!(
             (x, y),
             (424..=559, 272..=319) | (560..=567, 280..=319) | (448..=543, 320..=359)
@@ -97,7 +185,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn lift_tents_and_signs_but_keep_the_pots_and_fence() {
+    fn lift_tents_and_signs_but_keep_unidentified_pot_ink_and_fences() {
         let mut layers = vec![[11, 0]; 552 * 504];
         layers[72 * 552 + 80] = [3, 0xa1];
         layers[174 * 552 + 130] = [11, 0xa1];
@@ -115,6 +203,29 @@ mod tests {
             assert_eq!(floor(&map, 108, 166), Some(11));
             assert_eq!(floor(&map, 32, 166), None);
         }
+    }
+
+    #[test]
+    fn recognize_the_glaze_and_the_stone_row_before_restoring_their_ground() {
+        let mut layers = vec![[11, 0]; 552 * 504];
+        layers[163 * 552 + 136] = [11, 161];
+        layers[358 * 552 + 216] = [100, 26];
+        layers[358 * 552 + 240] = [100, 25];
+        let check = |layers: &[[u8; 2]], lifted: bool| {
+            let map = Map {
+                id: 3,
+                width: 552,
+                height: 504,
+                layers,
+            };
+            assert_eq!(jars(&map).count(), usize::from(lifted));
+            assert_eq!(floor(&map, 136, 163), lifted.then_some(11));
+            assert_eq!(floor(&map, 240, 358), lifted.then_some(100));
+        };
+        check(&layers, false);
+        layers[166 * 552 + 136] = [11, 175];
+        layers[358 * 552 + 264] = [100, 22];
+        check(&layers, true);
     }
 
     #[test]

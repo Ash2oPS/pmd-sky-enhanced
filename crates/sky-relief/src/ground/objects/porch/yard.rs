@@ -3,6 +3,7 @@
 use super::{Map, Model, Paint, Point, TAU, rail, stone};
 
 pub(super) fn build(m: &mut Model, map: &Map<'_>) {
+    approach(m, map);
     for side in [-1., 1.] {
         let local = |d: f32| 240. + side * d;
         tree(m, map, local(128.));
@@ -46,6 +47,66 @@ pub(super) fn build(m: &mut Model, map: &Map<'_>) {
         m.quad(
             uv.map(|[u, v]| [u, y + (v - y) * 0.25, (y + 1. - v) * 1.1]),
             Paint::Cutout(uv),
+        );
+    }
+}
+
+// Each riser shares both edges with the treads. Ease the crest back into
+// the plateau and the sides of the bluff. The small total drop keeps the
+// approach aligned with the native foot positions at either camera edge.
+fn approach(m: &mut Model, map: &Map<'_>) {
+    let mut row = |a: f32, b: f32, z: f32, next: f32| {
+        let edge = |x: f32, y: f32, h: f32| {
+            let q = h + 0.125;
+            [x - 0.098 * q, y + 0.729325 * q, q]
+        };
+        let uv = [[210., a], [270., a], [270., b], [210., b]];
+        let face = [
+            edge(210., a, z),
+            edge(270., a, z),
+            edge(270., b, next),
+            edge(210., b, next),
+        ];
+        m.quad(face, Paint::Texture(uv));
+        for (x, u, i, j) in [(174., 210., 0, 3), (306., 270., 1, 2)] {
+            let side = [[x, a], [u, a], [u, b], [x, b]];
+            m.quad(
+                [edge(x, a, 0.), face[i], face[j], edge(x, b, 0.)],
+                Paint::Texture(side),
+            );
+        }
+    };
+    const DROP: f32 = 1.85;
+    row(323., 328., 0., DROP * 10.);
+    for i in 0..10 {
+        let y = 328. + 8. * i as f32;
+        let h = (10 - i) as f32 * DROP;
+        let nose = y + 8. - DROP * 0.729325;
+        row(y, nose, h, h);
+        row(nose, y + 8., h, h - DROP);
+    }
+    let wood = map.back(192, 364);
+    // Both portholes in the cliff have an upright mullion and a crossbar.
+    for x in [192., 288.] {
+        let support = 8.;
+        let at = |u: f32, v: f32, h: f32| [x + u - 0.098 * h, 364. + v + 0.729325 * h, h];
+        rail(
+            m,
+            at(0., -11., support),
+            at(0., 11., support),
+            1.6,
+            1.75,
+            6,
+            wood,
+        );
+        rail(
+            m,
+            at(-13., 0., support),
+            at(13., 0., support),
+            1.25,
+            1.25,
+            6,
+            wood,
         );
     }
 }
@@ -200,32 +261,32 @@ fn stakes(m: &mut Model, map: &Map<'_>, x: f32, y: f32) {
     let cord = map.ink(161, 131);
     for side in [-1., 1.] {
         let y = y + side * 2.7;
-        let a = [x - 13. * side, y, -1.7];
+        let a = [x - 13. * side, y, -0.5];
         let b = [x + 10. * side, y, 28.5];
         let c = [x + 17. * side, y, 39.];
         rail(m, a, b, 3.4, 4.2, 8, if side > 0. { wood } else { dark });
-        rail(m, b, c, 4.2, 0.28, 8, tip);
+        rail(m, b, c, 4.2, 0., 8, tip);
         let along = |t: f32| std::array::from_fn(|i| a[i] + t * (b[i] - a[i]));
-        for i in 0..3 {
-            let t = 0.46 + i as f32 * 0.072;
-            rail(
-                m,
-                along(t),
-                along(t + 0.072),
-                4.09,
-                4.22,
-                7,
-                if i == 0 { cord } else { iron },
-            );
-        }
+        rail(m, along(0.48), along(0.65), 4.09, 4.22, 7, cord);
+        rail(m, along(0.55), along(0.595), 4.28, 4.36, 7, iron);
+        // A pale split at the base of each sharpened point.
+        let [u, v, h] = along(0.92);
+        m.tri(
+            [
+                [u, v + 4.18, h],
+                [u + 2. * side, v + 4.18, h + 1.5],
+                [u - 3.1 * side, v + 4.1, h - 6.1],
+            ],
+            Paint::Detail(wood),
+        );
     }
-    for i in 0..3 {
-        let z = i as f32 * 1.35 + 3.;
+    for i in 0..2 {
+        let z = i as f32 * 1.75 + 3.6;
         let k = if i == 1 { iron } else { cord };
         rail(
             m,
-            [x - 5., y + 5.9, 8. + z],
-            [x + 5., y + 5.9, 14. + z],
+            [x - 5., y + 7.1, 8. + z],
+            [x + 5., y + 7.1, 14. + z],
             0.8,
             0.8,
             6,
@@ -233,8 +294,8 @@ fn stakes(m: &mut Model, map: &Map<'_>, x: f32, y: f32) {
         );
         rail(
             m,
-            [x - 5., y + 6.6, 14. + z],
-            [x + 5., y + 6.6, 8. + z],
+            [x - 5., y + 7.9, 14. + z],
+            [x + 5., y + 7.9, 8. + z],
             0.8,
             0.8,
             6,
@@ -300,8 +361,9 @@ fn tree(m: &mut Model, map: &Map<'_>, x: f32) {
 }
 
 fn crown(m: &mut Model, at: Point, size: Point, uv: [f32; 2]) {
+    let segments = if size[0] < 7. { 5 } else { 7 };
     let ring = |i| {
-        let (s, c) = (TAU * i as f32 / 7. + at[0]).sin_cos();
+        let (s, c) = (TAU * i as f32 / segments as f32 + at[0]).sin_cos();
         let w = 1. + 0.10 * (s * 12. + at[1]).sin();
         [
             [c * w, s * w, -0.1],
@@ -334,8 +396,8 @@ fn crown(m: &mut Model, at: Point, size: Point, uv: [f32; 2]) {
         m.quad(xyz, Paint::Texture(col));
     };
     let mut a = ring(0);
-    for i in 1..=7 {
-        let b = ring(i);
+    for i in 1..=segments {
+        let b = ring(i % segments);
         surface([a[0], b[0], [0., 0., -1.], [0., 0., -1.]]);
         surface([a[0], b[0], b[1], a[1]]);
         surface([a[1], b[1], [0., 0., 1.], [0., 0., 1.]]);
@@ -373,16 +435,31 @@ fn bush(m: &mut Model, map: &Map<'_>, x: f32, y: f32, scale: f32) {
         (4., -3., 11., 179, 177),
         (2., 4., 8.5, 172, 178),
     ] {
+        let petal = Paint::Detail(map.ink(u + offset, v));
+        let pollen = Paint::Detail(map.ink(173 + offset, 178));
         for j in 0..5 {
             let (s, c) = (j as f32 * TAU / 5.).sin_cos();
-            let point = [x + dx + 2. * s, y + dy - 1.6 * c, z + 1.6 * c];
-            stone(m, point, [1.55; 3], map.ink(u + offset, v));
+            let at = |r: f32, w: f32, h: f32| {
+                let t = r * c - w * s;
+                [
+                    x + dx + r * s + w * c,
+                    y + dy - 0.64 * t + h,
+                    z + 0.76 * t + h,
+                ]
+            };
+            m.quad(
+                [
+                    at(0.5, 0., 0.),
+                    at(2.4, -1.4, 0.2),
+                    at(3.85, 0., 0.7),
+                    at(2.4, 1.4, 0.2),
+                ],
+                petal,
+            );
+            m.tri(
+                [at(0., 0., 1.4), at(1.16, -0.86, 0.65), at(1.16, 0.86, 0.65)],
+                pollen,
+            );
         }
-        stone(
-            m,
-            [x + dx, y + dy + 0.8, z + 0.8],
-            [1.44; 3],
-            map.ink(173 + offset, 178),
-        );
     }
 }

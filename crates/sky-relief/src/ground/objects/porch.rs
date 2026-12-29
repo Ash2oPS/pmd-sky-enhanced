@@ -135,14 +135,27 @@ fn stone(m: &mut Model, [x, y, z]: Point, [w, d, h]: Point, color: u8) {
             [x + w * c * 0.68, y + d * s * 0.68, z + h * 0.73],
         ]
     };
-    let mut a = ring(0);
-    for i in 1..=7 {
-        let b = ring(i);
-        let ink = Paint::Ink(color);
-        m.tri([[x, y, z - h], a[0], b[0]], ink);
+    let ink = Paint::Ink(color);
+    let points: [_; 7] = std::array::from_fn(ring);
+    for i in 0..7 {
+        let a = points[i];
+        let b = points[(i + 1) % 7];
         m.quad([a[0], b[0], b[1], a[1]], ink);
-        m.tri([a[1], b[1], [x, y, z + h]], ink);
-        a = b;
+    }
+    // The AC diagonal joins the pole to the shared vertex. Two adjacent
+    // cap triangles fit the same strip without changing the silhouette.
+    for (layer, peak) in [(0, z - h), (1, z + h)] {
+        for i in (0..7).step_by(2) {
+            m.quad(
+                [
+                    [x, y, peak],
+                    points[i][layer],
+                    points[(i + 1) % 7][layer],
+                    points[(i + 2).min(7) % 7][layer],
+                ],
+                ink,
+            );
+        }
     }
 }
 
@@ -197,61 +210,69 @@ fn sign(m: &mut Model, map: &Map<'_>) {
     };
     let pink = map.ink(240, 82);
     let coral = map.ink(212, 111);
-    let row = |y: i32| -> [[Point; 2]; 81] {
-        let mut points = [[[0.; 3]; 2]; 81];
-        for i in (0..=80).step_by(2) {
-            points[i] = profile(200. + i as f32, y as f32);
-            if i >= 2 {
-                points[i - 1] = std::array::from_fn(|t| {
-                    std::array::from_fn(|j| (points[i - 2][t][j] + points[i][t][j]) * 0.5)
-                });
-            }
-        }
-        points
+    // The shell and its side wall must meet on exactly the same line.
+    // Quantise the coarse vertices to half the packet resolution so the
+    // midpoint of a boundary edge is representable without rounding.
+    let row = |y: i32| -> [[Point; 2]; 41] {
+        std::array::from_fn(|i| {
+            profile(200. + 2. * i as f32, y as f32).map(|p| p.map(|x| (x * 16.).round() / 16.))
+        })
     };
     let mut top = row(72);
-    for y in 72..124 {
-        let bottom = row(y + 1);
-        for i in 0..80 {
-            let x = i as i32 + 200;
-            let col = paint(x, y);
-            if col == 0 {
+    for y in (72..124).step_by(2) {
+        let bottom = row(y + 2);
+        for i in 0..40 {
+            let x = 200 + 2 * i as i32;
+            let ink = [
+                paint(x, y),
+                paint(x + 1, y),
+                paint(x + 1, y + 1),
+                paint(x, y + 1),
+            ];
+            if ink == [0; 4] {
                 continue;
             }
-            // A two-pixel strip is linear across its width. Join adjacent
-            // equal pigments without averaging any painted pixels.
-            let paired = paint(x ^ 1, y);
-            for (layer, material, join) in [
-                (0, Paint::Detail(col), paired == col),
-                (1, Paint::Ink(pink), paired != 0),
-            ] {
-                if join && i % 2 == 1 {
-                    continue;
-                }
-                let j = i + 1 + usize::from(join);
-                m.quad(
-                    [
-                        top[i][layer],
-                        top[j][layer],
-                        bottom[j][layer],
-                        bottom[i][layer],
-                    ],
-                    material,
-                );
-            }
             let corners = [top[i], top[i + 1], bottom[i + 1], bottom[i]];
-            for (n, (dx, dy)) in [(0, -1), (1, 0), (0, 1), (-1, 0)].into_iter().enumerate() {
-                if paint(x + dx, y + dy) != 0 {
+            let filled = !ink.contains(&0);
+            if filled {
+                // One pair of faces retains all four live texels. Never
+                // include ink belonging to the neighbouring tent or bars.
+                let [u, v] = [x as f32, y as f32];
+                let uv = [[u, v], [u + 2., v], [u + 2., v + 2.], [u, v + 2.]];
+                m.quad(corners.map(|p| p[0]), Paint::Cutout(uv));
+                m.quad(corners.map(|p| p[1]), Paint::Ink(pink));
+            }
+            let mid = |a: usize, b: usize| -> [Point; 2] {
+                std::array::from_fn(|k| {
+                    std::array::from_fn(|j| (corners[a][k][j] + corners[b][k][j]) * 0.5)
+                })
+            };
+            for (p, (dx, dy)) in [(0, 0), (1, 0), (1, 1), (0, 1)].into_iter().enumerate() {
+                if ink[p] == 0 {
                     continue;
                 }
-                let [a, b] = corners[n];
-                let [c, d] = corners[(n + 1) % 4];
-                let edge =
-                    |p: Point, q: Point| std::array::from_fn(|j| p[j] + (q[j] - p[j]) * 0.09);
-                let e = edge(a, b);
-                let f = edge(c, d);
-                m.quad([a, c, f, e], Paint::Ink(col));
-                m.quad([e, f, d, b], Paint::Ink(if dy == 1 { coral } else { pink }));
+                let mut cell = [mid(0, 2); 4];
+                cell[p] = corners[p];
+                for j in [(p + 1) % 4, (p + 3) % 4] {
+                    cell[j] = mid(p, j);
+                }
+                if !filled {
+                    m.quad(cell.map(|q| q[0]), Paint::Detail(ink[p]));
+                    m.quad(cell.map(|q| q[1]), Paint::Ink(pink));
+                }
+                for (n, (du, dv)) in [(0, -1), (1, 0), (0, 1), (-1, 0)].into_iter().enumerate() {
+                    if paint(x + dx + du, y + dy + dv) != 0 {
+                        continue;
+                    }
+                    let [a, b] = cell[n];
+                    let [c, d] = cell[(n + 1) % 4];
+                    let edge =
+                        |p: Point, q: Point| std::array::from_fn(|j| p[j] + (q[j] - p[j]) * 0.09);
+                    let e = edge(a, b);
+                    let f = edge(c, d);
+                    m.quad([a, c, f, e], Paint::Ink(ink[p]));
+                    m.quad([e, f, d, b], Paint::Ink(if dv == 1 { coral } else { pink }));
+                }
             }
         }
         top = bottom;
@@ -386,28 +407,39 @@ fn awning(m: &mut Model, map: &Map<'_>, side: f32) {
         (188, 120),
     ]
     .map(|(x, y)| map.ink(x, y));
-    let dye = |u: f32, v: f32| {
-        let x = (224. - 31. * u) as i32;
+    let chart = |u: f32, v: f32| {
+        let x = 224. - 31. * u;
         let y = (109. + 5. * u) * (1. - v) + (144. - 10. * smooth(0.46, 1., u)) * v;
-        let k = map.front(if side < 0. { x } else { 479 - x }, y as i32);
-        if palette.contains(&k) { k } else { yellow }
+        [if side < 0. { x } else { 480. - x }, y]
     };
-    for j in 0..22 {
-        let v = j as f32 / 22.;
-        let next = (j + 1) as f32 / 22.;
-        for i in 0..25 {
-            let u = i as f32 / 25.;
-            let right = (i + 1) as f32 / 25.;
-            let k = dye((u + right) * 0.5, (v + next) * 0.5);
-            m.quad(
-                [
-                    cloth(u, v),
-                    cloth(right, v),
-                    cloth(right, next),
-                    cloth(u, next),
-                ],
-                Paint::Ink(k),
-            );
+    // Drape the native motifs over a few folds. Where the source crosses
+    // the crest or fringe use a canvas pigment instead of duplicating it.
+    for j in 0..12 {
+        let v = j as f32 / 12.;
+        let next = (j + 1) as f32 / 12.;
+        for i in 0..12 {
+            let u = i as f32 / 12.;
+            let right = (i + 1) as f32 / 12.;
+            let grid = [[u, v], [right, v], [right, next], [u, next]];
+            let uv = grid.map(|[u, v]| chart(u, v));
+            let range = |axis: usize| {
+                let values = uv.map(|p| p[axis]);
+                let lo = values.into_iter().fold(f32::MAX, f32::min).floor() as i32;
+                let hi = values.into_iter().fold(f32::MIN, f32::max).ceil() as i32;
+                lo..hi
+            };
+            let canvas = |x, y| palette.contains(&map.front(x, y));
+            let paint = if range(1).all(|y| range(0).all(|x| canvas(x, y))) {
+                Paint::Texture(uv)
+            } else {
+                let [x, y] = chart((u + right) * 0.5, (v + next) * 0.5).map(|p| p as i32);
+                Paint::Ink(if canvas(x, y) {
+                    map.front(x, y)
+                } else {
+                    yellow
+                })
+            };
+            m.quad(grid.map(|[u, v]| cloth(u, v)), paint);
         }
     }
     for edge in 0..3 {
@@ -443,8 +475,11 @@ fn disc(m: &mut Model, [x, y, z]: Point, r: f32, sides: usize, k: u8) {
         let (s, c) = (TAU * i as f32 / sides as f32).sin_cos();
         [x + c * r, y + s * r, z]
     };
-    for i in 0..sides {
-        m.tri([[x, y, z], edge(i), edge(i + 1)], Paint::Ink(k));
+    for i in (0..sides).step_by(2) {
+        m.quad(
+            [[x, y, z], edge(i), edge(i + 1), edge((i + 2).min(sides))],
+            Paint::Ink(k),
+        );
     }
 }
 

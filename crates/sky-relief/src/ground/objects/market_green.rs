@@ -66,10 +66,37 @@ pub(super) fn floor(map: &Map<'_>, x: i32, y: i32) -> Option<u8> {
     Some(map.back(u + (x & 7), v + (y & 7)))
 }
 
-// A cluster has its own shoulders and tip. Use only a small, unbroken
-// window of leaf pixels, laid across the sides and separately over the cap.
+// The hedges and orchard have contiguous patches of leaf ink. Wrap one
+// chart over each crown so a highlight continues across a change of slope.
 fn cluster(model: &mut Model, center: Point, radius: f32, patch: [f32; 3], phase: usize) {
-    foliage(model, center, radius, patch, phase, [1, 2, 3])
+    let [x, y, z] = center;
+    let [u, v, span] = patch;
+    let rib = |i: usize| {
+        let (s, c) = (i as f32 * TAU / 6. + phase as f32 * 0.43).sin_cos();
+        let size = radius * (0.97 + 0.07 * ((i + phase) % 3) as f32);
+        let h = 0.07 * ((2 * i + phase) % 3) as f32;
+        [(0.64, 0.), (1., 0.46 + h), (0.80, 1.12 + h)]
+            .map(|(r, t)| [x + c * r * size, y + s * r * size * 0.92, z + t * radius])
+    };
+    let top = [x - 0.12 * radius, y, z + 1.62 * radius];
+    let uv = |[px, py, h]: Point| {
+        let dx = (px - x) * 0.44 / radius;
+        let dy = (py - y - 0.7 * (h - z - radius)) * 0.34 / radius;
+        [
+            u + span * (0.5 + if phase.is_multiple_of(2) { dx } else { -dx }),
+            v + span * (0.5 + dy),
+        ]
+    };
+    let mut previous = rib(0);
+    for i in 0..6 {
+        let [a, b, c] = previous;
+        previous = rib((i + 1) % 6);
+        let [d, e, f] = previous;
+        model.quad([a, d, e, b], Paint::Leaf([1, 2, 3][(i + phase) % 3]));
+        for face in [[b, e, f, c], [c, f, top, top]] {
+            model.quad(face, Paint::Texture(face.map(uv)));
+        }
+    }
 }
 
 pub(super) fn foliage(
@@ -128,8 +155,8 @@ fn orchard(model: &mut Model, x: i32, foot: i32) {
             16 => [x - 29, 0, 12],
             32 => [x - 8, 0, 16],
             48 => [(x - 8).max(0), 16, 16],
-            _ if right => [x + 14, foot - 47, 20],
-            _ => [x - 25, foot - 55, 16],
+            _ if right => [x - 4, foot - 35, 22],
+            _ => [x - 25, foot - 57, 20],
         }
         .map(|v| v as f32)
     };
@@ -183,19 +210,24 @@ fn orchard(model: &mut Model, x: i32, foot: i32) {
 fn boxwood(model: &mut Model, x: i32, y: i32) {
     // At the shops, a crest occludes the middle of the hedge. Read the
     // nearest exposed bush instead of projecting the crest on the leaves.
-    let patch = match (x, y) {
-        (156, 100) => [130, 94],
-        (180 | 204, 100) => [217, 94],
-        (308 | 332, 100) => [300, 92],
-        (356 | 380, 100) => [369, 92],
-        _ => [x - 7, y - 6],
-    }
-    .map(|v| v as f32);
+    let (u, radius) = match (x, y) {
+        (120..=180, 100) => (132, 9),
+        (181..=239, 100) => (228, 9),
+        (272..=332, 100) => (284, 9),
+        // The shop covers the lower-left corner of the last bush.
+        // Sample its clear end, which stays resident on a rightward pan.
+        (333..=391, 100) => (384, 6),
+        _ => (x, 9),
+    };
     cluster(
         model,
         [x as f32, y as f32 + 2., 0.],
         12.2,
-        [patch[0], patch[1], 12.],
+        [
+            (u - radius) as f32,
+            (y - radius) as f32,
+            (2 * radius) as f32,
+        ],
         ((x + y) / 8 % 7) as usize,
     );
 }
@@ -292,6 +324,22 @@ pub(super) fn build(model: &mut Model, map: &Map<'_>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn orchard_facets_share_their_leaf_patch_even_at_the_edge_of_a_crest() {
+        use super::super::number;
+        for phase in 0..18 {
+            let mut model = Model::default();
+            cluster(&mut model, [132., 102., 0.], 12.2, [123., 91., 18.], phase);
+            assert_eq!(model.faces.len(), 18);
+            for f in model.faces.iter().filter(|f| f.words[4] >> 24 == 3) {
+                for &uv in &f.words[8..] {
+                    assert!((123.0..141.).contains(&number(uv)));
+                    assert!((91.0..109.).contains(&number(uv >> 16)));
+                }
+            }
+        }
+    }
 
     #[test]
     fn hedge_runs_leave_the_paths_open() {

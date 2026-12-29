@@ -4,8 +4,11 @@ use super::{Map, Model, Paint};
 use core::f32::consts::{PI, TAU};
 
 mod crags;
+mod foliage;
 mod headland;
 mod home;
+#[cfg(test)]
+mod tests;
 
 type Point = [f32; 3];
 type Tint = [i32; 2];
@@ -115,7 +118,7 @@ impl Scene<'_, '_> {
             ([1., 0., 0.], [0., 1., 0.])
         };
         let ends = |i| {
-            let (sn, cs) = (TAU * i as f32 / sides as f32).sin_cos();
+            let (sn, cs) = (TAU * (i % sides) as f32 / sides as f32).sin_cos();
             let at = |p: Point, r| std::array::from_fn(|j| p[j] + r * (cs * u[j] + sn * v[j]));
             [at(a, r), at(b, s)]
         };
@@ -147,8 +150,13 @@ impl Scene<'_, '_> {
             let (s, c) = (TAU * i as f32 / n as f32).sin_cos();
             [x + rx * c, y + ry * s, z]
         };
-        for i in 0..n {
-            self.tri([[x, y, z], rim(i), rim(i + 1)], k);
+        // Pair opposite edges. A centre fan would double the work for
+        // a planar lid and leave a cluster of tiny triangles in its middle.
+        for i in 0..n / 2 - 1 {
+            self.quad([rim(i), rim(i + 1), rim(n - 2 - i), rim(n - 1 - i)], k);
+        }
+        if !n.is_multiple_of(2) {
+            self.tri([rim(n / 2 - 1), rim(n / 2), rim(n / 2 + 1)], k);
         }
     }
 

@@ -1,12 +1,15 @@
 //! The path at the top of the cliff. Both night scenes and dawn use the
 //! original landmarks, with their own palette.
-use super::{Paint, Point, Scene, TAU, Tint};
+use super::{Paint, Scene, TAU, Tint, foliage::tree, project};
 
 pub(super) fn floor(x: i32, y: i32) -> Option<Tint> {
     let leaf = matches!(
         (x, y),
         (224..=263, 104..=133)
-            | (320..=503, 104..=163)
+            | (320..=399, 104..=151)
+            | (348..=372, 152..=157)
+            | (432..=503, 104..=151)
+            | (408..=431, 135..=167)
             | (254..=297, 135..=167)
             | (350..=409, 215..=239)
             | (365..=401, 240..=269)
@@ -33,13 +36,21 @@ pub(super) fn build(s: &mut Scene<'_, '_>) {
     let bark = s.ink([267, 145]);
     let grain = s.ink([281, 141]);
     let pale = s.ink([363, 224]);
-    for i in 0..4 {
-        let x = 440. + i as f32 * 10.;
-        s.pole([x, 235., 0.], [x - 0.8, 235., 22.], 1.85, 1.56, 6, bark);
-        s.disk([x - 0.8, 235., 22.], 1.58, 1.58, 6, pale);
+    for (x, h) in [(440., 21.), (450., 24.), (461., 21.), (471., 22.)] {
+        let tip = [x - 0.8, 236., h];
+        s.pole([x, 236., 0.], tip, 2.25, 2., 6, bark);
+        s.disk(tip, 2., 2., 6, pale);
     }
-    for z in [6., 14.] {
-        s.pole([433., 237., z], [478., 237., z], 1.3, 1.43, 6, grain);
+    for z in [6., 15.] {
+        s.pole([433., 234., z], [478., 234., z + 1.], 1.65, 1.65, 6, grain);
+        s.pole(
+            [433., 235.1, z - 0.6],
+            [478., 235.1, z + 0.4],
+            0.7,
+            0.7,
+            4,
+            bark,
+        );
     }
     for i in 0..6 {
         let (a, b) = (i as f32 * TAU / 6.).sin_cos();
@@ -71,7 +82,7 @@ pub(super) fn build(s: &mut Scene<'_, '_>) {
             7,
             grain,
         );
-        s.pole(a, [x - 6.12, 232.15, z], 3.24, 2.1, 8, pale);
+        s.pole(a, [x - 6.12, 232.15, z], 3.1, 0., 8, pale);
     }
     let rock = [[271, 144], [267, 145], [281, 141], [277, 140]].map(|p| s.ink(p));
     for (x, y, r) in [
@@ -88,20 +99,19 @@ pub(super) fn build(s: &mut Scene<'_, '_>) {
     ] {
         s.rock([x, y, 0.], [r, r * 0.8, r * 1.41], rock);
     }
-    for (x, y) in [
-        (420., 121.),
-        (452., 163.),
-        (319., 163.),
-        (392., 163.),
-        (480., 163.),
+    for (x, y, w) in [
+        (232., 136., 24.),
+        (280., 112., 24.),
+        (296., 128., 16.),
+        (312., 152., 16.),
+        (384., 152., 16.),
+        (408., 112., 24.),
+        (440., 152., 24.),
+        (472., 152., 16.),
+        (296., 216., 24.),
+        (320., 224., 16.),
     ] {
-        let green = [[366, 120], [344, 103], [357, 109], [382, 118]].map(|p| s.ink(p));
-        s.rock([x, y, 0.], [7., 5.4, 7.], green);
-        if x == 420. || x == 452. {
-            for dx in [-3., 2.] {
-                s.rock([x + dx, y, 6.], [2.5, 2., 2.8], [s.ink([242, 144]); 4]);
-            }
-        }
+        s.bloom(x, y, w);
     }
 }
 
@@ -116,13 +126,14 @@ fn shaft(s: &mut Scene<'_, '_>, x: f32, y: f32, r: f32, open: bool) {
         18,
         if open { dark } else { clay },
     );
+    let count = if open { 12 } else { 10 };
     let lip = |i, z| {
-        let (a, b) = (i as f32 * TAU / 14.).sin_cos();
+        let (a, b) = (i as f32 * TAU / count as f32).sin_cos();
         [x + r * a * 0.79, y + r * b * 0.67, z]
     };
-    for i in 0..14 {
-        let (a, b) = (i as f32 * TAU / 14.).sin_cos();
-        let size = r * (0.27 + 0.03 * (a + 9. * b).sin());
+    for i in 0..count {
+        let (a, b) = (i as f32 * TAU / count as f32).sin_cos();
+        let size = r * (0.31 + 0.035 * (a + 9. * b).sin());
         let h = size * 0.71;
         s.quad(
             [lip(i, 0.), lip(i + 1, 0.), lip(i + 1, h), lip(i, h)],
@@ -135,156 +146,111 @@ fn shaft(s: &mut Scene<'_, '_>, x: f32, y: f32, r: f32, open: bool) {
         );
     }
     if open {
-        let rung = |dx, t: f32| [x + 5. + dx + 2. * t, y + 4.5 - 2. * t, 0.1 + t * 9.];
-        for dx in [-3.6, 3.6] {
-            s.pole(rung(dx, 0.), rung(dx, 1.), 1.3, 1.45, 6, tones[1]);
-            s.disk(rung(dx, 1.), 1.45, 1.45, 6, tones[3]);
+        let rung = |dx, t: f32| [x + 3.5 + dx + 2. * t, y + 6. - 4. * t, 0.15 + t * 14.];
+        for dx in [-4.3, 4.3] {
+            s.pole(rung(dx, 0.), rung(dx, 1.), 1.4, 1.5, 6, 134);
+            s.disk(rung(dx, 1.), 1.5, 1.5, 6, 157);
         }
-        for t in [0.19, 0.5, 0.81] {
-            s.pole(rung(-3.6, t), rung(3.6, t), 0.76, 0.76, 6, tones[2]);
+        for t in [0.19, 0.49, 0.79] {
+            s.pole(rung(-4.3, t), rung(4.3, t), 1., 1., 6, 137);
+        }
+    } else {
+        for (u, v, r) in [
+            (-3., -1., 3.8),
+            (2., -3., 2.8),
+            (1., 2., 3.2),
+            (5., 0., 2.5),
+        ] {
+            s.rock([x + u, y + v, 0.], [r, r * 0.84, 2.6], [129, 130, 131, 134]);
         }
     }
 }
 
 fn banner(s: &mut Scene<'_, '_>) {
-    let bronze = s.ink([242, 126]);
-    let yellow = s.ink([250, 91]);
-    s.pole([244., 128., 0.], [244., 128., 72.], 1.95, 1.42, 8, bronze);
-    s.rock([244., 128., 71.], [2.8, 2.5, 4.], [yellow; 4]);
-    let bar = |t: f32| [226. + 36. * t, 125. + 6. * t, 68. - t * 3.];
-    s.pole(bar(0.), bar(1.), 1.8, 1.5, 7, bronze);
-    for i in 0..16 {
-        let vertex = |j: i32, v: f32| {
-            let u = j as f32 / 16.;
-            let [x, y, z] = bar(0.06 + 0.88 * u);
-            let fringe = if j % 3 == 0 { 4. } else { 0. };
-            let p = [
-                x + v * v * 1.4,
-                y + 1.2 + v * (4. + 2.8 * (u * 11. + v).sin()),
-                z - v * (53. - fringe),
-            ];
-            let top = 79. + 11. * (u * 1.7).min(1.);
-            let bottom = 109. + 12. * u - fringe;
-            (p, [228. + 31. * u, top + (bottom - top) * v])
-        };
-        for j in 0..9 {
-            let a = j as f32 / 9.;
-            let b = (j + 1) as f32 / 9.;
-            let q = [
-                vertex(i, a),
-                vertex(i + 1, a),
-                vertex(i + 1, b),
-                vertex(i, b),
-            ];
+    // The apex, cap and crossbar are solid. Only the cloth samples
+    // animated fabric. The emblem stays readable on every fold.
+    let top = project([244., 74.], 73.);
+    // Keep the post behind the fabric even at the oblique crop edges.
+    let post = project([244., 76.], 65.);
+    s.disk([244., 128., 0.08], 4., 2., 8, 178);
+    s.pole([244., 128., 0.], post, 2.1, 1.9, 8, 177);
+    s.pole(post, top, 1.9, 1.8, 8, 180);
+    s.pole(
+        [244., 129.8, 0.],
+        [post[0], post[1] + 1.6, post[2]],
+        0.82,
+        0.79,
+        5,
+        186,
+    );
+    let bar = |t: f32| project([226. + 35. * t, 75. + 10. * t], 72. - 12. * t);
+    s.pole(bar(0.), bar(1.), 2., 1.9, 7, 180);
+    let front = |[x, y, z]: [f32; 3]| [x, y + 1.6, z + 0.5];
+    s.pole(front(bar(0.)), front(bar(1.)), 0.9, 0.9, 5, 186);
+    for p in [bar(0.), bar(1.), top] {
+        s.rock(
+            [p[0], p[1], p[2] - 2.3],
+            [3.1, 3.2, 5.7],
+            [177, 180, 186, 191],
+        );
+    }
+    for t in [0.11, 0.51, 0.87] {
+        s.pole(bar(t - 0.032), bar(t + 0.032), 2.6, 2.6, 7, 179);
+    }
+    let knot = |i: i32, v: f32| {
+        let u = i as f32 / 12.;
+        // The moving hem shares a tile with the pole and the grass.
+        // Map the common fabric of all phases onto the sawtooth edge.
+        let canvas = 79.5 + (u * 17.).min(9.3);
+        let hem = 112. + 6.8 * u + (1. - (u - 0.31).abs() * 5.).max(0.);
+        let uv = [228. + 29. * u, canvas + (hem - canvas) * v];
+        let [x, y, z] = bar(0.035 + 0.93 * u);
+        let point = if i % 2 == 0 { 4. } else { 0. };
+        let fold = (u * 10. + v).sin();
+        (
+            [
+                x + 1.3 * v * fold,
+                y + 0.65 + v * (4.2 + 1.6 * fold),
+                z - 1. - v * (45. + point),
+            ],
+            uv,
+        )
+    };
+    for i in 0..12 {
+        for j in 0..4 {
+            let a = j as f32 / 4.;
+            let b = a + 0.25;
+            let q = [knot(i, a), knot(i + 1, a), knot(i + 1, b), knot(i, b)];
             s.face(q.map(|q| q.0), Paint::Texture(q.map(|q| q.1)));
         }
     }
 }
 
 fn arrow(s: &mut Scene<'_, '_>) {
-    let wood = s.ink([409, 142]);
-    let amber = s.ink([417, 142]);
-    for x in [414., 426.] {
-        s.pole([x, 161., 0.], [x, 161., 32.], 1.4, 1.34, 6, wood);
-        s.disk([x, 161., 32.], 1.34, 1.34, 6, amber);
+    for (x, h) in [(413., 39.), (427., 19.)] {
+        let end = [x - 0.075 * h, 161., h];
+        s.pole([x, 161., 0.], end, 1.95, 1.8, 6, 130);
+        s.disk(end, 1.8, 1.8, 6, 137);
     }
-    for (z, y) in [(9., 151.), (23., 139.)] {
-        s.slab([419., 162., z - 5.], [10., 1., 10.], wood);
-        s.slab([419., 162., z + 4.8], [9.6, 1.1, 0.57], amber);
-        s.face(
-            [
-                [409.5, 163.6, z + 4.5],
-                [428.5, 163.6, z + 4.5],
-                [428.5, 163.6, z - 4.5],
-                [409.5, 163.6, z - 4.5],
-            ],
-            Paint::Texture([[410., y], [428., y], [428., y + 7.], [410., y + 7.]]),
-        );
-    }
-    s.tri(
-        [[425., 163.8, 34.], [434., 163.8, 23.], [425., 163.8, 12.]],
-        wood,
-    );
-    s.tri(
-        [[425., 164., 32.], [433., 164., 23.], [425., 164., 14.]],
-        amber,
-    );
-}
-
-fn tree(s: &mut Scene<'_, '_>, x: f32, y: f32) {
-    let bark = s.ink([370, 115]);
-    let limb = s.ink([357, 147]);
-    s.pole([x, y, 0.], [x, y, 32.], 5., 4., 8, bark);
-    for i in 0..7 {
-        let (a, b) = (i as f32 * TAU / 7.).sin_cos();
-        s.pole([x + 10. * a, y + 8. * b, 0.], [x, y, 10.], 1., 3.4, 6, limb);
-        s.pole(
-            [x, y, 18.],
-            [x + 19. * a, y + 14. * b, 36.],
-            3.,
-            1.6,
-            6,
-            bark,
-        );
-    }
-    for (n, r, z, w) in [
-        (10, 24., 30., 12.),
-        (9, 18., 43., 13.),
-        (7, 11., 55., 12.),
-        (3, 5., 64., 10.),
+    // Offset the lower board. The two painted inscriptions are independent
+    // of the arrowhead, and the post is visible through the narrow gap.
+    for uv in [
+        [[409., 139.], [425., 139.], [425., 147.], [409., 147.]],
+        [[414., 151.], [432., 151.], [432., 159.], [414., 159.]],
+        [[408., 148.], [415., 148.], [415., 154.], [408., 154.]],
+        [[424., 135.], [432., 143.], [424., 151.], [424., 151.]],
     ] {
-        for i in 0..n {
-            let (a, b) = (i as f32 * TAU / n as f32 + z * 0.147).sin_cos();
-            let mid = [x + r * a, y + r * 0.76 * b, z + 3. * (i as f32 * 2.7).cos()];
-            let patch = [x + 11. * a, y - 47. + 3. * b];
-            tuft(s, mid, w, patch);
-            if i % 2 == 0 {
-                tuft(
-                    s,
-                    [mid[0] + w * a, mid[1] + w * b * 0.78, mid[2] + 2.],
-                    w * 0.44,
-                    patch,
-                )
+        let face = uv.map(|p| project(p, (165. - p[1]) * 1.33));
+        let back = face.map(|[x, y, z]| [x, y - 2.7, z]);
+        s.face(face, Paint::Texture(uv));
+        for i in 0..4 {
+            let j = (i + 1) % 4;
+            if face[i] != face[j] {
+                s.quad(
+                    [face[i], face[j], back[j], back[i]],
+                    if i == 0 { 136 } else { 130 },
+                );
             }
         }
-    }
-}
-
-fn tuft(s: &mut Scene<'_, '_>, [x, y, z]: Point, r: f32, uv: [f32; 2]) {
-    let ring = |i| {
-        let (a, b) = (TAU * i as f32 / 7. + x).sin_cos();
-        let k = r * (1. + 0.08 * (b * 13. + y).cos());
-        [
-            [x + a * k, y + b * k * 0.86, z],
-            [x + a * k * 0.72, y + b * k * 0.64, z + r * (0.53 + 0.1 * a)],
-        ]
-    };
-    let mut surface = |q: [Point; 4]| {
-        let p = q.map(|[x, y, z]| [x, y - 0.729325 * z]);
-        let axis = |i: usize| {
-            let lo = p.iter().map(|p| p[i]).fold(f32::MAX, f32::min);
-            let hi = p.iter().map(|p| p[i]).fold(f32::MIN, f32::max);
-            let c = (lo + hi) * 0.5;
-            let center = if i == 0 {
-                uv[0]
-            } else {
-                uv[1] + (c - uv[1] - 22.).max(0.)
-            };
-            (c, center, (10. / (hi - lo).max(0.1)).min(1.))
-        };
-        let (a, u, k) = axis(0);
-        let (b, v, h) = axis(1);
-        let ink = p.map(|[x, y]| [(u + (x - a) * k).min(503.), v + (y - b) * h]);
-        s.face(q, Paint::Texture(ink));
-    };
-    let top = [x, y, z + r * 0.92];
-    let bottom = [x, y, z - r * 0.85];
-    let mut a = ring(0);
-    for i in 1..=7 {
-        let b = ring(i);
-        surface([a[0], b[0], bottom, bottom]);
-        surface([a[0], b[0], b[1], a[1]]);
-        surface([a[1], b[1], top, top]);
-        a = b;
     }
 }

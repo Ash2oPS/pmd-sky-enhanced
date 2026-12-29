@@ -112,6 +112,21 @@ fn wood(m: &mut Model, [a, b]: [Point; 2], [r, s]: [f32; 2], bark: u8) {
     }
 }
 
+// The skirt folds under an opaque crown. The lens, including the extreme
+// off-axis setting, gives |dx/dz| < 0.45 and 0.47 < dy/dz < 0.99 over the
+// visible area. Pad the cone and keep the baked light independent of it.
+fn hidden([a, b, c, d]: [Point; 4]) -> bool {
+    let away = |p: Point, q: Point| {
+        let [ux, uy, uz] = [p[0] - a[0], p[1] - a[1], p[2] - a[2]];
+        let [vx, vy, vz] = [q[0] - a[0], q[1] - a[1], q[2] - a[2]];
+        let [x, y, z] = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
+        let view = 0.55 * x.abs() + (0.4 * y).max(1.15 * y);
+        let light = -0.26 * x - 0.34 * y;
+        z + view.max(light) < -0.04 * (x.abs() + y.abs() + z.abs())
+    };
+    away(b, c) && away(c, d)
+}
+
 // Broad, uneven fans hang from separate limbs. Their edge zigzags in
 // depth as well as in height, and their crests lean towards the light.
 fn fan(m: &mut Model, map: &Map<'_>, [x, y, z]: Point, [rx, ry, rz]: Point, angle: f32) {
@@ -134,27 +149,52 @@ fn fan(m: &mut Model, map: &Map<'_>, [x, y, z]: Point, [rx, ry, rz]: Point, angl
     let rim = ring(1., -0.18, 0.);
     let crown = ring(0.79, 0.59, -0.19);
     let peak = [x - rx * 0.23, y - ry * 0.14, z + rz];
+    let skirt: [_; 8] = core::array::from_fn(|i| {
+        let j = (i + 1) % 8;
+        [skirt[i], skirt[j], rim[j], rim[i]]
+    });
+    let unseen = skirt.map(hidden);
     for i in 0..8 {
         let j = (i + 1) % 8;
-        let lower = [skirt[i], skirt[j], rim[j], rim[i]];
-        m.quad(
-            lower,
-            leaf_paint(map, lower, anchor, shade + 2 * (i as u8 % 2)),
-        );
+        // Retain a neighbour of every exposed facet: at grazing angles
+        // either side of a quantized edge may own its final screen pixel.
+        if !(unseen[i] && unseen[j] && unseen[(i + 7) % 8]) {
+            m.quad(
+                skirt[i],
+                leaf_paint(map, skirt[i], anchor, shade + 2 * (i as u8 % 2)),
+            );
+        }
         let edge = [rim[i], rim[j], crown[j], crown[i]];
         m.quad(edge, leaf_paint(map, edge, anchor, shade + 2));
-        let top = [crown[i], crown[j], peak, peak];
-        m.tri(
-            [top[0], top[1], peak],
-            leaf_paint(map, top, anchor, shade + 4),
-        );
+    }
+    // Pack adjacent top facets together only if both texels along their
+    // shared edge coincide. A displaced foliage chart keeps its own face.
+    for i in (0..8).step_by(2) {
+        let [a, b, c] = [crown[i], crown[i + 1], crown[(i + 2) % 8]];
+        let left = leaf_paint(map, [a, b, peak, peak], anchor, shade + 4);
+        let right = leaf_paint(map, [b, c, peak, peak], anchor, shade + 4);
+        let pair = [peak, a, b, c];
+        match (left, right) {
+            (Paint::Texture(p), Paint::Texture(q)) if p[1] == q[0] && p[2] == q[2] => {
+                m.quad(pair, Paint::Texture([p[2], p[0], p[1], q[1]]));
+            }
+            (Paint::Leaf(p), Paint::Leaf(q)) if p == q => m.quad(pair, left),
+            _ => {
+                m.tri([a, b, peak], left);
+                m.tri([b, c, peak], right);
+            }
+        }
     }
 }
 
 fn tree(m: &mut Model, map: &Map<'_>, x: i32, y: i32) {
     let bark = if map.id == 225 { 82 } else { 114 };
+    // The front branches behind the well end above the eaves. Move this
+    // fork slightly uphill to keep it clear of the separate roof planks.
+    let shelter = map.id != 225 && (x, y) == (312, 120);
     let angle = ((x * 23 + y * 13).rem_euclid(43) as f32 - 21.) * 0.035;
     let (x, y) = (x as f32, y as f32);
+    let y = if shelter { y - 7. } else { y };
     let base = [x, y - 4., 0.];
     let joint = [x - 0.8, y - 5., 9.];
     let fork = [x - 2. + angle, y - 6., 28.];
@@ -193,7 +233,7 @@ fn tree(m: &mut Model, map: &Map<'_>, x: i32, y: i32) {
         // central spray reaches higher. Preserve the painted silhouette
         // but give the cast shadow its own arched, irregular outline.
         let bend = -4. - 0.025 * dx * dx + 2. * (spin * 3.).sin();
-        let z = dz + bend + 2. * spin.sin();
+        let z = dz + bend + 2. * spin.sin() + if shelter && dy > 0. { 9. } else { 0. };
         fan(
             m,
             map,

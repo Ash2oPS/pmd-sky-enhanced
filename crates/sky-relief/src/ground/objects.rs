@@ -138,6 +138,7 @@ impl Face {
 pub struct Model {
     faces: Vec<Face>,
     floor: Vec<u32>,
+    repaint: Vec<[u16; 2]>,
     stone: Vec<u8>,
     shade: shade::Light,
     size: (u16, u16),
@@ -181,6 +182,7 @@ impl Model {
         self.background = 0;
         self.faces.clear();
         self.floor.clear();
+        self.repaint.clear();
         self.stone.clear();
     }
 
@@ -242,31 +244,60 @@ impl Model {
             }
             _ => return Err(Error::Dimensions),
         };
-        if self.faces.is_empty() || self.faces.len() >= CAPACITY {
+        let moving = match self.mode {
+            3 => market::ROTOR_FACES,
+            7 => crossroads::ROTOR_FACES,
+            _ => 0,
+        };
+        if self.faces.is_empty() || self.faces.len() + moving >= CAPACITY {
             self.clear();
             return Err(Error::GeometryLimit);
         }
         self.size = size;
         self.shade.bake(&map, &mut self.faces);
-        // Keep the receiver's shade and palette index together. Projection
-        // then needs only one lookup, including on odd camera coordinates.
+        // Most of a row needs only live colour and the baked shadow. Bound
+        // the palette lookups by the first and last repaired texel.
         self.floor.reserve(layers.len());
-        for y in 0..height {
-            let shades = self.shade.row(y as usize);
-            for x in 0..width {
-                let slot = paint(&map, x, y).map_or(KEEP, u32::from);
-                let mut dim = u32::from(shades[x as usize / 2]);
-                if self.mode == 5 {
-                    // A zero marks the void beyond the room. Keep every
-                    // other source texel, including unshadowed black ink.
-                    dim = if slot == u32::from(self.background) {
-                        0
-                    } else {
-                        (dim + 1).min(255)
-                    };
+        self.repaint.reserve(height as usize);
+        let interior = self.mode == 5;
+        let mut visible = [u32::MAX; 256];
+        if interior {
+            for (k, mask) in visible.iter_mut().enumerate() {
+                if hall::outside(id, self.background, k as u8) {
+                    *mask = 0;
+                }
+            }
+        }
+        for (y, row) in layers.chunks_exact(width as usize).enumerate() {
+            let shades = self.shade.row(y);
+            let mut range = [size.0, 0];
+            // The unbroken parts of a hall keep the live backing. A zero
+            // alpha marks the void, including alternate empty palette banks.
+            if interior && !hall::repairs(id, y) {
+                self.floor
+                    .extend(row.iter().enumerate().map(|(x, &[k, _])| {
+                        let alpha = u32::from(shades[x / 2].saturating_add(1));
+                        KEEP | ((alpha & visible[usize::from(k)]) << 24)
+                    }));
+                self.repaint.push(range);
+                continue;
+            }
+            for (x, &[k, _]) in row.iter().enumerate() {
+                let slot = paint(&map, x as i32, y as i32).map_or(KEEP, u32::from);
+                if slot != KEEP {
+                    range[0] = range[0].min(x as u16);
+                    range[1] = x as u16 + 1;
+                }
+                let mut dim = u32::from(shades[x / 2]);
+                if interior {
+                    dim = (dim + 1).min(255);
+                    if slot == KEEP {
+                        dim &= visible[usize::from(k)];
+                    }
                 }
                 self.floor.push(slot | (dim << 24));
             }
+            self.repaint.push(range);
         }
         Ok(())
     }
@@ -320,17 +351,26 @@ impl Model {
             let src = &self.floor[i..i + len];
             let dst = &mut base[at..at + len];
             let source = &mut front[at..at + len];
+            // Separate the sequential pass from the sparse, indexed reads.
+            // Indoors the floor is BG3, including animated tiles behind BG2.
             for j in 0..len {
+                let back = dst[j] & 0xffffff;
                 let f = source[j];
-                let pigment = if f == 0 { dst[j] & 0xffffff } else { f };
-                source[j] = pigment;
-                let slot = src[j] & 0x1ff;
-                let paint = if slot == KEEP {
-                    pigment
+                let composite = if f == 0 { back } else { f };
+                source[j] = composite;
+                let paint = if self.mode == 5 {
+                    back
                 } else {
-                    colors[(slot & 255) as usize]
+                    composite & 0xffffff
                 };
-                dst[j] = (paint & 0xffffff) | (src[j] & 0xff000000);
+                dst[j] = paint | (src[j] & 0xff000000);
+            }
+            let [l, r] = self.repaint[v].map(usize::from);
+            for j in l.saturating_sub(x)..r.saturating_sub(x).min(len) {
+                let slot = src[j] & 0x1ff;
+                if slot != KEEP {
+                    dst[j] = (colors[(slot & 255) as usize] & 0xffffff) | (src[j] & 0xff000000);
+                }
             }
         }
         Ok(())
@@ -360,6 +400,11 @@ impl Model {
         let base = Face::new([[u, v, z], [s, v, z], [s, t, z], [u, t, z]], Paint::Floor);
         let start = output.len();
         output.extend_from_slice(&base.words);
+        match self.mode {
+            3 => market::rotors(output, origin, start, self.size),
+            7 => crossroads::rotor(output, origin, start),
+            _ => {}
+        }
         for face in &self.faces {
             let [l, t, right, bottom] = face.bounds;
             if l < r + 6 && t < b + 6 && right > x - 6 && bottom > y - 6 {

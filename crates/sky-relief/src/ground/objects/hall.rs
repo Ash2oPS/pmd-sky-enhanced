@@ -3,6 +3,19 @@
 //! have separate texel domains. No part of the floor follows a ladder.
 use super::{Map, Model, Paint, Point, Uv};
 
+mod counter;
+mod interiors;
+mod joinery;
+mod ladder;
+mod mess;
+mod quarters;
+mod structure;
+#[cfg(test)]
+mod tests;
+mod treasure;
+
+type Rect = [i32; 4];
+
 pub(super) fn supports(id: u16, size: (u16, u16)) -> bool {
     matches!(
         (id, size),
@@ -23,18 +36,54 @@ pub(super) fn supports(id: u16, size: (u16, u16)) -> bool {
     )
 }
 
+pub(super) fn repairs(id: u16, y: usize) -> bool {
+    matches!(
+        (id, y),
+        (203..=206, 139..=239) | (227, 136..=286) | (251, 80..=275)
+    )
+}
+
 pub(super) fn floor(map: &Map<'_>, x: i32, y: i32) -> Option<u8> {
-    let k = map.back(x, y);
+    if matches!(map.id, 227 | 251) {
+        return interiors::floor(map, x, y);
+    }
+    if (203..=206).contains(&map.id)
+        && (392..448).contains(&x)
+        && (139..184).contains(&y)
+        && map.back(x, y) == 1
+        && map.front(x, y) != 0
+    {
+        // The portal reserves dark empty corners under the cut-out. Fill
+        // the reveal, leaving the view through to the next room live.
+        return Some(if (403..437).contains(&x) { 4 } else { 6 });
+    }
     // The guest reserves a black rectangle behind the stone basin.
     // Extend the grass from the adjacent unoccupied tile under its rim.
     if (203..=206).contains(&map.id)
         && (189..267).contains(&x)
         && (161..240).contains(&y)
-        && (k == 0 || k == map.back(0, 0))
+        && matches!(map.back(x, y), 0 | 1)
     {
         return Some(map.back(293 + x % 9, 208 + y % 8));
     }
-    Some(k)
+    None
+}
+
+// Empty corners can use another bank on the same sheet. Check the
+// verified roles, never RGB equality during the guest's palette fades.
+pub(super) fn outside(id: u16, background: u8, k: u8) -> bool {
+    k == background
+        || matches!(
+            (id, background, k),
+            (201, 1, 145)
+                | (202, 1, 65)
+                | (207 | 208, 1, 129)
+                | (209 | 210, 97, 1)
+                | (213, 1, 177)
+                | (214 | 215, 177, 33 | 129)
+                | (216 | 217, 1, 49)
+                | (255, 3, 50 | 113)
+        )
 }
 
 fn ease(a: f32, b: f32, x: f32) -> f32 {
@@ -71,7 +120,7 @@ fn edges(map: &Map<'_>, x: f32) -> [f32; 2] {
             288. - 16. * ease(127., 185., d),
         ),
         211 | 212 => (
-            turn(169., 89., 56., 29., 0.),
+            turn(148., 89., 56., 29., 0.),
             250. - 12. * ease(105., 148., d),
         ),
         213 => (
@@ -79,24 +128,24 @@ fn edges(map: &Map<'_>, x: f32) -> [f32; 2] {
             250. - 36. * ease(20., 50., d),
         ),
         214 | 215 => (
-            turn(158., 40., 55., 46., 5.),
+            turn(124., 40., 55., 46., 5.),
             302. - 75. * ease(20., 101., d),
         ),
         216 | 217 => (
-            turn(162., 34., 64., 47., 18.),
+            turn(151., 34., 64., 47., 18.),
             277. - 37. * ease(53., 97., d),
         ),
         227 => (
-            turn(182., 104., 102., 68., 6.),
-            346. - 39. * ease(36., 176., d),
+            turn(135., 139., 74., 48., 2.),
+            346. - 38. * ease(36., 176., d) - 48. * ease(168., 216., d),
         ),
         233 | 234 => (
-            turn(194., 33., 66., 72., 16.),
+            turn(166., 43., 58., 72., 4.),
             323. - 37. * ease(42., 94., d),
         ),
         251 => (
-            turn(160., 76., 59., 67., 0.),
-            287. - 36. * ease(41., 105., d),
+            turn(132., 106., 45., 67., 0.),
+            286. - 15. * ease(41., 105., d),
         ),
         255 => (
             turn(169., 48., 66., 56., 21.),
@@ -124,15 +173,14 @@ fn wall(map: &Map<'_>, xy: Uv) -> Point {
     let [x, y] = xy;
     let [sill, lip] = edges(map, x);
     let above = (sill - y).max(0.);
-    let d = (x - map.width as f32 * 0.5).abs();
-    let mut z = above * 1.1;
-    if map.id == 202 && above > 0. {
-        // Wooden jambs and the notice boards in front of the brickwork.
-        let jamb = 1. - ease(3., 7., (d - 49.).abs()).min(ease(3., 7., (d - 146.).abs()));
-        let sign =
-            (1. - ease(35., 40., (d - 96.).abs())) * ease(125., 134., y) * ease(196., 186., y);
-        z += (7. * jamb + 11. * sign) * ease(0., 8., above);
-    }
+    // Round the foot of the wall on the masonry side of the sill. The
+    // slope and height both reach zero before the first floor vertex.
+    let mut z = 1.1
+        * if above < 16. {
+            above * above / 32.
+        } else {
+            above - 8.
+        };
     if y > lip {
         // A short upward rim before the near wall drops away.
         let t = y - lip;
@@ -151,18 +199,15 @@ fn environment(m: &mut Model, map: &Map<'_>) {
         let [a, b] = edges(map, x);
         [
             0.,
-            (a - 102.).max(0.),
-            a - 70.,
-            a - 60.,
-            a - 42.,
-            a - 29.,
-            a - 12.,
-            a - 6.,
+            a - 66.,
+            a - 16.,
+            a - 8.,
+            a - 3.,
             a,
             b,
             b + 9.,
-            b + 15.,
-            (b + 38.).min(h),
+            b + 12.,
+            (b + 37.).min(h),
             h,
         ]
     };
@@ -170,7 +215,7 @@ fn environment(m: &mut Model, map: &Map<'_>) {
     // paths and balconies share their boundary vertices exactly.
     let mut x = 0i32;
     while x < map.width {
-        let r = (x + 4).min(map.width);
+        let r = (x + 12).min(map.width);
         let a = column(x as f32);
         let b = column(r as f32);
         for i in 1..a.len() {
@@ -182,7 +227,8 @@ fn environment(m: &mut Model, map: &Map<'_>) {
             ];
             let y0 = a[i - 1].min(b[i - 1]).floor() as i32;
             let y1 = a[i].max(b[i]).ceil() as i32;
-            if (y0..y1).all(|y| (x..r).all(|u| map.back(u, y) == map.back(0, 0))) {
+            let blank = map.back(0, 0);
+            if (y0..y1).all(|y| (x..r).all(|u| outside(map.id, blank, map.back(u, y)))) {
                 continue;
             }
             m.quad(quad.map(|uv| wall(map, uv)), Paint::Backing(quad));
@@ -191,94 +237,55 @@ fn environment(m: &mut Model, map: &Map<'_>) {
     }
 }
 
-#[derive(Clone, Copy)]
-struct Prop {
-    area: [i32; 4],
-    base: f32,
-    scale: f32,
-    relief: f32,
-}
-impl Prop {
-    fn contains(self, x: i32, y: i32) -> bool {
-        let [l, t, r, b] = self.area;
-        (l..r).contains(&x) && (t..b).contains(&y)
-    }
-    fn position(self, uv: Uv) -> Point {
-        let [l, _, r, _] = self.area;
-        let f = (uv[0] * 2. - (l + r) as f32) / (r - l) as f32;
-        let rise = (self.base - uv[1]).max(0.);
-        let z = rise * self.scale + self.relief * (1. - f * f) * ease(0., 14., rise);
-        upright(uv, z + 1.5)
-    }
-}
-
-fn furniture(id: u16) -> &'static [Prop] {
-    const fn item(area: [i32; 4], base: f32, scale: f32, relief: f32) -> Prop {
-        Prop {
-            area,
-            base,
-            scale,
-            relief,
-        }
-    }
-    match id {
-        201 => const { &[item([182, 21, 222, 184], 183., 1.02, 1.5)] },
-        202 => {
-            const {
-                &[
-                    item([317, 30, 346, 180], 178., 1.04, 1.5),
-                    item([346, 122, 382, 188], 183., 1.03, 1.5),
-                    item([149, 198, 213, 258], 253., 1.08, 4.),
-                    item([484, 187, 547, 230], 231., 1.12, 3.),
-                    item([484, 230, 547, 258], 254., 0.84, 5.),
-                ]
-            }
-        }
-        203..=206 => {
-            const {
-                &[
-                    item([309, 20, 341, 173], 168., 1.03, 1.3),
-                    item([190, 150, 266, 242], 236., 0.96, 9.),
-                    item([385, 128, 455, 192], 188., 1.10, 3.),
-                ]
-            }
-        }
-        207 | 208 => {
-            const {
-                &[
-                    item([127, 167, 160, 216], 211., 1.04, 2.),
-                    item([247, 167, 280, 216], 211., 1.04, 2.),
-                    item([82, 177, 128, 238], 231., 0.86, 5.),
-                    item([280, 177, 326, 238], 231., 0.86, 5.),
-                ]
-            }
-        }
-        _ => &[],
-    }
-}
-
 fn foreground(m: &mut Model, map: &Map<'_>) {
-    let objects = furniture(map.id);
-    // Four-pixel cut-outs retain the original one-pixel alpha.
-    for y in (0..map.height).step_by(4) {
-        for x in (0..map.width).step_by(4) {
-            if (y..y + 4).all(|v| (x..x + 4).all(|u| map.front(u, v) == 0)) {
+    let ladders = ladder::build(m, map);
+    let door: &[Rect] =
+        if (203..=206).contains(&map.id) && map.front(398, 172) != 0 && map.front(440, 172) != 0 {
+            structure::door(m, map);
+            &[[392, 136, 448, 184]]
+        } else {
+            &[]
+        };
+    let furnished = match map.id {
+        201 | 202 => joinery::build(m, map),
+        203..=206 => counter::build(m, map),
+        207 | 208 => treasure::build(m, map),
+        209 | 210 => mess::build(m, map),
+        _ => interiors::build(m, map),
+    };
+    let masks = || ladders.iter().chain(door).chain(furnished);
+    // Keep the remaining alpha at texel resolution. Split only at a
+    // change of support or a boundary of a replaced object.
+    let span = |from: i32, limit: i32, axis: usize| {
+        masks()
+            .flat_map(|area| [area[axis], area[axis + 2]])
+            .filter(|&p| p > from)
+            .fold((from + 8).min(limit), i32::min)
+    };
+    let mut bottom = 0;
+    while bottom < map.height {
+        let y = bottom;
+        bottom = span(y, map.height, 1);
+        let mut right = 0;
+        while right < map.width {
+            let x = right;
+            right = span(x, map.width, 0);
+            if (y..bottom).all(|v| (x..right).all(|u| map.front(u, v) == 0)) {
                 continue;
             }
-            let [u, v] = [x as f32, y as f32];
-            let quad = [[u, v], [u + 4., v], [u + 4., v + 4.], [u, v + 4.]];
-            let center = objects.iter().find(|f| f.contains(x + 2, y + 2));
-            let points = if let Some(obj) = center {
-                quad.map(|uv| obj.position(uv))
-            } else {
-                quad.map(|uv| {
-                    let mut p = wall(map, uv);
-                    let support = if p[2] > 1. { 8. } else { 2.8 };
-                    p[1] += support * 0.52;
-                    p[2] += support;
-                    p
-                })
-            };
+            if masks().any(|&[l, t, r, b]| (l..r).contains(&x) && (t..b).contains(&y)) {
+                continue;
+            }
+            let [u, v, r, b] = [x, y, right, bottom].map(|i| i as f32);
+            let quad = [[u, v], [r, v], [r, b], [u, b]];
+            let points = quad.map(|uv| {
+                let mut p = wall(map, uv);
+                let support = 2.8 + 11. * ease(0., 14., p[2]);
+                p[0] -= 0.075 * support;
+                p[1] += 0.62 * support;
+                p[2] += support;
+                p
+            });
             m.quad(points, Paint::Cutout(quad));
         }
     }
@@ -286,5 +293,44 @@ fn foreground(m: &mut Model, map: &Map<'_>) {
 
 pub(super) fn build(m: &mut Model, map: &Map<'_>) {
     environment(m, map);
+    structure::build(m, map);
+    quarters::build(m, map);
     foreground(m, map);
+}
+
+fn rect([l, t, r, b]: Rect) -> [Uv; 4] {
+    let [l, t, r, b] = [l, t, r, b].map(|i| i as f32);
+    [[l, t], [r, t], [r, b], [l, b]]
+}
+
+// Project a complete painted silhouette on a few adjoining facets.
+// Shared edges are evaluated at exactly the same source coordinates.
+fn relief(m: &mut Model, xs: &[i32], ys: &[i32], height: impl Fn(Uv) -> f32) {
+    for x in xs.windows(2) {
+        for y in ys.windows(2) {
+            let uv = rect([x[0], y[0], x[1], y[1]]);
+            m.quad(uv.map(|p| upright(p, height(p))), Paint::Cutout(uv));
+        }
+    }
+}
+
+fn ring<const N: usize>([x, y, z]: Point, [rx, ry]: Uv) -> [Point; N] {
+    std::array::from_fn(|i| {
+        let (s, c) = (std::f32::consts::TAU * i as f32 / N as f32).sin_cos();
+        [x + c * rx, y + s * ry, z]
+    })
+}
+
+fn band<const N: usize>(m: &mut Model, a: [Point; N], b: [Point; N], color: Paint) {
+    for i in 0..N {
+        let j = (i + 1) % N;
+        m.quad([a[i], a[j], b[j], b[i]], color);
+    }
+}
+
+fn cap<const N: usize>(m: &mut Model, p: [Point; N], paint: Paint) {
+    // All rings are planar and even-sided. Span them with pairs of edges.
+    for i in 0..N / 2 - 1 {
+        m.quad([p[i], p[i + 1], p[N - 2 - i], p[N - 1 - i]], paint);
+    }
 }

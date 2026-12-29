@@ -21,7 +21,8 @@ impl Light {
         self.rows = map.height as usize / 2;
         self.sun = match map.id {
             11 | 12 => [-0.20, 0.92],
-            202 | 224..=226 => [0.26, 0.34],
+            201..=206 => [0.23, 0.20],
+            224..=226 => [0.26, 0.34],
             _ => [0.37, 0.52],
         };
         let count = self.pitch * self.rows;
@@ -60,12 +61,23 @@ impl Light {
                 f.words[4 + i] |= ((covered * 15 + 4) / 9) << 28;
             }
         }
+        // No face needs depth after the corner pass. Convert each sample
+        // once and reuse it for the nine neighbouring filter taps.
+        for sample in &mut self.z {
+            let z = u16::from(*sample);
+            let value = z.min(4) * 29 + z.min(25) * 5;
+            // High timbers receive diffuse light from both windows.
+            *sample = if matches!(map.id, 201..=206) {
+                (value * (192 - z.saturating_sub(14).min(168)) / 192) as u8
+            } else {
+                value as u8
+            };
+        }
+        let opacity = |i: usize| u16::from(self.z[i]);
         for y in 0..self.rows {
             let at = y * self.pitch;
             let above = at.saturating_sub(self.pitch);
             let below = (at + self.pitch).min(count - self.pitch);
-            let opacity =
-                |i: usize| u16::from(self.z[i].min(4)) * 29 + u16::from(self.z[i].min(25)) * 5;
             for x in 0..self.pitch {
                 let left = x.saturating_sub(1);
                 let right = (x + 1).min(self.pitch - 1);
@@ -77,7 +89,7 @@ impl Light {
         }
         // The tall cliff casts a visibly softer shadow on the sand than
         // the debris at its foot. Reuse the depth scratch after baking.
-        if matches!(map.id, 11 | 12 | 224..=226) {
+        if matches!(map.id, 11 | 12 | 218..=226) {
             let passes = if matches!(map.id, 11 | 12) { 2 } else { 1 };
             for _ in 0..passes {
                 for (src, dst) in self

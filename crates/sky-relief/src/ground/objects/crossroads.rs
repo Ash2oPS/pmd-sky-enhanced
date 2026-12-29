@@ -2,8 +2,13 @@
 //! use pixels of the original painting so both variants share the same steps.
 use super::{Map, Model, Paint, Point, Uv};
 
+mod mill;
 mod props;
+mod timber;
 mod trees;
+pub(super) use mill::rotor;
+pub(super) use timber::arrows;
+pub(super) const ROTOR_FACES: usize = 4 * 17;
 
 pub(super) fn supports(id: u16, size: (u16, u16)) -> bool {
     matches!((id, size), (224 | 226, (432, 456)) | (225, (432, 432)))
@@ -71,6 +76,11 @@ fn cliffs(m: &mut Model, map: &Map<'_>, start: i32) {
     let top = if start == 0 { 0 } else { 248 };
     for y in (top..start + 80).step_by(8) {
         for x in (0..432).step_by(8) {
+            // The mill's painted shadow borrows the cliff bank. Sampling
+            // those tiles here would put the old legs above the new frame.
+            if (264..320).contains(&x) && (264..288).contains(&y) {
+                continue;
+            }
             if (184..248).contains(&x) || !matches!(map.back(x, y) >> 4, 1..=3) {
                 continue;
             }
@@ -96,10 +106,11 @@ fn rock(m: &mut Model, x: f32, y: f32, r: f32) {
         let j = (i + 1) % 8;
         let edge = [rim[i], rim[j], cap[j], cap[i]];
         surface(m, edge, [0.125, 0.125, r, r], Paint::Texture(edge));
-        m.tri(
-            [lift(cap[i], r), lift(cap[j], r), lift(peak, r * 1.35)],
-            Paint::Texture([cap[i], cap[j], peak, peak]),
-        );
+    }
+    // Two neighbouring triangles share the summit-to-rim diagonal.
+    for i in (0..8).step_by(2) {
+        let pair = [peak, cap[i], cap[i + 1], cap[(i + 2) % 8]];
+        surface(m, pair, [r * 1.35, r, r, r], Paint::Texture(pair));
     }
 }
 
@@ -107,9 +118,31 @@ pub(super) fn floor(map: &Map<'_>, x: i32, y: i32) -> Option<u8> {
     if let Some(k) = trees::floor(map, x, y) {
         return Some(k);
     }
-    // Only the moss remains attached to the cliff face. Clean even the
-    // transparent areas between the petals and blades on this first frame.
-    (map.front(x, y) >> 4 != 13).then(|| map.back(x, y))
+    if map.id != 225 {
+        let k = map.back(x, y);
+        // Continue a neighbouring strip of soil or grass under the marks
+        // replaced by the four feet of the mill, shelter, sign and fence.
+        if (258..319).contains(&x) && (261..287).contains(&y) && matches!(k, 17 | 18 | 82) {
+            return Some(map.back(264 + (x & 7), 240 + (y & 7)));
+        }
+        if matches!(k, 83..=85 | 87 | 89 | 92 | 93)
+            && matches!(
+                (x, y),
+                (120..=159, 136..=159) | (269..=335, 111..=147) | (16..=63, 232..=239)
+            )
+        {
+            return Some(map.back(96 + (x & 7), 120 + (y & 7)));
+        }
+    }
+    // Keep unmodified pixels on the live fast path. Reserve the complete
+    // sweep even if a petal or blade is transparent in the initial pose.
+    let foreground = map.front(x, y);
+    let animated = (136..304).contains(&y)
+        && ((map.id != 225 && (256..296).contains(&x) && (216..272).contains(&y))
+            || props::beds(map.id)
+                .iter()
+                .any(|&[l, t, r, b]| (t..b).contains(&y) && (l..r).contains(&x)));
+    ((foreground != 0 && foreground >> 4 != 13) || animated).then(|| map.back(x, y))
 }
 
 pub(super) fn build(m: &mut Model, map: &Map<'_>) {

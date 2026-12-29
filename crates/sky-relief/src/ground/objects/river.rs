@@ -32,7 +32,14 @@ pub(super) fn floor(map: &Map<'_>, x: i32, y: i32) -> Option<u8> {
         return Some(map.back(x, 176 + (y & 7)));
     }
     let east = edge == 0;
-    let fence = matches!((u, y), (-48..=-1, 152..=175) | (80..=127, 128..=151));
+    let fence = matches!(
+        (east,x,y),
+        (false,8..=55 | 432..=479,152..=175)
+            | (true,80..=127,128..=151)
+            | (true,616..=663,144..=167)
+            | (true,344..=391 | 456..=503,392..=415)
+            | (true,400..=447,400..=423)
+    );
     let rocks = matches!(
         (u, y),
         (64..=79, 136..=151)
@@ -65,7 +72,15 @@ pub(super) fn build(model: &mut Model, map: &Map<'_>) {
     rock(model, edge as f32 + 68., 145., 4.6, 7.);
     rock(model, edge as f32 + 74., 147., 5.8, 9.);
     if edge == 0 {
-        fence(model, 80., 149.);
+        for (x, y) in [
+            (80., 149.),
+            (616., 165.),
+            (344., 413.),
+            (400., 421.),
+            (456., 413.),
+        ] {
+            fence(model, x, y);
+        }
         rock(model, 132., 149., 4.1, 5.);
         rock(model, 134., 169., 6., 8.5);
         rock(model, 139., 172., 5., 8.);
@@ -73,11 +88,37 @@ pub(super) fn build(model: &mut Model, map: &Map<'_>) {
         sockets(model, 116., -1.);
         sockets(model, 596., 1.);
     } else {
+        fence(model, 8., 173.);
         fence(model, 432., 173.);
         rock(model, 428., 237., 4., 5.);
+        // The winged pavilion is closed by a removable row of stones.
+        // A later layout with an open rug must keep it open.
+        if rubble(map) {
+            for (x, y, r, h) in [
+                (216., 363., 6., 11.),
+                (229., 364., 7., 13.),
+                (240., 363., 6., 14.),
+                (252., 364., 7., 13.),
+                (264., 363., 6., 11.),
+                (214., 370., 6., 10.),
+                (224., 369., 6., 12.),
+                (235., 370., 6., 10.),
+                (245., 369., 6., 12.),
+                (256., 370., 6., 10.),
+                (266., 370., 6., 10.),
+            ] {
+                rock(model, x, y, r, h);
+            }
+        }
         sockets(model, 108., -1.);
-        sockets(model, 411., 1.);
+        sockets(model, 412., 1.);
     }
+}
+
+pub(super) fn rubble(map: &Map<'_>) -> bool {
+    [216, 240, 264]
+        .into_iter()
+        .all(|x| map.front(x, 358) >> 4 == 1)
 }
 
 // Use the painted spacing of the fasteners and dark seams. Every join
@@ -91,9 +132,27 @@ fn bridge(m: &mut Model, edge: f32) {
     let top = |a: f32, b: f32, c: f32, d: f32| {
         Paint::Texture([[edge + a, c], [edge + b, c], [edge + b, d], [edge + a, d]])
     };
-    for &[l, r] in [0., 12., 24., 36., 51., 64.].array_windows::<2>() {
-        let left = if l == 0. { 0. } else { l + 0.22 };
-        let right = if r == 64. { 64. } else { r - 0.22 };
+    // Double row of pegs through five individually chamfered planks.
+    // The ends stay flush with the banks. The support at the crown is
+    // unchanged and follows the exact same parabola as the actor shader.
+    for (l, r, pin, dy) in [
+        (0., 12., 5.5, 11.5),
+        (12., 24., 19.5, 9.5),
+        (24., 36., 29.5, 11.5),
+        (36., 51., 43.5, 9.5),
+        (51., 64., 58.5, 11.5),
+    ] {
+        let left = if l == 0. { 0. } else { l + 0.6 };
+        let right = if r == 64. { 64. } else { r - 0.6 };
+        let rim = |x: f32| {
+            if x == left && l != 0. {
+                l + 0.12
+            } else if x == right && r != 64. {
+                r - 0.12
+            } else {
+                x
+            }
+        };
         // One small middle section follows the curvature at the crown.
         let mid = if l == 24. { 32. } else { (l + r) * 0.5 };
         for (from, a, b, to) in [(l, left, mid, mid), (mid, mid, right, r)] {
@@ -105,34 +164,48 @@ fn bridge(m: &mut Model, edge: f32) {
             // the top to the actual wood on the next 47 pixel rows.
             m.quad([u, v, w, t], top(from, to, 185., 232.));
             for (p, q, y, face) in [(u, v, 184., GRAIN), (t, w, 232., TIMBER)] {
-                let a0 = point(a, y, -0.6);
-                let b0 = point(b, y, -0.6);
-                let a1 = point(a, y, -3.3);
-                let b1 = point(b, y, -3.3);
+                let a0 = point(rim(a), y, -0.6);
+                let b0 = point(rim(b), y, -0.6);
+                let a1 = point(rim(a), y, -3.3);
+                let b1 = point(rim(b), y, -3.3);
                 m.quad([p, q, b0, a0], HONEY);
                 m.quad([a0, b0, b1, a1], face);
             }
         }
         for u in [left, right] {
+            let rim = rim(u);
+            if rim == u {
+                continue;
+            }
+            let a = point(rim, 184., -0.6);
+            let b = point(rim, 232., -0.6);
             m.quad(
-                [
-                    point(u, 184.5, 0.),
-                    point(u, 231.5, 0.),
-                    point(u, 232., -3.3),
-                    point(u, 184., -3.3),
-                ],
-                BARK,
+                [point(u, 184.5, 0.), point(u, 231.5, 0.), b, a],
+                if rim < u { HONEY } else { GRAIN },
             );
+            m.quad([a, b, point(rim, 232., -3.3), point(rim, 184., -3.3)], BARK);
+        }
+        for y in [208. - dy, 208. + dy] {
+            let ring = |r: f32, h| {
+                [[-r, -r], [r, -r], [r, r], [-r, r]].map(|[dx, dy]| point(pin + dx, y + dy, h))
+            };
+            let a = ring(1.65, -0.28);
+            let b = ring(1.05, 0.42);
+            for i in 0..4 {
+                let j = (i + 1) % 4;
+                m.quad([a[i], a[j], b[j], b[i]], if i == 3 { HONEY } else { BARK });
+            }
+            m.quad(b, GRAIN);
         }
     }
 
     // The two curved stringers meet the four piles under the deck.
     for y in [186., 230.] {
-        for u in (4..60).step_by(4) {
+        for u in (4..60).step_by(8) {
             let x = u as f32;
             let a = point(x, y - 1.6, -2.8);
-            let b = point(x + 4., y - 1.6, -2.8);
-            let c = point(x + 4., y + 1.6, -2.8);
+            let b = point(x + 8., y - 1.6, -2.8);
+            let c = point(x + 8., y + 1.6, -2.8);
             let d = point(x, y + 1.6, -2.8);
             let lower = |[x, y, z]: Point| [x, y, z - 3.2];
             m.quad([a, b, c, d], HONEY);
@@ -147,11 +220,10 @@ fn bridge(m: &mut Model, edge: f32) {
                 [x, y],
                 &[
                     [3., 3., -0.5],
-                    [3.1, 3.1, 7.],
-                    [3.6, 3.6, 8.5],
-                    [3.2, 3.2, 9.5],
-                    [2.5, 2.5, 10.],
-                    [1.5, 1.5, 10.15],
+                    [3.1, 3.1, 7.5],
+                    [3.7, 3.7, 8.7],
+                    [3.1, 3.1, 9.8],
+                    [2.0, 2.0, 10.1],
                 ],
                 |i, k| {
                     [
@@ -159,7 +231,6 @@ fn bridge(m: &mut Model, edge: f32) {
                         GRAIN,
                         HONEY,
                         CORE,
-                        HONEY,
                         END,
                     ][k]
                 },
@@ -231,7 +302,7 @@ fn fence(m: &mut Model, x: f32, y: f32) {
         beam(
             m,
             [x, y - 2.2, z - 1.8],
-            [x + 48., y + 0.8, z - 0.9],
+            [x + 48., y + 0.8, z - 1.5],
             [GRAIN, BARK, BARK],
         );
     }
@@ -261,7 +332,7 @@ fn fence(m: &mut Model, x: f32, y: f32) {
         for z in [6., 14.] {
             beam(
                 m,
-                [u - 0.65, y + 2., z - 0.8],
+                [u - 0.65, y + 1.8, z - 0.8],
                 [u + 0.65, y + 2.6, z + 0.8],
                 [HONEY, BARK, GRAIN],
             );
@@ -302,11 +373,32 @@ mod tests {
         let mut east = Model::default();
         bridge(&mut west, 480.);
         bridge(&mut east, 0.);
-        assert!(!west.faces.is_empty());
+        // The entire span, including the raised pegs, fits in the former
+        // budget of 328 instances on either bank.
+        assert!(west.faces.len() <= 328);
         assert_eq!(west.faces.len(), east.faces.len());
+        let mut caps = 0;
+        let mut timbers = 0;
         for (a, b) in west.faces.iter().zip(&east.faces) {
             assert_eq!(a.points().map(|[x, y, z]| [x - 480., y, z]), b.points());
+            assert_eq!(a.words[4..8], b.words[4..8]);
+            if b.words[4] >> 24 == 3 {
+                timbers += 1;
+                for (u, v) in a.words[8..].iter().zip(&b.words[8..]) {
+                    assert_eq!(u - v, 480 * 32);
+                }
+                for [x, _, z] in b.points() {
+                    assert!((level(x) - z).abs() < 0.04);
+                }
+            } else if b
+                .points()
+                .iter()
+                .all(|&[x, y, z]| (191.0..225.).contains(&y) && z > level(x) + 0.3)
+            {
+                caps += 1;
+            }
         }
+        assert_eq!((timbers, caps), (10, 10));
     }
 
     #[test]

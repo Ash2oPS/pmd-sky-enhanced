@@ -10,6 +10,8 @@ Le [rendu](../architecture/RENDERER.md) conserve les deux images de référence.
 
 ## Relief facultatif des lieux et des donjons
 
+Le [mobilier en volume](../experiments/GFX-024-volumes.md) apparaît avec le réglage de relief existant. Les barreaux se détachent des poteaux dans la guilde. Les étals, les coffres et le pont ont leurs propres appuis à Bourg Trésor. Sur les autres cartes, les [silhouettes](../experiments/GFX-024-appuis.md) qui se frôlent peuvent se dresser séparément. Les menus, la logique et les sauvegardes restent indépendants de ces formes.
+
 Sur les [cartes hors donjon](../experiments/EXP-0098-places.md), la perspective légère respecte le dessin des façades et les zones de marche. Les bâtiments, les rochers et le mobilier des lieux les plus fréquentés ont des formes indépendantes. Les autres cartes utilisent les plans et les contours reconnus. Les dialogues passent au premier plan.
 
 Les [parois et les salles spéciales](../experiments/EXP-0102-scenery.md) suivent les motifs des tuiles. Au Bois aux Pommes, le feuillage se détache du tronc. Au Pinacle, le ciel défile derrière les colonnes. Les [escaliers](../experiments/EXP-0101-flights.md) comportent cinq marches qui montent ou s’enfoncent dans le sol.

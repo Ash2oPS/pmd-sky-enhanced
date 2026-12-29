@@ -23,7 +23,7 @@ pub(super) fn build(m: &mut Model, map: &Map<'_>) {
             palm(m, x, y, lean);
         }
         jetty(m);
-        marker(m);
+        super::crossroads::arrows(m, true);
     }
     details(m, map);
 }
@@ -48,9 +48,13 @@ pub(super) fn floor(map: &Map<'_>, x: i32, y: i32) -> Option<u8> {
         }
     }
     if marker_ink(x, y, f) {
+        if y >= 292 && matches!(f, 17 | 20 | 22 | 26) {
+            return None;
+        }
         return Some(b);
     }
-    detail(map.id, x, y, f).then_some(b)
+    let moving = f == 0 && animated_bed(x, y);
+    (moving || detail(map.id, x, y, f)).then_some(b)
 }
 
 // Tapered cross-sections support both the thick fork of an oak and the
@@ -100,8 +104,8 @@ fn oak(m: &mut Model, x: f32) {
     let under = [55, 56, 57];
     for i in 0..8 {
         let (s, c) = (i as f32 * TAU / 8. + 0.17).sin_cos();
-        // The rear three clusters can appear at the lower edge of the
-        // view before the bottom of the tree enters the texture window.
+        // Even a low branch can enter the view before the bottom of the
+        // tree enters the atlas. Both side swatches end above row 240.
         let uv = if s < -0.35 {
             if c < 0. {
                 [x - 23., 206., 20.]
@@ -109,9 +113,9 @@ fn oak(m: &mut Model, x: f32) {
                 [x + 8., 208., 20.]
             }
         } else if c < 0. {
-            [x - 23., 234., 24.]
+            [x - 39., 220., 19.]
         } else {
-            [x + 5., 232., 24.]
+            [x + 20., 220., 17.]
         };
         foliage(
             m,
@@ -136,6 +140,25 @@ fn oak(m: &mut Model, x: f32) {
 
 fn marker_ink(x: i32, y: i32, k: u8) -> bool {
     k >> 4 == 1 && (280..328).contains(&x) && (248..304).contains(&y)
+}
+
+// Both landings share the same beds. Their native tile footprints include
+// the transparent corners reached by the other three animation phases.
+// Neither the marker nor the stepping stones are part of these runs.
+fn animated_bed(x: i32, y: i32) -> bool {
+    matches!((x/8,y/8),
+        (24..=27,0..=2)
+        | (6..=8|48..=51,3..=5)
+        | (21..=23|33..=36,6..=8)
+        | (3..=6|51..=54,9..=11|30..=32)
+        | (35..=38|45..=48,12..=14)
+        | (13..=17,13..=17)
+        | (39..=43,15..=19)
+        | (6..=9|48..=51,18..=20)
+        | (9..=11|45..=47,21..=23)
+        | (0..=2|18..=21|54..=56,24..=26)
+        | (36..=39,27..=29)
+        | (42..=44,33..=35))
 }
 
 fn detail(id: u16, x: i32, y: i32, k: u8) -> bool {
@@ -190,14 +213,21 @@ fn details(m: &mut Model, map: &Map<'_>) {
         }
         [u, v + 0.41 * h, h]
     };
-    let (begin, end) = if map.id == 249 { (104, 212) } else { (0, 304) };
-    for y in (begin..end).step_by(4) {
-        for x in (0..map.width).step_by(4) {
-            if !(y..y + 4).any(|v| (x..x + 4).any(|u| occupied(u, v))) {
+    let (begin, end, step) = if map.id == 249 {
+        (104, 212, 4)
+    } else {
+        (0, 304, 8)
+    };
+    for y in (begin..end).step_by(step as usize) {
+        for x in (0..map.width).step_by(step as usize) {
+            // Reserve whole animated tiles, including a transparent corner
+            // reached by the next frame. One patch replaces four small ones.
+            let moving = map.id != 249 && animated_bed(x, y);
+            if !moving && !(y..y + step).any(|v| (x..x + step).any(|u| occupied(u, v))) {
                 continue;
             }
-            let (x, y) = (x as f32, y as f32);
-            let uv = [[x, y], [x + 4., y], [x + 4., y + 4.], [x, y + 4.]];
+            let (x, y, s) = (x as f32, y as f32, step as f32);
+            let uv = [[x, y], [x + s, y], [x + s, y + s], [x, y + s]];
             m.quad(uv.map(vertex), Paint::Cutout(uv));
         }
     }
@@ -346,31 +376,6 @@ fn jetty(m: &mut Model) {
     }
 }
 
-fn marker(m: &mut Model) {
-    // The arrows occupy the foreground only. Keep the two tips and the
-    // painted lettering, with a round post and bevelled timber behind.
-    stem(
-        m,
-        &[([300., 298., 0.], 3.), ([300., 290., 54.], 2.7)],
-        [18, 19, 25, 27],
-    );
-    let point = |[u, v]: [f32; 2]| [u, 304. - (304. - v) * 0.2, (304. - v) * 1.18];
-    for (x, y, w, dy) in [
-        (291., 253., 23., 9.),
-        (284., 269., 40., 1.),
-        (285., 282., 28., 7.),
-    ] {
-        let p = point([x, y]);
-        let q = point([x + w, y + dy]);
-        m.quad(
-            [p, q, [q[0], q[1] - 3., q[2]], [p[0], p[1] - 3., p[2]]],
-            Paint::Ink(19),
-        );
-    }
-    let uv = [[280., 248.], [328., 248.], [328., 304.], [280., 304.]];
-    m.quad(uv.map(point), Paint::Cutout(uv));
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -387,6 +392,22 @@ mod tests {
     }
 
     #[test]
+    fn both_crowns_stay_in_the_topmost_texture_window() {
+        let mut m = Model::default();
+        for x in [96., 360.] {
+            oak(&mut m, x);
+        }
+        let limit = (crate::batch::HEIGHT - crate::batch::TOP) as f32;
+        let textured = m.faces.iter().filter(|f| f.words[4] >> 24 & 15 == 3);
+        assert!(textured.clone().next().is_some());
+        for face in textured {
+            for &uv in &face.words[8..] {
+                assert!((192.0..limit).contains(&super::super::number(uv >> 16)));
+            }
+        }
+    }
+
+    #[test]
     fn the_path_and_the_sign_are_not_flower_beds() {
         assert!(detail(270, 57, 28, 19));
         assert!(!detail(270, 300, 261, 19));
@@ -394,6 +415,30 @@ mod tests {
         assert!(!detail(271, 216, 126, 59));
         assert!(!detail(249, 96, 226, 57));
         assert!(detail(249, 277, 113, 6));
+    }
+
+    #[test]
+    fn a_later_petal_is_removed_from_the_floor_and_has_a_face() {
+        let mut layers = vec![[78, 0]; 456 * 456];
+        layers[18 * 456 + 213] = [78, 7];
+        layers[256 * 456 + 320] = [78, 25];
+        for id in [270, 271] {
+            let map = Map {
+                id,
+                width: 456,
+                height: 456,
+                layers: &layers,
+            };
+            assert_eq!(floor(&map, 216, 14), Some(78));
+            assert_eq!(floor(&map, 323, 259), None);
+            let mut m = Model::default();
+            details(&mut m, &map);
+            assert!(
+                m.faces
+                    .iter()
+                    .any(|f| f.words[8] == super::super::pair([216., 8.]))
+            );
+        }
     }
 
     #[test]

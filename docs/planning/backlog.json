@@ -909,6 +909,44 @@
       "features": []
     },
     {
+      "id": "GFX-024",
+      "title": "Séparer les volumes des décors hors donjon",
+      "description": "Détacher les montants, barreaux et accessoires de la guilde et distinguer les appuis des objets voisins dans les autres lieux.",
+      "objective": "Gagner en lisibilité et en profondeur sans perdre les contours, les couleurs ni la perspective du jeu.",
+      "priority": "P1",
+      "status": "DONE",
+      "milestone": "M00",
+      "dependencies": [
+        "GFX-013"
+      ],
+      "domain": "Rendu et composition",
+      "prerequisites": "Plans locaux vérifiés et projection des décors existante.",
+      "approach": "Construire les pièces et leurs ombres au chargement du lieu, conserver les textures actives et réduire les subdivisions inutiles.",
+      "files": [
+        "crates/sky-relief/src/ground",
+        "apps/android-player/src/PlayerSceneryShaders.java"
+      ],
+      "complexity": "L",
+      "uncertainty": "medium",
+      "risks": "Découpe visible, motif répété, occultation, ombre flottante ou discontinuité de caméra.",
+      "performance": "Comparer les nombres de faces, la préparation et le dessin hors écran à cadrage égal.",
+      "acceptance": "Les échelles sont ajourées, les appuis distincts et les décors restent stables aux bords, sans perte du témoin ni dépassement de capacité.",
+      "validation": "Examiner les variantes de la guilde, le bourg et les plans courants, rejouer des scènes sur PC et contrôler la compilation ARM64.",
+      "evidence": "Rendus comparés en privé, tests géométriques, coûts et limites par plateforme.",
+      "proofs": [
+        "docs/experiments/GFX-024-volumes.md",
+        "docs/experiments/GFX-024-appuis.md"
+      ],
+      "docs": [
+        "docs/features/VISUAL_ENHANCEMENTS.md"
+      ],
+      "sections": [
+        6,
+        9
+      ],
+      "features": []
+    },
+    {
       "id": "GFX-014",
       "title": "Éclairer les donjons selon le lieu et l’étage",
       "description": "Donner à chaque secteur une ambiance et des particules assorties aux matériaux visibles.",

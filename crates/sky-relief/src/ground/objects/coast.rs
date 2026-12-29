@@ -102,12 +102,57 @@ fn stone(m: &mut Model, [x, y, rx, ry, h, base]: [f32; 6]) {
         }
     }
     let peak = [x + tilt * rx, y + lean * ry, base + 1.015 * h];
-    for i in 0..n {
-        m.crag([ring[i], ring[(i + 1) % n], peak, peak], base, h, key);
+    // Two cap triangles share the peak and the middle spoke.
+    for i in (0..n).step_by(2) {
+        m.crag(
+            [peak, ring[i], ring[(i + 1) % n], ring[(i + 2).min(n) % n]],
+            base,
+            h,
+            key,
+        );
+    }
+}
+
+// Short, folded blades around the four palm roots and on the two small
+// clumps in the sand. The bases meet well below the tips at every angle.
+fn tuft(m: &mut Model, x: f32, y: f32, scale: f32, day: bool) {
+    let colors = if day {
+        [100, 102, 104, 106, 108]
+    } else {
+        [83, 85, 87, 89, 92]
+    };
+    for i in 0..13 {
+        let (s, c) = (x + 2.399963 * i as f32).sin_cos();
+        let r = scale * (10.3 - 0.44 * i as f32);
+        let h = scale * (3.4 + 0.78 * i as f32);
+        let at = |d: f32, w: f32, z| {
+            [
+                x + r * c * d - w * s * scale,
+                y + r * s * d + w * c * scale,
+                z,
+            ]
+        };
+        let center = at(0.55, 0., h);
+        let toe = at(0.1, 0., 0.);
+        let tip = at(1., 0., h * 0.84);
+        for side in [-1., 1.] {
+            let shoulder = at(0.61, side * 3.25, h * 0.53);
+            let k = (i / 4 + usize::from(side < 0.)).min(4);
+            m.quad([center, toe, shoulder, tip], Paint::Leaf(colors[k]));
+            if i < 5 {
+                m.tri(
+                    [toe, shoulder, at(0.81, side * 2., 0.)],
+                    Paint::Leaf(colors[0]),
+                );
+            }
+        }
     }
 }
 
 fn palm(m: &mut Model, x: f32, y: f32, h: f32, bend: f32, shift: f32, day: bool) {
+    for [dx, dy, size] in [[-8., 1., 0.88], [6., 5., 1.], [2., -3., 0.72]] {
+        tuft(m, x + dx, y + dy, size, day);
+    }
     let trunk = |u: f32, a: f32| {
         let r = 3.1 - 1.6 * u;
         [
@@ -164,18 +209,18 @@ fn palm(m: &mut Model, x: f32, y: f32, h: f32, bend: f32, shift: f32, day: bool)
         } else {
             [85, 86, 87, 89, 92]
         };
-        for k in 0..9 {
-            let s = k as f32 / 9.;
-            let t = (k + 1) as f32 / 9.;
+        for k in 0..7 {
+            let s = k as f32 / 7.;
+            let t = (k + 1) as f32 / 7.;
             for side in [-1., 1.] {
                 let b = leaf(t, side);
                 let c = leaf(s, side * if k % 3 == 0 { 0.72 } else { 1. });
-                let level = usize::from(side < 0.) + (j / 5) + usize::from(k < 3);
+                let level = usize::from(side < 0.) + (j / 5) + usize::from(k < 2);
                 let ink = Paint::Leaf(light[level]);
                 m.quad([leaf(s, 0.), leaf(t, 0.), b, c], ink);
-                if (1..8).contains(&k) {
-                    let mut tip = leaf((t + 0.078).min(1.), side * r(1.3, 1.6));
-                    tip[2] -= r(1., 3.);
+                if matches!(k, 1 | 3 | 5) {
+                    let mut tip = leaf((t + 0.062).min(1.), side * r(1.24, 1.46));
+                    tip[2] -= r(1., 2.4);
                     m.tri([c, b, tip], ink);
                 }
             }
@@ -271,7 +316,7 @@ pub(super) fn build(m: &mut Model, map: &Map<'_>) {
         [235., 132., 6., 10.],
         [262., 105., 5., 6.],
         [254., 111., 13., 18.],
-        [563., 133., 8., 12.],
+        [580., 152., 8., 12.],
         [102., 176., 13., 37.],
         [98., 183., 8., 19.],
         [53., 178., 10., 32.],
@@ -321,5 +366,10 @@ pub(super) fn build(m: &mut Model, map: &Map<'_>) {
         [73., 317., 55., -10., -6.],
     ] {
         palm(m, x, y, h, u, v, day);
+    }
+    for (x, y) in [(564, 181), (589, 279)] {
+        if map.front(x, y) != 0 {
+            tuft(m, x as f32, y as f32 + 6., 1.06, day);
+        }
     }
 }
