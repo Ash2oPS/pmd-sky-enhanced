@@ -5,8 +5,26 @@ use super::{Atmosphere, DisplayList, Emitter, Pt, Style, U, occlusion};
 use sky_relief::batch::{HEIGHT, LEFT, STRIDE, TINT, TOP, WIDTH};
 
 impl Atmosphere {
+    // The guest has already darkened pixels outside its visibility mask.
+    // Match that value from the inside without ever brightening hidden ink.
+    fn feather(&self, p: Pt, color: u32, native_floor: bool) -> u32 {
+        let level = u32::from(self.grid.level(p));
+        // A few native floor texels sit between the rounded-down guest
+        // radius and the actual veil. They do not have a GX veil owner.
+        if level == 255 || (level == 0 && !native_floor) {
+            return color;
+        }
+        let channel = |s: u32| {
+            let rgb = color >> s & 255;
+            let dark = ((rgb >> 3) * 15) >> 5;
+            let back = (dark << 3) | (dark >> 2);
+            ((back * (255 - level) + rgb * level + 127) / 255) << s
+        };
+        color & 0xff000000 | channel(16) | channel(8) | channel(0)
+    }
+
     pub(super) fn light(&mut self, src: Pt, gain: u8, channel: usize) {
-        if gain == 0 || !self.grid.free(src.cell()) {
+        if gain == 0 || !self.grid.open(src) {
             return;
         }
         let visibility = occlusion::by_rows(&self.grid, src, &self.tables);
@@ -40,11 +58,12 @@ impl Atmosphere {
             pos: src,
             visibility,
             gain,
+            burst: None,
         });
     }
 
     pub(super) fn glint(&mut self, p: Pt, ch: usize, energy: i32, r: i32) {
-        if energy <= 0 || !self.grid.free(p.cell()) {
+        if energy <= 0 || !self.grid.open(p) {
             return;
         }
         let Pt(cx, cy) = p.delta(self.crop.origin);
@@ -60,13 +79,7 @@ impl Atmosphere {
                     continue;
                 }
                 let d = i * i + j * j;
-                if d >= limit || !self.grid.free(p.at(i, j).cell()) {
-                    continue;
-                }
-                if i != 0
-                    && j != 0
-                    && (!self.grid.free(p.at(i, 0).cell()) || !self.grid.free(p.at(0, j).cell()))
-                {
+                if d >= limit || !occlusion::clear(&self.grid, p, Pt(i, j)) {
                     continue;
                 }
                 let k = if d == 0 {
@@ -97,7 +110,13 @@ impl Atmosphere {
         self.project_bursts(atlas);
         for j in 0..HEIGHT {
             let at = (HEIGHT + j) * STRIDE;
-            let src = self.row(self.camera.at(-(LEFT as i32), j as i32 - TOP as i32), WIDTH);
+            let origin = self.camera.at(-(LEFT as i32), j as i32 - TOP as i32);
+            let src = self.row(origin, WIDTH);
+            if self.grid.sight.is_some() {
+                for (i, p) in atlas[j * STRIDE..j * STRIDE + WIDTH].iter_mut().enumerate() {
+                    *p = self.feather(origin.at(i as i32, 0), *p, false);
+                }
+            }
             for (dst, &[key, fill]) in atlas[at..at + WIDTH].iter_mut().zip(src) {
                 // In little-endian RGBA, R is the shadow. G[0..3] is
                 // the surface, B[7] the veil and A the overlaid map.
@@ -122,14 +141,17 @@ impl Atmosphere {
             let at = j * list.width;
             let dst = &mut list.pixels[at..at + width];
             let tags = &list.occupied[at..at + width];
-            let src = self.row(self.camera.at(-(u as i32), j as i32 - v as i32), width);
-            for ((p, &tag), &flux) in dst.iter_mut().zip(tags).zip(src) {
+            let origin = self.camera.at(-(u as i32), j as i32 - v as i32);
+            let src = self.row(origin, width);
+            for (i, ((p, &tag), &flux)) in dst.iter_mut().zip(tags).zip(src).enumerate() {
                 if tag == 3 && *p >> 24 == 255 {
-                    *p = tone.apply(*p, flux);
+                    let native = (u..u + 256).contains(&i) && (v..v + 192).contains(&j);
+                    *p = tone.apply(self.feather(origin.at(i as i32, 0), *p, native), flux);
                 }
             }
         }
         self.paint_bursts(list);
+        self.paint_bodies(list, style);
     }
 }
 
@@ -153,11 +175,12 @@ impl Tone {
         }
         for (ramp, color) in ramps.iter_mut().zip(style.color) {
             for (k, v) in ramp.iter_mut().enumerate() {
+                // Preserve the material hue in bright pools. Only the
+                // particle core receives a small neutral highlight.
                 let k = k as u32;
-                let part = |shift: u32| {
-                    ((((color >> shift) & 255) * k + 127) / 255 + k.saturating_sub(183) * 2)
-                        .min(255)
-                };
+                let direct = (k * 3 + 2) / 4;
+                let highlight = k.saturating_sub(183) / 3;
+                let part = |shift: u32| (((color >> shift) & 255) * direct + 127) / 255 + highlight;
                 *v = part(16) << 20 | part(8) << 10 | part(0);
             }
         }
@@ -196,4 +219,46 @@ impl DisplayList {
             self.ambience = Some(light);
         }
     }
+}
+
+#[test]
+fn rounding_at_the_corridor_edge_never_leaves_a_bright_pinpoint() {
+    use crate::world::dungeon::terrain::Sight;
+    let mut a = Atmosphere::new(false);
+    a.grid.sight = Some(Sight::corridor((0, 0)));
+    let floor = 0xff5a4263;
+    let dark = super::super::layers::dimmed(floor);
+    // At this point BG3 still owns the pixel. Just beyond it the guest
+    // has already dimmed the same ink. Both paths must agree exactly.
+    assert_eq!(a.feather(Pt(81, 89), floor, true), dark);
+    assert_eq!(a.feather(Pt(81, 89), dark, false), dark);
+    for y in 0..192 {
+        for x in 0..256 {
+            let p = Pt(x, y);
+            let level = a.grid.level(p);
+            let out = a.feather(p, floor, true);
+            if level == 0 {
+                assert_eq!(out, dark);
+            }
+            if level == 255 {
+                assert_eq!(out, floor);
+            }
+            if level < 8 {
+                assert!((out & 255).abs_diff(dark & 255) <= 2);
+            }
+        }
+    }
+}
+
+#[test]
+fn bright_pool_retains_its_hue_and_floor_detail() {
+    let style = super::style(super::Motif::Ember, 0xffffff, 0xff4000, 0x00ffff, 80, 320);
+    let tone = Tone::new(style);
+    let tile = 0xff808080;
+    assert_eq!(tone.apply(tile, [0, 0]), tile);
+    let [blue, green, red, alpha] = tone.apply(tile, [255, 0]).to_le_bytes();
+    assert_eq!(alpha, 255);
+    assert!(red > green && green > blue && blue < 160);
+    let dark = tone.apply(0xff606060, [255, 0]).to_le_bytes();
+    assert!(blue > dark[0] && green > dark[1] && red > dark[2]);
 }

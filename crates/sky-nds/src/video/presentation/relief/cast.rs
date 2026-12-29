@@ -15,7 +15,6 @@ pub(super) struct Stamp {
     pub anchor: (i32, i32),
     pub id: u64,
     pub bounds: [i32; 4],
-    pub lift: i32,
     pub marker: bool,
 }
 impl Stamp {
@@ -25,7 +24,6 @@ impl Stamp {
             anchor,
             id,
             bounds: [i32::MAX, i32::MAX, i32::MIN, i32::MIN],
-            lift: 0,
             marker: false,
         }
     }
@@ -155,58 +153,4 @@ pub(super) fn identify(map: &Dungeon<'_>, memory: &Memory) -> Cast {
         }
     }
     set
-}
-
-/// Preserve a native pixel of clearance between adjacent, overlapping body
-/// silhouettes. Both feet share the offset, including their separate shadows.
-/// The nominal camera compresses the vertical grid by exactly one sixth.
-pub(super) fn separate(set: &mut Cast) {
-    let before = *set;
-    for s in set
-        .iter_mut()
-        .flatten()
-        .filter(|s| s.visible() && matches!(s.layer, Layer::Shadow | Layer::Body))
-    {
-        let (x, y) = s.anchor;
-        let (mut lo, mut hi) = (y, y);
-        for b in before
-            .iter()
-            .flatten()
-            .filter(|b| b.visible() && b.layer == Layer::Body)
-        {
-            if x.abs_diff(b.anchor.0) < 12 && y.abs_diff(b.anchor.1) <= 24 {
-                lo = lo.min(b.anchor.1);
-                hi = hi.max(b.anchor.1);
-            }
-        }
-        s.lift = ((2 * y - lo - hi) / 2).clamp(-12, 12);
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn vertical_clearance_tracks_feet_and_never_moves_items() {
-        let mut set = [None; 128];
-        for (slot, (layer, x, y)) in [
-            (Layer::Body, 100, 92),
-            (Layer::Shadow, 100, 92),
-            (Layer::Body, 100, 116),
-            (Layer::Shadow, 100, 116),
-            (Layer::Item, 100, 92),
-            (Layer::Body, 124, 116),
-        ]
-        .into_iter()
-        .enumerate()
-        {
-            let mut s = Stamp::new(layer, (x, y), slot as u64);
-            s.add(x, y - 2);
-            set[slot] = Some(s);
-        }
-        separate(&mut set);
-        for (slot, lift) in [-12, -12, 12, 12, 0, 0].into_iter().enumerate() {
-            assert_eq!(set[slot].unwrap().lift, lift);
-        }
-    }
 }

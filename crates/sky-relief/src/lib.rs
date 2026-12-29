@@ -261,7 +261,8 @@ impl Field {
     }
 }
 
-const REACH: usize = 12;
+/// Maximum extent of a connected floor pattern inside a wall tile.
+pub const REACH: usize = 12;
 
 // Only for an interior crop. Every direction can advance the full length
 // without crossing a row edge or leaving the validated input.

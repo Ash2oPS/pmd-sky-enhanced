@@ -368,7 +368,14 @@ impl DisplayList {
         }
         self.prepare_light(&scene, &video.memory, io);
         if let Some(light) = self.ambience.as_mut() {
-            light.prepare(&scene, frame, self.relief.is_some(), step, self.brightness);
+            light.prepare(
+                &scene,
+                frame,
+                self.relief.is_some(),
+                step,
+                &video.memory,
+                io,
+            );
         }
         if !self.prepare_sprites(&scene, &video.memory, io) {
             self.abort();

@@ -25,6 +25,14 @@ impl Coverage {
                 .joined
                 .and_then(|j| j.strip)
                 .is_some_and(|s| tag == s + 128);
+        if own && planes.shaded(i) {
+            let alpha = if source.layer == Layer::Body {
+                super::DIMMED
+            } else {
+                ALPHA
+            };
+            return (native & super::RGB) | alpha;
+        }
         if own && !source.substitute {
             return native | ALPHA;
         }
@@ -106,7 +114,7 @@ impl Coverage {
             anchor: s.anchor,
             previous,
             bounds: [l - x, t - y, r - x, b - y],
-            lift: s.lift,
+            lift: 0,
         })?;
         let atlas = batch.atlas_mut();
         for row in t..b {

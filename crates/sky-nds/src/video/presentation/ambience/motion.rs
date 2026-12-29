@@ -117,7 +117,40 @@ impl Atmosphere {
                     }
                 }
                 self.anchors[by as usize][bx as usize] = next;
-                if let Some((center, age, hash)) = best {
+                let Some(primary) = best else {
+                    self.secondary[by as usize][bx as usize] = 0;
+                    continue;
+                };
+                // A corridor can cross an entire site. Keep a second,
+                // well-separated light on the other end, even while the
+                // first one is temporarily under the veil.
+                let spare = &mut self.secondary[by as usize][bx as usize];
+                let mut second = None;
+                let mut rank = 0;
+                let mut chosen = 0;
+                for i in 0..side * side {
+                    let cell = Pt(bx * side + i % side, by * side + i / side);
+                    let age = i32::from(self.grid.at(cell) & 31);
+                    let center = Pt(cell.0 * CELL + 12, cell.1 * CELL + 12);
+                    if age == 0 || center.delta(primary.0).len2() < 5 * CELL * CELL {
+                        continue;
+                    }
+                    let hash = scatter(key.wrapping_add(i as u32));
+                    let score = if *spare == (i + 1) as u8 {
+                        u32::MAX
+                    } else {
+                        (hash >> 8) + 1
+                    };
+                    if score > rank {
+                        rank = score;
+                        chosen = (i + 1) as u8;
+                        second = Some((center, age, hash));
+                    }
+                }
+                *spare = chosen;
+                for (index, (center, age, hash)) in
+                    [Some(primary), second].into_iter().flatten().enumerate()
+                {
                     let phase = turn(step, style.cycle, if style.motif == Time { 0 } else { key });
                     let q = turn(step, style.cycle + 83 + (key & 63) as u16, hash >> 11);
                     let drift = style.motif.drift(phase, q);
@@ -128,10 +161,15 @@ impl Atmosphere {
                     if !self.crop.near(src) {
                         continue;
                     }
-                    let channel = ((bx + by + (seed & 1) as i32) & 1) as usize;
+                    let channel = ((bx + by + (seed & 1) as i32) & 1) as usize ^ index;
                     let power =
                         style.motif.envelope(phase, q) * i32::from(style.power) * age / (16 * 124);
                     let gain = power * (224 + ((key >> 12) & 31) as i32) / 255;
+                    let gain =
+                        gain * i32::from(self.grid.level(src)) / if index == 0 { 255 } else { 384 };
+                    if gain == 0 {
+                        continue;
+                    }
                     self.light(src, gain as u8, channel);
                     if self.particles && gain > 0 {
                         self.heart(style.motif, src, gain, channel, phase, q);

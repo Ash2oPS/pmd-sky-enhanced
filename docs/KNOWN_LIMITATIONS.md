@@ -1,5 +1,7 @@
 # Limites connues
 
+Les [contours au pixel](experiments/EXP-0104-contours.md) dépendent des motifs de parois modulaires reconnus. Une peinture fixe sans masque de mur exploitable garde la limite logique. Les essais PC couvrent les défauts reproduits sur deux étages. Les autres parcours et le coût complet sur la Thor restent à contrôler.
+
 ## Limites du 28 décembre 2026
 
 Les [mesures Windows](experiments/M02-startup-cost.md) et le [rejeu Linux ARM64 émulé](experiments/M02-arm64-boot.md) ne prédisent ni la cadence ni la latence de la Thor. Les essais du [sélecteur de cartouche](experiments/M06-flow.md) tournent sur le poste. La [Preview 0.3.8](experiments/M06-preview.md) a été installée sans lancement. Les deux écrans physiques, la sortie audio et la reprise de cette version restent à vérifier en jeu.

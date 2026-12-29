@@ -132,6 +132,54 @@ impl Inks {
     }
 }
 
+/// Read the same 3x3 group of characters, palette and flips as the mesh.
+/// A candidate must still connect to the floor before it can transmit light.
+pub(in super::super) struct Contours<'a> {
+    inks: Inks,
+    profile: Profile,
+    memory: &'a Memory,
+}
+
+impl<'a> Contours<'a> {
+    pub(in super::super) fn new(map: &Dungeon<'_>, memory: &'a Memory, io: &[u8]) -> Option<Self> {
+        let profile = map.relief_profile(io)?;
+        if profile.theme >= 170 {
+            return None;
+        }
+        let pal = std::array::from_fn(|i| memory.color(0, false, i) & 0x7fff);
+        Some(Self {
+            inks: roles(memory, &profile, &pal),
+            profile,
+            memory,
+        })
+    }
+
+    pub(in super::super) fn edge(&self, map: &Dungeon<'_>, x: i32, y: i32) -> Option<[u32; 24]> {
+        let base = map.relief_surface(&self.profile, x, y)?;
+        if matches!(base, Surface::Floor | Surface::Water | Surface::Lava) {
+            return None;
+        }
+        let mut rows = [0; 24];
+        for dy in (0..24).step_by(8) {
+            for dx in (0..24).step_by(8) {
+                let (tile, _) = map.extension(x + dx, y + dy)?;
+                for j in 0..8 {
+                    let bits = row(self.memory, tile, j);
+                    for i in 0..8 {
+                        let k = ink(tile, bits, i);
+                        if !k.is_multiple_of(16)
+                            && self.inks.sample(self.profile.theme, base, k).floor_ink
+                        {
+                            rows[dy as usize + j] |= 1 << (dx as usize + i);
+                        }
+                    }
+                }
+            }
+        }
+        Some(rows)
+    }
+}
+
 pub(super) fn raster(
     map: &Dungeon<'_>,
     memory: &Memory,

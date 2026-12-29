@@ -12,7 +12,8 @@ mod ground_cast;
 mod planes;
 mod scenery;
 mod shadow;
-mod terrain;
+mod stairs;
+pub(super) mod terrain;
 use cast::{Cast, Stamp};
 use shadow::Shadow;
 
@@ -27,6 +28,7 @@ pub(super) struct Relief {
     ground: bool,
     theme: u16,
     stairs: Option<sky_relief::batch::Stairs>,
+    candidate: Option<stairs::Candidate>,
     camera: Option<Camera>,
     pub(super) pending: bool,
     consecutive: bool,
@@ -45,6 +47,7 @@ impl Default for Relief {
             ground: false,
             theme: 0,
             stairs: None,
+            candidate: None,
             camera: None,
             pending: false,
             consecutive: false,
@@ -159,6 +162,13 @@ impl Relief {
         });
         self.theme = profile.theme;
         self.stairs = map.stairs();
+        self.candidate = map
+            .stair_candidate()
+            .map(|(stairs, entries)| stairs::Candidate {
+                stairs,
+                entries,
+                brightness: profile.brightness,
+            });
         self.cast = cast::identify(map, memory);
         self.planes.prepare(memory);
         self.pending = true;
@@ -202,7 +212,7 @@ impl Relief {
         moved: bool,
     ) -> Option<()> {
         let camera = self.camera?;
-        self.planes.qualify(display);
+        self.planes.qualify(display, &self.cast);
         self.planes.split(
             video,
             &display.layers,
@@ -215,12 +225,13 @@ impl Relief {
         self.batch.dungeon(self.theme, &self.samples, camera).ok()?;
         if let Some(stairs) = self.stairs {
             self.batch.staircase(stairs);
+        } else if let Some(candidate) = self.candidate.take() {
+            candidate.submit(camera, video, &mut self.batch);
         }
         if let Some(lights) = &display.ambience {
             lights.project(self.batch.atlas_mut());
         }
         let coverage = self.planes.extend(display, &mut self.cast);
-        cast::separate(&mut self.cast);
         // Every submitted sprite is cut from this frame. If something exceeds
         // the card budget it stays on the native overlay instead of disabling
         // the world. Matching and interpolation are optional per sprite.

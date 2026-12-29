@@ -1026,6 +1026,47 @@
       "features": []
     },
     {
+      "id": "GFX-017",
+      "title": "Stabiliser les donjons et éclairer le contour réel des parois",
+      "description": "Corriger les ruptures de cadrage, les disparitions de personnages et les halos découpés par cases.",
+      "objective": "Conserver les silhouettes visibles et la continuité des lumières en 2D et en relief.",
+      "priority": "P1",
+      "status": "DONE",
+      "milestone": "M00",
+      "dependencies": [
+        "GFX-014",
+        "GFX-015",
+        "GFX-016"
+      ],
+      "domain": "Rendu et composition",
+      "prerequisites": "Scènes de couloir, entrée de salle et escalier sur le parcours européen.",
+      "approach": "Séparer la visibilité du lieu des contours du terrain, puis contrôler la composition des deux vues.",
+      "files": [
+        "crates/sky-nds/src/video/presentation",
+        "crates/sky-nds/src/world/dungeon",
+        "crates/sky-relief",
+        "apps/android-player"
+      ],
+      "complexity": "L",
+      "uncertainty": "medium",
+      "risks": "Éclairer une zone cachée ou modifier le dessin des fenêtres et la progression.",
+      "performance": "Borner le masque aux lumières proches et mesurer le rejeu hors écran.",
+      "acceptance": "Le halo atteint le bord du mur et respecte le voile. Les deux vues conservent les corps visibles, les appuis et le cadrage sur le parcours signalé.",
+      "validation": "Comparer les masques par pixel, les passages entre salle et couloir, les marches, les impacts et les panneaux natifs.",
+      "evidence": "Rejeu PC hors écran et contrôles synthétiques des contours et des transitions.",
+      "proofs": [
+        "docs/experiments/EXP-0104-contours.md"
+      ],
+      "docs": [
+        "docs/features/VISUAL_ENHANCEMENTS.md"
+      ],
+      "sections": [
+        6,
+        9
+      ],
+      "features": []
+    },
+    {
       "id": "AUDIO-001",
       "title": "Tester les retours à la vitesse normale sans sortie sonore",
       "description": "Comparer des politiques de file à l’aide de marqueurs synthétiques.",

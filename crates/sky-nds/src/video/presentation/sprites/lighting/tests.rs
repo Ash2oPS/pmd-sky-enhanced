@@ -173,6 +173,30 @@ fn team_has_one_translucent_pixel_and_never_tints_a_native_overlay() {
 }
 
 #[test]
+fn tint_follows_the_joined_pose_and_preserves_the_original_sprite_and_shadow() {
+    let (mut list, mut lights) = scene();
+    actors(&mut list);
+    let mut s = subject();
+    s.foot.id |= 1 << 63;
+    list.current[2].pose.as_mut().unwrap().id = s.foot.id;
+    let source = list.current[2].src.1 * list.width + 2 * list.width + 4;
+    lights.subjects.push(s);
+    list.light = Some(Box::new(lights));
+    list.light_scene();
+    let body = list.current[2].patch.unwrap();
+    let head = body.at(list.width, 80 - body.x, 54 - body.y);
+    let mut calls = Vec::new();
+    list.tint_bodies(|x, y, edge, _| {
+        calls.push((x, y, edge));
+        0xff5599ff
+    });
+    assert_eq!(calls, [(80, 54, true), (80, 55, true)]);
+    assert_eq!(list.pixels[head], 0xff5599ff);
+    assert_eq!(list.pixels[head + 1], LEADER);
+    assert_eq!(list.pixels[source], 0xff0099ff);
+}
+
+#[test]
 fn projected_pixels_follow_the_pose_and_do_not_accumulate_on_walls() {
     let (mut list, mut lights) = scene();
     let foot = subject().foot;

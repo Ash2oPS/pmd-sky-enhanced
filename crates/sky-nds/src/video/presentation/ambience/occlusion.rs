@@ -1,5 +1,5 @@
-//! Conservative point lights in dungeon space. One opaque tile cuts an
-//! interval of each intersected scanline, including both touching corners.
+//! Pixel silhouettes in dungeon space. A solid run cuts an interval of
+//! each intersected scanline, including both touching corners.
 //! At most 103 bits per row. No lighting operation iterates physical pixels.
 use super::{CELL, Grid, Motif, Pt};
 
@@ -117,11 +117,11 @@ fn shadow_half(rows: &mut Rows, x0: i32, x1: i32, near: i32, far: i32, dir: i32)
         rows[(U + dir * y) as usize] &= !bits(lo, hi);
     }
 }
-fn remove_blocker(rows: &mut Rows, s: Pt, c: Pt) {
-    let x0 = 2 * (c.0 * CELL - s.0) - 1;
-    let y0 = 2 * (c.1 * CELL - s.1) - 1;
-    let x1 = x0 + 2 * CELL;
-    let y1 = y0 + 2 * CELL;
+fn remove_blocker(rows: &mut Rows, s: Pt, p: Pt, w: i32, h: i32) {
+    let x0 = 2 * (p.0 - s.0) - 1;
+    let y0 = 2 * (p.1 - s.1) - 1;
+    let x1 = x0 + 2 * w;
+    let y1 = y0 + 2 * h;
     let dist = Pt(x0.max(-x1).max(0), y0.max(-y1).max(0));
     if dist.len2() >= 4 * RAD * RAD {
         return;
@@ -139,7 +139,7 @@ fn remove_blocker(rows: &mut Rows, s: Pt, c: Pt) {
     shadow_half(rows, x0, x1, -y1, -y0, -1);
 }
 pub(super) fn by_rows(g: &Grid, src: Pt, t: &Tables) -> Rows {
-    if !g.free(src.cell()) {
+    if !g.open(src) {
         return [0; D];
     }
     let mut out = t.circle;
@@ -147,12 +147,63 @@ pub(super) fn by_rows(g: &Grid, src: Pt, t: &Tables) -> Rows {
     let hi = src.at(U, U).cell();
     for y in lo.1..=hi.1 {
         for x in lo.0..=hi.0 {
-            if !g.free(Pt(x, y)) {
-                remove_blocker(&mut out, src, Pt(x, y));
+            let c = Pt(x, y);
+            if g.free(c) {
+                continue;
+            }
+            let origin = Pt(x * CELL, y * CELL);
+            let edge = g.edge(c).unwrap_or(&[0; 24]);
+            let mut j = 0;
+            while j < edge.len() {
+                let mut end = j + 1;
+                while end < edge.len() && edge[end] == edge[j] {
+                    end += 1;
+                }
+                let mut blocked = !edge[j] & 0x00ff_ffff;
+                while blocked != 0 {
+                    let i = blocked.trailing_zeros();
+                    let n = (blocked >> i).trailing_ones();
+                    remove_blocker(
+                        &mut out,
+                        src,
+                        origin.at(i as i32, j as i32),
+                        n as i32,
+                        (end - j) as i32,
+                    );
+                    blocked &= !(((1 << n) - 1) << i);
+                }
+                j = end;
             }
         }
     }
     out
+}
+
+// Tiny glints cross at most five pixels. Traverse both neighbours at a
+// corner, just like the interval mask used for the larger lights.
+pub(super) fn clear(g: &Grid, mut p: Pt, d: Pt) -> bool {
+    let (a, b) = (d.0.signum(), d.1.signum());
+    let (w, h) = (d.0.abs(), d.1.abs());
+    let (mut x, mut y) = (0, 0);
+    while (x, y) != (w, h) {
+        let u = (2 * x + 1) * h;
+        let v = (2 * y + 1) * w;
+        if u == v && (!g.open(p.at(a, 0)) || !g.open(p.at(0, b))) {
+            return false;
+        }
+        if u <= v {
+            x += 1;
+            p.0 += a;
+        }
+        if v <= u {
+            y += 1;
+            p.1 += b;
+        }
+        if !g.open(p) {
+            return false;
+        }
+    }
+    true
 }
 
 #[inline]

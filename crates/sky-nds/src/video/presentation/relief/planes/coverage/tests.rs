@@ -41,6 +41,31 @@ fn setup() -> (DisplayList, Planes, Cast) {
 }
 
 #[test]
+fn a_dimmed_body_needs_the_native_owner_and_composite_even_with_a_replacement() {
+    let (list, mut planes, mut cast) = setup();
+    planes.qualify(&list, &cast);
+    let under = 0xffeff7ff;
+    let shown = crate::video::presentation::layers::dimmed(under);
+    let i = 2560;
+    assert!(!planes.through_veil(i, 0x8000, (132, under), shown));
+    assert!(!planes.through_veil(i, 0x8000, (8, under), shown));
+    assert!(!planes.through_veil(i, 0x8000, (130, under), shown ^ 1));
+    assert!(!planes.through_veil(i, 0x8001, (130, under), shown));
+    assert!(!planes.shaded(i));
+    for (x, owner) in [(0, 130), (1, 131)] {
+        assert!(planes.through_veil(i + x, 0x8000, (owner, under), shown));
+        planes.scene[i + x] = (u32::from(owner) << 24) | (shown & super::super::RGB);
+    }
+    let mut ink = planes.extend(&list, &mut cast)[2].unwrap();
+    ink.source.substitute = true;
+    for x in 0..2 {
+        assert_eq!(ink.pixel(&planes, &list, x, 10), shown & 0xfeff_ffff);
+    }
+    planes.windows(&super::super::Transcript::new());
+    assert!(!planes.shaded(i));
+}
+
+#[test]
 fn a_joined_card_preserves_both_owners_and_the_rim_but_never_copies_the_disk_or_a_veil() {
     let (list, planes, mut cast) = setup();
     let selected = planes.extend(&list, &mut cast);

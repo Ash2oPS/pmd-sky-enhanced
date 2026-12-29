@@ -4,6 +4,8 @@
 
 ## Conditions éliminatoires
 
+Pour les [contours de lumière](experiments/EXP-0104-contours.md), distinguer le site découvert, la silhouette du rocher et le voile mobile. Un changement du voile ne déplace aucune source. Ne jamais éclairer un pixel caché ni déduire une marche du seul état logique.
+
 Dans les [lieux peints](experiments/EXP-0098-places.md), isoler le sol des silhouettes du premier plan. Garder les couleurs actives, les formes ancrées à la carte et les repères de caméra communs au toucher et au dessin. Une couleur seule ne détermine aucune hauteur.
 
 Pour les [salles fixes et les parois](experiments/EXP-0102-scenery.md), partager les appuis avec le scénario seulement après vérification des deux fonds. Séparer la géométrie des arbres de la surface continue sous leur feuillage. Invalider sa réutilisation dès que la visibilité, les tuiles, le thème ou le cadrage changent.

@@ -59,7 +59,7 @@ impl Atmosphere {
         // Look only directly below the tip, never through an entire cell.
         let Some(pos) = (0..=8)
             .map(|d| anchor.at(0, d))
-            .find(|p| self.grid.free(p.cell()))
+            .find(|p| self.grid.open(*p))
         else {
             return;
         };
@@ -124,12 +124,15 @@ impl Atmosphere {
             if b.light.power == 0 {
                 continue;
             }
-            if !self.grid.free(b.pos.cell()) || !self.crop.near(b.pos) || style.power == 0 {
+            if !self.grid.open(b.pos) || !self.crop.near(b.pos) || style.power == 0 {
                 self.bounces[i] = Bounce::default();
                 continue;
             }
             let mut l = b.light;
-            l.power = ((u16::from(l.power) * u16::from(self.exposure)) / 16) as u8;
+            l.power = ((u32::from(l.power)
+                * u32::from(self.exposure)
+                * u32::from(self.grid.level(b.pos)))
+                / (16 * 255)) as u8;
             self.radiate(i, b.pos, l);
         }
     }

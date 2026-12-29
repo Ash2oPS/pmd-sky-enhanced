@@ -26,7 +26,7 @@ mod scanout;
 #[path = "dungeon/stairs.rs"]
 mod stairs;
 #[path = "dungeon/terrain.rs"]
-mod terrain;
+pub(crate) mod terrain;
 
 #[cfg(test)]
 #[path = "dungeon/tests.rs"]

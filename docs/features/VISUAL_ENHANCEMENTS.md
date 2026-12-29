@@ -18,7 +18,7 @@ En affichage adaptatif, le menu L3 + R3 permet d’activer le relief. Le raccour
 
 ## Ambiances des donjons
 
-La [passe de lumière](../experiments/EXP-0099-ambience.md) règle la couleur et les mouvements de chaque lieu dès que le décor est reconnu en mode adaptatif. En 2D, elle s’applique au fond et oriente les ombres. En relief, les éclairages colorent aussi les surfaces et le bord des personnages. Les sources sont fixées à l’étage et respectent les murs et le voile d’obscurité. Le masquage d’un corps derrière un obstacle dépend de la profondeur. Les chiffres et les fenêtres restent lisibles.
+La [passe de lumière](../experiments/EXP-0099-ambience.md) règle la couleur et les mouvements de chaque lieu dès que le décor est reconnu en mode adaptatif. En 2D et en relief, les halos suivent les [contours des parois](../experiments/EXP-0104-contours.md), colorent les silhouettes par pixel et orientent les ombres. Les sources restent attachées à l’étage quand le voile se déplace. Un personnage assombri conserve les pixels attestés sur l’écran natif. Les chiffres et les fenêtres gardent leurs propres couches.
 
 Les effets vérifiés émettent brièvement selon leur intensité, le type et la phase de la capacité. Les cas de test en combat comprennent Écume, Charge, Lance-Boue, les coups ordinaires et les dégâts de poison. Le catalogue des lieux et la reconnaissance des animations ont des couvertures distinctes. Les réglages graphiques fins décrits ci-dessous restent une cible de conception.
 

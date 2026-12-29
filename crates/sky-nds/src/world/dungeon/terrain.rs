@@ -8,6 +8,7 @@ use super::{
 const ROOMS: usize = 0xeee8;
 const DMA: usize = 0x12162;
 
+#[derive(Clone, Copy)]
 enum Light {
     Full,
     Corridor,
@@ -17,6 +18,12 @@ enum Light {
         right: i32,
         bottom: i32,
     },
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct Sight {
+    light: Light,
+    origin: (i32, i32),
 }
 
 pub(super) struct Terrain {
@@ -167,22 +174,71 @@ impl Terrain {
     }
 }
 
+impl Sight {
+    #[cfg(test)]
+    pub(crate) fn corridor(origin: (i32, i32)) -> Self {
+        Self {
+            light: Light::Corridor,
+            origin,
+        }
+    }
+
+    pub(crate) fn same_region(self, other: Self) -> bool {
+        std::mem::discriminant(&self.light) == std::mem::discriminant(&other.light)
+    }
+
+    // Soften the inside only. Use the same quarter-pixel limits as shade(),
+    // including the straight edges of rooms and their rounded corners.
+    pub(crate) fn level(self, x: i32, y: i32) -> u8 {
+        let circle = |dx: i32, dy: i32, radius: i32| {
+            let d = radius * radius - dx * dx - dy * dy;
+            if d < 0 {
+                return 0;
+            }
+            (255 * d / (radius * radius - (radius - 40).pow(2))).clamp(1, 255) as u8
+        };
+        match self.light {
+            Light::Full => 255,
+            Light::Corridor => circle(
+                4 * (x - self.origin.0) - 510,
+                4 * (y - self.origin.1) - 382,
+                187,
+            ),
+            Light::Room {
+                left,
+                top,
+                right,
+                bottom,
+            } => {
+                let u = (x - left).min(right - 1 - x);
+                let v = (y - top).min(bottom - 1 - y);
+                if u < 0 || v < 0 {
+                    return 0;
+                }
+                if u >= 32 || v >= 32 {
+                    return ((u.min(v) * 2 + 1) * 255 / 20).min(255) as u8;
+                }
+                circle(127 - 4 * u, 127 - 4 * v, 126)
+            }
+        }
+    }
+}
+
 impl Dungeon<'_> {
-    /// Only fully discovered, fully lit tiles transmit a decorative glow.
-    /// The visibility shapes are convex, so the four corners suffice. No
-    /// occupant, special graphic, stair flag or item participates in the mask.
+    pub(crate) fn sight(&self) -> Option<Sight> {
+        Some(Sight {
+            light: self.terrain.as_ref()?.light,
+            origin: self.origin,
+        })
+    }
+
+    /// Only discovered terrain owns a source. The moving veil clips its
+    /// output per pixel without changing the source's world coordinates.
     pub(crate) fn light_tile(&self, x: i32, y: i32) -> Option<bool> {
-        let terrain = self.terrain.as_ref()?;
+        self.terrain.as_ref()?;
         let n = self.index(x, y)?;
         let at = CELLS + 20 * n;
         if self.slots[n] & HIDDEN != 0 || half(self.scene.data, at + 2) != 3 {
-            return None;
-        }
-        if !matches!(terrain.light, Light::Full)
-            && [(0, 0), (23, 0), (0, 23), (23, 23)]
-                .into_iter()
-                .any(|(i, j)| terrain.shade(x + i, y + j, self.origin))
-        {
             return None;
         }
         match half(self.scene.data, at) & 3 {

@@ -252,6 +252,41 @@ impl DisplayList {
         }
         self.light = Some(lights);
     }
+
+    /// Shade only the final, opaque actor silhouette. The relief renderer
+    /// has already taken its copy, and team outlines keep their own ink.
+    pub(in super::super) fn tint_bodies(
+        &mut self,
+        mut tint: impl FnMut(i32, i32, bool, u32) -> u32,
+    ) {
+        let stride = self.width;
+        for &piece in self.current.iter() {
+            if !piece.visible || piece.pose.is_none_or(|p| p.id >> 62 != 2) {
+                continue;
+            }
+            let Some(body) = piece.patch.or_else(|| Patch::from_piece(piece)) else {
+                continue;
+            };
+            for j in 0..body.h {
+                for i in 0..body.w {
+                    let at = body.at(stride, i, j);
+                    let ink = self.pixels[at];
+                    let (x, y) = (body.x + i, body.y + j);
+                    if ink >> 24 != 255 || !unmasked(self, x, y) {
+                        continue;
+                    }
+                    let edge = i == 0
+                        || j == 0
+                        || i + 1 == body.w
+                        || j + 1 == body.h
+                        || [at - 1, at + 1, at - stride, at + stride]
+                            .iter()
+                            .any(|&n| self.pixels[n] >> 24 != 255);
+                    self.pixels[at] = tint(x, y, edge, ink);
+                }
+            }
+        }
+    }
 }
 
 fn darken(p: u32, alpha: u8) -> u32 {
@@ -621,7 +656,8 @@ impl Lighting {
                     // The stronger contact wins at a wall. Do not apply two
                     // independent darkening operations to the same corner.
                     let old = u32::from(ambient);
-                    let a = (opacity.saturating_sub(old) * 255 + (255 - old) / 2) / (255 - old);
+                    let level = list.shadow_level(gx + i, gy + j);
+                    let a = (opacity.saturating_sub(old) * level + (255 - old) / 2) / (255 - old);
                     if a != 0 {
                         list.pixels[dst.at(list.width, x as i32, y as i32)] =
                             (a << 24) | SHADOW_COLOR;

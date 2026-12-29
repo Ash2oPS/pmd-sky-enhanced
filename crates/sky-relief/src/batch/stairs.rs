@@ -70,7 +70,16 @@ impl Batch {
         for j in 1..23 {
             let start = at + j * STRIDE;
             for (i, p) in self.data[start + 1..start + 23].iter_mut().enumerate() {
-                let z = if up { 32 + 3 * i.div_ceil(4).min(5) } else { 0 };
+                // The height samples used for contact shadowing must follow
+                // the same five tread rectangles as Flight::ascend.
+                let z = if up {
+                    if !(9..21).contains(&j) || !(1..21).contains(&i) {
+                        continue;
+                    }
+                    32 + (13 * (1 + (i - 1) / 4) + 2) / 4
+                } else {
+                    0
+                };
                 *p = (*p & 0xffffff) | ((z as u32) << 24);
             }
         }
@@ -150,5 +159,34 @@ impl Flight<'_> {
             self.face([x, 23, right, 23], z, 0., [x, 22, w, 1], 5);
         }
         self.face([1, 1, 1, 23], 0., -14.5, [1, 1, 1, 22], 5);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{NORTH, SIDE, SOUTH, Surface, batch::Camera};
+
+    #[test]
+    fn only_the_ascending_treads_raise_the_contact_samples() {
+        let floor = vec![Surface::Floor.into(); (WIDTH + 2 * SIDE) * (HEIGHT + NORTH + SOUTH)];
+        let mut batch = Batch::default();
+        batch.begin();
+        batch.terrain(&floor, Camera::default()).unwrap();
+        assert!(batch.staircase(Stairs {
+            origin: (0, 0),
+            direction: Direction::Up,
+        }));
+        let atlas = batch.atlas_mut();
+        for y in 0..24 {
+            for x in 0..24 {
+                let expected = if (9..21).contains(&y) && (2..22).contains(&x) {
+                    [3, 7, 10, 13, 16][(x - 2) / 4]
+                } else {
+                    0
+                };
+                assert_eq!(atlas[(TOP + y) * STRIDE + LEFT + x] >> 24, 32 + expected);
+            }
+        }
     }
 }

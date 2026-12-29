@@ -7,8 +7,10 @@ use crate::world::dungeon::emission::Source;
 use occlusion::{Rows, Tables, U};
 use sky_relief::batch::{HEIGHT, LEFT, TOP, WIDTH};
 mod bloom;
+mod body;
 mod bounce;
 mod catalog;
+mod contours;
 mod motion;
 mod occlusion;
 mod paint;
@@ -22,7 +24,7 @@ const LINES: usize = 32;
 const SITE: usize = 5;
 const ACROSS: usize = COLS.div_ceil(SITE);
 const DOWN: usize = LINES.div_ceil(SITE);
-const MAX_EMITTERS: usize = ACROSS * DOWN + 2;
+const MAX_EMITTERS: usize = 2 * ACROSS * DOWN + 2;
 // Frame::fit centers dungeon views even at the edge of a floor. The
 // native and relief crops are concentric and both fit the sprite mask.
 const BUFFER: usize = MAX_SIDE * (384 + SPRINT_MARGIN as usize * 2);
@@ -85,11 +87,19 @@ impl Pt {
 
 struct Grid {
     tiles: [[u8; COLS]; LINES],
+    sight: Option<crate::world::dungeon::terrain::Sight>,
+    opening: Option<(crate::world::dungeon::terrain::Sight, u8)>,
+    edges: Box<[[u32; 24]]>,
+    candidates: Box<[[u32; 24]]>,
 }
 impl Default for Grid {
     fn default() -> Self {
         Self {
             tiles: [[0; COLS]; LINES],
+            sight: None,
+            opening: None,
+            edges: vec![[0; 24]; COLS * LINES].into_boxed_slice(),
+            candidates: vec![[0; 24]; COLS * LINES].into_boxed_slice(),
         }
     }
 }
@@ -144,6 +154,7 @@ struct Emitter {
     pos: Pt,
     visibility: Rows,
     gain: u8,
+    burst: Option<usize>,
 }
 
 pub(super) struct Atmosphere {
@@ -161,6 +172,7 @@ pub(super) struct Atmosphere {
     lamps: Vec<Emitter>,
     // Local cell index + 1 in each site, zero when undiscovered.
     anchors: [[u8; ACROSS]; DOWN],
+    secondary: [[u8; ACROSS]; DOWN],
     particles: bool,
     last: Option<(u64, u64)>,
 }
@@ -181,6 +193,7 @@ impl Atmosphere {
             field: vec![[0; 2]; BUFFER].into_boxed_slice(),
             lamps: Vec::with_capacity(MAX_EMITTERS),
             anchors: [[0; ACROSS]; DOWN],
+            secondary: [[0; ACROSS]; DOWN],
             particles,
             last: None,
         }
@@ -192,7 +205,8 @@ impl Atmosphere {
         frame: Frame,
         relief: bool,
         step: u64,
-        brightness: u16,
+        memory: &crate::video::memory::Memory,
+        io: &[u8],
     ) {
         self.style = None;
         self.flash = None;
@@ -207,7 +221,7 @@ impl Atmosphere {
         let Some(mut style) = catalog::select(section, (place >> 8) as u16, place as u8) else {
             return;
         };
-        let fade = (brightness & 31).min(16) as u32;
+        let fade = (super::half(io, 0x6c) & 31).min(16) as u32;
         if floor == 0 || fade == 16 {
             return;
         }
@@ -221,11 +235,13 @@ impl Atmosphere {
             .filter(|&n| n <= 1);
         if elapsed.is_none() {
             self.anchors = [[0; ACROSS]; DOWN];
+            self.secondary = [[0; ACROSS]; DOWN];
         }
         for b in &mut self.bounces {
             b.decay(elapsed);
         }
         let full = room.full_skylight();
+        self.grid.update_sight(room.sight(), elapsed);
         for (y, row) in self.grid.tiles.iter_mut().enumerate() {
             for (x, tile) in row.iter_mut().enumerate() {
                 *tile = match room.light_tile((x as i32) * CELL, (y as i32) * CELL) {
@@ -237,6 +253,7 @@ impl Atmosphere {
                 };
             }
         }
+        self.grid.contours(room, memory, io, crop);
         // Keep the game's own darkness and fade curve authoritative.
         if !full {
             style.sky = 0xffffff;
@@ -260,6 +277,20 @@ impl Atmosphere {
         self.lamps.clear();
         self.field[..crop.stride * crop.height].fill([0; 2]);
         self.populate(style, seed, step);
+        if self.grid.sight.is_some() {
+            for (j, row) in self.field[..crop.stride * crop.height]
+                .chunks_exact_mut(crop.stride)
+                .enumerate()
+            {
+                for (i, flux) in row.iter_mut().enumerate() {
+                    if *flux == [0, 0] {
+                        continue;
+                    }
+                    let level = u16::from(self.grid.level(crop.origin.at(i as i32, j as i32)));
+                    *flux = flux.map(|v| ((u16::from(v) * level + 127) / 255) as u8);
+                }
+            }
+        }
     }
 
     /// The ground projection follows the sum of incoming visible flux.
@@ -273,9 +304,19 @@ impl Atmosphere {
             if !occlusion::reaches(&lamp.visibility, d) {
                 continue;
             }
-            let weight = f32::from(self.tables.falloff[(d.1 + U) as usize][(d.0 + U) as usize])
-                * f32::from(lamp.gain)
-                / 255.;
+            let weight = if let Some(slot) = lamp.burst {
+                let half = bloom::SIDE as i32 / 2;
+                let (x, y) = ((d.0 + half) as usize, (d.1 + half) as usize);
+                if x >= bloom::SIDE || y >= bloom::SIDE {
+                    continue;
+                }
+                f32::from(self.bursts[slot * bloom::SIDE + y][x])
+            } else {
+                f32::from(self.tables.falloff[(d.1 + U) as usize][(d.0 + U) as usize])
+                    * f32::from(lamp.gain)
+                    * f32::from(self.grid.level(p))
+                    / (255. * 255.)
+            };
             let k = weight / ((d.len2() + 64) as f32).sqrt();
             sum += weight;
             dir[0] += k * d.0 as f32;

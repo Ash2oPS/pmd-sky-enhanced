@@ -12,6 +12,7 @@ const CROP: Crop = Crop {
 fn open() -> Grid {
     Grid {
         tiles: [[16; COLS]; LINES],
+        ..Grid::default()
     }
 }
 fn field() -> Atmosphere {
@@ -145,6 +146,73 @@ fn every_emitter_offset_obeys_the_pixel_center_ray_oracle() {
         }
         assert!(!occlusion::reaches(&m, Pt(U + 1, 0)));
     }
+}
+
+#[test]
+fn irregular_rock_edges_match_pixel_rays_and_block_glints_and_bursts() {
+    let mut a = field();
+    a.crop = CROP;
+    a.camera = Pt(0, 0);
+    a.tables.focus(Motif::Bloom);
+    let wall = 4 * COLS + 5;
+    a.grid.tiles[4][5] = 0;
+    // At y=107 the first eleven pixels belong to the floor, then a
+    // single opaque pixel with a second recess on its far side.
+    for (j, row) in a.grid.edges[wall].iter_mut().enumerate() {
+        *row = (1 << (j.min(12))) - 1;
+    }
+    a.grid.edges[wall][11] |= 0xf000;
+    for src in [Pt(116, 107), Pt(127, 107), Pt(140, 90), Pt(144, 120)] {
+        let rows = occlusion::by_rows(&a.grid, src, &a.tables);
+        for y in -U..=U {
+            for x in -U..=U {
+                let d = Pt(x, y);
+                let expected =
+                    d.len2() < occlusion::RAD.pow(2) && occlusion::clear(&a.grid, src, d);
+                assert_eq!(occlusion::reaches(&rows, d), expected, "{src:?} {d:?}");
+            }
+        }
+    }
+    let src = Pt(130, 107);
+    a.light(src, 160, 0);
+    a.glint(src, 1, 700, 5);
+    assert!(a.field[107 * WIDTH + 130].iter().all(|&x| x > 0));
+    assert_eq!(a.field[107 * WIDTH + 131], [0, 0]);
+    assert_eq!(a.field[107 * WIDTH + 132], [0, 0]);
+    let light = sparkle().profile(None);
+    a.radiate(0, src, light);
+    assert!(a.bursts[48][48] > 0);
+    assert_eq!(a.bursts[48][50], 0);
+}
+
+#[test]
+fn a_condition_cannot_turn_a_shadow_beyond_its_own_radius() {
+    let mut a = field();
+    a.camera = Pt(0, 0);
+    a.tables.focus(Motif::Bloom);
+    let light = sparkle().profile(Some(bubble(
+        7,
+        crate::world::dungeon::emission::Phase::Condition,
+    )));
+    assert_eq!(light.radius, 23);
+    a.radiate(0, Pt(100, 100), light);
+    let base = Pt(63, 34);
+    assert_eq!(a.cast(76, 100, base), base);
+    assert_ne!(a.cast(96, 100, base), base);
+}
+
+#[test]
+fn two_sites_in_a_corridor_stay_fixed_when_another_tile_is_discovered() {
+    let mut a = Atmosphere::new(false);
+    a.grid.tiles[2][0] = 16;
+    a.grid.tiles[2][4] = 16;
+    a.begin(sample(), CROP, 7, 82);
+    let sites = |a: &Atmosphere| a.lamps.iter().map(|l| l.pos).collect::<Vec<_>>();
+    let first = sites(&a);
+    assert_eq!(first.len(), 2);
+    a.grid.tiles[2][1..4].fill(16);
+    a.begin(sample(), CROP, 7, 82);
+    assert_eq!(sites(&a), first);
 }
 
 #[test]
@@ -405,6 +473,7 @@ fn no_motif_leaks_at_edges_and_animated_sources_are_repeatable() {
         }
         seen.push(s.motif);
         a.anchors = [[0; ACROSS]; DOWN];
+        a.secondary = [[0; ACROSS]; DOWN];
         a.begin(s, CROP, 82, 3);
         let original = a.field[..WIDTH * HEIGHT].to_vec();
         a.begin(s, CROP, 82, 33);

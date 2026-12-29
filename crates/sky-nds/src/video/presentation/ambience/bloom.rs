@@ -57,7 +57,9 @@ impl Atmosphere {
             }
             for x in 1 - light.radius..light.radius {
                 if occlusion::reaches(&visibility, Pt(x, y)) {
-                    row[(x + HALF) as usize] = envelope(light, x, y);
+                    let level = u16::from(self.grid.level(pos.at(x, y)));
+                    row[(x + HALF) as usize] =
+                        ((u16::from(envelope(light, x, y)) * level + 127) / 255) as u8;
                 }
             }
         }
@@ -65,6 +67,7 @@ impl Atmosphere {
             pos,
             visibility,
             gain: light.power,
+            burst: Some(slot),
         });
     }
 

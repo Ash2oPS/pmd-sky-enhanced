@@ -262,7 +262,8 @@ fn short_sight_keeps_the_veil_without_expanding_actor_visibility() {
         f.ram[START + CAMERA + 0x21] = range;
         let view = f.terrain();
         assert_eq!(view.light_tile(near, row), Some(false));
-        assert_eq!(view.light_tile(far, row), None);
+        assert_eq!(view.light_tile(far, row), Some(false));
+        assert_eq!(view.sight().unwrap().level(far + 23, row), 0);
         assert!(view.scene.in_sight(12 * 56 + 24));
         assert_eq!(view.scene.in_sight(12 * 56 + 25), range == 2);
         let (x, y) = view.camera();
@@ -277,7 +278,27 @@ fn short_sight_keeps_the_veil_without_expanding_actor_visibility() {
     write32(&mut f.ram, START + 0xeee8 + 6, packed(26, 15));
     let view = f.terrain();
     assert_eq!(view.light_tile(far, row), Some(false));
-    assert_eq!(view.light_tile(27 * 24, row), None);
+    assert_eq!(view.sight().unwrap().level(27 * 24, row), 0);
+}
+
+#[test]
+fn the_veil_clips_pixels_without_dropping_the_whole_light_site() {
+    let mut f = Fixture::new(23, 12);
+    f.ram[START + CAMERA + 0x21] = 1;
+    let view = f.terrain();
+    let sight = view.sight().unwrap();
+    let (x, y) = view.camera();
+    let mut last = 255;
+    for i in 128..192 {
+        let level = sight.level(x + i, y + 96);
+        assert!(level <= last);
+        assert!(last - level < 36);
+        if view.extension(x + i, y + 96).unwrap().1 {
+            assert_eq!(level, 0);
+        }
+        last = level;
+    }
+    assert_eq!(last, 0);
 }
 
 #[test]

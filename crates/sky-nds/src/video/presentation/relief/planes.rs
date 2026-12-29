@@ -13,6 +13,9 @@ mod coverage;
 const MASK: u32 = 1;
 const RGB: u32 = 0xff_ffff;
 const ALPHA: u32 = 0xff00_0000;
+// Reserved body opacity. The shader restores full coverage without adding
+// light to a pixel that has already passed through the native veil.
+const DIMMED: u32 = 0xfe00_0000;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Role {
@@ -28,7 +31,8 @@ pub(super) struct Planes {
     glyphs: Box<[u32]>,
     bounds: Stamp,
     roles: [Role; 128],
-    impacts: [bool; 128],
+    witnesses: [bool; 128],
+    shaded: Box<[u64]>,
     modal: bool,
     ink: bool,
 }
@@ -41,7 +45,8 @@ impl Default for Planes {
             glyphs: vec![0; PANEL].into_boxed_slice(),
             bounds: Stamp::new(Layer::Effect, (0, 0), 0),
             roles: [Role::Screen; 128],
-            impacts: [false; 128],
+            witnesses: [false; 128],
+            shaded: vec![0; PANEL / 64].into_boxed_slice(),
             modal: false,
             ink: false,
         }
@@ -62,8 +67,38 @@ impl Planes {
         }
     }
 
-    pub fn qualify(&mut self, display: &super::DisplayList) {
-        self.impacts = std::array::from_fn(|i| display.current[i].impact());
+    pub fn qualify(&mut self, display: &super::DisplayList, cast: &Cast) {
+        self.witnesses = std::array::from_fn(|i| {
+            display.current[i].impact()
+                || cast[i].is_some_and(|s| s.layer == Layer::Body && !s.marker)
+        });
+        for (i, piece) in display.current.iter().enumerate() {
+            if let Some(ink) = piece.relief_ink(display)
+                && ink.layer == Layer::Body
+            {
+                self.witnesses[i] = true;
+                if let Some(strip) = ink.joined.and_then(|g| g.strip) {
+                    self.witnesses[usize::from(strip)] = true;
+                }
+            }
+        }
+    }
+
+    fn through_veil(&mut self, i: usize, color: u16, under: (u8, u32), native: u32) -> bool {
+        let (owner, pixel) = under;
+        if color != 0x8000
+            || owner < 128
+            || !self.witnesses[usize::from(owner - 128)]
+            || layers::dimmed(pixel) != native
+        {
+            return false;
+        }
+        self.shaded[i / 64] |= 1 << (i % 64);
+        true
+    }
+
+    fn shaded(&self, i: usize) -> bool {
+        self.shaded[i / 64] & (1 << (i % 64)) != 0
     }
 
     pub fn overlay(&self) -> Option<(&[u32], bool)> {
@@ -72,6 +107,7 @@ impl Planes {
 
     fn windows(&mut self, transcript: &Transcript) {
         self.scene.fill(0);
+        self.shaded.fill(0);
         self.front.fill(0);
         self.glyphs.fill(0);
         self.bounds = Stamp::new(Layer::Effect, (0, 0), 0);
@@ -149,18 +185,14 @@ impl Planes {
                 }
                 pixel = base;
             } else if veil {
-                // The visibility veil stays closed except for an independently
-                // witnessed impact. Equal colours alone cannot prove ownership.
-                let (source, under) = layers.underneath(i);
-                if source < 128
-                    || !self.impacts[usize::from(source - 128)]
-                    || color != 0x8000
-                    || layers::dimmed(under) != native[i]
-                {
+                // Require both an independently identified sprite and this
+                // exact scanline composite. Never publish its undimmed ink.
+                let under = layers.underneath(i);
+                if !self.through_veil(i, color, under, native[i]) {
                     self.scene[i] = MASK;
                     continue;
                 }
-                pixel = (source, native[i]);
+                pixel = (under.0, native[i]);
             } else if on_map && !in_window && !opening && (tag == 2 || role == Some(Role::Marker)) {
                 // Text and the map share a priority. Keep a partial map on
                 // the main panel when its complete split is not available.
@@ -282,7 +314,7 @@ impl Planes {
             anchor: (x, y),
             previous,
             bounds: [x0 - x, y0 - y, x1 - x, y1 - y],
-            lift: s.lift,
+            lift: 0,
         });
         let atlas = batch.atlas_mut();
         for j in y0..y1 {
@@ -300,8 +332,10 @@ impl Planes {
                     self.scene[i] | ALPHA
                 };
                 if let Some((u, v)) = card {
-                    atlas[(v + (j - y0) as usize) * STRIDE + u + (k - x0) as usize] = c;
-                    if s.layer != Layer::Shadow && !s.marker && owner != 0 {
+                    let shaded = s.layer == Layer::Body && self.shaded(i);
+                    atlas[(v + (j - y0) as usize) * STRIDE + u + (k - x0) as usize] =
+                        if shaded { (c & RGB) | DIMMED } else { c };
+                    if !shaded && s.layer != Layer::Shadow && !s.marker && owner != 0 {
                         shadow.cast(atlas, k, j, y);
                     }
                 } else if self.front[i] == 0 {
