@@ -136,6 +136,40 @@ fn actors(list: &mut DisplayList) {
 }
 
 #[test]
+fn an_unpaired_team_body_uses_only_current_owner_pixels_and_never_creates_a_disk() {
+    for (visible, same, leader) in [
+        (true, true, true),
+        (true, true, false),
+        (true, false, false),
+        (false, true, true),
+    ] {
+        let (mut list, mut lights) = scene();
+        actors(&mut list);
+        list.current[4] = Piece::default();
+        let mut pose = list.current[2].pose.unwrap();
+        pose.id |= 1 << 63;
+        list.current[2].pose = Some(pose);
+        list.current[2].visible = visible;
+        pose.id += u64::from(!same);
+        lights.native[0] = Some((2, pose, leader));
+        list.light = Some(Box::new(lights));
+        list.light_scene();
+        assert_eq!(list.stats.outlines, usize::from(same && visible));
+        assert_eq!((list.stats.costumes, list.stats.shadows), (0, 0));
+        assert!(list.current[2].joined.is_none());
+        if same && visible {
+            let ink = list.current[2].relief_ink(&list).unwrap();
+            assert!(ink.pivot.is_none() && !ink.substitute);
+            assert_eq!(ink.pixel(&list, 80, 54), 0xff0099ff);
+            assert_eq!(ink.pixel(&list, 81, 54), if leader { LEADER } else { ALLY });
+            assert_eq!(ink.pixel(&list, 82, 54), 0);
+        } else {
+            assert!(list.current[2].patch.is_none());
+        }
+    }
+}
+
+#[test]
 fn a_painted_floor_keeps_verified_ally_ink_and_the_original_contact() {
     let (mut list, mut lights) = scene();
     actors(&mut list);

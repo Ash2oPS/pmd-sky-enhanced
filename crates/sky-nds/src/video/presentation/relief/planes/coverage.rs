@@ -81,7 +81,8 @@ impl Coverage {
             include(usize::from(i));
         }
         let mut result = Stamp::new(source.layer, pivot.unwrap_or_default(), source.id);
-        result.marker = source.layer == Layer::Effect;
+        result.marker =
+            source.layer == Layer::Effect || (source.layer == Layer::Body && pivot.is_none());
         for row in y..b {
             for col in x..r {
                 if self.pixel(planes, list, col, row) != 0 {
@@ -140,7 +141,8 @@ impl Coverage {
                     for col in (left - 1).max(l)..(right + 1).min(r) {
                         let p = self.pixel(planes, list, col, row);
                         atlas[at + (u as i32 + col - left) as usize] = p;
-                        if matches!(s.layer, Layer::Body | Layer::Item)
+                        if !s.marker
+                            && matches!(s.layer, Layer::Body | Layer::Item)
                             && p >> 24 == 255
                             && (left..right).contains(&col)
                             && (top..bottom).contains(&row)

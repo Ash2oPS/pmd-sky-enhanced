@@ -46,7 +46,7 @@ impl Piece {
     }
 
     pub(in super::super) fn relief_ink(self, list: &DisplayList) -> Option<Ink> {
-        if !self.visible || (!self.extra && self.joined.is_none()) {
+        if !self.visible || (!self.extra && self.joined.is_none() && self.patch.is_none()) {
             return None;
         }
         let p = self.pose?;

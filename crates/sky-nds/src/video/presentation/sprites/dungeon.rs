@@ -91,6 +91,19 @@ impl DisplayList {
             h: 192,
             ..Pose::default()
         };
+        // Capture the unique hardware correlation before adding any
+        // synthetic border commands. Owner tags decide visibility later.
+        if let Some(light) = self.light.as_mut() {
+            for (slot, native) in light.native.iter_mut().enumerate() {
+                if let Some((body, leader)) = map.native_team_body(slot)
+                    && let Some(p) = bounds(body).filter(|p| inside(*p))
+                    && let Some(i) = attrs.iter().position(|a| *a == body.attributes)
+                    && self.current[i].pose == Some(p)
+                {
+                    *native = Some((i, p, leader));
+                }
+            }
+        }
         map.edge_pairs(
             attrs,
             |n| memory.byte(OBJ[0], n),

@@ -46,6 +46,7 @@ pub(in crate::video::presentation) struct Lighting {
     subjects: Vec<Subject>,
     last: Vec<Motion>,
     latch: latch::Contact,
+    pub(super) native: [Option<(usize, super::Pose, bool)>; 4],
     floor: [u64; 512],
     mask: Box<[u8]>,
     shade: Box<[u8]>,
@@ -60,6 +61,7 @@ impl Lighting {
             subjects: Vec::with_capacity(SUBJECTS),
             last: Vec::with_capacity(SUBJECTS),
             latch: latch::Contact::default(),
+            native: [None; 4],
             floor: [0; 512],
             mask: vec![0; MAX_SIDE * (384 + 2 * super::super::SPRINT_MARGIN as usize)]
                 .into_boxed_slice(),
@@ -72,6 +74,7 @@ impl Lighting {
 
     pub(super) fn begin(&mut self, matched: bool) {
         self.latch.advance(matched);
+        self.native.fill(None);
         self.last.clear();
         if matched {
             self.last
@@ -259,6 +262,11 @@ impl DisplayList {
         for i in 0..lights.subjects.len() {
             lights.paint(self, lights.subjects[i]);
         }
+        for (slot, pose, leader) in lights.native.into_iter().flatten() {
+            if self.current[slot].pose == Some(pose) {
+                lights.native_rim(self, slot, if leader { LEADER } else { ALLY });
+            }
+        }
         self.light = Some(lights);
     }
 
@@ -318,6 +326,25 @@ fn find(current: &[Piece], id: u64) -> Option<usize> {
 }
 
 impl Lighting {
+    // Native scanout remains the only source for an airborne or struck
+    // teammate without a qualified contact. Never erase a disk or a strip.
+    fn native_rim(&mut self, list: &mut DisplayList, slot: usize, tint: u32) {
+        let piece = list.current[slot];
+        if !piece.visible || piece.patch.is_some() || piece.joined.is_some() {
+            return;
+        }
+        let Some(p) = Patch::from_piece(piece) else {
+            return;
+        };
+        let Some(dest) = reserve(&mut self.cursor, list, p.x - 1, p.y - 1, p.w + 2, p.h + 2) else {
+            return;
+        };
+        dest.copy::<false>(list, p);
+        rim(list, dest, tint);
+        list.current[slot].patch = Some(dest);
+        list.stats.outlines += 1;
+    }
+
     fn ambient(&mut self, list: &mut DisplayList) {
         let size = list.width * list.view.source_height();
         let mut applied = 0;

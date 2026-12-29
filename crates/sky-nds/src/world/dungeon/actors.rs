@@ -105,6 +105,31 @@ impl Dungeon<'_> {
         (0..COUNT).filter_map(|n| Some(self.candidate(n)?.actor))
     }
 
+    // A hit can hide the disk or raise the body. The caller must still
+    // match a unique, complete, on-panel OBJ and use only its owner pixels.
+    // This evidence grants neither a replacement nor a projected shadow.
+    pub(crate) fn native_team_body(&self, slot: usize) -> Option<(Fragment, bool)> {
+        if slot >= 4 || self.pending_scroll() || self.scene.targeting() {
+            return None;
+        }
+        let actor = self.candidate(slot)?;
+        let data = self.scene.data;
+        let info = MONSTERS + MONSTER_SIZE * slot;
+        if data[info + 6] != 0
+            || data[info + 7] > 1
+            || usize::from(half(data, info + 12)) != slot
+            || half(data, info + 2) != actor.actor.kind
+            || (0..COUNT).any(|j| {
+                j != slot
+                    && word(data, ENTITIES + j * ENTITY_SIZE) == 1
+                    && half(data, ENTITIES + j * ENTITY_SIZE + 0x26) == actor.actor.id
+            })
+        {
+            return None;
+        }
+        Some((actor.pose(self.ram)?.body, data[info + 7] == 1))
+    }
+
     pub(crate) fn fragments(&self) -> impl Iterator<Item = Fragment> + '_ {
         (0..COUNT).filter_map(|n| {
             if self.pending_scroll() {
