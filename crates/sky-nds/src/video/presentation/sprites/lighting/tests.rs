@@ -136,6 +136,25 @@ fn actors(list: &mut DisplayList) {
 }
 
 #[test]
+fn a_painted_floor_keeps_verified_ally_ink_and_the_original_contact() {
+    let (mut list, mut lights) = scene();
+    actors(&mut list);
+    lights.live = false;
+    lights.floor.fill(0);
+    lights.subjects.push(subject());
+    list.light = Some(Box::new(lights));
+    list.light_scene();
+    assert_eq!(list.stats.outlines, 1);
+    assert_eq!((list.stats.ambient, list.stats.shadows), (0, 0));
+    assert!(list.current[4].visible && list.current[4].patch.is_none());
+    let body = list.current[2].patch.unwrap();
+    assert_eq!(
+        list.pixels[body.at(list.width, 81 - body.x, 54 - body.y)],
+        LEADER
+    );
+}
+
+#[test]
 fn team_has_one_translucent_pixel_and_never_tints_a_native_overlay() {
     for (member, leader, expected) in [
         (Some(0), true, LEADER),

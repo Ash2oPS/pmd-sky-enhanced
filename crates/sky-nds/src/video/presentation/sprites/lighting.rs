@@ -243,12 +243,14 @@ impl DisplayList {
         let Some(mut lights) = self.light.take() else {
             return;
         };
+        lights.cursor = (0, self.height);
         if lights.live {
-            lights.cursor = (0, self.height);
             lights.ambient(self);
-            for i in 0..lights.subjects.len() {
-                lights.paint(self, lights.subjects[i]);
-            }
+        }
+        // A painted arena lacks modular floor samples. Its independently
+        // verified team silhouettes still own their drawings and rims.
+        for i in 0..lights.subjects.len() {
+            lights.paint(self, lights.subjects[i]);
         }
         self.light = Some(lights);
     }
@@ -558,7 +560,7 @@ impl Lighting {
         } else {
             original
         };
-        if list.current[base].visible {
+        if self.live && list.current[base].visible {
             if let Some(shade) = self.projection(list, result, foot) {
                 list.current[base].patch = Some(shade);
                 list.stats.shadows += 1;

@@ -78,6 +78,34 @@ fn probe(f: &Fixture, a: u16, b: u16) -> Option<Dungeon<'_>> {
 }
 
 #[test]
+fn a_fixed_beach_arena_cross_fades_with_the_leader_on_the_spawn_tile() {
+    let mut f = formation(false);
+    f.ram[CAM + 0x21] = 0;
+    f.ram[CAM + 0x23] = 1;
+    write16(&mut f.ram, START + GEN + 0x10, 170);
+    for (a, b) in [(0x4001, 0x8001), (0, 0)] {
+        assert_eq!(probe(&f, a, b).unwrap().camera(), center(HOME));
+        for at in [
+            CAM + 0x21,
+            CAM + 0x24,
+            CAM + 0x31,
+            CAM + 0x38,
+            ACTOR + 8,
+            ACTOR + 0x20,
+            START + GEN + 0x10,
+            START + GEN + 0x8c1c,
+        ] {
+            f.ram[at] ^= 1;
+            assert!(probe(&f, a, b).is_none());
+            f.ram[at] ^= 1;
+        }
+    }
+    for (a, b) in [(0x4001, 0), (0, 0x8001), (0x4001, 0x4001), (0x4002, 0x8002)] {
+        assert!(probe(&f, a, b).is_none());
+    }
+}
+
+#[test]
 fn the_spawn_pose_stays_on_screen_through_the_first_reservation() {
     for (starting, brightness) in [(false, 0x8001), (false, 0), (true, 0)] {
         let f = formation(starting);

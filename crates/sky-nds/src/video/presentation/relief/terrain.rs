@@ -280,9 +280,15 @@ pub(super) fn raster(
                 let samples = &mut samples[pos..pos + size];
                 let (paint, meta) = atlas.split_at_mut(HEIGHT * STRIDE);
                 for (j, pixel) in paint[dst..dst + size].iter_mut().enumerate() {
-                    let k = ink(tile, bits, wx as usize + j);
+                    let mut k = ink(tile, bits, wx as usize + j);
                     if k.is_multiple_of(16) {
-                        return None;
+                        // The fixed painting may end inside the projection
+                        // margin. Transparent BG3 exposes the backdrop, not
+                        // colour zero of the tile's local palette bank.
+                        if profile.theme < 170 {
+                            return None;
+                        }
+                        k = 0;
                     }
                     samples[j] = inks.sample(profile.theme, samples[j].surface, k);
                     // This byte is replaced with the terrain kind after the

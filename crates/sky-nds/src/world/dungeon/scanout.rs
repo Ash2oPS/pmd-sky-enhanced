@@ -70,8 +70,6 @@ impl Scene<'_> {
         let now = centered(self.focus);
         self.normal_reset()
             && io.len() >= 0x106e
-            && half(io, 0x6c) == half(io, 0x106c)
-            && d[CAMERA + 0x23] == 0
             && d[CAMERA + 0x2d] == 0
             && point(d, CAMERA + 4) == self.focus
             && point(d, CAMERA + 8) == now
@@ -86,12 +84,34 @@ impl Scene<'_> {
             && placed(d, ENTITIES + 12, now)
             && placed(d, ENTITIES + 20, now)
             && point(d, ENTITIES + 0x2c + 0x1c) == (128, 108)
+            && self.entry_latch(half(io, 0x6c), half(io, 0x106c))
+    }
+
+    fn entry_latch(&self, main: u16, secondary: u16) -> bool {
+        let d = self.data;
+        if d[CAMERA + 0x23] == 1 {
+            // The beach fight cross-fades from white on A and black on B.
+            // The allies do not spawn on adjacent tiles here. Validate the
+            // stationary leader only. All terrain and actor checks still run.
+            return matches!((main, secondary), (0x4001, 0x8001) | (0, 0))
+                && half(d, GEN + 0x10) == 170
+                && d[CAMERA + 0x21] == 0
+                && d[CAMERA + 0x24] == 1
+                && d[CAMERA + 0x31] == 1
+                && d[CAMERA + 0x38..CAMERA + 0x44] == [0xff; 12]
+                && point(d, GEN + 0x8c1c) == self.focus
+                && point(d, ENTITIES + 4) == self.focus
+                && point(d, ENTITIES + 8) == (-2, -2)
+                && d[ENTITIES + 0x20] == 1
+                && half(d, ENTITIES + 0x26) != 0;
+        }
+        main == secondary
             && ((d[CAMERA + 0x24] == 1
-                && half(io, 0x6c) == 0x8001
+                && main == 0x8001
                 && d[CAMERA + 0x31] == 1
                 && point(d, ENTITIES + 4) == self.focus
                 && point(d, ENTITIES + 8) == self.focus)
-                || self.spawn_latch(half(io, 0x6c)))
+                || self.spawn_latch(main))
     }
 
     // At floor entry previous tiles are (-2,-2). This is only a sentinel,
