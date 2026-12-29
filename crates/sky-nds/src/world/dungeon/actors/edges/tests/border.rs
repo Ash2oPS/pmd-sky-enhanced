@@ -122,6 +122,36 @@ fn the_earlier_single_body_needs_the_live_step_and_disk_even_beyond_the_corner()
 }
 
 #[test]
+fn an_ascending_landscape_pose_keeps_its_disk_at_the_edge() {
+    let mut f = at_edge(false, true, 0, 108);
+    put(&mut f.ram, FRAMES + 0x24, 0x41ec);
+    put(&mut f.ram, FRAMES + 0x26, 0x88f0);
+    put32(&mut f.ram, GROUP + 0x40, 4);
+    f.set(2, [0x6058, 0x81f0, 0xc50]);
+    f.set(3, f.attrs[4]);
+    f.set(4, [0x200, 0, 0]);
+    let sample = |f: &Fixture| {
+        let mut got = Vec::new();
+        f.map().unwrap().edge_pairs(
+            &f.attrs,
+            |n| f.obj[n],
+            |_, n| f.palette[n],
+            |body, disk, side| {
+                assert!(side.is_none());
+                got.push((body.x, body.y, disk.x, disk.y));
+            },
+        );
+        got
+    };
+    assert_eq!(sample(&f), [(-16, 88, -4, 104)]);
+    f.obj[BODY + 511] ^= 1;
+    assert!(sample(&f).is_empty());
+    f.obj[BODY + 511] ^= 1;
+    f.set(3, [0x2068, 1, 0xdd4]);
+    assert!(sample(&f).is_empty());
+}
+
+#[test]
 fn a_wrapped_triple_needs_current_pixels_light_and_both_lists() {
     let mut f = at_edge(true, true, 0, 0);
     assert!(triple(&f).is_some());

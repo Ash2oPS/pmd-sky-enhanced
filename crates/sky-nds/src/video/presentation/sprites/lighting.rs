@@ -9,6 +9,7 @@ use crate::{
     },
 };
 
+mod latch;
 #[cfg(test)]
 mod tests;
 
@@ -44,6 +45,7 @@ struct Subject {
 pub(in crate::video::presentation) struct Lighting {
     subjects: Vec<Subject>,
     last: Vec<Motion>,
+    latch: latch::Contact,
     floor: [u64; 512],
     mask: Box<[u8]>,
     shade: Box<[u8]>,
@@ -57,6 +59,7 @@ impl Lighting {
         Self {
             subjects: Vec::with_capacity(SUBJECTS),
             last: Vec::with_capacity(SUBJECTS),
+            latch: latch::Contact::default(),
             floor: [0; 512],
             mask: vec![0; MAX_SIDE * (384 + 2 * super::super::SPRINT_MARGIN as usize)]
                 .into_boxed_slice(),
@@ -68,6 +71,7 @@ impl Lighting {
     }
 
     pub(super) fn begin(&mut self, matched: bool) {
+        self.latch.advance(matched);
         self.last.clear();
         if matched {
             self.last
@@ -101,6 +105,9 @@ impl Lighting {
             .map(Motion::footing)
             .or_else(|| map.footing(body, shadow, strip, byte))
         {
+            if foot.leader && strip.is_none() {
+                self.latch.record(memory, body, shadow, foot);
+            }
             self.subjects.push(Subject {
                 foot,
                 motion,
@@ -505,7 +512,15 @@ impl Lighting {
                     && (-127..=127).contains(&d.anchor_x)
                     && (-127..=127).contains(&d.anchor_y)
                     && d.pixels.len() == 4 * d.width * d.height
-                    && d.pixels.as_chunks::<4>().0.iter().any(|v| v[3] == 255)
+                    // A trimmed replacement can be wholly under a window
+                    // while the original pose still has visible pixels.
+                    && d.pixels.as_chunks::<4>().0.iter().enumerate().any(|(i, v)| {
+                        v[3] == 255 && unmasked(
+                            list,
+                            foot.x - d.anchor_x + (i % d.width) as i32,
+                            foot.y - d.anchor_y + (i / d.width) as i32,
+                        )
+                    })
             });
         let ext = extra.unwrap_or(original);
         let (left, top, right, bottom) = if let Some(d) = &replacement {
@@ -536,19 +551,13 @@ impl Lighting {
                 return;
             };
             if let Some(draw) = replacement {
-                let mut visible = false;
                 for (j, row) in draw.pixels.chunks_exact(draw.width * 4).enumerate() {
                     let at = dest.at(list.width, 1, 1 + j as i32);
                     for (i, p) in row.as_chunks::<4>().0.iter().enumerate() {
                         if p[3] == 255 && unmasked(list, left + i as i32, top + j as i32) {
                             list.pixels[at + i] = u32::from_le_bytes(*p);
-                            visible = true;
                         }
                     }
-                }
-                if !visible {
-                    (self.cursor, list.height) = old;
-                    return;
                 }
             } else {
                 dest.copy::<false>(list, original);

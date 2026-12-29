@@ -22,6 +22,8 @@ impl Dungeon<'_> {
         let direction = match (to.0 - from.0, to.1 - from.1) {
             (-1, 0) => 6,
             (0, -1) => 4,
+            (1, 0) => 2,
+            (0, 1) => 0,
             _ => return None,
         };
         let mut partners = (1..4).filter(|i| {
@@ -56,7 +58,6 @@ impl Dungeon<'_> {
                 || source.member != Some(i as u8)
                 || source.leader != (i == 0)
                 || source.size != 1
-                || (p.width, p.height) != (32, 32)
             {
                 return None;
             }
@@ -73,10 +74,12 @@ impl Dungeon<'_> {
                     .filter(|a| **a == ground.attributes)
                     .count()
                     != 2
-                || self.motion(p.body, ground, None, byte)?.frame != 0
             {
                 return None;
             }
+            // Opposite walks need not share an animation phase. Prove
+            // each uploaded frame with its own clock, texture and offset.
+            self.motion(p.body, ground, None, byte)?;
             colors(self.ram, c, color)?;
             Some(pair)
         };

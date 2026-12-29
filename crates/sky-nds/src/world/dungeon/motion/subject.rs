@@ -62,7 +62,7 @@ impl<'a> Subject<'a> {
         let member = team.then_some(i as u8);
         let animation = data[e + 0xae + usize::from(map.scene.held_actor(e))];
         let direction = actor.actor.direction;
-        let attack = matches!(animation, 1 | 2 | 4);
+        let attack = matches!(animation, 1..=4);
         let size = data[m + 0x220];
         if !(1..SPECIES_COUNT).contains(&usize::from(raw))
             || raw == 600

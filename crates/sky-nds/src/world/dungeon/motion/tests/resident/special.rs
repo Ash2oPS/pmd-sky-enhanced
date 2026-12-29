@@ -166,6 +166,27 @@ fn matching_disk_commands_require_a_reciprocal_midpoint() {
         mask
     };
     assert_eq!(check(&r, &attrs, 0), 3);
+    // At the same midpoint the other way round, a walking partner can
+    // already be on the second step of its own animation.
+    let mut reversed = r.clone();
+    for (a, old, new, dir) in [(E, 10, 11, 2), (e, 11, 10, 6)] {
+        short(&mut reversed, a + 8, old);
+        short(&mut reversed, a + 4, new);
+        write(
+            &mut reversed,
+            D + CELLS + 20 * cell((i32::from(new), 9)).unwrap() + 12,
+            RAM_BASE + a as u32,
+        );
+        short(&mut reversed, a + 0xb0, dir * 0x101);
+        short(&mut reversed, a + 0x2c + 0x78, dir);
+    }
+    short(&mut reversed, CLOCK + 14, 0);
+    write(&mut reversed, c + 0x4c, RAM_BASE + CLOCK as u32 + 24);
+    short(&mut reversed, c + 6, 4);
+    short(&mut reversed, c + 12, 7);
+    assert_eq!(check(&reversed, &attrs, 0), 3);
+    short(&mut reversed, c + 6, 3);
+    assert_eq!(check(&reversed, &attrs, 0), 0);
     short(&mut r, e + 0x26, 31);
     assert_eq!(check(&r, &attrs, 0), 0);
     short(&mut r, e + 0x26, 32);

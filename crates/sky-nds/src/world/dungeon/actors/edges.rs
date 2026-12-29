@@ -377,15 +377,29 @@ impl Dungeon<'_> {
         mut add: impl FnMut(Fragment, Fragment, Option<Fragment>),
     ) {
         let d = self.scene.data;
-        if !self.linear_objects || self.terrain.is_none() || d[CAMERA + 0x31] != 0 {
+        if !self.linear_objects || self.terrain.is_none() {
             return;
         }
         let pending = self.pending_scroll();
+        let opening = d[CAMERA + 0x31] != 0;
+        if opening
+            && (d[CAMERA + 0x31] != 1
+                || d[CAMERA + 0x20] != 3
+                || d[CAMERA + 0x2f] != 1
+                || d[CAMERA + 0x35] != 0
+                || d[CAMERA + 0x2c] != 0
+                || pending
+                || self.origin != point(d, CAMERA + 8))
+        {
+            return;
+        }
         let Some(live) = Live::scan(self.ram, attrs, pending) else {
             return;
         };
         if live.queue == Queue::BeforeHit {
-            self.impact_pairs(&live, &byte, &color, add);
+            if !opening {
+                self.impact_pairs(&live, &byte, &color, add);
+            }
             return;
         }
         for slot in 0..COUNT {
@@ -406,6 +420,20 @@ impl Dungeon<'_> {
             let mut shade = shadow(&actor, pose.body, size, team);
             let sw = if size == 0 { 8 } else { 16 };
             if !shadow_shape(shade, team, &byte) {
+                continue;
+            }
+            // The floor tutorial can keep the camera in its opening state.
+            // Only annotate fully submitted idle allies still in their
+            // initial formation; never extend a clipped command.
+            if opening {
+                if team
+                    && slot < 4
+                    && point(d, e + 8) == (-2, -2)
+                    && half(d, e + 0xae) == 0x0707
+                    && let Some((body, ground)) = self.resident_pair(pose.body, &live, &byte)
+                {
+                    add(body, ground, None);
+                }
                 continue;
             }
             if slot == 0

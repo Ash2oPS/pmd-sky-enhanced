@@ -80,18 +80,20 @@ impl Dungeon<'_> {
         let Group { body, ground, .. } = pair;
         let (w, h) = size;
         let disk = if source.size == 0 { 8 } else { 16 };
-        let wide = source.member.is_some() && !matches!(source.animation, 1 | 2 | 4);
-        // A short, horizontal ally can use a single 32×16 idle cell on
-        // the targeting grid. Both the ground and the complete live body
-        // still have to be present in their native hardware slots.
+        let wide = source.member.is_some() && !matches!(source.animation, 1..=4);
+        // A hovering ally can alternate landscape and square cells while
+        // walking, or reuse a landscape cell at several idle heights. Keep
+        // the grid's raised body priority separate from ordinary movement.
         let horizontal = size == (32, 16)
-            && self.scene.targeting()
             && source.member.is_some()
-            && source.animation == 7
             && pair.strip.is_none()
-            && body.attributes[0] & 0xff00 == 0x6000
+            && body.attributes[0] & 0xc000 == 0x4000
             && body.attributes[1] & 0xe000 == 0x8000
-            && body.attributes[2] & 0x0c00 == 0x0800;
+            && match body.attributes[2] & 0x0c00 {
+                0x0800 => self.scene.targeting() && source.animation == 7,
+                0x0c00 => !self.scene.targeting() && matches!(source.animation, 0..=4 | 7),
+                _ => false,
+            };
         if !(matches!(size, (16 | 32, 32)) || horizontal)
             || body.attributes[0] & 0x3f00 != if wide { 0x2000 } else { 0 }
             || body.x < 0
@@ -154,5 +156,21 @@ impl Live<'_> {
             && self
                 .hardware_slots(shown)
                 .is_some_and(|slots| self.queue_slots(prepared) == Some(slots))
+    }
+
+    // A single new command can shift neither, one, or both slots by one.
+    // The positions must still be consistent with exactly one insertion.
+    pub(super) fn inserted_slot(&self, shown: Group, prepared: Group) -> bool {
+        self.grouped.len() == (self.submitted.len() + 1) * 8
+            && self
+                .hardware_slots(shown)
+                .zip(self.queue_slots(prepared))
+                .is_some_and(|((body, disk), (next_body, next_disk))| {
+                    body < disk
+                        && matches!(
+                            (next_body.checked_sub(body), next_disk.checked_sub(disk)),
+                            (Some(0), Some(0 | 1)) | (Some(1), Some(1))
+                        )
+                })
     }
 }

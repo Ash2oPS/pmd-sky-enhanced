@@ -167,6 +167,11 @@ impl Dungeon<'_> {
             strip,
         };
         let source = Subject::read(self, body)?;
+        // Groups 2 and 3 can prove a native attachment. They have no
+        // corresponding external frame contract and never drive a swap.
+        if matches!(source.animation, 2 | 3) {
+            return None;
+        }
         let c = source.actor.control;
         let sequence = Sequence::read(self.ram, source.header, source.animation, source.direction)?;
         let mut displayed = None;

@@ -260,6 +260,67 @@ fn horizontal_exception_requires_a_single_priority_two_idle_ally_on_the_grid() {
 }
 
 #[test]
+fn tutorial_before_the_numeric_hud_requires_an_idle_ally_and_a_live_disk() {
+    let (mut r, mut attrs) = base(false, false);
+    r[D + CAMERA + 0x20] = 3;
+    r[D + CAMERA + 0x2f] = 1;
+    r[D + CAMERA + 0x31] = 1;
+    write(&mut r, E + 8, 0xfffe_fffe);
+    for cleared in [false, true] {
+        if cleared {
+            prepare(&mut r, &[]);
+        }
+        let visible = sample(&r, &attrs, false, false);
+        assert_eq!(visible.len(), 1);
+        assert!(visible[0].0.leader);
+        assert!(sample(&r, &attrs, true, false).is_empty());
+        assert!(sample(&r, &attrs, false, true).is_empty());
+        for at in [E + 8, M + 6, D + CAMERA + 0x20, D + CAMERA + 0x2c] {
+            r[at] ^= 1;
+            assert!(sample(&r, &attrs, false, false).is_empty());
+            r[at] ^= 1;
+        }
+        attrs[1][1] -= 1;
+        assert!(sample(&r, &attrs, false, false).is_empty());
+        attrs[1][1] += 1;
+    }
+}
+
+#[test]
+fn a_hovering_partner_keeps_a_horizontal_pose_while_the_next_pose_uploads() {
+    for (animation, flip) in [(0, 0), (7, 0x1000)] {
+        let (mut r, mut attrs) = horizontal_partner(flip);
+        let e = E + ENTITY_SIZE;
+        let c = e + 0x2c;
+        r[D + CAMERA + 0x35] = 0;
+        r[D + CAMERA + 0x20] = 0;
+        short(&mut r, c + 0x1a, 0xc00);
+        short(&mut r, e + 0xae, animation * 0x101);
+        short(&mut r, c + 0x76, animation);
+        r.copy_within(GROUPS + 56..GROUPS + 64, GROUPS);
+        // The airborne pixels and the 8x8 disk have independent offsets.
+        short(&mut r, FIRST + 4, 0x41ec);
+        attrs[0] = [0x6058, 0x8070 | flip, 0xc50];
+        prepare(&mut r, &attrs[..2]);
+        short(&mut r, c, 0x8800);
+        short(&mut r, c + 6, 4);
+        short(&mut r, c + 12, 7);
+        write(&mut r, c + 0x4c, RAM_BASE + CLOCK as u32 + 24);
+        short(&mut r, c + 0x3a, 1);
+        let got = sample(&r, &attrs, false, false);
+        assert_eq!(got.len(), 1);
+        let (foot, motion) = got[0];
+        assert_eq!((foot.x, foot.y, foot.member), (128, 108, Some(1)));
+        assert_eq!(motion.unwrap().frame, 0);
+        assert!(sample(&r, &attrs, true, false).is_empty());
+        assert!(sample(&r, &attrs, false, true).is_empty());
+        attrs[1][0] -= 1;
+        prepare(&mut r, &attrs[..2]);
+        assert!(sample(&r, &attrs, false, false).is_empty());
+    }
+}
+
+#[test]
 fn old_body_can_share_its_picture_with_a_new_step() {
     for repeat in [true, false] {
         let (mut r, attrs) = base(false, false);
@@ -386,6 +447,41 @@ fn a_new_idle_picture_in_the_queue_does_not_replace_the_old_physical_anchor() {
 }
 
 #[test]
+fn closing_a_floor_tip_preserves_the_submitted_idle_body_during_the_two_pixel_rise() {
+    let (mut r, attrs) = base(false, false);
+    next_step(&mut r, false);
+    write(&mut r, E + 8, 0xfffe_fffe);
+    short(&mut r, C, 0x8000);
+    short(&mut r, C + 0x3c, 1);
+    short(&mut r, C + 0x22, (-2i16) as u16);
+    short(&mut r, CLOCK + 18, (-2i16) as u16);
+    let mut rising = attrs[0];
+    rising[0] -= 2;
+    for insertion in 0..=2 {
+        let mut queued = vec![rising, attrs[1]];
+        queued.insert(insertion, [0x2010, 0, 0x10]);
+        prepare(&mut r, &queued);
+        let got = sample(&r, &attrs, false, false);
+        assert_eq!(got.len(), 1);
+        assert!(got[0].0.leader && got[0].1.is_none());
+        assert!(sample(&r, &attrs, false, true).is_empty());
+        for at in [E + 8, CLOCK + 18, C + 6] {
+            r[at] ^= 1;
+            assert!(sample(&r, &attrs, false, false).is_empty());
+            r[at] ^= 1;
+        }
+    }
+    for invalid in [
+        [rising, attrs[1], attrs[1]],
+        [rising, rising, attrs[1]],
+        [attrs[1], rising, [0x2010, 0, 0x10]],
+    ] {
+        prepare(&mut r, &invalid);
+        assert!(sample(&r, &attrs, false, false).is_empty());
+    }
+}
+
+#[test]
 fn grid_switch_uses_the_displayed_camera_during_reset_and_repopulation() {
     for enemy in [false, true] {
         let (mut r, attrs) = base(true, enemy);
@@ -442,6 +538,30 @@ fn a_secondary_attack_asset_needs_the_species_and_a_real_old_step() {
     assert_eq!(got[0].1.unwrap().animation, 1);
     short(&mut r, FILES + 56 + 0x24, 4);
     assert!(sample(&r, &attrs, false, false).is_empty());
+}
+
+#[test]
+fn a_hovering_attack_follows_the_submitted_disk_only_with_the_matching_asset() {
+    for action in [2, 3] {
+        let (mut r, mut attrs) = attack(action);
+        // Both the body and its shadow move two pixels during the wind-up.
+        short(&mut r, CLOCK + 4, 2);
+        short(&mut r, CLOCK + 8, 2);
+        attrs[0][1] += 2;
+        attrs[1][1] += 2;
+        prepare(&mut r, &attrs[..2]);
+        let got = sample(&r, &attrs, false, false);
+        assert_eq!(got.len(), 1);
+        let (foot, motion) = got[0];
+        assert!(motion.is_none());
+        assert_eq!((foot.x, foot.y, foot.member), (130, 108, Some(0)));
+        assert!(sample(&r, &attrs, false, true).is_empty());
+        for at in [E + 0x28, FILES + 56 + 0x24, CLOCK + 8] {
+            r[at] ^= 1;
+            assert!(sample(&r, &attrs, false, false).is_empty());
+            r[at] ^= 1;
+        }
+    }
 }
 
 #[test]

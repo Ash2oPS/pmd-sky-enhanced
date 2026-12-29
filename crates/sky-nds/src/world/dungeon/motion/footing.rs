@@ -47,7 +47,7 @@ impl Dungeon<'_> {
             strip,
         };
         let source = Subject::read(self, body)?;
-        if source.animation == 2 {
+        if source.animation == 2 && strip.is_some() {
             return self.packed_footing(&source, group, &byte);
         }
         // A partner’s level-up can advance the idle control before the

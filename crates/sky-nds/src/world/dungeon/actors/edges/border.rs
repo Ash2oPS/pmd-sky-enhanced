@@ -61,7 +61,8 @@ impl Dungeon<'_> {
         let p = actor.first_part(self.ram, index)?;
         let tile = half(c, 0x32);
         let wide = c[0x41] & 16 != 0;
-        if !matches!((p.width, p.height), (16 | 32, 32))
+        let landscape = (p.width, p.height) == (32, 16) && wide && !p.split();
+        if !(matches!((p.width, p.height), (16 | 32, 32)) || landscape)
             || p.body.attributes[0] & 0x1f00 != 0
             || (p.split()
                 && (!wide || tile & 1 != 0 || shade.attributes[2] & 1023 != SHADOW_TILE + 4))
@@ -114,6 +115,7 @@ impl Dungeon<'_> {
             }
             if let Some(step) = self.motion(body, ground, strip, byte)
                 && wide == (step.member.is_some() && !matches!(step.animation, 1 | 4))
+                && (!landscape || matches!(step.animation, 0 | 7))
                 && lit(self.origin.0 + step.x, self.origin.1 + step.y - 1)
             {
                 if live.submitted(ground) != Some(true) || found.is_some() {

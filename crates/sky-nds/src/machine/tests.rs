@@ -22,6 +22,7 @@ mod dungeon_progress;
 mod dungeon_turns;
 mod floor_origin;
 mod french_start;
+mod hover;
 mod isolated_replay;
 mod menu_language;
 mod menu_video;

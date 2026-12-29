@@ -346,6 +346,9 @@ fn replacements_use_the_live_foot_and_respect_opaque_foreground() {
         list.light = Some(Box::new(lights));
         list.light_scene();
         assert_eq!(list.stats.costumes, usize::from(case == 0));
+        // A fully masked local drawing cannot suppress the visible native
+        // body's contour or leave the bright hardware disk on the floor.
+        assert_eq!((list.stats.outlines, list.stats.shadows), (1, 1));
         if case == 0 {
             let replaced = list.current[2].patch.unwrap();
             assert_eq!(
@@ -358,6 +361,10 @@ fn replacements_use_the_live_foot_and_respect_opaque_foreground() {
         } else {
             assert!(list.current[2].anchor.is_none());
             assert!(list.current[2].visible);
+            let p = list.current[2].patch.unwrap();
+            let at = p.at(list.width, 80 - p.x, 54 - p.y);
+            assert_eq!(list.pixels[at], 0xff0099ff);
+            assert_eq!(list.pixels[at + 1], LEADER);
         }
     }
 }

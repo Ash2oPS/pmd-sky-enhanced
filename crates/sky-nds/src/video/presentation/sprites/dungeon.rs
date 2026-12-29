@@ -6,7 +6,7 @@ use crate::{
     world::dungeon::{Dungeon, Fragment},
 };
 
-fn bounds(p: Fragment) -> Option<Pose> {
+pub(super) fn bounds(p: Fragment) -> Option<Pose> {
     let [a, b, c] = p.attributes;
     if a & 0x1f00 != 0
         || c & 0xc00 != 0xc00
@@ -30,7 +30,7 @@ fn overlaps(a: Pose, b: Pose) -> bool {
     a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y
 }
 
-fn inside(p: Pose) -> bool {
+pub(super) fn inside(p: Pose) -> bool {
     p.x >= 0 && p.y >= 0 && p.x + p.w <= 256 && p.y + p.h <= 192
 }
 
@@ -226,6 +226,7 @@ impl DisplayList {
             },
         );
         self.menu_lighting(map, memory, attrs, display, &mut cursor);
+        self.attack_contact(map, memory, attrs, display, &mut cursor);
     }
 
     pub(super) fn side_piece(

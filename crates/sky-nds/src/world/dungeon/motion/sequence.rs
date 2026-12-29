@@ -12,7 +12,7 @@ impl<'a> Sequence<'a> {
     pub(super) fn read(ram: &'a [u8], header: &[u8], animation: u8, direction: u8) -> Option<Self> {
         // Only groups whose clock and provenance were observed. Group 4
         // is species-specific. It never inherits a guessed action name.
-        if !matches!(animation, 0 | 1 | 4 | 6 | 7) {
+        if !matches!(animation, 0..=4 | 6 | 7) {
             return None;
         }
         Self::parse(ram, header, animation, direction)
