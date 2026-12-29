@@ -332,9 +332,10 @@ final class PlayerReliefGl {
         if (words[2] > 0) {
             if (words[12] != 0) glUseProgram(world.id);
             glBindVertexArray(cards);
-            // Only sprite pixels carry straight alpha. Terrain alpha encodes lens metadata.
+            // Blend straight RGB but replace the lens tag. Combining card and
+            // terrain alpha made the same team outline vary with the floor.
             glEnable(GL_BLEND);
-            glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+            glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ZERO);
             glDrawArraysInstanced(GL_TRIANGLES, 0, 6, words[2]);
             glDisable(GL_BLEND);
         }

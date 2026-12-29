@@ -5,6 +5,15 @@ use super::super::{
 };
 use super::{DisplayList, HEIGHT, Scene, WIDTH, half, word};
 
+/// Palettes and scanout already include master brightness. Only constrain
+/// newly generated light and shade to the same attainable channel range.
+pub(super) fn channel_limits(master: u16) -> (u8, u8) {
+    (
+        compositor::output(0, master) as u8,
+        compositor::output(0x7fff, master) as u8,
+    )
+}
+
 #[inline]
 pub(super) fn veil(color: u16) -> u16 {
     let dim = |channel: u16| ((channel & 31) * 15) >> 5;

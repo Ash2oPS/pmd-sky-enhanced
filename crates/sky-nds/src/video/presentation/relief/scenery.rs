@@ -124,6 +124,7 @@ impl Scenery {
         };
         let (w, h) = map.bounds();
         let brightness = half(io, 0x6c);
+        super::terrain::write_fade(atlas, brightness);
         let mut palette: [u32; 256] = if brightness & 31 == 0 {
             std::array::from_fn(|i| compositor::output(memory.color(0, false, i), 0))
         } else {

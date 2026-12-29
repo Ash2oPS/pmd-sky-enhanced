@@ -180,6 +180,18 @@ impl<'a> Contours<'a> {
     }
 }
 
+// The shoreline pass owns bit zero. Keep the two channel bounds in the
+// remaining bytes, with a zero word denoting an unrestricted frame.
+pub(super) fn write_fade(atlas: &mut [u32], master: u16) {
+    let (low, high) = super::super::stage::channel_limits(master);
+    let weight = if matches!(master >> 14, 1 | 2) {
+        (master & 31).min(16) as u8
+    } else {
+        0
+    };
+    atlas[TINT * STRIDE + 10] = u32::from_le_bytes([0, weight, low, 255 - high]);
+}
+
 pub(super) fn raster(
     map: &Dungeon<'_>,
     memory: &Memory,
@@ -192,9 +204,7 @@ pub(super) fn raster(
     let dark = pal.map(|c| compositor::output(veil(c), profile.brightness));
     let inks = roles(memory, profile, &pal);
     atlas[TINT * STRIDE] = inks.average;
-    // R is set by the shore pass. G stores the guest fade, so procedural
-    // pigments disappear with the source even when ambience is disabled.
-    atlas[TINT * STRIDE + 10] = u32::from((profile.brightness & 31).min(16)) << 8;
+    write_fade(atlas, profile.brightness);
     let vegetation = sky_relief::batch::tree_ground(profile.theme);
     if let Some(slot) = vegetation {
         atlas[TINT * STRIDE + 446] = colors[slot];
@@ -322,6 +332,36 @@ fn ridge(row: &mut [Sample]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn lens_limits_match_scanout_in_both_directions_and_clear_on_reuse() {
+        let flags = TINT * STRIDE + 10;
+        let mut atlas = vec![0; flags + 1];
+        for mode in [1, 2, 0, 3] {
+            for weight in 0..32 {
+                let master = mode << 14 | weight;
+                write_fade(&mut atlas, master);
+                let [shore, amount, low, lost] = atlas[flags].to_le_bytes();
+                assert_eq!(shore, 0);
+                assert_eq!(
+                    amount,
+                    if matches!(mode, 1 | 2) {
+                        weight.min(16) as u8
+                    } else {
+                        0
+                    }
+                );
+                let range = low..=255 - lost;
+                for gray in 0..32 {
+                    let value = compositor::output(gray * 0x421, master) as u8;
+                    assert!(range.contains(&value));
+                }
+                if amount == 16 {
+                    assert_eq!(range, if mode == 1 { 255..=255 } else { 0..=0 });
+                }
+            }
+        }
+    }
 
     fn material(theme: u16, k: usize) -> Surface {
         let inks = Inks {

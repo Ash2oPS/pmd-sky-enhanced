@@ -211,13 +211,56 @@ impl Tone {
 }
 
 impl DisplayList {
+    fn limit_light(&mut self) {
+        if self.brightness & 31 == 0 {
+            return;
+        }
+        let (low, high) = super::super::stage::channel_limits(self.brightness);
+        let rows = self.view.source_height();
+        let (world, rest) = self.pixels[..self.width * self.height].split_at_mut(self.width * rows);
+        // The intermediate 192 rows hold the native HUD and window mask.
+        // Their straight alpha and unmixed colours belong to the overlay.
+        let actors = &mut rest[self.width * super::super::HEIGHT..];
+        for p in world.iter_mut().chain(actors) {
+            let [b, g, r, a] = p.to_le_bytes();
+            if a != 0 {
+                *p = u32::from_le_bytes([
+                    b.clamp(low, high),
+                    g.clamp(low, high),
+                    r.clamp(low, high),
+                    a,
+                ]);
+            }
+        }
+    }
+
     pub(in super::super) fn paint_atmosphere(&mut self) {
         if let Some(light) = self.ambience.take() {
             if let Some(style) = light.style {
                 light.backdrop(self, style);
+                self.limit_light();
             }
             self.ambience = Some(light);
         }
+    }
+}
+
+#[test]
+fn lighting_respects_master_fades_without_reapplying_them_to_native_ink() {
+    let mut list = DisplayList::new();
+    list.width = 3;
+    list.view.margin = 1;
+    list.height = list.view.source_height() + super::super::HEIGHT + 1;
+    let sprite = list.width * (list.height - 1);
+    for (master, expected) in [(0x8008, 0xa6828000), (0x4008, 0xa6ff807d), (0, 0xa6ff8000)] {
+        list.brightness = master;
+        list.pixels[..sprite + 3].fill(0xa6ff8000);
+        list.pixels[1] = 0;
+        list.limit_light();
+        assert_eq!(list.pixels[0], expected);
+        assert_eq!(list.pixels[1], 0);
+        assert_eq!(list.pixels[6], 0xa6ff8000);
+        assert_eq!(list.pixels[sprite], expected);
     }
 }
 
