@@ -43,6 +43,10 @@ final class PlayerOptionsView extends View {
         cancelTouch();
     }
 
+    private int hit(float x, float y, float s) {
+        return PlayerOptions.hit((x - getWidth()/2f)/s + 620, (y - getHeight()/2f)/s + 540);
+    }
+
     @Override public boolean onTouchEvent(MotionEvent event) {
         float s = scale();
         int action = event.getActionMasked();
@@ -51,8 +55,7 @@ final class PlayerOptionsView extends View {
             cancelTouch();
             return true;
         }
-        int hit = PlayerOptions.hit((event.getX() - getWidth()/2f)/s + 620,
-                (event.getY() - getHeight()/2f)/s + 540);
+        int hit = hit(event.getX(), event.getY(), s);
         if (action == MotionEvent.ACTION_DOWN) {
             pressed = hit;
             pointer = event.getPointerId(0);
@@ -66,7 +69,15 @@ final class PlayerOptionsView extends View {
                 else invalidate();
             }
             cancelTouch();
-        } else if (hit != pressed) cancelTouch();
+        } else if (action == MotionEvent.ACTION_MOVE && hit == pressed && pressed >= 0) {
+            // A single batched move may cross a control boundary and come back.
+            for (int i = 0; i < event.getHistorySize(); i++) {
+                if (hit(event.getHistoricalX(i), event.getHistoricalY(i), s) != pressed) {
+                    cancelTouch();
+                    break;
+                }
+            }
+        } else cancelTouch();
         return true;
     }
 }

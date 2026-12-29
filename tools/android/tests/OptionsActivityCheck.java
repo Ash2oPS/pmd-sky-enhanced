@@ -217,6 +217,34 @@ public final class OptionsActivityCheck {
         assertEquals(0, activity.input().sample());
     }
 
+    @Test public void batchedTouchCannotLeaveAndReenterApplyBetweenFrames() {
+        open(true);
+        PlayerOptionsView view = menu();
+        view.layout(0, 0, 1280, 540);
+        click(view, 860, 290); // Enable relief on a letterboxed menu.
+        assertTrue(draft().depth);
+        for (boolean cross : new boolean[]{true, false}) {
+            touch(view, MotionEvent.ACTION_DOWN, 480, 480);
+            MotionEvent move = MotionEvent.obtain(time, ++time, MotionEvent.ACTION_MOVE,
+                    cross ? 740 : 478, 480, 0);
+            try {
+                move.addBatch(++time, 480, 480, 1, 1, 0);
+                assertEquals(1, move.getHistorySize());
+                assertTrue(view.dispatchTouchEvent(move));
+            } finally { move.recycle(); }
+            touch(view, MotionEvent.ACTION_UP, 480, 480);
+            if (cross) {
+                assertSame(view, menu());
+                assertFalse((boolean) getField(activity, "depth"));
+                assertTrue(draft().depth);
+            }
+        }
+        assertNull(menu());
+        assertTrue((boolean) getField(activity, "depth"));
+        assertTrue(activity.adaptive());
+        assertEquals(0, activity.input().sample());
+    }
+
     @Test public void retainedDraftAfterPauseRejectsPreviousDown() {
         open(false);
         PlayerOptionsView view = menu();
