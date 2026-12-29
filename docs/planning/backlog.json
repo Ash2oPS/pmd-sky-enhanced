@@ -7007,6 +7007,47 @@
       ],
       "features": [],
       "blocker": "Fournir les sources locales des portraits et animations des nouvelles formes. Les motifs synthétiques ne valident pas leur apparence."
+    },
+    {
+      "id": "GFX-022",
+      "title": "Stabiliser la présentation adaptative pendant les scènes et les combats",
+      "description": "Rejouer les transitions avec champ large, relief, éclairage, équipe et menus sur hôte.",
+      "objective": "Éviter les retours intempestifs au cadrage natif et conserver les personnages et les commandes.",
+      "priority": "P1",
+      "status": "REVIEW",
+      "milestone": "M00",
+      "dependencies": [
+        "GFX-013",
+        "GFX-020"
+      ],
+      "domain": "Rendu et composition",
+      "prerequisites": "Scènes européennes, trajet de test privé et références des menus existants.",
+      "approach": "Identifier les ruptures par trame, vérifier les plans de la scène courante et les cas de refus.",
+      "files": [
+        "crates/sky-nds/src/video/presentation.rs",
+        "crates/sky-nds/src/video/presentation",
+        "apps/android-player/src",
+        "tools/android/tests"
+      ],
+      "complexity": "L",
+      "uncertainty": "high",
+      "risks": "Décor périmé, rupture de cadrage, silhouette mal attribuée ou touche transmise au jeu.",
+      "performance": "Réutiliser les tampons et mesurer le rejeu hors écran.",
+      "acceptance": "Supprimer les ruptures reproduites des scènes qualifiées et vérifier les limites des contours, du relief et des menus sans altérer la simulation.",
+      "validation": "Rejouer le prologue sur PC, contrôler les bascules et les bords, tester les refus et compiler pour ARM64.",
+      "evidence": "Relevés du parcours, captures locales, tests de régression et limites par plateforme.",
+      "proofs": [
+        "docs/experiments/GFX-022-stabilite.md"
+      ],
+      "docs": [
+        "docs/PROJECT_STATUS.md",
+        "docs/KNOWN_LIMITATIONS.md"
+      ],
+      "sections": [
+        6,
+        9
+      ],
+      "features": []
     }
   ]
 }

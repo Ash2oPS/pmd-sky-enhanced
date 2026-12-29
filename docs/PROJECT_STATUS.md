@@ -1,5 +1,7 @@
 # État au 29 décembre 2026
 
+**[Stabilité du rendu adaptatif](experiments/GFX-022-stabilite.md).** Sur PC, les 52 paires de captures du prologue concordent et le combat de la plage garde son relief sur les 2 920 trames. Les contrôles ciblés couvrent les fondus, le travelling, les menus et le dessin de Racaillou sur un allié. Le lecteur ARM64 compile. Les autres parcours, les effets de combat et la présentation physique sur Thor restent à contrôler.
+
 **Performances du cœur commun.** Sur [deux comparaisons du premier donjon](experiments/M05-core-cost.md), le calcul des 16 183 trames mesurées coûte 31 à 36 % de moins sur PC. Les huit contrôles concordent. Les pointes à la sortie restent à vérifier au calme. Le lecteur Windows et la bibliothèque Android ARM64 compilent. La cadence sur Thor reste à mesurer.
 
 **Sky Player Preview 0.3.9-local, code 14.** L’[APK ARM64](experiments/M06-preview.md) est signé avec le même certificat que la 0.3.8 de la Thor. La mise à jour attend l’accueil éveillé sur les deux écrans. La console en veille conserve les versions 0.3.8 de Preview et 0.3.4 du lecteur principal.

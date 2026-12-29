@@ -1,5 +1,7 @@
 # Limites connues
 
+La [passe de stabilité](experiments/GFX-022-stabilite.md) couvre le prologue sur PC. Une attaque ou une occultation peut encore interrompre un contour quand le corps n’est plus identifié avec certitude. La projection 3D est centrée en 16∶9, le 21∶9 est testé en 2D. Les illustrations sur deux panneaux et les transitions sans décor fiable gardent leur composition d’origine. Les vérifications GPU hors écran ne qualifient pas la Thor.
+
 Les [contours au pixel](experiments/EXP-0104-contours.md) dépendent des motifs de parois modulaires reconnus. Une peinture fixe sans masque de mur exploitable garde la limite logique. Les essais PC couvrent les défauts reproduits sur deux étages. Les autres parcours et le coût complet sur la Thor restent à contrôler.
 
 ## Limites du 28 décembre 2026

@@ -6,6 +6,7 @@ Les tâches sont classées par priorité, jalon puis ordre technique du [registr
 
 ## À vérifier
 
+- **P1 · M00** [GFX-022](docs/planning/BACKLOG.md#gfx-022) — Stabiliser la présentation adaptative pendant les scènes et les combats. Supprimer les ruptures reproduites des scènes qualifiées et vérifier les limites des contours, du relief et des menus sans altérer la simulation.
 - **P1 · M05** [PERF-009](docs/planning/BACKLOG.md#perf-009) — Réduire le coût du cœur commun sur le premier donjon. Réduire le temps du parcours mesuré sur PC avec les mêmes observations à chaque étape.
 
 ## Blocages explicites
