@@ -417,6 +417,8 @@ final class PlayerReliefShaders {
             + "                vec3 n=slope*inversesqrt(max(dot(slope,slope),1.e-10));\n"
             + "                float light=dot(n,vec3(-.57,-.52,.62));\n"
             + "                float quality=(style==4||style==7||style==12)?.25:.48;\n"
+            + "                // Keep the bevel, but do not emboss the mesh grid into solid rock plateaus.\n"
+            + "                if(style==1)quality*=1.-smoothstep(12.,18.,h);\n"
             + "                albedo*=1.+quality*(light-.62);\n"
             + "                if(style==5||style==6)albedo+=vec3(.08,.11,.14)*smoothstep(.68,.92,light);\n"
             + "                if(style==11)albedo+=ink.r*vec3(.09,.03,.004);\n"

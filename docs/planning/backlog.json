@@ -1067,6 +1067,42 @@
       "features": []
     },
     {
+      "id": "GFX-018",
+      "title": "Supprimer le damier sur les hauteurs rocheuses",
+      "description": "Conserver les aplats du dessin sur les hauts plateaux de roche.",
+      "objective": "Éliminer le quadrillage sans aplatir les bords de paroi.",
+      "priority": "P1",
+      "status": "DONE",
+      "milestone": "M00",
+      "dependencies": [
+        "GFX-017"
+      ],
+      "domain": "Rendu et composition",
+      "prerequisites": "Paquets de relief du deuxième donjon et zone unie du fond vert.",
+      "approach": "Réduire le contraste des facettes au sommet de la roche en fonction de la hauteur.",
+      "files": [
+        "apps/android-player/src/PlayerReliefShaders.java"
+      ],
+      "complexity": "S",
+      "uncertainty": "low",
+      "risks": "Effacer les motifs de pierre ou modifier la lumière au sol.",
+      "performance": "Garder les mêmes lectures de texture et la même géométrie.",
+      "acceptance": "L’aplat ne montre plus la grille et les bords conservent leur relief.",
+      "validation": "Comparer les mêmes paquets à 960 × 540 et contrôler les variantes du programme.",
+      "evidence": "Captures locales et mesure de dispersion sur le fond vert.",
+      "proofs": [
+        "docs/experiments/EXP-0104-contours.md"
+      ],
+      "docs": [
+        "docs/features/VISUAL_ENHANCEMENTS.md"
+      ],
+      "sections": [
+        6,
+        9
+      ],
+      "features": []
+    },
+    {
       "id": "AUDIO-001",
       "title": "Tester les retours à la vitesse normale sans sortie sonore",
       "description": "Comparer des politiques de file à l’aide de marqueurs synthétiques.",

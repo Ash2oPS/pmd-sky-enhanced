@@ -27,6 +27,12 @@ Sur les 1 701 pas de 27 400 à 29 100, les médianes de la simulation avec prép
 
 `cargo xtask validate` et `cargo xtask test --release` donnent chacun 866 réussites et 34 essais privés ou facultatifs exclus. Le contrôle `cargo check --release --locked -p sky-player --lib --target aarch64-linux-android` passe, ainsi que [PlayerReliefCheck](../../tools/android/tests/PlayerReliefCheck.java) sous JDK 17 sur six tailles. Le rejeu privé utilise les options du lecteur adaptatif, le déplacement de la carte vers l’autre écran et les dessins natifs. Aucune installation, aucune génération d’APK. Les autres donjons, les accessoires graphiques facultatifs et les performances sur l’appareil restent à vérifier.
 
+## Hauts de paroi rocheuse
+
+**GFX-018 · 29 décembre.** La [deuxième route](M05-progress.md) utilise la première génération de laboratoire en lecture seule. Au pas 14 528, la teinte dominante du plateau est uniforme dans l’atlas. Le calcul de la normale par facette reproduisait la grille du maillage sur cette teinte. Pour la roche seule, le [programme de relief](../../apps/android-player/src/PlayerReliefShaders.java) conserve la contribution de la pente jusqu’à la hauteur 12 puis l’atténue progressivement jusqu’à 18. Aucun changement de texture, de position ou de commande du jeu.
+
+Sur Windows, ANGLE OpenGL ES 3.0 à 960 × 540, mêmes paquets aux pas 14 528, 14 752 et 17 600. Sur le fond vert du premier cadrage, rectangle de 266 × 73 en (445, 45), l’écart type du canal vert pour les valeurs inférieures à 64 passe de 3,32 à 1,55 sur 255. Les motifs et la paroi restent visibles. Le contrôle sans la contribution de pente donne également 1,55. Les quatre variantes compilent et se lient. Les aperçus de lucioles et de braises utilisent séparément les profils du catalogue sur des scènes témoins. Ils ne changent aucune association du jeu.
+
 ---
 
 ## TLDR

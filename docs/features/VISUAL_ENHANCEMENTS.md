@@ -14,6 +14,8 @@ Sur les [cartes hors donjon](../experiments/EXP-0098-places.md), la perspective 
 
 Les [parois et les salles spéciales](../experiments/EXP-0102-scenery.md) suivent les motifs des tuiles. Au Bois aux Pommes, le feuillage se détache du tronc. Au Pinacle, le ciel défile derrière les colonnes. Les [escaliers](../experiments/EXP-0101-flights.md) comportent cinq marches qui montent ou s’enfoncent dans le sol.
 
+Sur les [hauteurs rocheuses](../experiments/EXP-0104-contours.md), le contraste des facettes diminue vers le sommet pour garder les aplats du dessin.
+
 En affichage adaptatif, le menu L3 + R3 permet d’activer le relief. Le raccourci est un appui long sur R3 ou F6. La [qualification hors écran](../experiments/EXP-0086-relief.md) distingue les étages observés des décors d’essai. Les menus, la carte, les chiffres et le journal ont des couches dédiées. La prochaine vérification porte sur les combats avec les deux sorties de la Thor, avec et sans relief.
 
 ## Ambiances des donjons
