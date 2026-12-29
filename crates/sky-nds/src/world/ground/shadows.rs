@@ -236,6 +236,7 @@ mod tests {
         Ground {
             ram,
             camera: (20, 20),
+            queued_camera: (20, 20),
             bounds: (512, 384),
             identity: 1,
             first: 3,

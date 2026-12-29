@@ -65,6 +65,17 @@ final class PlayerProjection {
         width = w;
         height = h;
         plane = 0;
+        // A uniform transition has no interactive area. Sample one texel
+        // over the entire output, without changing ordinary overlay geometry.
+        if (d != null && d.length >= PlayerFrame.HEADER && d[0] == PlayerFrame.VERSION
+                && d[7] == PlayerFrame.GROUND && uniformFade(pixels, offset)) {
+            int side = Math.max(w, h);
+            commands[0] = commands[1] = 0;
+            commands[2] = commands[3] = 1;
+            commands[4] = commands[5] = commands[6] = commands[7] = 0;
+            commands[8] = commands[9] = side;
+            return 1;
+        }
         if (d != null && d.length >= PlayerFrame.HEADER && d[0] == PlayerFrame.VERSION
                 && PlayerFrame.supportsRelief(d[7]) && d[17] == 1 && d[19] > 0 && d[19] <= roots.length
                 && d.length >= PlayerFrame.HEADER + d[19] * PlayerFrame.WINDOW) {
@@ -81,6 +92,15 @@ final class PlayerProjection {
         int s = Math.min(scale(5), Math.min(w / WIDTH, h / HEIGHT));
         add(0, 0, WIDTH, HEIGHT, (w - WIDTH * s) / 2, (h - HEIGHT * s) / 2, s);
         return count;
+    }
+
+    private static boolean uniformFade(int[] pixels, int offset) {
+        int color = pixels[offset], rgb = color & 0xffffff;
+        if ((color >>> 24) == 0 || (rgb != 0 && rgb != 0xffffff)) return false;
+        for (int i = 1; i < PlayerFrame.PANEL; i++) {
+            if (pixels[offset + i] != color) return false;
+        }
+        return true;
     }
 
     private boolean place(int[] d, int[] pixels, int offset, int stride, boolean straight) {

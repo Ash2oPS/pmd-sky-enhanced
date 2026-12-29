@@ -9,7 +9,7 @@ pub(crate) mod secondary;
 pub(crate) mod windows;
 
 use dungeon::Dungeon;
-use ground::Ground;
+pub(crate) use ground::Ground;
 pub(crate) use ground::Pulse;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -33,8 +33,13 @@ pub(crate) enum Scene<'a> {
 }
 
 impl<'a> Scene<'a> {
-    pub fn read(ram: &'a [u8], io: &[u8], mut bg: impl FnMut(usize) -> u16) -> Option<Self> {
-        if let Some(map) = Ground::probe(ram, io, &mut bg) {
+    pub fn read(
+        ram: &'a [u8],
+        io: &[u8],
+        mut bg: impl FnMut(usize) -> u16,
+        previous: Option<(u64, (i32, i32))>,
+    ) -> Option<Self> {
+        if let Some(map) = Ground::scanout(ram, io, &mut bg, previous) {
             return Some(Self::Ground(map));
         }
         let d = Dungeon::probe(ram, io, bg)?;

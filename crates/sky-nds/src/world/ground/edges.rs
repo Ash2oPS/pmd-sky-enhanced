@@ -164,6 +164,9 @@ impl Ground<'_> {
     }
 
     fn edge_groups(&self, attrs: &[[u16; 3]; 128]) -> Option<Tables<'_>> {
+        if self.camera != self.queued_camera {
+            return None;
+        }
         let tables = Tables::read(self.ram)?;
         let grouped = tables.grouped.as_chunks::<8>().0;
         if grouped.len() >= 112

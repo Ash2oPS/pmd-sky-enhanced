@@ -278,6 +278,24 @@ public final class PlayerProjectionCheck {
         }
     }
 
+    private void groundFade() {
+        reset();
+        int[] pixels = new int[PlayerFrame.PANEL + 11];
+        for (int[] size : SIZES) {
+            int w = size[0], h = size[1];
+            for (int color : new int[]{0xff000000, 0x87000000, 0x48ffffff}) {
+                Arrays.fill(pixels, color);
+                check(view.composeRelief(f.data, pixels, 11, w, h) == 1);
+                int[] q = view.commands;
+                check(q[6] <= 0 && q[7] <= 0 && q[6] + q[8] >= w && q[7] + q[9] >= h);
+                check(view.hit(0, 0) == -1 && view.hit(w / 2, h / 2) == -1);
+                pixels[pixels.length - 1] ^= 1;
+                check(view.composeRelief(f.data, pixels, 11, w, h) == 1);
+                check(q[2] == 256 && q[3] == 192 && view.hit(w / 2, h / 2) != -1);
+            }
+        }
+    }
+
     public static void main(String[] args) {
         PlayerProjectionCheck suite = new PlayerProjectionCheck();
         suite.mainMenu();
@@ -285,6 +303,7 @@ public final class PlayerProjectionCheck {
         suite.groups();
         suite.moves();
         suite.translucent();
+        suite.groundFade();
         suite.rejection();
         System.out.println("PASS sizes=" + SIZES.length + " bag_gap=4*s touch=isolated");
     }

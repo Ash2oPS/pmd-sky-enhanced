@@ -95,6 +95,33 @@ fn current_ink_only_extends_an_observed_actor_and_respects_native_occlusion() {
 }
 
 #[test]
+fn a_held_pan_keeps_the_foot_but_takes_only_current_visible_pixels() {
+    let (mut video, list, mut gc) = frame();
+    gc.held = true;
+    gc.feet[3] = Some(Foot {
+        kind: KIND,
+        anchor: (28, 32),
+    });
+    let mut last = Stamp::new(Layer::Body, (27, 32), BODY);
+    last.add(23, 31);
+    gc.last[2] = Some(last);
+    let i = 30 * 256 + 26;
+    video.owners.as_mut().unwrap()[i] = 130;
+    video.panels[1][i] = 0xff123456;
+    let b = publish(&mut gc, &video, &list, Camera::default());
+    assert_eq!(quad(&b, 0)[8], 2.);
+    assert_eq!(gc.last[2].unwrap().anchor, (27, 32));
+    assert_eq!(gc.last[2].unwrap().bounds, [26, 30, 27, 31]);
+    assert_eq!(b.packet().unwrap()[16 + 448], 0xff123456);
+    gc.feet[3].as_mut().unwrap().kind -= 1;
+    let b = publish(&mut gc, &video, &list, Camera::default());
+    assert_eq!(quad(&b, 0)[8], 5.);
+    video.owners.as_mut().unwrap().fill(8);
+    let b = publish(&mut gc, &video, &list, Camera::default());
+    assert_eq!(b.packet().unwrap()[2], 0);
+}
+
+#[test]
 fn motion_follows_actor_identity_across_a_sort_and_stops_at_a_cut() {
     let (mut video, mut list, mut gc) = frame();
     for (slot, x, cut, expected) in [

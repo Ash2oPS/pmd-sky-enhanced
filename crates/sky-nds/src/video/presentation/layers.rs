@@ -421,7 +421,7 @@ impl Layers {
     }
 }
 
-fn native_color(underneath: u32) -> u16 {
+pub(super) fn native_color(underneath: u32) -> u16 {
     let channel = |shift: u32| ((underneath >> shift) & 31) as u16;
     channel(19) | (channel(11) << 5) | (channel(3) << 10)
 }

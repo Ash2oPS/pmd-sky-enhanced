@@ -3,6 +3,7 @@
 use super::{HEIGHT, Video, WIDTH, half, memory::BG, word};
 use crate::world::{MapKey, Scene};
 mod ambience;
+mod fade;
 mod layers;
 mod layout;
 mod map_layer;
@@ -86,6 +87,7 @@ pub struct DisplayList {
     relief: Option<Box<relief::Relief>>,
     observe_windows: bool,
     world_map: bool,
+    story_insert: bool,
     role: Kind,
     layers: layers::Layers,
     lower_map: bool,
@@ -127,6 +129,7 @@ impl DisplayList {
             relief: None,
             observe_windows: false,
             world_map: false,
+            story_insert: false,
             role: Kind::Original,
             layers: layers::Layers::new(),
             lower_map: false,
@@ -282,6 +285,11 @@ impl DisplayList {
             }
         }
         self.prepare_scene(video, ram, io, step, target);
+        self.story_insert = !self.active
+            && self.observe_windows
+            && !self.world_map
+            && self.transcript.windows().iter().all(|w| w.engine != 1)
+            && crate::world::Ground::story_insert(ram, io);
         self.role = if self.active {
             self.stats.kind
         } else if self.observe_windows {
@@ -313,7 +321,15 @@ impl DisplayList {
         {
             return;
         }
-        let Some(mut scene) = Scene::read(ram, io, |at| video.memory.half(BG[0], at)) else {
+        let previous = self.history.as_deref().and_then(|h| {
+            let MapKey::Ground(id) = h.key else {
+                return None;
+            };
+            (h.step.checked_add(1) == Some(step) && h.visible.target == target)
+                .then_some((id, h.visible.camera))
+        });
+        let Some(mut scene) = Scene::read(ram, io, |at| video.memory.half(BG[0], at), previous)
+        else {
             return;
         };
         if let Scene::Dungeon(room) = &mut scene {
@@ -444,6 +460,11 @@ impl DisplayList {
         video.record = false;
         self.layers.finish(video);
         if !self.active {
+            // A single-panel cutaway stays on the gameplay surface. This
+            // grants no extension, depth, metadata or stale window pixels.
+            if self.story_insert && video.screens().0.iter().all(|&p| p == 0xff00_0000) {
+                self.role = Kind::Ground;
+            }
             self.discontinuity();
             return;
         }
@@ -548,6 +569,7 @@ impl DisplayList {
         }
         self.paint_atmosphere();
         self.commit_sprites();
+        self.extend_ground_fade(video, native_tags);
         let [x, y, w, h] = frame.original();
         if hud_ready {
             let tx = x + 8 * s;

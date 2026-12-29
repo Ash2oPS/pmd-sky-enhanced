@@ -37,9 +37,12 @@ impl Ground<'_> {
         {
             return None;
         }
-        let x = signed(ctrl, 0x1c);
-        let y = signed(ctrl, 0x1e);
-        if x != actor.x - self.camera.0 || y != actor.y - actor.height - self.camera.1 {
+        let screen = |camera: (i32, i32)| (actor.x - camera.0, actor.y - actor.height - camera.1);
+        let controller = (signed(ctrl, 0x1c), signed(ctrl, 0x1e));
+        let (x, y) = screen(self.camera);
+        // A controller may already use next tick's scroll. Produce only
+        // the position that still has to match this frame's hardware OAM.
+        if controller != (x, y) && controller != screen(self.queued_camera) {
             return None;
         }
         let tile = half(ctrl, 0x32);

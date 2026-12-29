@@ -140,6 +140,7 @@ pub(crate) struct Fragment {
 pub(crate) struct Ground<'a> {
     ram: &'a [u8],
     camera: (i32, i32),
+    queued_camera: (i32, i32),
     bounds: (i32, i32),
     identity: u64,
     first: usize,
@@ -150,12 +151,39 @@ pub(crate) struct Ground<'a> {
 }
 
 impl<'a> Ground<'a> {
+    // Panel assignment only. These story inserts use a single painting or
+    // dialogue on A. The host must still verify that B is entirely black.
+    pub(crate) fn story_insert(ram: &[u8], io: &[u8]) -> bool {
+        if ram.len() < MAP_POINTER + 4
+            || io.len() < 0x306
+            || word(ram, OVERLAY_GROUP) != 13
+            || word(io, 0) != 0xc021_1f18
+            || half(io, 0x304) & 0x8203 != 0x0203
+            || word(io, 0x64) >> 31 != 0
+        {
+            return false;
+        }
+        let Some(scene) = heap(ram, word(ram, MAP_POINTER), SCENE_BYTES) else {
+            return false;
+        };
+        half(scene, 0) == 1
+            && matches!(
+                (half(scene, 0x1be), scene[0x1e0], scene[0x1e1]),
+                (337, 78, 30) | (287, 66, 24) | (344, 33, 24) | (211 | 212, 48, 39)
+            )
+    }
+
     /// Probe EU revision 0 with a reader of halfwords at BG-A byte offsets.
     /// Supports regular, bounded maps with one shared camera on engine A.
-    pub(crate) fn probe(
+    pub(crate) fn probe(ram: &'a [u8], io9: &[u8], bg: impl FnMut(usize) -> u16) -> Option<Self> {
+        Self::scanout(ram, io9, bg, None)
+    }
+
+    pub(super) fn scanout(
         ram: &'a [u8],
         io9: &[u8],
         mut bg: impl FnMut(usize) -> u16,
+        previous: Option<(u64, (i32, i32))>,
     ) -> Option<Self> {
         let ram = ram.get(..0x40_0000)?;
         let io = io9.get(..0x20)?;
@@ -199,6 +227,33 @@ impl<'a> Ground<'a> {
             return None;
         }
 
+        // The script can commit the next camera a VBlank before the two
+        // hardware planes move. Require the previous origin, the same map
+        // and a full tile check. Never carry pixels or actors between frames.
+        let queued = pair(scene, 0x25c);
+        let scroll = (
+            i32::from(half(io, 0x1c) & 511),
+            i32::from(half(io, 0x1e) & 255),
+        );
+        let delayed = scroll != queued;
+        let queued_camera = camera;
+        let camera = if delayed {
+            let (_, old) = previous?;
+            if old.0.abs_diff(camera.0) > 2
+                || old.1.abs_diff(camera.1) > 2
+                || !(0..=limit.0).contains(&old.0)
+                || !(0..=limit.1).contains(&old.1)
+                || !(0..512).contains(&queued.0)
+                || !(0..256).contains(&queued.1)
+                || (queued.0 + old.0 - camera.0) & 511 != scroll.0
+                || (queued.1 + old.1 - camera.1) & 255 != scroll.1
+            {
+                return None;
+            }
+            old
+        } else {
+            camera
+        };
         let first = 4 - count;
         let mut layers = [Layer::default(); 2];
         let mut visible = false;
@@ -213,7 +268,7 @@ impl<'a> Ground<'a> {
             if display & (1 << (8 + index)) == 0
                 || display & 0x3f00_0000 != 0
                 || control & !3 != format
-                || (x, y) != pair(scene, 0x25c)
+                || (x, y) != scroll
                 || (x - camera.0) & 7 != 0
                 || (y - camera.1) & 7 != 0
             {
@@ -237,7 +292,7 @@ impl<'a> Ground<'a> {
             // Some corners, including the damaged tower, are painted
             // entirely on BG2. Others have only a narrow strip on BG3.
             // Check every visible back tile when all nine anchors are empty.
-            if index == 3 && !occupied {
+            if delayed || (index == 3 && !occupied) {
                 for j in (0..PANEL.1 + (y & 7)).step_by(8) {
                     for i in (0..PANEL.0 + (x & 7)).step_by(8) {
                         occupied |= check((i - (x & 7)).max(0), (j - (y & 7)).max(0))?;
@@ -256,11 +311,15 @@ impl<'a> Ground<'a> {
             | u64::from(layers[0].tiles) << 32
             | u64::from(layers[1].tiles) << 16
             | u64::from(half(scene, 0x1e0));
+        if delayed && previous?.0 != identity {
+            return None;
+        }
         let actor_base = word(ram, ACTOR_POINTER);
         let actors = heap(ram, actor_base, ACTORS * ACTOR_BYTES).unwrap_or_default();
         Some(Self {
             ram,
             camera,
+            queued_camera,
             bounds,
             identity,
             first,
@@ -273,6 +332,10 @@ impl<'a> Ground<'a> {
 
     pub(crate) fn camera(&self) -> (i32, i32) {
         self.camera
+    }
+
+    pub(crate) fn pending_pan(&self) -> bool {
+        self.camera != self.queued_camera
     }
 
     pub(crate) fn bounds(&self) -> (i32, i32) {

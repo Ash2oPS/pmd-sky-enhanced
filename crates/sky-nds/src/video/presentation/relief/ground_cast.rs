@@ -31,6 +31,8 @@ pub(super) struct GroundCast {
     screen: [bool; OBJECTS],
     feet: [Option<Foot>; 32],
     last: [Option<Stamp>; SLOTS],
+    oam: [u8; OBJECTS * 8],
+    held: bool,
 }
 
 impl Default for GroundCast {
@@ -43,6 +45,8 @@ impl Default for GroundCast {
             screen: [false; OBJECTS],
             feet: [None; 32],
             last: [None; SLOTS],
+            oam: [0; OBJECTS * 8],
+            held: false,
         }
     }
 }
@@ -52,6 +56,7 @@ impl GroundCast {
         self.ink = false;
         self.modal = false;
         self.last.fill(None);
+        self.held = false;
         self.feet.fill(None);
     }
 
@@ -63,6 +68,9 @@ impl GroundCast {
         if !matched {
             self.last.fill(None);
         }
+        let current = &memory.oam[..OBJECTS * 8];
+        self.held = matched && map.pending_pan() && self.oam == current;
+        self.oam.copy_from_slice(current);
         self.ink = false;
         self.modal = false;
         self.screen = std::array::from_fn(|i| half(&memory.oam, i * 8 + 4) & 0x0c00 < 0x0800);
@@ -105,6 +113,19 @@ impl GroundCast {
         let mut cast = [None; SLOTS];
         let mut outside = [None; SLOTS];
         for (i, dst) in cast.iter_mut().enumerate() {
+            // While the script queues the next pan, the hardware can still
+            // own the entire previous object list. Keep only the pivot and
+            // role of a confirmed nearby actor, never its pixels or bounds.
+            if self.held
+                && i < OBJECTS
+                && let Some(old) = self.last[i].filter(|s| s.visible() && s.id != u64::MAX)
+                && let Some(now) = self.actor(old.id)
+                && old.anchor.0.abs_diff(now.anchor.0) <= 2
+                && old.anchor.1.abs_diff(now.anchor.1) <= 2
+            {
+                *dst = Some(Stamp::new(now.layer, old.anchor, old.id));
+                continue;
+            }
             let Some((id, bounds, offset)) = display.ground_ink(i) else {
                 continue;
             };
