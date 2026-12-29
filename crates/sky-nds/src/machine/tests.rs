@@ -17,6 +17,7 @@ mod busproof_control;
 mod busproof_order;
 mod busproof_registers;
 mod busproof_timing;
+mod dungeon_cost;
 mod dungeon_progress;
 mod dungeon_turns;
 mod floor_origin;

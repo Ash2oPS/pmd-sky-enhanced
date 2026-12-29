@@ -8,6 +8,10 @@ use crate::{
 use std::collections::VecDeque;
 use std::ops::{Deref, DerefMut};
 mod bios;
+#[cfg(test)]
+pub(crate) mod cost;
+#[cfg(test)]
+use cost::Part;
 mod peripherals;
 mod ports;
 mod transfer;
@@ -105,6 +109,8 @@ pub(crate) type AuditEvent = (u64, usize, Effect);
 
 pub(crate) struct Hardware {
     #[cfg(test)]
+    pub meter: cost::Meter,
+    #[cfg(test)]
     pub audit: Option<Vec<AuditEvent>>,
     pub mem: Memory,
     pub cart: Cartridge,
@@ -192,6 +198,8 @@ impl Hardware {
             cp[6 * 128 + i * 8 + 1] = reg;
         }
         Self {
+            #[cfg(test)]
+            meter: cost::Meter::default(),
             #[cfg(test)]
             audit: None,
             mem,
@@ -301,7 +309,11 @@ impl Hardware {
         #[cfg(test)]
         self.observe(p, Effect::Blank(line as u16));
         if p == 0 && line < 192 && (self.render || self.io[0][0x67] & 0x80 != 0) {
+            #[cfg(test)]
+            let t = self.meter.start(Part::Scanout);
             self.video.render_line(line, &self.io[0]);
+            #[cfg(test)]
+            self.meter.stop(Part::Scanout, t);
         }
         self.io[p][4] |= 2;
         if self.io[p][4] & 0x10 != 0 {
@@ -314,7 +326,11 @@ impl Hardware {
     pub fn advance(&mut self, n: u32) {
         self.cycle += n as u64;
         self.spi.advance(n);
+        #[cfg(test)]
+        let t = self.meter.start(Part::Mix);
         self.sound.advance(n, &mut self.io[1], &self.mem);
+        #[cfg(test)]
+        self.meter.stop(Part::Mix, t);
         self.timers_tick(n);
         if self.div_cycles != 0 {
             self.div_cycles = self.div_cycles.saturating_sub(n);
@@ -328,7 +344,11 @@ impl Hardware {
                 self.io[0][0x2b1] &= 0x7f;
             }
         }
+        #[cfg(test)]
+        let t = self.meter.start(Part::Card);
         self.card_tick(n);
+        #[cfg(test)]
+        self.meter.stop(Part::Card, t);
         for i in 0..3 {
             if self.serial_cycles[i] == 0 {
                 continue;

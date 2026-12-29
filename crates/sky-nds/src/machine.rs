@@ -1,5 +1,7 @@
 //! Dual-clock scheduler. Both CPUs, peripherals and scanout share one timeline.
 //! A host frame never changes the number of cycles scheduled here.
+#[cfg(test)]
+use crate::hardware::cost::Part;
 pub use crate::hardware::{DeviceFault, IoEvent};
 pub use crate::world::portrait::Identity as ArtIdentity;
 use crate::{
@@ -361,9 +363,27 @@ impl Machine {
     fn interval(&mut self, mut left: u32) -> Result<(), Stop> {
         while left != 0 {
             let n = left.min(self.bus_quantum);
+            #[cfg(test)]
+            let t = {
+                self.hw.meter.advance();
+                self.hw
+                    .meter
+                    .start(Part::Nine)
+                    .map(|instant| (self.a.cpu.r[15], self.a.instructions, instant))
+            };
             self.a.run(&mut self.hw, n)?;
+            #[cfg(test)]
+            self.hw.meter.nine(t, self.a.instructions);
+            #[cfg(test)]
+            let t = self.hw.meter.start(Part::Seven);
             self.b.run(&mut self.hw, n)?;
+            #[cfg(test)]
+            self.hw.meter.stop(Part::Seven, t);
+            #[cfg(test)]
+            let t = self.hw.meter.start(Part::Devices);
             self.hw.advance(n);
+            #[cfg(test)]
+            self.hw.meter.stop(Part::Devices, t);
             if let Some(cause) = self.hw.fault {
                 return Err(Core::<true>::stop(
                     &self.hw,
