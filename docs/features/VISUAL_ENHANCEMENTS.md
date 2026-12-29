@@ -26,7 +26,9 @@ En affichage adaptatif, le menu L3 + R3 permet d’activer le relief. Le raccour
 
 ## Ambiances des donjons
 
-La [passe de lumière](../experiments/EXP-0099-ambience.md) règle la couleur et les mouvements de chaque lieu dès que le décor est reconnu en mode adaptatif. En 2D et en relief, les halos suivent les [contours des parois](../experiments/EXP-0104-contours.md), colorent les silhouettes par pixel et orientent les ombres. Les sources restent attachées à l’étage quand le voile se déplace. Un personnage assombri conserve les pixels attestés sur l’écran natif. Les chiffres et les fenêtres gardent leurs propres couches.
+En relief, les [228 ambiances](../experiments/GFX-023-ambiances.md) varient avec le décor réellement chargé, l’étage et la météo active. La lumière se fixe sur les salles découvertes. Dans le Bois aux Pommes, le soleil perce le feuillage. Dans la Caverne Saline, le sel accroche la lumière sur les rives. Les ombres des personnages suivent la direction de la lumière et réagissent aux attaques.
+
+Le rendu adaptatif 2D conserve la [passe de lumière](../experiments/EXP-0099-ambience.md) et ses halos le long des [contours des parois](../experiments/EXP-0104-contours.md). Il reste disponible si la projection échoue. Dans les deux modes, le voile garde la priorité et les chiffres et les fenêtres disposent de leurs propres couches.
 
 Les effets vérifiés émettent brièvement selon leur intensité, le type et la phase de la capacité. Les cas de test en combat comprennent Écume, Charge, Lance-Boue, les coups ordinaires et les dégâts de poison. Le catalogue des lieux et la reconnaissance des animations ont des couvertures distinctes. Les réglages graphiques fins décrits ci-dessous restent une cible de conception.
 

@@ -358,6 +358,64 @@ fn impulse_bridges_one_alternating_bank_then_dies_or_is_occluded() {
 }
 
 #[test]
+fn daylight_replaces_ambient_lamps_but_keeps_attack_shadows() {
+    use crate::world::dungeon::emission::Phase;
+    let mut a = field();
+    a.camera = Pt(0, 0);
+    a.crop = CROP;
+    assert!(!a.has_study());
+    a.style = Some(sample());
+    assert!(a.has_study());
+    a.particles = false;
+    assert!(!a.has_study());
+    a.particles = true;
+    a.tables.focus(Motif::Bloom);
+    a.light(Pt(100, 100), 200, 1);
+    let direction = Pt(60, 0);
+    assert_ne!(a.cast(96, 100, direction), direction);
+    assert_eq!(a.project_shadow(96, 100, direction, true), direction);
+    let light = sparkle().profile(Some(bubble(7, Phase::Condition)));
+    a.radiate(0, Pt(100, 100), light);
+    assert_ne!(a.project_shadow(96, 100, direction, true), direction);
+    assert_eq!(a.project_shadow(76, 100, direction, true), direction);
+}
+
+#[test]
+fn the_light_field_leaves_the_hud_veil_and_attack_planes_in_place() {
+    use crate::world::dungeon::terrain::Sight;
+    let mut a = field();
+    a.crop = CROP;
+    a.style = Some(sample());
+    a.field.fill([255, 255]);
+    let mut atlas = vec![0; STRIDE * 672];
+    let swatch = STRIDE * TINT;
+    let hud = 640 * STRIDE + 12;
+    let contact = HEIGHT * STRIDE + 24;
+    atlas[contact] = 0x7d0001cc;
+    atlas[contact + 1] = 0x7d8001cc;
+    atlas[hud] = 0xff123456;
+    atlas[swatch + 11] = 7;
+    atlas[swatch + 16] = 0x15191519;
+    assert!(!a.grid.has_veil());
+    a.project_terrain(&mut atlas, true);
+    // Lamp energies must not be interpreted as precomputed distances.
+    assert_eq!(atlas[contact], 0x7d0001cc);
+    a.grid.sight = Some(Sight::corridor((0, 0)));
+    assert!(a.grid.has_veil());
+    atlas[89 * STRIDE + 82] = 0xffd0d0d0;
+    a.project_terrain(&mut atlas, true);
+    assert_ne!(atlas[89 * STRIDE + 82], 0xffd0d0d0);
+    reach::Reach::default().write(&mut atlas, (0, 0));
+    sun::project(&mut atlas);
+    assert_eq!(atlas[contact] & 0xff8007ff, 0x7d0001cc);
+    assert_eq!(atlas[contact + 1], 0x7d8001cc);
+    assert_eq!(atlas[hud], 0xff123456);
+    assert_eq!(atlas[swatch + 11], 7);
+    assert_eq!(atlas[swatch + 15], 47);
+    assert_eq!(atlas[swatch + 16], 0x15191519);
+}
+
+#[test]
 fn atlas_preserves_shadow_kind_veil_map_and_neighboring_slots() {
     let mut a = field();
     a.style = Some(sample());

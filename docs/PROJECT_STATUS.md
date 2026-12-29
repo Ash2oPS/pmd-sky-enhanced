@@ -4,6 +4,8 @@
 
 **[Décors hors donjon](experiments/GFX-024-volumes.md).** Les échelles, le mobilier et les commerces ont des pièces indépendantes en relief. Sur PC, les 273 cadrages des 51 fonds spécialisés utilisent 34 % d’instances de moins. Les [appuis du premier plan](experiments/GFX-024-appuis.md) changent sur 216 autres fonds. Le rejeu du prologue conserve les images natives. La bibliothèque du lecteur compile pour ARM64. Aucun déploiement sur la Thor.
 
+**[Ambiances des donjons](experiments/GFX-023-ambiances.md).** Le relief du lecteur Android distingue 228 profils selon l’étage, la salle et le temps qu’il fait. Le banc PC couvre les 1 816 étages hors démo et cinq substitutions. Le lecteur ARM64 compile. La première entrée et la cadence sur la Thor restent à vérifier.
+
 **[Stabilité du rendu adaptatif](experiments/GFX-022-stabilite.md).** Sur PC, les 52 paires de captures du prologue concordent et le combat de la plage garde son relief sur les 2 920 trames. Les contrôles ciblés couvrent les fondus, le travelling, les menus et le dessin de Racaillou sur un allié. Le lecteur ARM64 compile. Les autres parcours, les effets de combat et la présentation physique sur Thor restent à contrôler.
 
 **Performances du cœur commun.** Sur [deux comparaisons du premier donjon](experiments/M05-core-cost.md), le calcul des 16 183 trames mesurées coûte 31 à 36 % de moins sur PC. Les huit contrôles concordent. Les pointes à la sortie restent à vérifier au calme. Le lecteur Windows et la bibliothèque Android ARM64 compilent. La cadence sur Thor reste à mesurer.

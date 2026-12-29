@@ -97,6 +97,8 @@ final class PlayerGl implements AutoCloseable, PlayerTarget {
     private int textureWidth, textureHeight, canvas;
     private int rectanglesProgram, rectanglesTexture, rectanglesBuffer;
     private PlayerReliefGl relief;
+    private EGLConfig windowConfig;
+    private PlayerLightCompiler lightCompiler;
     private boolean closed;
 
     PlayerGl(Surface surface, int width, int height) {
@@ -118,6 +120,7 @@ final class PlayerGl implements AutoCloseable, PlayerTarget {
         try {
             display = acquire();
             EGLConfig config = chooseConfig(offscreen ? EGL_PBUFFER_BIT : EGL_WINDOW_BIT);
+            if (!offscreen) windowConfig = config;
             context = eglCreateContext(display, config, EGL_NO_CONTEXT,
                     new int[] { EGL_CONTEXT_CLIENT_VERSION, 3, EGL_NONE }, 0);
             if (context == null || EGL_NO_CONTEXT.equals(context)) throw eglError("eglCreateContext");
@@ -318,11 +321,20 @@ final class PlayerGl implements AutoCloseable, PlayerTarget {
         checkGl("Rectangle batch");
     }
 
+    // Diagnostic pbuffers stay deterministic. A live window can keep drawing
+    // while the first program for the next dungeon is being prepared.
+    private PlayerReliefGl newRelief() {
+        if (windowConfig != null && lightCompiler == null) {
+            lightCompiler = PlayerLightCompiler.start(display, windowConfig);
+        }
+        return new PlayerReliefGl(lightCompiler);
+    }
+
     /** Called on the GL owner while the engine opens its inputs. No draw or swap. */
     void warmRelief() {
         requireOpen();
         if (relief != null) return;
-        PlayerReliefGl prepared = new PlayerReliefGl();
+        PlayerReliefGl prepared = newRelief();
         try {
             prepared.preparePrograms();
         } finally {
@@ -338,7 +350,7 @@ final class PlayerGl implements AutoCloseable, PlayerTarget {
         if (!PlayerFrame.validRelief(words, used) || (words[9] == 0) != (count == 0)
                 || count < 0 || count > LIMIT
                 || (count > 0 && (overlay == null || overlay.length < count * WORDS))) return false;
-        if (relief == null) relief = new PlayerReliefGl();
+        if (relief == null) relief = newRelief();
         boolean drawn = relief.draw(words, used, width, height, phase, fresh, camera);
         // Restore the ordinary pass even after a failed first compilation.
         glUseProgram(rectanglesProgram);
@@ -395,8 +407,11 @@ final class PlayerGl implements AutoCloseable, PlayerTarget {
         pixels = null;
         relief = null;
         if (display == null) return;
-        // The unshared context owns the entire GL object namespace. Destroying
-        // it releases all objects, even on a partially completed construction.
+        // The private light compiler borrows the same display.
+        if (lightCompiler != null) {
+            lightCompiler.close();
+            lightCompiler = null;
+        }
         boolean ok = true;
         if (context != null && !EGL_NO_CONTEXT.equals(context)
                 && context.equals(eglGetCurrentContext())) {

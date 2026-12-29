@@ -4,6 +4,8 @@
 
 ## Conditions éliminatoires
 
+Pour les [ambiances des donjons](experiments/GFX-023-ambiances.md), calculer la lumière sur le décor à sa résolution d’origine. Conserver les silhouettes, les attaques et le texte dans la projection finale. Préparer les programmes dans un contexte indépendant. Deux contextes qui dessinent en partageant les mêmes objets ont provoqué des arrêts du pilote sur PC.
+
 Pour les [bassins en relief](experiments/EXP-0105-bassins.md), mesurer la distance à la rive sur les matières publiées par le moteur. Garder les hauts-fonds, les fosses sèches et les ciels peints distincts des trois matières animées. L’animation suit les pas du jeu.
 
 Pour les [contours de lumière](experiments/EXP-0104-contours.md), distinguer le site découvert, la silhouette du rocher et le voile mobile. Un changement du voile ne déplace aucune source. Ne jamais éclairer un pixel caché ni déduire une marche du seul état logique.

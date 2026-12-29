@@ -6,7 +6,7 @@ $dir=Join-Path $root 'target/displays-host'
 $classes=Join-Path $dir 'classes'
 New-Item $classes -ItemType Directory -Force | Out-Null
 $t=& "$PSScriptRoot/import-flow.ps1" -PrepareOnly
-$sources=@(Get-ChildItem "$root/apps/android-player/src/*.java","$PSScriptRoot/Displays*.java","$PSScriptRoot/PlayerRouteCheck.java","$PSScriptRoot/PlayerProjectionCheck.java" -File | Select-Object -ExpandProperty FullName)
+$sources=@(Get-ChildItem "$root/apps/android-player/src/*.java","$PSScriptRoot/Displays*.java","$PSScriptRoot/PlayerRouteCheck.java","$PSScriptRoot/PlayerProjectionCheck.java","$PSScriptRoot/PlayerLight*Check.java" -File | Select-Object -ExpandProperty FullName)
 & "$($t.Jdk)/bin/javac.exe" -encoding UTF-8 -cp $t.Compile -d $classes @sources
 if ($LASTEXITCODE) {throw 'Test compilation failed'}
 & "$($t.Jdk)/bin/java.exe" '-Djava.awt.headless=true' '-Drobolectric.offline=true' "-Drobolectric.dependency.dir=$($t.Runtime)" "-Djava.io.tmpdir=$dir" -cp "$classes;$($t.Run)" org.junit.runner.JUnitCore org.skyfoundation.player.DisplaysTouchCheck
@@ -14,7 +14,7 @@ if ($LASTEXITCODE) {throw 'Touch lifecycle failed'}
 if ($TouchOnly) {return}
 $java=Join-Path $t.Jdk 'bin/java.exe'
 $base=@('-Djava.awt.headless=true',"-Djava.io.tmpdir=$dir",'-cp',"$classes;$($t.Compile)")
-foreach ($suite in 'PlayerProjectionCheck','PlayerRouteCheck') {
+foreach ($suite in 'PlayerProjectionCheck','PlayerRouteCheck','PlayerLightCheck','PlayerLightCompilerCheck') {
     & $java @base "org.skyfoundation.player.$suite"
     if($LASTEXITCODE){throw "Failed $suite"}
 }

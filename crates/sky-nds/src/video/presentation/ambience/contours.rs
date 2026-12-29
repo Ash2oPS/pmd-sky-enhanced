@@ -20,6 +20,11 @@ impl Grid {
         self.sight = next;
     }
 
+    // Even a fully lit room inherits the opening edge for seven steps.
+    pub(super) fn has_veil(&self) -> bool {
+        self.opening.is_some() || self.sight.is_some_and(|s| !s.full())
+    }
+
     pub(super) fn level(&self, p: Pt) -> u8 {
         let current = self.sight.map_or(255, |s| s.level(p.0, p.1));
         if let Some((old, n)) = self.opening {

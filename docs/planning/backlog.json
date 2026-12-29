@@ -7123,6 +7123,45 @@
         9
       ],
       "features": []
+    },
+    {
+      "id": "GFX-023",
+      "title": "Donner à chaque donjon son éclairage en relief",
+      "description": "Intégrer les ambiances approuvées, leurs variations par étage et leur réponse à la météo.",
+      "objective": "Distinguer les lieux partageant un décor tout en gardant la scène et les commandes lisibles.",
+      "priority": "P1",
+      "status": "DONE",
+      "milestone": "M00",
+      "dependencies": [
+        "GFX-019"
+      ],
+      "domain": "Rendu et composition",
+      "prerequisites": "Études visuelles approuvées et témoin des matières du lecteur en relief.",
+      "approach": "Sélectionner le profil à partir de la section, du décor et de la salle observés. Calculer les effets sur la carte et les réutiliser entre deux pas.",
+      "files": [
+        "crates/sky-nds/src/video/presentation",
+        "crates/sky-nds/src/world",
+        "apps/android-player/src",
+        "tools/android/tests"
+      ],
+      "complexity": "XL",
+      "uncertainty": "high",
+      "risks": "Voile éclairci, perte de contraste, répétition hors champ, compilation en cours de jeu ou coût GPU excessif.",
+      "performance": "Borner les traitements à la résolution utile, mesurer les options, le chargement, le cache et le déplacement.",
+      "acceptance": "Couvrir les 228 profils hors démo. Respecter les zones cachées, la lecture des corps et du HUD, le temps figé et le repli sans effet.",
+      "validation": "Contrôler le catalogue européen, les shaders, le rendu des scènes témoins et un trajet hors écran sur PC. Compiler le lecteur ARM64 sans installation.",
+      "evidence": "Relevés du banc graphique, tests du lecteur et comparaison visuelle aux études approuvées.",
+      "proofs": [
+        "docs/experiments/GFX-023-ambiances.md"
+      ],
+      "docs": [
+        "docs/features/VISUAL_ENHANCEMENTS.md"
+      ],
+      "sections": [
+        6,
+        9
+      ],
+      "features": []
     }
   ]
 }

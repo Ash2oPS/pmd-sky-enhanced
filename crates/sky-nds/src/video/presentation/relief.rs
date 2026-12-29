@@ -1,5 +1,6 @@
 //! Optional second publication. It shares the ordinary frame's visibility
 //! decisions and never replaces or mutates its fallback atlas.
+use super::ambience::{climate, reach::Reach, sun};
 use super::{DisplayList, Scene, Transcript, Video, layers::Layers, map_layer::MapLayer};
 use crate::video::memory::Memory;
 use sky_relief::{
@@ -20,6 +21,7 @@ use shadow::Shadow;
 pub(super) struct Relief {
     pub batch: Batch,
     samples: Vec<Sample>,
+    reach: Reach,
     cast: Cast,
     last: Cast,
     planes: planes::Planes,
@@ -39,6 +41,7 @@ impl Default for Relief {
         Self {
             batch: Batch::default(),
             samples: vec![Surface::Floor.into(); terrain::SIZE],
+            reach: Reach::default(),
             cast: [None; 128],
             last: [None; 128],
             planes: planes::Planes::default(),
@@ -90,6 +93,7 @@ impl Relief {
         io: &[u8],
         step: u64,
         matched: bool,
+        study: bool,
     ) {
         self.pending = false;
         self.batch.invalidate();
@@ -161,6 +165,9 @@ impl Relief {
             step,
         });
         self.theme = profile.theme;
+        if study {
+            climate::write(map, self.batch.atlas_mut());
+        }
         self.stairs = map.stairs();
         self.candidate = map
             .stair_candidate()
@@ -228,9 +235,21 @@ impl Relief {
         } else if let Some(candidate) = self.candidate.take() {
             candidate.submit(camera, video, &mut self.batch);
         }
-        if let Some(lights) = &display.ambience {
-            lights.project(self.batch.atlas_mut());
-        }
+        let atlas = self.batch.atlas_mut();
+        let bearing = if let Some(lights) = &display.ambience
+            && lights.has_study()
+            && atlas[sun::INDEX] != 0
+        {
+            lights.project_terrain(atlas, true);
+            self.reach.write(atlas, camera.delta);
+            Some(sun::project(atlas))
+        } else {
+            atlas[sun::INDEX] = 0;
+            if let Some(lights) = &display.ambience {
+                lights.project(atlas);
+            }
+            None
+        };
         let coverage = self.planes.extend(display, &mut self.cast);
         // Every submitted sprite is cut from this frame. If something exceeds
         // the card budget it stays on the native overlay instead of disabling
@@ -243,7 +262,7 @@ impl Relief {
                 let (x, y) = s.anchor;
                 let previous = previous_anchor(s, &self.last)
                     .unwrap_or((x + camera.delta.0, y + camera.delta.1));
-                let slope = display.shadow_vector(x, y, (53, 29));
+                let slope = display.relief_shadow(x, y, bearing);
                 let shadow =
                     Shadow::for_card(self.batch.atlas_mut(), s, previous, camera.delta, slope);
                 if let Some(ink) = coverage[i] {

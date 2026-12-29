@@ -403,7 +403,11 @@ impl DisplayList {
             self.map_layer.prepare(video, io, &self.readout);
         }
         if let Some(depth) = self.relief.as_mut() {
-            depth.prepare(&scene, &video.memory, io, step, self.matched);
+            let study = self
+                .ambience
+                .as_deref()
+                .is_some_and(ambience::Atmosphere::has_study);
+            depth.prepare(&scene, &video.memory, io, step, self.matched, study);
             if depth.pending && kind == Kind::Ground {
                 let (x, y) = frame.native_offset();
                 let offset = y * self.width + x;

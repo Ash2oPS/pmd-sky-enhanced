@@ -10,11 +10,14 @@ mod bloom;
 mod body;
 mod bounce;
 mod catalog;
+pub(super) mod climate;
 mod contours;
 mod motion;
 mod occlusion;
 mod paint;
+pub(super) mod reach;
 mod spectrum;
+pub(super) mod sun;
 #[cfg(test)]
 mod tests;
 
@@ -277,7 +280,7 @@ impl Atmosphere {
         self.lamps.clear();
         self.field[..crop.stride * crop.height].fill([0; 2]);
         self.populate(style, seed, step);
-        if self.grid.sight.is_some() {
+        if self.grid.has_veil() {
             for (j, row) in self.field[..crop.stride * crop.height]
                 .chunks_exact_mut(crop.stride)
                 .enumerate()
@@ -296,10 +299,17 @@ impl Atmosphere {
     /// The ground projection follows the sum of incoming visible flux.
     /// No nearest-light switch when two small sources cross.
     fn cast(&self, x: i32, y: i32, default: Pt) -> Pt {
+        self.project_shadow(x, y, default, false)
+    }
+
+    fn project_shadow(&self, x: i32, y: i32, default: Pt, daylight: bool) -> Pt {
         let p = self.camera.at(x, y);
         let mut sum = 0.;
         let mut dir = [0.; 2];
         for lamp in &self.lamps {
+            if daylight && lamp.burst.is_none() {
+                continue;
+            }
             let d = p.delta(lamp.pos);
             if !occlusion::reaches(&lamp.visibility, d) {
                 continue;
@@ -360,6 +370,20 @@ impl DisplayList {
         };
         let Pt(dx, dy) = lights.cast(x, y, Pt(base.0, base.1));
         (dx, dy)
+    }
+
+    pub(super) fn relief_shadow(&self, x: i32, y: i32, bearing: Option<(i32, i32)>) -> (i32, i32) {
+        let Some((dx, dy)) = bearing else {
+            return self.shadow_vector(x, y, (53, 29));
+        };
+        let Some(lights) = self.ambience.as_ref() else {
+            return (dx, dy);
+        };
+        if lights.bounces.iter().all(|b| b.light.power == 0) {
+            return (dx, dy);
+        }
+        let Pt(sx, sy) = lights.project_shadow(x, y, Pt(dx, dy), true);
+        (sx, sy)
     }
 
     pub(super) fn verify_lights(&mut self, video: &super::Video) {

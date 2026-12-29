@@ -7,7 +7,7 @@ import java.nio.IntBuffer;
 
 import static android.opengl.GLES30.*;
 
-/** Optional passes on PlayerGl's render thread. Its unshared EGL context owns all GL names. */
+/** Optional passes on PlayerGl's render thread. No GL names cross contexts. */
 final class PlayerReliefGl {
     private static final int HEADER = 16;
     private static final int WIDTH = PlayerFrame.RELIEF_WIDTH, HEIGHT = PlayerFrame.RELIEF_HEIGHT;
@@ -15,10 +15,11 @@ final class PlayerReliefGl {
     private static final int LIMIT = PlayerFrame.RELIEF_LIMIT, WORDS = PlayerFrame.RELIEF_WORDS;
     private static final int[] DISCARD_DEPTH = { GL_DEPTH_ATTACHMENT };
 
+    private final PlayerLightLayer light;
     private IntBuffer staging;
     private static final int SKY = HEADER + 649 * WIDTH + 3;
     private static final class World {
-        final int id, frame, scroll, lean, extensions, climate;
+        final int id, frame, scroll, lean, extensions, climate, study;
 
         World(String fragment) {
             id = program(PlayerReliefShaders.WORLD_VERTEX, fragment);
@@ -27,6 +28,7 @@ final class PlayerReliefGl {
             lean = uniform(id, "lean");
             extensions = uniform(id, "extensions");
             climate = uniform(id, "climate");
+            study = field(id);
             int error = glGetError();
             if (error != GL_NO_ERROR)
                 throw new IllegalStateException("World setup error 0x" + Integer.toHexString(error));
@@ -35,15 +37,28 @@ final class PlayerReliefGl {
 
     private final World[] patterns = new World[PlayerReliefShaders.PATTERNS];
     private World general, world;
-    private int lens, lensNoMap, uploadedLens;
-    private int scenery, camera, motion, bounds, sceneryClimate;
-    private int summit, summitFrame, summitScroll, summitClimate;
+    private int lens, lensNoMap, uploadedLens, lensStudy, noMapStudy;
+    private int scenery, camera, motion, bounds, sceneryClimate, sceneryStudy;
+    private int summit, summitFrame, summitScroll, summitClimate, summitStudy;
     private int sceneryLean, summitLean;
     private int atlas, scene, instances, geometry, strips, cards, fullscreen, framebuffer, depth;
     private int allocated, uploaded, terrain;
     private boolean failed;
     private boolean sceneryFailed;
     private boolean summitFailed;
+
+    PlayerReliefGl() {
+        this(null);
+    }
+
+    PlayerReliefGl(PlayerLightCompiler compiler) {
+        light = new PlayerLightLayer(compiler);
+    }
+
+    private static int field(int program) {
+        glUniform1i(uniform(program, "lightMap"), 2);
+        return uniform(program, "study");
+    }
 
     /** A later phase reuses the GPU upload. No borrowed frame survives the call. */
     boolean draw(int[] words, int used, int width, int height, int phaseQ16,
@@ -61,8 +76,11 @@ final class PlayerReliefGl {
             glActiveTexture(GL_TEXTURE0);
             glBindTexture(GL_TEXTURE_2D, atlas);
             int count = words[1] + words[2];
-            if (fresh || uploaded != count || terrain != words[1]) upload(words, count);
             glDisable(GL_BLEND);
+            if (fresh || uploaded != count || terrain != words[1]) {
+                upload(words, count);
+                light.prepare(words, staging, fullscreen);
+            }
             glClearColor(0, 0, 0, 1);
             drawWorld(words, phaseQ16, Math.min(scale, 120), view);
             drawLens(width, height, scale);
@@ -102,6 +120,7 @@ final class PlayerReliefGl {
             sceneryLean = uniform(scenery, "lean");
             bounds = uniform(scenery, "bounds");
             sceneryClimate = uniform(scenery, "climate");
+            sceneryStudy = field(scenery);
             return true;
         } catch (RuntimeException failure) {
             Log.w("SkyPlayer", "Scenery shader unavailable", failure);
@@ -120,6 +139,7 @@ final class PlayerReliefGl {
             summitScroll = uniform(summit, "scroll");
             summitLean = uniform(summit, "lean");
             summitClimate = uniform(summit, "climate");
+            summitStudy = field(summit);
             return true;
         } catch (RuntimeException failure) {
             Log.w("SkyPlayer", "Summit shader unavailable", failure);
@@ -132,29 +152,48 @@ final class PlayerReliefGl {
     private static int shader(int kind, String source, int[] status) {
         int id = glCreateShader(kind);
         if (id == 0) throw new IllegalStateException("Cannot create relief shader");
-        glShaderSource(id, source);
-        glCompileShader(id);
-        glGetShaderiv(id, GL_COMPILE_STATUS, status, 0);
-        if (status[0] == 0) throw new IllegalStateException(glGetShaderInfoLog(id));
-        return id;
+        try {
+            glShaderSource(id, source);
+            glCompileShader(id);
+            glGetShaderiv(id, GL_COMPILE_STATUS, status, 0);
+            if (status[0] == 0) throw new IllegalStateException(glGetShaderInfoLog(id));
+            return id;
+        } catch (RuntimeException | Error failure) {
+            glDeleteShader(id);
+            throw failure;
+        }
     }
 
-    private static int program(String vertex, String fragment) {
+    static int program(String vertex, String fragment) {
+        return program(vertex, fragment, false);
+    }
+
+    static int program(String vertex, String fragment, boolean export) {
         int[] status = new int[1];
         int id = glCreateProgram();
         if (id == 0) throw new IllegalStateException("Cannot create relief program");
-        int vs = shader(GL_VERTEX_SHADER, vertex, status);
-        int fs = shader(GL_FRAGMENT_SHADER, fragment, status);
-        glAttachShader(id, vs);
-        glAttachShader(id, fs);
-        glLinkProgram(id);
-        glDeleteShader(vs);
-        glDeleteShader(fs);
-        glGetProgramiv(id, GL_LINK_STATUS, status, 0);
-        if (status[0] == 0) throw new IllegalStateException(glGetProgramInfoLog(id));
-        glUseProgram(id);
-        glUniform1i(uniform(id, "atlas"), 0);
-        return id;
+        int vs = 0, fs = 0;
+        try {
+            vs = shader(GL_VERTEX_SHADER, vertex, status);
+            fs = shader(GL_FRAGMENT_SHADER, fragment, status);
+            glAttachShader(id, vs);
+            glAttachShader(id, fs);
+            if (export) glProgramParameteri(id, GL_PROGRAM_BINARY_RETRIEVABLE_HINT, GL_TRUE);
+            glLinkProgram(id);
+            glGetProgramiv(id, GL_LINK_STATUS, status, 0);
+            if (status[0] == 0) throw new IllegalStateException(glGetProgramInfoLog(id));
+            if (!export) {
+                glUseProgram(id);
+                glUniform1i(uniform(id, "atlas"), 0);
+            }
+            return id;
+        } catch (RuntimeException | Error failure) {
+            glDeleteProgram(id);
+            throw failure;
+        } finally {
+            if (vs != 0) glDeleteShader(vs);
+            if (fs != 0) glDeleteShader(fs);
+        }
     }
 
     private static int uniform(int program, String name) {
@@ -163,7 +202,7 @@ final class PlayerReliefGl {
         return location;
     }
 
-    private static void texture(int unit, int name, int filter) {
+    static void texture(int unit, int name, int filter) {
         glActiveTexture(unit);
         glBindTexture(GL_TEXTURE_2D, name);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filter);
@@ -196,8 +235,10 @@ final class PlayerReliefGl {
             }
         }
         lens = lensProgram(PlayerReliefShaders.LENS_FRAGMENT);
+        lensStudy = uniform(lens, "study");
         try {
             lensNoMap = lensProgram(PlayerReliefShaders.LENS_NO_MAP_FRAGMENT);
+            noMapStudy = uniform(lensNoMap, "study");
         } catch (RuntimeException failure) {
             lensNoMap = lens;
             Log.w("SkyPlayer", "Using the standard lens for all scenes", failure);
@@ -268,10 +309,9 @@ final class PlayerReliefGl {
         }
         terrain = words[1];
         uploaded = count;
-        // The odd scene types use the map area for the painted foreground.
-        // Keep the selected program with its atlas between camera phases.
-        boolean ground = (words[12] & 1) != 0;
-        uploadedLens = (ground || words[12] == 0) && words[8] == 0 ? lensNoMap : lens;
+        // Batch.map_pixel sets this bit for all dungeon layouts, including
+        // painted rooms and summits. No map reads on a separate display.
+        uploadedLens = words[8] == 0 ? lensNoMap : lens;
         int key = PlayerReliefShaders.variant(words[12], words[SKY], words[SKY + 1], words[SKY + 2]);
         world = key < 0 ? general : patterns[key];
     }
@@ -313,23 +353,26 @@ final class PlayerReliefGl {
         float panX = view.panX, panY = view.panY;
         if (words[12] == 0 || words[2] > 0) {
             glUseProgram(world.id);
-            glUniform4f(world.frame, words[3], words[4], remaining, words[7] / 60f);
+            glUniform4f(world.frame, words[3], words[4], remaining, light.seconds(words[7]));
             glUniform4f(world.scroll, words[5], words[6], panX, panY);
             glUniform2f(world.lean, view.leanX, view.leanY);
             glUniform2ui(world.extensions, words[10], words[11]);
             lighting(world.climate, words);
+            light.bind(world.study);
         }
         if (painted) {
             glUseProgram(scenery);
             lighting(sceneryClimate, words);
-            glUniform4f(camera, words[3], words[4], remaining, words[7] / 60f);
+            light.bind(sceneryStudy);
+            glUniform4f(camera, words[3], words[4], remaining, light.seconds(words[7]));
             glUniform4f(motion, words[5], words[6], panX, panY);
             glUniform2f(sceneryLean, view.leanX, view.leanY);
             glUniform4f(bounds, words[14], words[15], words[13], words[12] == 5 ? 2 : words[12] == 4 ? 1 : 0);
         } else if (words[12] >= 2) {
             glUseProgram(summit);
             lighting(summitClimate, words);
-            glUniform4f(summitFrame, words[3], words[4], remaining, words[7] / 60f);
+            light.bind(summitStudy);
+            glUniform4f(summitFrame, words[3], words[4], remaining, light.seconds(words[7]));
             glUniform4f(summitScroll, words[5], words[6], panX, panY);
             glUniform2f(summitLean, view.leanX, view.leanY);
         }
@@ -359,6 +402,7 @@ final class PlayerReliefGl {
         glActiveTexture(GL_TEXTURE1);
         glBindTexture(GL_TEXTURE_2D, scene);
         glUseProgram(uploadedLens);
+        light.bind(uploadedLens == lens ? lensStudy : noMapStudy);
         glBindVertexArray(fullscreen);
         glDrawArrays(GL_TRIANGLES, 0, 3);
     }

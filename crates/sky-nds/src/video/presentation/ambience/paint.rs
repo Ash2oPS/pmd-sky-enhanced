@@ -1,6 +1,6 @@
 //! Light is accumulated at the native art scale. The optional projected
 //! renderer reuses two spare bit ranges in the existing metadata plane.
-//! No extra surface, sampler, framebuffer, geometry or JNI transfer.
+//! The modern terrain pass uses these bits for distances instead of halos.
 use super::{Atmosphere, DisplayList, Emitter, Pt, Style, U, occlusion};
 use sky_relief::batch::{HEIGHT, LEFT, STRIDE, TINT, TOP, WIDTH};
 
@@ -100,6 +100,14 @@ impl Atmosphere {
     }
 
     pub(in super::super) fn project(&self, atlas: &mut [u32]) {
+        self.project_terrain(atlas, false);
+    }
+
+    pub(in super::super) fn has_study(&self) -> bool {
+        self.particles && self.style.is_some()
+    }
+
+    pub(in super::super) fn project_terrain(&self, atlas: &mut [u32], study: bool) {
         let Some(style) = self.style else { return };
         let swatch = STRIDE * TINT + 3;
         atlas[swatch..swatch + 3].copy_from_slice(&[
@@ -108,15 +116,22 @@ impl Atmosphere {
             style.color[1],
         ]);
         self.project_bursts(atlas);
+        let veil = self.grid.has_veil();
+        if study && !veil {
+            return;
+        }
         for j in 0..HEIGHT {
             let at = (HEIGHT + j) * STRIDE;
             let origin = self.camera.at(-(LEFT as i32), j as i32 - TOP as i32);
-            let src = self.row(origin, WIDTH);
-            if self.grid.sight.is_some() {
+            if veil {
                 for (i, p) in atlas[j * STRIDE..j * STRIDE + WIDTH].iter_mut().enumerate() {
                     *p = self.feather(origin.at(i as i32, 0), *p, false);
                 }
             }
+            if study {
+                continue;
+            }
+            let src = self.row(origin, WIDTH);
             for (dst, &[key, fill]) in atlas[at..at + WIDTH].iter_mut().zip(src) {
                 // In little-endian RGBA, R is the shadow. G[0..3] is
                 // the surface, B[7] the veil and A the overlaid map.
@@ -137,6 +152,7 @@ impl Atmosphere {
         let (u, v) = list.view.native_offset();
         let width = list.view.source_width();
         let tone = Tone::new(style);
+        let veil = self.grid.has_veil();
         for j in 0..list.view.source_height() {
             let at = j * list.width;
             let dst = &mut list.pixels[at..at + width];
@@ -145,8 +161,11 @@ impl Atmosphere {
             let src = self.row(origin, width);
             for (i, ((p, &tag), &flux)) in dst.iter_mut().zip(tags).zip(src).enumerate() {
                 if tag == 3 && *p >> 24 == 255 {
-                    let native = (u..u + 256).contains(&i) && (v..v + 192).contains(&j);
-                    *p = tone.apply(self.feather(origin.at(i as i32, 0), *p, native), flux);
+                    if veil {
+                        let native = (u..u + 256).contains(&i) && (v..v + 192).contains(&j);
+                        *p = self.feather(origin.at(i as i32, 0), *p, native);
+                    }
+                    *p = tone.apply(*p, flux);
                 }
             }
         }

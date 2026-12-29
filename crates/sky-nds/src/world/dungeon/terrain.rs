@@ -1,11 +1,10 @@
 //! Background-only extension for the observed C2SP light and shadow modes.
 //! The discovery map and native actor eligibility are intentionally independent.
 use super::{
-    CAMERA, CELLS, Dungeon, HEIGHT, HIDDEN, ORDINARY, PATTERN_MASK, Scene, TERRAIN_ONLY, WIDTH,
-    descriptor, half, point, word,
+    CAMERA, CELLS, Dungeon, HIDDEN, ORDINARY, PATTERN_MASK, Scene, TERRAIN_ONLY, WIDTH, descriptor,
+    half, word,
 };
 
-const ROOMS: usize = 0xeee8;
 const DMA: usize = 0x12162;
 
 #[derive(Clone, Copy)]
@@ -111,19 +110,9 @@ impl Terrain {
             // Radius one and two share the same measured graphic veil.
             // Actor eligibility still uses the original logical radius.
             (false, 1 | 2, 0xff) => Light::Corridor,
-            (false, 1 | 2, room) if room < data[0xeee4] && data[0xeee4] <= 32 => {
-                let at = ROOMS + 28 * usize::from(room);
-                let (x0, y0) = point(data, at + 2);
-                let (x1, y1) = point(data, at + 6);
-                if x0 < 0
-                    || y0 < 0
-                    || x1 > WIDTH as i32
-                    || y1 > HEIGHT as i32
-                    || !(x0..x1).contains(&scene.focus.0)
-                    || !(y0..y1).contains(&scene.focus.1)
-                {
-                    return None;
-                }
+            (false, 1 | 2, room) => {
+                let [x0, y0, x1, y1] =
+                    super::anchors::bounds(data, room, scene.focus.0, scene.focus.1)?;
                 Light::Room {
                     left: (x0 - 1) * 24,
                     top: (y0 - 1) * 24,
@@ -181,6 +170,10 @@ impl Sight {
             light: Light::Corridor,
             origin,
         }
+    }
+
+    pub(crate) fn full(self) -> bool {
+        matches!(self.light, Light::Full)
     }
 
     pub(crate) fn same_region(self, other: Self) -> bool {

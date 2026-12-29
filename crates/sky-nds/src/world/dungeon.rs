@@ -4,6 +4,7 @@
 
 #[path = "dungeon/actors.rs"]
 mod actors;
+mod anchors;
 pub(crate) use actors::motion;
 #[path = "dungeon/conditions.rs"]
 pub(crate) mod conditions;
@@ -27,6 +28,7 @@ mod scanout;
 mod stairs;
 #[path = "dungeon/terrain.rs"]
 pub(crate) mod terrain;
+mod weather;
 
 #[cfg(test)]
 #[path = "dungeon/tests.rs"]
