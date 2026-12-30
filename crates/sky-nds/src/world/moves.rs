@@ -259,3 +259,54 @@ fn forbidden(effects: u32, entry: &Entry, flags: u8) -> bool {
         || (effects & C::MUZZLED != 0 && entry.vocal)
         || (effects & C::ENCORE != 0 && flags & 0x10 == 0)
 }
+
+/// Confirm an ordinary damaging attack selected by the native AI. The
+/// effective target is distinct from the range used for the AI's search.
+pub(crate) fn heavy_attack(
+    ram: &[u8],
+    info: &[u8],
+    slot: u8,
+    threshold: u16,
+) -> Option<(u16, u8, u8)> {
+    let index = usize::from(slot);
+    let list = info.get(MOVES..MOVES + 32)?.as_chunks::<8>().0;
+    let q = list.get(index)?;
+    if q[0] & 0xe3 != 1
+        || q[1] != 0
+        || q[2] & !2 != 0
+        || q[3] & !3 != 0
+        || list.get(index + 1).is_some_and(|next| next[0] & 3 == 3)
+        || q[6] == 0
+        || info.get(0x154) != Some(&0)
+    {
+        return None;
+    }
+    let id = half(q, 4);
+    let ptr = word(ram.get(..MOVES_PTR + 4)?, MOVES_PTR);
+    if !(1..COUNT).contains(&usize::from(id)) || ptr < 0x0209_0000 || !ptr.is_multiple_of(4) {
+        return None;
+    }
+    let at = (ptr - RAM_BASE) as usize + SPEC * usize::from(id);
+    let row = ram.get(..0x2d_cb00)?.get(at..at + SPEC)?;
+    let shape = row[4] >> 4;
+    let power = half(row, 0);
+    // Exclude self-targets, technical moves and native two-stage moves.
+    // Area and multistrike attacks get a warning even at low base power.
+    if half(row, 22) != id
+        || row[3] > 1
+        || !(1..=99).contains(&row[8])
+        || !matches!(row[4] & 15, 0 | 2 | 5)
+        || !matches!(shape, 0..=6 | 8 | 9)
+        || (power < threshold && row[13] <= 1 && !matches!(shape, 1..=3 | 5 | 6))
+    {
+        return None;
+    }
+    let effects = Conditions::decode(info)?.active;
+    let spec = Entry {
+        vocal: row[18] != 0,
+        usable_when_taunted: row[20] != 0,
+        ..Entry::default()
+    };
+    (!forbidden(effects, &spec, q[0]) && effects & Conditions::CONFUSED == 0)
+        .then_some((id, q[6], shape))
+}

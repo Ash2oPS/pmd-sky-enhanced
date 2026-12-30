@@ -1,5 +1,11 @@
 # ANDROID-002 · Variante isolée pour la Thor
 
+## Preview 0.4.0-local · Code 15
+
+Le 30 décembre 2026, le paquet ARM64 du lecteur réunit le [temps réel](QOL-005-temps-reel.md), la [sélection des sauvegardes](SLOT-005-selection.md), les [capacités rapides](QOL-004-losange.md) et les changements précédents. L’identité reste `org.skyfoundation.player.preview`. Le script de vérification accepte les anciens couples nom et numéro déjà connus, ainsi que le code 15 avec le nom 0.4.0-local. Le contrôle automatique rejette un nom contradictoire et le code 16.
+
+Clippy ARM64 strict, Java 8 avec JDK 17, DEX API 26 minimum, cible 36. Les sept entrées du paquet ne contiennent ni jeu ni progression. Aucune permission déclarée. Signatures v2 et v3, alignement ELF et ZIP à 16 Kio vérifiés. Le certificat correspond à l’APK 0.3.9 local, conservé séparément. Les deux contrôles hors écran des trois états d’import passent avec le numéro de version actualisé. Aucune installation ni manipulation de la Thor pendant cet essai.
+
 ## Preview 0.3.9-local · Code 14
 
 Le 29 décembre 2026, la construction ARM64 du [lecteur](../../apps/android-player/AndroidManifest.xml) intègre les [contours de lumière](EXP-0104-contours.md), les [bassins animés](EXP-0105-bassins.md) et la prise en charge des [portraits et animations d’équipe](GFX-020-equipe.md). Les dessins des formes supplémentaires restent externes.

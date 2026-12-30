@@ -1295,7 +1295,7 @@
       "id": "UI-004",
       "title": "Régler les options Enhanced en pause sur Thor",
       "description": "Reproduire la maquette approuvée sur le second écran et conserver la session.",
-      "objective": "Changer le profil sonore et le rendu depuis la manette ou le tactile.",
+      "objective": "Changer le profil sonore, le rendu et le rythme des donjons depuis la manette ou le tactile.",
       "priority": "P1",
       "status": "BLOCKED",
       "milestone": "M00",
@@ -1303,7 +1303,7 @@
         "AUDIO-001"
       ],
       "domain": "Ergonomie et commandes",
-      "prerequisites": "Maquette validée avec quatre réglages, aide et actions A et B.",
+      "prerequisites": "Maquette validée avec cinq réglages, aide et actions A et B.",
       "approach": "Suspendre le moteur à la frontière des images et changer la sortie avant la reprise.",
       "files": [
         "apps/android-player",
@@ -1324,7 +1324,8 @@
         "docs/experiments/EXP-0081-options.md",
         "docs/experiments/M00-profiles.md",
         "docs/experiments/M00-options-host.md",
-        "docs/experiments/M00-options-paint.md"
+        "docs/experiments/M00-options-paint.md",
+        "docs/experiments/QOL-005-temps-reel.md"
       ],
       "docs": [
         "docs/architecture/AUDIO.md",
@@ -1335,7 +1336,7 @@
         20
       ],
       "features": [],
-      "blocker": "Les quatre références ont été validées le 28 décembre et reproduites sur PC sans écart. Comparer les vues sur la Thor à 1 240 × 1 080 et vérifier les commandes et la reprise en jeu."
+      "blocker": "Comparer le panneau à cinq réglages sur la Thor à 1 240 × 1 080. Éprouver le changement de rythme, R2 en mode DS et adaptatif, le retrait de la manette et la reprise en jeu."
     },
     {
       "id": "SAVE-001",
@@ -3761,7 +3762,7 @@
         23
       ],
       "features": [],
-      "blocker": "Installer Preview 0.3.9 sur la Thor dès que les deux écrans sont à l’accueil éveillé. Tester sur une installation vierge le sélecteur, le refus, l’annulation et la reprise hors ligne, sans effacer les données du joueur."
+      "blocker": "Installer Preview 0.4.0 sur la Thor dès que les deux écrans sont à l’accueil éveillé. Tester sur une installation vierge le sélecteur, le refus, l’annulation et la reprise hors ligne, sans effacer les données du joueur."
     },
     {
       "id": "ANDROID-003",
@@ -5739,6 +5740,54 @@
       ],
       "features": [
         "controls.moves"
+      ]
+    },
+    {
+      "id": "QOL-005",
+      "title": "Choisir le temps réel tactique en donjon",
+      "description": "Ajouter Tour par tour et Temps réel au réglage Rythme en donjon sur les deux lecteurs.",
+      "objective": "Laisser les acteurs se déplacer et attaquer sans commande du meneur, avec une pause pour choisir une capacité.",
+      "priority": "P1",
+      "status": "DONE",
+      "milestone": "M11",
+      "dependencies": [
+        "QOL-004"
+      ],
+      "domain": "Ergonomie et commandes",
+      "prerequisites": "Maquette L3 + R3 validée. Source C2SP vérifiée et témoins partiels du premier donjon de GAME-006.",
+      "approach": "Dater les décisions par acteur dans la simulation. Conserver les résolutions natives, la grille et les menus. Isoler les délais du lecteur de la progression enregistrée.",
+      "files": [
+        "crates/sky-nds",
+        "crates/sky-core",
+        "apps/android-player",
+        "apps/desktop-player",
+        "tools/android/tests"
+      ],
+      "complexity": "XL",
+      "uncertainty": "high",
+      "risks": "Attaque doublée, direction résiduelle, coût d’une pause, effet retardé, divulgation d’une cible cachée, fatigue ou famine accélérée.",
+      "performance": "Mesurer la cadence en pas de simulation et le coût comparé à chemin identique sur PC. Séparer l’essai sur Thor.",
+      "acceptance": "Le choix persiste hors sauvegarde. Sans ordre du meneur, les acteurs agissent selon leur vitesse. Les actions, les pauses, les alertes et le retour au mode classique sont vérifiés en donjon.",
+      "validation": "Rejouer les déplacements et le combat, vérifier activité et repos, commandes concurrentes, menus, pause tactique, reprise, limites du sol et sortie. Comparer les panneaux à la maquette et tester les deux lecteurs sur hôte.",
+      "evidence": "Relevés du donjon, contrôles des commandes et du rendu, comparaison classique, compilation Windows et Android ARM64.",
+      "proofs": [
+        "docs/experiments/QOL-005-temps-reel.md",
+        "docs/experiments/M06-preview.md"
+      ],
+      "docs": [
+        "docs/architecture/CONFIGURATION.md",
+        "docs/architecture/SIMULATION.md",
+        "docs/architecture/INPUT.md",
+        "docs/architecture/UI.md",
+        "docs/features/QUALITY_OF_LIFE.md"
+      ],
+      "sections": [
+        11,
+        18,
+        20
+      ],
+      "features": [
+        "dungeon.realtime"
       ]
     },
     {

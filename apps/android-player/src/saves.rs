@@ -210,6 +210,28 @@ unsafe extern "system" fn Java_org_skyfoundation_player_PlayerActivity_choose(
                         return Ok(2);
                     }
                     Outcome::Play(store) => {
+                        // The native DS display never requests a transcript.
+                        // Hand off only the verified menu font, even there.
+                        // PLAY reuses the start of the retiring UI buffer as
+                        // a count plus the packed rows, zero if unavailable.
+                        let rows = p.menu.font_rows().map_or(&[][..], |v| v.as_slice());
+                        p.frame[0] = rows.len() as u32;
+                        for (to, &from) in p.frame[1..].iter_mut().zip(rows) {
+                            *to = u32::from(from);
+                        }
+                        // SAFETY: the live local array has CAPACITY elements
+                        // and the u32 prefix is at most 1 + 224 * 13 words.
+                        // This engine thread retains no VM reference.
+                        unsafe {
+                            put(
+                                env,
+                                pixels,
+                                0,
+                                (1 + rows.len()) as jint,
+                                p.frame.as_ptr().cast(),
+                            )
+                        };
+                        check()?;
                         let Some(Session::Selecting(p)) = slot.take() else {
                             return Err(NOT_OPEN);
                         };

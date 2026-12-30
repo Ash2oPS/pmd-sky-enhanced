@@ -127,7 +127,7 @@ impl Client {
             *client = Some(Client {
                 size,
                 layout,
-                painter: Painter::new(size.0, size.1)?,
+                painter: Painter::for_selection(size.0, size.1)?,
             })
         }
         if let Some(view) = client {

@@ -5,6 +5,7 @@ use std::io;
 #[allow(unsafe_code)]
 mod footer;
 pub mod moves;
+pub mod options;
 #[cfg(test)]
 mod tests;
 
@@ -17,11 +18,20 @@ pub struct Painter {
     stride: usize,
     canvas: usize,
     pixels: Vec<u32>,
+    pause_columns: Vec<usize>,
     last: Option<Layout>,
 }
 
 impl Painter {
     pub fn new(width: u16, height: u16) -> io::Result<Self> {
+        Self::create(width, height, true)
+    }
+
+    pub fn for_selection(width: u16, height: u16) -> io::Result<Self> {
+        Self::create(width, height, false)
+    }
+
+    fn create(width: u16, height: u16, game: bool) -> io::Result<Self> {
         let stride = usize::from(width);
         let count = stride * usize::from(height);
         if width < 256 || height < 192 + FOOTER_HEIGHT || count > 32 * 1024 * 1024 {
@@ -34,11 +44,12 @@ impl Painter {
         let mut pixels = Vec::new();
         pixels.try_reserve_exact(count).map_err(io::Error::other)?;
         pixels.resize(count, BACKGROUND);
-        footer::draw(width, &mut pixels[canvas..])?;
+        footer::draw(width, &mut pixels[canvas..], game)?;
         Ok(Self {
             stride,
             canvas,
             pixels,
+            pause_columns: Vec::new(),
             last: None,
         })
     }

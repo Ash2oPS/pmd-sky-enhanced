@@ -354,6 +354,11 @@ impl<'a> Canvas<'a> {
             Align::Center => (l + r) * scale / 2,
         };
         let y = cy - (top + bottom) * scale / 2;
+        self.line(t, origin, y, scale, c);
+    }
+
+    /// Fixed cell origin, used by the options sheet shared with the host.
+    pub(super) fn line(&mut self, t: &str, origin: i32, y: i32, scale: i32, c: u32) {
         for shadow in [true, false] {
             let color = if shadow { 0x080808 } else { c };
             let mut left = origin;

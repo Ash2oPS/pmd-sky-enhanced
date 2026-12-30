@@ -341,8 +341,9 @@ unsafe extern "system" fn Java_org_skyfoundation_player_PlayerActivity_frame(
     guarded(|| {
         if env.is_null()
             || !quick::valid(keys, flags)
-            || flags & !(3 | RELIEF | LOWER_MAP | quick::ENABLE | quick::RESERVE) != 0
-            || (flags & (RELIEF | LOWER_MAP | quick::ENABLE) != 0 && flags & 3 != 3)
+            || flags & !(3 | RELIEF | LOWER_MAP | quick::ENABLE | quick::RESERVE | quick::REALTIME)
+                != 0
+            || (flags & (RELIEF | LOWER_MAP) != 0 && flags & 3 != 3)
         {
             return Err(BAD_ARGUMENT);
         }
@@ -352,7 +353,7 @@ unsafe extern "system" fn Java_org_skyfoundation_player_PlayerActivity_frame(
             _ => return Err(BAD_ARGUMENT),
         };
         let target = match (width, height) {
-            (0, 0) if flags == 0 => None,
+            (0, 0) if flags & 3 == 0 => None,
             _ if flags & 1 != 0 => Some(Surface::new(width, height).ok_or(BAD_ARGUMENT)?),
             (0, 0) => Surface::new(256, 192),
             _ => return Err(BAD_ARGUMENT),
@@ -392,34 +393,34 @@ unsafe extern "system" fn Java_org_skyfoundation_player_PlayerActivity_frame(
         let pcm = t.SetShortArrayRegion.ok_or(BAD_ARGUMENT)?;
         player(handle, |p| {
             let due = p.pacer.reserved_ns().ok_or(BAD_ARGUMENT)?;
+            let live = flags & quick::REALTIME != 0;
+            p.quick.moves.set_realtime(live);
             p.stage.observe_relief(flags & RELIEF != 0);
-            p.stage.move_panel(flags & quick::RESERVE != 0);
-            if let Some(size) = target {
-                p.stage.observe_windows(flags & 2 != 0);
-                p.stage.lower_map(flags & LOWER_MAP != 0);
-                let mut present = |m: &mut Machine, k, t| m.frame_present(k, t, &mut p.stage, size);
-                if flags & quick::ENABLE != 0 {
-                    p.quick.moves.frame(
-                        &mut p.machine,
-                        (keys & 4095) as u16,
-                        point,
-                        quick::gesture(keys),
-                        present,
-                    )
-                } else {
-                    p.quick.moves.cancel();
-                    present(&mut p.machine, keys as u16, point)
-                }
-                .map_err(|_| ENGINE)?;
+            p.stage
+                .move_panel(target.is_some() && flags & quick::RESERVE != 0);
+            p.stage.observe_windows(flags & 2 != 0);
+            p.stage.lower_map(flags & LOWER_MAP != 0);
+            if target.is_none() {
+                p.stage.discontinuity();
+            }
+            let mut advance = |m: &mut Machine, k, t| match target {
+                Some(size) => m.frame_present(k, t, &mut p.stage, size),
+                None => m.frame(k, t, true),
+            };
+            if flags & quick::ENABLE != 0 {
+                p.quick.moves.frame(
+                    &mut p.machine,
+                    (keys & 4095) as u16,
+                    point,
+                    quick::gesture(keys),
+                    advance,
+                )
             } else {
                 p.quick.moves.cancel();
-                p.stage.discontinuity();
-                p.stage.observe_windows(false);
-                p.stage.lower_map(false);
-                p.machine
-                    .frame(keys as u16, point, true)
-                    .map_err(|_| ENGINE)?;
+                advance(&mut p.machine, keys as u16, point)
             }
+            .map_err(|_| ENGINE)?;
+            p.quick.live_dungeon = live && p.quick.moves.in_dungeon(&p.machine);
             if !p.pacer.commit() {
                 return Err(ENGINE);
             }
@@ -556,6 +557,7 @@ extern "system" fn Java_org_skyfoundation_player_PlayerActivity_flush(
             p.stage.observe_windows(false);
             p.packet.clear();
             p.quick.moves.cancel();
+            p.quick.live_dungeon = false;
             p.store.flush(&p.machine).map(|_| 0).map_err(|_| STORAGE)
         })
     })

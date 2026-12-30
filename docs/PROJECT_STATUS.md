@@ -1,4 +1,8 @@
-# État au 29 décembre 2026
+# État au 30 décembre 2026
+
+**[Temps réel tactique en donjon](experiments/QOL-005-temps-reel.md).** Ouvrir L3 + R3 ou F1 sur Windows. Le tour par tour reste le réglage initial. Sur PC, les essais traversent les quatre premiers étages, gagnent le combat de la plage, reprennent une interruption, puis vérifient séparément les six étages du donjon suivant. Les deux modes concordent avant la première échéance. Le rendu Android du menu correspond aux deux états validés. La campagne physique sur Thor reste ouverte.
+
+**[Sky Player Preview 0.4.0-local](experiments/M06-preview.md), code 15.** L’APK ARM64 est signé avec le même certificat que la 0.3.9. Le binaire Windows est reconstruit. Aucun déploiement sur appareil pour cette version. Les suites ordinaires de développement et de release comptent chacune 1 043 réussites, aucun échec et 70 essais sur demande. Les [contrôles privés du rythme](experiments/QOL-005-temps-reel.md) ont été exécutés séparément.
 
 **[Sauvegardes multiples](experiments/SLOT-005-selection.md).** Le lecteur permet de choisir, renommer, dupliquer, archiver et récupérer une partie. La fiche montre le duo endormi sur ses paillasses selon la progression. Deux parties indépendantes et la reprise unique ont été rejouées sur PC. Les 44 vues utilisent des étapes de test. L’interface Android est vérifiée sur hôte et la bibliothèque ARM64 compile. La Thor reste à qualifier.
 
@@ -14,7 +18,7 @@
 
 **Performances du cœur commun.** Sur [deux comparaisons du premier donjon](experiments/M05-core-cost.md), le calcul des 16 183 trames mesurées coûte 31 à 36 % de moins sur PC. Les huit contrôles concordent. Les pointes à la sortie restent à vérifier au calme. Le lecteur Windows et la bibliothèque Android ARM64 compilent. La cadence sur Thor reste à mesurer.
 
-**Sky Player Preview 0.3.9-local, code 14.** L’[APK ARM64](experiments/M06-preview.md) est signé avec le même certificat que la 0.3.8 de la Thor. La mise à jour attend l’accueil éveillé sur les deux écrans. La console en veille conserve les versions 0.3.8 de Preview et 0.3.4 du lecteur principal.
+**Historique du 29 décembre, Preview 0.3.9-local, code 14.** L’[APK ARM64](experiments/M06-preview.md) est signé avec le même certificat que la 0.3.8 de la Thor. Lors du dernier contrôle de cette campagne, la console en veille conservait les versions 0.3.8 de Preview et 0.3.4 du lecteur principal.
 
 **Aperçu de l'équipe en donjon.** Le [lecteur Android testé sur PC](experiments/GFX-020-equipe.md) associe portraits et animations aux places de l'équipe. Le premier donjon a été rejoué avec des points de test. Les dessins des [quinze formes proposées](features/FAMILLES.md) restent à fournir. Les [profils de combat](experiments/BAL-004-familles.md) demeurent séparés. Aucune nouvelle recrue dans une sauvegarde, aucune modification sur la Thor.
 
@@ -28,7 +32,7 @@
 
 ## Vérifications réalisées sur PC
 
-Les [quatre réglages](experiments/M00-options-paint.md) correspondent aux références approuvées. Les [déconnexions de manettes](experiments/M06-controller.md), les [changements de sortie audio](experiments/M06-focus.md), les [gestes sur deux écrans](experiments/M06-displays-host.md) et les [options en pause](experiments/M00-options-host.md) ont été corrigés et contrôlés sur hôte. Les essais de [l’import hors ligne](experiments/M06-flow.md) et des [trois états approuvés](experiments/M06-paint.md) passent également. Le [lecteur JNI](experiments/M06-jni-resume.md) publie la première génération et la reprend dans deux processus neufs.
+Les [quatre réglages initiaux](experiments/M00-options-paint.md) ont désormais une cinquième ligne pour le rythme en donjon. Les [déconnexions de manettes](experiments/M06-controller.md), les [changements de sortie audio](experiments/M06-focus.md), les [gestes sur deux écrans](experiments/M06-displays-host.md) et les [options en pause](experiments/M00-options-host.md) ont été corrigés et contrôlés sur hôte. Les essais de [l’import hors ligne](experiments/M06-flow.md) et des [trois états approuvés](experiments/M06-paint.md) passent également. Le [lecteur JNI](experiments/M06-jni-resume.md) publie la première génération et la reprend dans deux processus neufs.
 
 Le 29 décembre, les tests Windows donnent 878 réussites, aucun échec et 35 tests ignorés dans chacun des deux profils. Le lecteur Android ARM64 passe la compilation et Clippy. Les parcours privés exécutés séparément sont décrits dans leurs comptes rendus.
 
@@ -79,5 +83,5 @@ Le [rapport de fondation](FOUNDATION_REPORT.md) fige les résultats de la campag
 
 ## TLDR
 
-- La version expérimentale 0.3.4 du lecteur est installée sur la Thor. Le relief couvre aussi les décors hors donjon reconnus. Les sauvegardes sont inchangées.
-- Le banc vérifie les déplacements et des combats hors écran. La tenue de 120 images par seconde en jeu reste à mesurer.
+- Le rythme des donjons se règle dans les options, par L3 + R3 ou F1 sur Windows. Le tour par tour est le réglage de départ.
+- Les deux premiers donjons ont été parcourus sur PC. Preview 0.4.0 est construite. La validation sur la Thor reste ouverte.

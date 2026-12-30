@@ -4,6 +4,7 @@ import static org.junit.Assert.*;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.view.SurfaceHolder;
+import android.widget.FrameLayout;
 import java.awt.image.BufferedImage;
 import java.io.OutputStream;
 import java.lang.reflect.Proxy;
@@ -150,6 +151,44 @@ public final class OptionsPaintCheck {
         return pixels(bitmap);
     }
 
+    // Replace only the drawing timestamp. Use Android's real child traversal
+    // so the exit test fails if removal drops the disappearing view.
+    private static final class TimedHost extends FrameLayout {
+        long time;
+        TimedHost() { super(RuntimeEnvironment.getApplication()); }
+        @Override public long getDrawingTime() { return time; }
+    }
+
+    private void transitions(PlayerOptions options, int[] font) throws Exception {
+        TimedHost host = new TimedHost();
+        PlayerOptionsView view = new PlayerOptionsView(host.getContext(), null, options, font);
+        host.addView(view,-1,-1);
+        host.layout(0,0,W,H);
+        view.layout(0,0,W,H);
+        for (boolean open : new boolean[]{true,false}) {
+            long start = open ? 1000 : 1500;
+            int duration = open ? 95 : 85;
+            view.transition(open);
+            view.getAnimation().setStartTime(start);
+            if (!open) {
+                host.removeView(view);
+                assertEquals(0,host.getChildCount());
+            }
+            int previous = open ? -1 : 256;
+            for (int delta : new int[]{0,duration/2,duration}) {
+                host.time = start + delta;
+                Bitmap bitmap = Bitmap.createBitmap(W,H,Bitmap.Config.ARGB_8888);
+                host.draw(new Canvas(bitmap));
+                int alpha = bitmap.getPixel(110,590) >>> 24;
+                assertTrue("non-monotonic menu opacity",open ? alpha > previous : alpha < previous);
+                previous = alpha;
+                if (delta == duration/2) save(open ? "opening" : "closing",pixels(bitmap));
+                else bitmap.recycle();
+            }
+            assertEquals(open ? 255 : 0,previous);
+        }
+    }
+
     // Open the second entry by pad and by touch, returning with B each time.
     // Request relief and a wider output midway, keeping the same lower panel.
     private void adventure(long id, PlayerFrame initial) throws Exception {
@@ -275,12 +314,12 @@ public final class OptionsPaintCheck {
         final int white = 0xffffffff, sun = 0xffffd64a, ice = 0xff00e7e7;
         int gap = margin(image, sun, 96, 36, 825, 108);
         gap = Math.min(gap, margin(image, ice, 825, 36, 1144, 108));
-        for (int row = 0; row < 4; row++) {
-            int y = 198 + row * 112;
+        for (int row = 0; row < 5; row++) {
+            int y = 192 + row * 90;
             boolean unavailable = row == 3 && !options.adaptive;
-            gap = Math.min(gap, margin(image, options.row == row ? sun : white, 166, y, 700, y+96));
+            gap = Math.min(gap, margin(image, options.row == row ? sun : white, 166, y, 699, y+82));
             gap = Math.min(gap, margin(image, unavailable ? 0xffa9a9ae : ice,
-                    unavailable ? 700 : 764, y, unavailable ? 1144 : 1065, y+96));
+                    unavailable ? 700 : 729, y, unavailable ? 1144 : 1100, y+82));
         }
         gap = Math.min(gap, margin(image, white, 96, 720, 1144, 803));
         gap = Math.min(gap, margin(image, white, 96, 803, 1144, 878));
@@ -288,12 +327,12 @@ public final class OptionsPaintCheck {
             gap = Math.min(gap, margin(image, ice, base-24, 952, base+48, 1028));
             gap = Math.min(gap, margin(image, white, base+48, 952, base+392, 1028));
         }
-        System.out.printf("%s labels=16 margin=%d%n", name, gap);
+        System.out.printf("%s labels=18 margin=%d%n", name, gap);
     }
 
     private static void verifyLetters(int[] font) throws Exception {
         StringBuilder text = new StringBuilder("Options Enhanced En pause A Appliquer B Annuler "
-                + "Adaptatif DS 120 Hz 60 Hz Indisponible Oui Non");
+                + "Adaptatif DS 120 Hz 60 Hz Indisponible Oui Non Tour par tour Temps réel");
         for (String id : new String[]{"LABELS", "AUDIO", "HELP"}) {
             java.lang.reflect.Field field = PlayerOptionsPaint.class.getDeclaredField(id);
             field.setAccessible(true);
@@ -323,9 +362,17 @@ public final class OptionsPaintCheck {
             Path image = Path.of(System.getProperty("sky.image"));
             assertEquals(CartridgeImport.Result.IMPORTED, CartridgeImport.install(scratch.toFile(),
                     Files.newInputStream(image), new CartridgeImport.Cancellation(), null));
-            long handle = PlayerActivity.open(scratch.toString(), 1);
+            long handle = PlayerActivity.openMenu(scratch.toString(), 1);
             try {
-                font = advance(handle, frame);
+                assertTrue(handle > 0);
+                int[] menu = new int[PlayerSaves.CAPACITY];
+                assertEquals(PlayerSaves.STAY, PlayerActivity.choose(handle, PlayerSaves.DRAW,
+                        0, 0, null, false, 60, menu));
+                assertEquals(PlayerSaves.PLAY, PlayerActivity.choose(handle, PlayerSaves.CONFIRM,
+                        0, 0, null, false, 60, menu));
+                font = PlayerSaves.readFont(menu);
+                assertNotNull("missing font on first DS launch", font);
+                assertArrayEquals("cartridge and active fonts differ", font, advance(handle, frame));
                 adventure(handle, frame);
             }
             finally { if (handle > 0) PlayerActivity.close(handle); }
@@ -337,26 +384,28 @@ public final class OptionsPaintCheck {
         BufferedImage upper = upper(frame);
         save("upper", upper);
         String[] cases = {"audio", "display", "rate", "depth", "original", "plus", "ds",
-                "60hz", "depth-unavailable", "depth-on"};
-        int[] rows = {0, 1, 2, 3, 0, 0, 1, 2, 3, 3};
-        BufferedImage gallery = new BufferedImage(2*W, 2*H, BufferedImage.TYPE_INT_ARGB);
+                "60hz", "depth-unavailable", "depth-on", "tour-par-tour", "temps-reel", "ds-realtime"};
+        int[] rows = {0, 1, 2, 3, 0, 0, 1, 2, 3, 3, 4, 4, 4};
+        BufferedImage gallery = new BufferedImage(2*W, 3*H, BufferedImage.TYPE_INT_ARGB);
         for (int i = 0; i < cases.length; i++) {
             PlayerOptions options = new PlayerOptions(i == 4 ? 0 : i == 5 ? 2 : 1,
-                    i != 6 && i != 8, i != 7, i == 9);
+                    i != 6 && i != 8 && i != 12, i != 7, i >= 9, i >= 11);
             options.row = rows[i];
             for (boolean nativeFace : new boolean[]{true, false}) {
                 String name = nativeFace ? cases[i] : "fallback-" + cases[i];
                 BufferedImage lower = draw(options, nativeFace ? font : null);
                 save(name, lower);
-                if (nativeFace && i < 4) {
-                    compare(name, lower);
+                if (nativeFace && (i < 4 || i == 10 || i == 11)) {
+                    if (i >= 10) compare(name, lower);
+                    if (i == 11) transitions(options, font);
                     save("context-" + name, stack(upper, lower));
-                    gallery.getRaster().setRect((i%2)*W, (i/2)*H, lower.getRaster());
+                    int slot = i < 4 ? i : i - 6;
+                    gallery.getRaster().setRect((slot%2)*W, (slot/2)*H, lower.getRaster());
                 }
                 measure(lower, options, name);
             }
         }
         verifyLetters(font);
-        save("four-settings", gallery);
+        save("five-settings", gallery);
     }
 }

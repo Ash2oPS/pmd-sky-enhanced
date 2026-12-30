@@ -105,6 +105,69 @@ impl Dungeon<'_> {
         (0..COUNT).filter_map(|n| Some(self.candidate(n)?.actor))
     }
 
+    // A warning names a spawn, never an entity slot. Reject a stale/recycled
+    // record, ambiguous identity or a hidden actor even when OAM is unchanged.
+    fn enemy_slot(&self, id: u16) -> Option<usize> {
+        let data = self.scene.data;
+        let mut matches = (0..COUNT).filter(|n| {
+            let e = ENTITIES + n * ENTITY_SIZE;
+            word(data, e) == 1 && half(data, e + 0x26) == id
+        });
+        let n = matches.next()?;
+        let info = MONSTERS + MONSTER_SIZE * n;
+        (id != 0 && matches.next().is_none() && data[info + 6] == 1 && data[info + 7] == 0)
+            .then_some(n)
+    }
+
+    pub(crate) fn visible_enemy(&self, id: u16) -> bool {
+        self.enemy_slot(id)
+            .is_some_and(|n| self.candidate(n).is_some_and(|c| c.actor.height == 0))
+    }
+
+    // Paralysis can shake a body horizontally while the foot and shadow
+    // remain still. The actual submitted OBJ must match the resident image.
+    // Never use this exception for movement, sprite replacement or lighting.
+    pub(crate) fn shaking_enemy(&self, id: u16, oam: &[u8]) -> Option<usize> {
+        let n = self.enemy_slot(id)?;
+        let info = MONSTERS + MONSTER_SIZE * n;
+        if self.scene.data[info + 0xa9 + 0x16] != 4
+            || self.pending_scroll()
+            || self.scene.targeting()
+            || self.origin != point(self.scene.data, super::CAMERA + 8)
+        {
+            return None;
+        }
+        let actor = [-2, 2].into_iter().find_map(|delta| {
+            self.animation_at(n, (self.origin.0 + delta, self.origin.1))
+                .filter(|a| a.discovered && a.actor.height == 0)
+        })?;
+        let c = actor.control;
+        let image = half(c, 0x3c);
+        let pose = actor.frame(self.ram, usize::from(image))?;
+        let [a, b, tile] = pose.body.attributes;
+        if !pose.intersects() || tile & 0xc00 != 0xc00 || a & 0x1f00 != 0 {
+            return None;
+        }
+        let mut slots = oam
+            .get(..1024)?
+            .as_chunks::<8>()
+            .0
+            .iter()
+            .enumerate()
+            .filter(|(_, r)| half(*r, 0) & 0x300 != 0x200 && half(*r, 4) & 1023 == tile & 1023);
+        let (i, row) = slots.next()?;
+        let shown = half(row, 0);
+        // The controller can already carry the new vertical bob when OAM
+        // still displays the old allocation. Only admit the queued change.
+        let bob = half(c, 0) & 0x800 != 0 && half(c, 0x3a) != image;
+        (slots.next().is_none()
+            && half(row, 4) == tile
+            && half(row, 2) == b
+            && shown & 0xff00 == a & 0xff00
+            && (shown == a || (bob && (shown as u8).abs_diff(a as u8) <= 2)))
+            .then_some(i)
+    }
+
     // A hit can hide the disk or raise the body. The caller must still
     // match a unique, complete, on-panel OBJ and use only its owner pixels.
     // This evidence grants neither a replacement nor a projected shadow.

@@ -3,6 +3,7 @@ package org.skyfoundation.player;
 import static android.view.KeyEvent.*;
 import static org.junit.Assert.*;
 import static org.robolectric.util.ReflectionHelpers.getField;
+import static org.robolectric.util.ReflectionHelpers.setField;
 
 import android.hardware.input.InputManager;
 import android.os.Handler;
@@ -10,6 +11,8 @@ import android.os.SystemClock;
 import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
+import android.view.View;
+import android.widget.FrameLayout;
 import java.time.Duration;
 import java.util.LinkedHashSet;
 import java.util.Set;
@@ -18,6 +21,7 @@ import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
+import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.Implementation;
 import org.robolectric.annotation.Implements;
@@ -37,6 +41,10 @@ public final class ControllerCheck {
     @Implements(InputManager.class)
     public static final class Devices extends ShadowInputManager {
         static final Set<InputManager.InputDeviceListener> active = new LinkedHashSet<>();
+        static InputDevice physical;
+        @Implementation protected InputDevice getInputDevice(int id) {
+            return physical != null && id == physical.getId() ? physical : null;
+        }
         @Implementation protected void registerInputDeviceListener(
                 InputManager.InputDeviceListener listener, Handler handler) {
             active.add(listener);
@@ -54,6 +62,7 @@ public final class ControllerCheck {
 
     @Before public void setup() throws Exception {
         Devices.active.clear();
+        Devices.physical = null;
         host = new OptionsActivityCheck();
         host.create();
         activity = getField(host, "activity");
@@ -88,6 +97,276 @@ public final class ControllerCheck {
         send(1, RIGHT, false);
         assertNotNull(menu());
         assertEquals(0, draft().row);
+    }
+
+    private void tap(int pad, int code) {
+        send(pad, code, true);
+        send(pad, code, false);
+    }
+
+    private void realtime() {
+        open();
+        tap(1, KEYCODE_DPAD_UP);
+        tap(1, KEYCODE_DPAD_RIGHT);
+        tap(1, KEYCODE_BUTTON_A);
+        assertNull(menu());
+        assertTrue((boolean) getField(activity, "realtime"));
+    }
+
+    @Test public void onlyLosingTheActiveControllerPausesALiveDungeon() {
+        PlayerMoves diamond = getField(activity, "diamond");
+        setField(diamond, "inDungeon", true);
+        tap(7, KEYCODE_BUTTON_A);
+        reconnect(7);
+        assertNull(menu()); // Turn-based dungeon.
+        realtime();
+        tap(7, KEYCODE_BUTTON_A);
+        reconnect(7);
+        assertNull(menu()); // Outside a dungeon.
+        setField(diamond, "inDungeon", true);
+        move(7, 1);
+        move(8, 0);
+        reconnect(8);
+        assertNull(menu());
+        activity.onInputDeviceChanged(7);
+        assertNull(menu());
+        reconnect(7);
+        assertNotNull(menu());
+        assertEquals(4, draft().row);
+        assertTrue(draft().realtime);
+        assertEquals(0, activity.input().sample());
+        tap(9, KEYCODE_BUTTON_B);
+        assertNull(menu());
+        assertEquals(0, activity.input().sample());
+        assertTrue((boolean) getField(activity, "realtime"));
+        setField(diamond, "inDungeon", true);
+        pressure(7, .8f, 0, null);
+        sample(0, HELD | EDGE);
+        reconnect(7);
+        assertNotNull(menu());
+        sample(0, CANCEL);
+    }
+
+    @Test public void movementAndTriggerHeldAcrossOptionsMustReturnToNeutral() {
+        move(7, 1);
+        sample(128, 0);
+        open();
+        move(7, 1);
+        assertEquals(0, draft().row);
+        pressure(8, 1, 0, null);
+        tap(1, KEYCODE_DPAD_UP);
+        tap(1, KEYCODE_DPAD_LEFT);
+        tap(1, KEYCODE_BUTTON_A);
+        assertTrue((boolean) getField(activity, "realtime"));
+        move(7, 1);
+        pressure(8, 1, 0, null);
+        sample(0, 0);
+        move(7, 0);
+        pressure(8, 0, 0, null);
+        move(7, -1);
+        pressure(8, 1, 0, null);
+        sample(64, HELD | EDGE);
+        OptionsActivityCheck.Focus.granted = false;
+        activity.onWindowFocusChanged(false);
+        OptionsActivityCheck.Focus.granted = true;
+        activity.onWindowFocusChanged(true);
+        move(7, -1);
+        pressure(8, 1, 0, null);
+        sample(0, CANCEL);
+        sample(0, 0);
+        move(7, 0);
+        pressure(8, 0, 0, null);
+        move(7, 1);
+        sample(128, 0);
+    }
+
+    @Test public void disconnectWhileListenersAreSuspendedNeedsExplicitResume() {
+        PlayerMoves diamond = getField(activity, "diamond");
+        ActivityController<PlayerActivity> controller = getField(host, "controller");
+        realtime();
+        Devices.physical = InputDeviceBuilder.newBuilder().setId(7).setName("Active controller")
+                .setSources(InputDevice.SOURCE_GAMEPAD | InputDevice.SOURCE_JOYSTICK).build();
+        for (boolean detached : new boolean[]{false, true}) {
+            tap(7, KEYCODE_BUTTON_A);
+            sample(1, 0);
+            setField(diamond, "inDungeon", true);
+            controller.pause();
+            assertTrue(Devices.active.isEmpty());
+            if (detached) Devices.physical = null;
+            controller.resume();
+            assertFalse(Devices.active.isEmpty());
+            if (!detached) {
+                assertNull(menu());
+                continue;
+            }
+            assertNotNull(menu());
+            assertEquals(4, draft().row);
+            assertTrue(draft().realtime);
+            reconnect(7);
+            assertNotNull(menu());
+            tap(8, KEYCODE_BUTTON_B);
+            assertNull(menu());
+            sample(0, 0);
+        }
+    }
+
+    @Test public void inputFromBeforePauseCannotSelectOrApplyRhythm() {
+        long before = SystemClock.uptimeMillis();
+        MotionEvent motion = event(7, InputDevice.SOURCE_JOYSTICK, MotionEvent.ACTION_MOVE, 1, 0, 0, 0);
+        ShadowSystemClock.advanceBy(Duration.ofMillis(5));
+        open();
+        tap(1, KEYCODE_DPAD_UP);
+        try { assertTrue(activity.dispatchGenericMotionEvent(motion)); }
+        finally { motion.recycle(); }
+        assertFalse(draft().realtime);
+        tap(1, KEYCODE_DPAD_LEFT);
+        sendAt(7, KEYCODE_BUTTON_A, true, before, 0, 0);
+        assertNotNull(menu());
+        assertTrue(draft().realtime);
+        assertFalse((boolean) getField(activity, "realtime"));
+        tap(1, KEYCODE_BUTTON_B);
+        sample(0, 0);
+    }
+
+    @Test public void heldActionsAndDigitalDirectionsCannotCrossThePauseInEitherDirection() {
+        int[] held = {KEYCODE_BUTTON_A, KEYCODE_BUTTON_B, KEYCODE_DPAD_UP};
+        for (int code : held) send(7, code, true);
+        sample(1 | 2 | 64, 0);
+        open();
+        for (int code : held) {
+            // Some controllers send duplicate down reports with repeatCount=0.
+            send(7, code, true);
+            assertNotNull(menu());
+            assertEquals(0, draft().row);
+            send(7, code, false);
+        }
+        send(7, KEYCODE_DPAD_UP, true);
+        assertEquals(4, draft().row);
+        send(7, KEYCODE_DPAD_LEFT, true);
+        send(7, KEYCODE_DPAD_LEFT, true);
+        assertTrue(draft().realtime);
+        send(7, KEYCODE_BUTTON_A, true);
+        assertNull(menu());
+        for (int code : new int[]{KEYCODE_BUTTON_A, KEYCODE_DPAD_LEFT, KEYCODE_DPAD_UP}) {
+            send(7, code, true);
+            sample(0, 0);
+            send(7, code, false);
+        }
+        tap(7, KEYCODE_BUTTON_A);
+        sample(1, 0);
+        open();
+        send(7, KEYCODE_BUTTON_B, true);
+        assertNull(menu());
+        send(7, KEYCODE_BUTTON_B, true);
+        sample(0, 0);
+        send(7, KEYCODE_BUTTON_B, false);
+        tap(7, KEYCODE_BUTTON_B);
+        sample(2, 0);
+    }
+
+    @Test public void aDifferentControllerCanApplyAndHeldActionsNeverSurviveAReconnect() {
+        send(7, KEYCODE_BUTTON_A, true);
+        open();
+        tap(8, KEYCODE_DPAD_UP);
+        tap(8, KEYCODE_DPAD_RIGHT);
+        tap(8, KEYCODE_BUTTON_A);
+        assertTrue((boolean) getField(activity, "realtime"));
+        sample(0, 0);
+        reconnect(7);
+        tap(7, KEYCODE_BUTTON_A);
+        sample(1, 0);
+    }
+
+    @Test public void aQueuedReleaseCanRetireAnOldPressWithoutConfirmingTheMenu() {
+        long before = SystemClock.uptimeMillis();
+        send(7, KEYCODE_BUTTON_A, true);
+        ShadowSystemClock.advanceBy(Duration.ofMillis(10));
+        open();
+        sendAt(7, KEYCODE_BUTTON_A, false, before + 1, 0, 0);
+        assertNotNull(menu());
+        tap(7, KEYCODE_BUTTON_A);
+        assertNull(menu());
+        sample(0, 0);
+    }
+
+    @Test public void aDpadReportingKeyAndHatChangesTheRhythmOnlyOnce() {
+        for (boolean hatFirst : new boolean[]{true, false}) {
+            open();
+            tap(1, KEYCODE_DPAD_UP);
+            if (!hatFirst) send(7, KEYCODE_DPAD_RIGHT, true);
+            MotionEvent hat = event(7, InputDevice.SOURCE_JOYSTICK, MotionEvent.ACTION_MOVE, 0, 0, 1, 0);
+            try { assertTrue(activity.dispatchGenericMotionEvent(hat)); } finally { hat.recycle(); }
+            if (hatFirst) send(7, KEYCODE_DPAD_RIGHT, true);
+            assertTrue(draft().realtime);
+            send(7, KEYCODE_DPAD_RIGHT, false);
+            move(7, 0);
+            tap(1, KEYCODE_BUTTON_B);
+            assertNull(menu());
+            sample(0, 0);
+        }
+    }
+
+    @Test public void layoutChangeCannotReplayAHeldMoveOrHideAnImmediateDisconnect() {
+        realtime();
+        PlayerMoves diamond = getField(activity, "diamond");
+        setField(diamond, "inDungeon", true);
+        setField(diamond, "published", 2);
+        send(7, R2, true);
+        send(7, KEYCODE_BUTTON_A, true);
+        tap(7, RIGHT);
+        assertFalse(activity.adaptive());
+        sample(0, CANCEL);
+        send(7, KEYCODE_BUTTON_A, true);
+        send(7, R2, true);
+        sample(0, 0);
+        reconnect(7);
+        assertNotNull(menu());
+        assertEquals(4, draft().row);
+    }
+
+    private static void point(View view, int source, int action, int x, int y) {
+        MotionEvent e = event(source, InputDevice.SOURCE_TOUCHSCREEN, action, x, y, 0, 0);
+        try { assertTrue(view.dispatchTouchEvent(e)); } finally { e.recycle(); }
+    }
+
+    @Test public void stackedDsTouchKeepsTheStylusAndTargetsOnlyTheDrawnDiamond() {
+        realtime();
+        tap(1, RIGHT);
+        assertFalse(activity.adaptive());
+        PlayerSurface main = getField(activity,"primary");
+        PlayerMoves diamond = getField(activity,"diamond");
+        FrameLayout root = (FrameLayout) main.getParent();
+        root.layout(0,0,1920,1080);
+        main.layout(0,0,1920,1080);
+        diamond.layout(0,0,1920,1080);
+        setField(main,"shown",new PlayerLayout(1920,1080,true));
+        setField(diamond,"published",1); // The temporary R2 reminder.
+        for (int action : new int[]{MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP})
+            point(root,5,action,960,732);
+        int state = activity.input().sample();
+        assertEquals(128,PlayerInput.x(state));
+        assertEquals(96,PlayerInput.y(state));
+        assertEquals(0,diamond.sample(0));
+        for (int action : new int[]{MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP})
+            point(root,5,action,1750,1000);
+        sample(0,0);
+        assertEquals(HELD | EDGE,diamond.sample(0));
+        setField(diamond,"published",2);
+        point(root,5,MotionEvent.ACTION_DOWN,1740,855);
+        point(diamond,8,MotionEvent.ACTION_DOWN,1740,855);
+        point(diamond,8,MotionEvent.ACTION_UP,1740,855);
+        point(root,5,MotionEvent.ACTION_UP,1740,855);
+        assertEquals(HELD,diamond.sample(0));
+        for (int action : new int[]{MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP})
+            point(root,5,action,1740,855);
+        assertEquals(HELD | (1 << 14),diamond.sample(0));
+        sample(0,0);
+        // A resize must retire the old contact, including on the primary.
+        point(root,5,MotionEvent.ACTION_DOWN,1740,855);
+        main.surfaceChanged(main.getHolder(),0,1240,1080);
+        point(root,5,MotionEvent.ACTION_UP,1740,855);
+        assertEquals(CANCEL,diamond.sample(0));
+        sample(0,0);
     }
 
     private static MotionEvent event(int pad, int source, int action, float x, float y, float hatX, float hatY) {

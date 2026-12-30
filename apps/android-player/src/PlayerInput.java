@@ -2,8 +2,11 @@ package org.skyfoundation.player;
 
 import android.os.SystemClock;
 import android.util.SparseArray;
+import android.util.SparseBooleanArray;
+import android.util.SparseIntArray;
 import android.util.SparseLongArray;
 import android.view.InputDevice;
+import android.view.InputEvent;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 
@@ -60,7 +63,9 @@ final class PlayerInput {
     }
 
     private final SparseArray<Pad> pads = new SparseArray<>();
+    private final SparseIntArray menuHeld = new SparseIntArray();
     private final SparseLongArray connectedAt = new SparseLongArray();
+    private int controller = Integer.MIN_VALUE;
     private long epoch;
     private volatile int look;
     private Pad owner;
@@ -150,14 +155,63 @@ final class PlayerInput {
         return pad;
     }
 
-    synchronized void onInputDeviceRemoved(int id) {
+    synchronized void usedController(int id) { controller = id; }
+    synchronized int controller() { return controller; }
+    synchronized boolean fresh(InputEvent event) {
+        return event.getEventTime() >= connectedAt.get(event.getDeviceId(), epoch);
+    }
+
+    synchronized boolean onInputDeviceRemoved(int id) {
+        boolean playing = controller == id;
+        if (playing) controller = Integer.MIN_VALUE;
         cancelMoves(pads.get(id));
         connectedAt.put(id, SystemClock.uptimeMillis());
+        menuHeld.delete(id);
         pads.remove(id);
         updateLook();
         for (Contact c : contacts) {
             if (c != null && id == c.device) release(c, true);
         }
+        return playing;
+    }
+
+    // A held game action cannot confirm a draft. Conversely a digital
+    // confirmation must return up before the game may sample it again.
+    synchronized void retainButtons() {
+        for (int i = 0; i < pads.size(); ++i) {
+            Pad pad = pads.valueAt(i);
+            int id = pads.keyAt(i), bits = pad.keys | (pad.r2Key ? HELD : 0);
+            if (bits != 0) menuHeld.put(id, menuHeld.get(id) | bits);
+        }
+    }
+
+    synchronized void forgetButtons() { menuHeld.clear(); }
+
+    static boolean direction(int key) {
+        return (button(key) & (RIGHT | LEFT | UP | DOWN)) != 0;
+    }
+
+    synchronized boolean directionHeld(int id) {
+        return (menuHeld.get(id) & (RIGHT | LEFT | UP | DOWN)) != 0;
+    }
+
+    synchronized boolean menuButton(KeyEvent event, boolean modal) {
+        if (!modal && menuHeld.size() == 0) return false;
+        int code = event.getKeyCode();
+        int bit = code == KeyEvent.KEYCODE_BUTTON_R2 ? HELD : button(code);
+        if (bit == 0) return false;
+        int id = event.getDeviceId(), held = menuHeld.get(id);
+        // A release may already be queued when the sheet opens. It can
+        // retire a held bit, but never activate either side of the pause.
+        if (event.getEventTime() < connectedAt.get(id, 0)) return true;
+        if (event.getAction() == KeyEvent.ACTION_DOWN && !event.isCanceled()) {
+            if (event.getEventTime() < epoch) return true;
+            if (modal) menuHeld.put(id, held | bit);
+        } else if ((held & bit) != 0) {
+            if (held == bit) menuHeld.delete(id);
+            else menuHeld.put(id, held & ~bit);
+        }
+        return (held & bit) != 0 || event.getEventTime() < epoch;
     }
 
     // A held analog trigger is reported again when motion resumes. Keep its
@@ -172,9 +226,16 @@ final class PlayerInput {
         }
     }
 
-    synchronized void clear() {
+    void clear() { clear(null); }
+
+    synchronized void clear(SparseBooleanArray heldSticks) {
         connectedAt.clear();
-        for (int i = pads.size() - 1; i >= 0; --i) suspendAt(i);
+        for (int i = pads.size() - 1; i >= 0; --i) {
+            Pad pad = pads.valueAt(i);
+            if (heldSticks != null && (pad.hat | pad.stick) != 0)
+                heldSticks.put(pads.keyAt(i), true);
+            suspendAt(i);
+        }
         look = 0;
         epoch = SystemClock.uptimeMillis();
         for (Contact c : contacts) if (c != null) release(c, true);
@@ -202,11 +263,12 @@ final class PlayerInput {
         int bit = button(event.getKeyCode());
         if (bit == 0 && event.getKeyCode() != KeyEvent.KEYCODE_BUTTON_R2) return false;
         long time = event.getEventTime();
-        if (time < connectedAt.get(event.getDeviceId(), epoch)
+        if (!fresh(event)
                 || (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() != 0
                 && !event.isCanceled())) return true;
         Pad pad = pad(event.getDeviceId());
         boolean pressed = event.getAction() == KeyEvent.ACTION_DOWN && !event.isCanceled();
+        if (pressed) controller = event.getDeviceId();
         if (bit == 0) {
             if (event.isCanceled()) cancelMoves(pad);
             trigger(pad, pressed, pad.r2Axis, time);
@@ -245,6 +307,22 @@ final class PlayerInput {
         return Float.isFinite(value) ? value : 0;
     }
 
+    private static boolean triggerAxis(Pad pad, MotionEvent event, int history) {
+        float value = Math.max(pressure(event, MotionEvent.AXIS_RTRIGGER, history, pad.trigger),
+                pressure(event, MotionEvent.AXIS_GAS, history, pad.gas));
+        return value >= (pad.r2Axis ? .45f : .65f);
+    }
+
+    // R2 can change while a menu owns the controller. Track its physical
+    // level without arming a gesture or replaying an edge at resume.
+    synchronized void menuAxes(MotionEvent event) {
+        if (event.getActionMasked() != MotionEvent.ACTION_MOVE) return;
+        int id = event.getDeviceId();
+        Pad pad = pad(id);
+        if (!pad.configured) pad.configure(event.getDevice());
+        pad.r2Axis = triggerAxis(pad, event, -1);
+    }
+
     synchronized boolean axes(MotionEvent event) {
         if (!event.isFromSource(InputDevice.SOURCE_JOYSTICK)) return false;
         int id = event.getDeviceId();
@@ -262,6 +340,7 @@ final class PlayerInput {
                 | axis(event.getAxisValue(MotionEvent.AXIS_HAT_Y), DOWN, UP, pad.hat);
         int stick = axis(event.getAxisValue(MotionEvent.AXIS_X), RIGHT, LEFT, pad.stick)
                 | axis(event.getAxisValue(MotionEvent.AXIS_Y), DOWN, UP, pad.stick);
+        if ((hat != 0 && hat != pad.hat) || (stick != 0 && stick != pad.stick)) controller = id;
         pad.change(pad.keys, hat, stick);
         if (!pad.configured) pad.configure(event.getDevice());
         // Motion samples can be coalesced, including a complete quick press.
@@ -270,13 +349,14 @@ final class PlayerInput {
             int h = i < count ? i : -1;
             long time = h < 0 ? event.getEventTime() : event.getHistoricalEventTime(h);
             if (time < start) continue;
-            float value = Math.max(pressure(event, MotionEvent.AXIS_RTRIGGER, h, pad.trigger),
-                    pressure(event, MotionEvent.AXIS_GAS, h, pad.gas));
-            trigger(pad, pad.r2Key, value >= (pad.r2Axis ? .45f : .65f), time);
+            boolean pressed = triggerAxis(pad, event, h);
+            if (pressed && !pad.r2Axis) controller = id;
+            trigger(pad, pad.r2Key, pressed, time);
         }
         int next = pad.axisX < 0 ? 0 : PlayerCamera.stick(event.getAxisValue(pad.axisX),
                 event.getAxisValue(pad.axisY), pad.flat);
         if (next != pad.look) {
+            if (next != 0) controller = id;
             pad.look = next;
             updateLook();
         }

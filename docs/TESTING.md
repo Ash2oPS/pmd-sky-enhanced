@@ -1,5 +1,7 @@
 # Valider la fondation
 
+Le [banc du temps réel](experiments/QOL-005-temps-reel.md) compare les deux modes avant la première échéance, puis les deux moteurs de calcul en activité. Distinguer les parcours joués par commandes, les attaques et vitesses préparées uniquement dans la mémoire de test et les contrôles du menu sur hôte.
+
 Le [parcours du lecteur Windows](experiments/M05-desktop.md) ouvre uniquement des fenêtres masquées et publie dans un dossier de test neuf. Il compare le premier donjon puis deux reprises, en conservant la référence en lecture seule.
 
 Le [test de progression](experiments/M05-progress.md) part d’une partie neuve puis de la première génération pour le parcours de défaite. Il faut les deux commandes, les images de confirmation, les deux historiques de test et les captures de reprise. Comparer les indicateurs à état de dialogue identique.

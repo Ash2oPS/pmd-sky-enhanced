@@ -9,6 +9,13 @@ use crate::{machine::Machine, world::letters::Letters};
 
 pub(super) type Font = [u16; 224 * 13];
 
+pub(super) fn font(machine: &Machine) -> Option<Box<Font>> {
+    let letters = Letters::from_file(machine.menu_file(b"FONT", b"kanji_rd.dat")?)?;
+    let mut font = Box::new([0; 224 * 13]);
+    letters.rows(&mut font);
+    Some(font)
+}
+
 pub(super) struct Image {
     pub width: usize,
     pub pixels: Vec<u32>,
@@ -60,16 +67,8 @@ pub(super) struct Art {
 
 impl Art {
     pub fn load(machine: &Machine) -> Self {
-        let font = machine
-            .menu_file(b"FONT", b"kanji_rd.dat")
-            .and_then(Letters::from_file)
-            .map(|letters| {
-                let mut font = Box::new([0; 224 * 13]);
-                letters.rows(&mut font);
-                font
-            });
         Self {
-            font,
+            font: font(machine),
             day: map::read(machine, 4),
             night: map::read(machine, 200),
             beach: map::read(machine, 11),

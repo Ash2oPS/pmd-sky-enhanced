@@ -9,6 +9,7 @@ mod layout;
 mod map_layer;
 mod readout;
 mod relief;
+pub(super) use relief::warning_sources;
 mod sprites;
 mod stage;
 #[cfg(test)]
@@ -582,6 +583,11 @@ impl DisplayList {
         }
         self.verify_effects(video);
         self.verify_lights(video);
+        if self.stats.kind == Kind::Dungeon
+            && let Some(warnings) = video.warnings.exterior()
+        {
+            self.warn_exterior(warnings);
+        }
         self.light_scene();
         let (sx, sy) = (frame.source_width() as i32, frame.source_height() as i32);
         let x = frame.left - frame.margin * s;

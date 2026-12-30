@@ -5,6 +5,7 @@ import android.os.SystemClock;
 import android.view.KeyEvent;
 import android.widget.FrameLayout;
 import java.text.Normalizer;
+import java.util.Arrays;
 import java.util.TimeZone;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.LockSupport;
@@ -89,6 +90,7 @@ final class PlayerSaves {
     private final Thread engine;
     private final AtomicReference<Request> pending = new AtomicReference<>();
     private int[] pixels; // Engine thread only. No copies while the menu is idle.
+    private int[] menuFont;
     private Sleep cached;
     private final PlayerSavePanel top;
     private PlayerSavePanel bottom;
@@ -100,6 +102,18 @@ final class PlayerSaves {
         this.owner = owner;
         this.engine = engine;
         top = new PlayerSavePanel((FrameLayout) primary.getParent(), this, WIDTH);
+    }
+
+    int[] menuFont() { return menuFont; }
+
+    // PLAY carries a single immutable font. A DS session does not request
+    // projected frames and would never see the usual in-game transcript.
+    static int[] readFont(int[] words) {
+        int count = words[0];
+        if (count == 0) return null;
+        if (count != 224 * 13 || count >= words.length)
+            throw new IllegalStateException("Invalid menu font");
+        return Arrays.copyOfRange(words, 1, count + 1);
     }
 
     // Called exclusively by the owning engine. Taking a request is the commit
@@ -118,6 +132,7 @@ final class PlayerSaves {
             r.picture.read(pixels, r.single, cached);
             cached = r.picture.sleep;
         } else if (status != MISS) {
+            if (status == PLAY) menuFont = readFont(pixels);
             pixels = null;
             cached = null;
         }

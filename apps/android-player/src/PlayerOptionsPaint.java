@@ -6,7 +6,8 @@ import android.graphics.Paint;
 /** Lower-screen menu in the same 1240 x 1080 coordinates as PlayerBoard. */
 final class PlayerOptionsPaint {
     private static final int SUN = 0xffd64a, ICE = 0x00e7e7, WHITE = 0xffffff;
-    private static final String[] LABELS = {"Profil audio", "Affichage", "Fluidité", "Relief 3D"};
+    private static final String[] LABELS = {"Profil audio", "Affichage", "Fluidité", "Relief 3D",
+            "Rythme en donjon"};
     private static final String[] AUDIO = {"Original", "Enhanced", "Enhanced+"};
     private static final String[][] HELP = {
         {"Le son d'origine de la DS.", "Les instruments ne sont pas lissés."},
@@ -18,15 +19,17 @@ final class PlayerOptionsPaint {
         {"Affichage jusqu'à 120 Hz.", "Les mouvements sont plus fluides."},
         {"Le relief demande le mode adaptatif.", "Change l'affichage pour l'activer."},
         {"Les décors restent en 2D.", "Les dessins d'origine sont conservés."},
-        {"Les lieux et les donjons prennent", "du relief en perspective légère."}
+        {"Les lieux et les donjons prennent", "du relief en perspective légère."},
+        {"Tes alliés et tes ennemis agissent", "après chacune de tes actions."},
+        {"Tes alliés et tes ennemis agissent", "même si tu restes sur place."}
     };
 
     private final PlayerInk ink = new PlayerInk();
     private final Paint fill = new Paint(0);
     private final Paint fallback = new Paint(Paint.ANTI_ALIAS_FLAG);
 
-    void draw(Canvas canvas, int[] font, int row, int audio, boolean adaptive,
-              boolean smooth, boolean depth) {
+    void draw(Canvas canvas, int[] font, PlayerOptions options) {
+        int row = options.row;
         ink.begin(canvas, font);
         try {
             ink.tile();
@@ -35,36 +38,40 @@ final class PlayerOptionsPaint {
             text(canvas, font, "En pause", 992, 45, 5, ICE, true);
             panel(154, 518);
             for (int i = 0; i < LABELS.length; ++i) {
-                int y = 216 + i * 112;
+                int y = PlayerOptions.TOP + 16 + i * PlayerOptions.ROW_HEIGHT;
                 boolean selected = row == i;
-                boolean unavailable = i == 3 && !adaptive;
+                boolean unavailable = i == 3 && !options.adaptive;
                 if (selected) {
                     fill.setColor(0xff323d64);
-                    canvas.drawRect(96, y - 18, 1144, y + 78, fill);
+                    canvas.drawRect(96, y - 12, 1144, y + 70, fill);
                     arrow(canvas, 161, y + 28, -1, SUN);
                 }
                 text(canvas, font, LABELS[i], 192, y, 5, selected ? SUN : WHITE, false);
                 if (!unavailable) {
                     int color = selected ? SUN : 0x878dac;
-                    arrow(canvas, 734, y + 28, 1, color);
-                    arrow(canvas, 1090, y + 28, -1, color);
+                    arrow(canvas, 699, y + 28, 1, color);
+                    arrow(canvas, 1125, y + 28, -1, color);
                 }
                 String value;
                 switch (i) {
-                    case 0: value = AUDIO[audio]; break;
-                    case 1: value = adaptive ? "Adaptatif" : "DS"; break;
-                    case 2: value = smooth ? "120 Hz" : "60 Hz"; break;
-                    default: value = unavailable ? "Indisponible" : depth ? "Oui" : "Non";
+                    case 0: value = AUDIO[options.audio]; break;
+                    case 1: value = options.adaptive ? "Adaptatif" : "DS"; break;
+                    case 2: value = options.smooth ? "120 Hz" : "60 Hz"; break;
+                    case 3: value = unavailable ? "Indisponible" : options.depth ? "Oui" : "Non"; break;
+                    case PlayerOptions.RHYTHM: value = options.realtime ? "Temps réel" : "Tour par tour"; break;
+                    default: throw new AssertionError();
                 }
                 text(canvas, font, value, 914, y, 5, unavailable ? 0xa9a9ae : ICE, true);
             }
             panel(696, 206);
             int help;
             switch (row) {
-                case 0: help = audio; break;
-                case 1: help = adaptive ? 4 : 3; break;
-                case 2: help = smooth ? 6 : 5; break;
-                default: help = !adaptive ? 7 : depth ? 9 : 8;
+                case 0: help = options.audio; break;
+                case 1: help = options.adaptive ? 4 : 3; break;
+                case 2: help = options.smooth ? 6 : 5; break;
+                case 3: help = !options.adaptive ? 7 : options.depth ? 9 : 8; break;
+                case PlayerOptions.RHYTHM: help = options.realtime ? 11 : 10; break;
+                default: throw new AssertionError();
             }
             text(canvas, font, HELP[help][0], 119, 738, 5, WHITE, false);
             text(canvas, font, HELP[help][1], 119, 808, 5, WHITE, false);

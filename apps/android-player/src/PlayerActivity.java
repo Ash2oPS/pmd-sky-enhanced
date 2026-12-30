@@ -28,6 +28,7 @@ import java.util.concurrent.locks.LockSupport;
 public final class PlayerActivity extends Activity implements DisplayManager.DisplayListener,
         InputManager.InputDeviceListener {
     static final String TAG = "SkyPlayer";
+    private static final String RHYTHM = "dungeon.realtime";
     private static final Object SESSION = new Object();
     // Headless replays use open. Interactive sessions enter through openMenu.
     static native long open(String filesDir, int audioProfile);
@@ -67,8 +68,9 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
     private volatile PlayerSaves saves;
     private volatile boolean leavingGame;
     private final SparseBooleanArray heldSticks = new SparseBooleanArray();
+    private int suspendedController = -1;
     private boolean enhanced = true, smooth = true;
-    private volatile boolean depth;
+    private volatile boolean depth, realtime;
     private volatile boolean running;
 
     @Override public void onCreate(Bundle saved) {
@@ -78,6 +80,7 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
         enhanced = displayOptions.getBoolean("adaptive", true);
         smooth = displayOptions.getBoolean("smooth", true);
         depth = displayOptions.getBoolean("graphics.depth", false);
+        realtime = getSharedPreferences("gameplay", MODE_PRIVATE).getBoolean(RHYTHM, false);
         displays = getSystemService(DisplayManager.class);
         devices = getSystemService(InputManager.class);
         primary = new PlayerSurface(this, this, false);
@@ -171,7 +174,6 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
         resumed = false;
         displays.unregisterDisplayListener(this);
         devices.unregisterInputDeviceListener(this);
-        heldSticks.clear();
         updateSession();
         dropSecondary();
         super.onPause();
@@ -190,20 +192,42 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
         boolean next = !leavingGame && options == null && resumed && hasWindowFocus()
                 && !isFinishing() && primary != null && primary.ready();
         if (next == running) return;
+        // We unregister the input-device listener in onPause.
+        // Compare only a pad that was actually in use before suspension.
+        if (!next && realtime && options == null && !leavingGame
+                && saves == null && diamond.inDungeon()) {
+            int id = input.controller();
+            if (id >= 0 && devices.getInputDevice(id) != null) suspendedController = id;
+        }
+        if (next && suspendedController >= 0) {
+            int id = suspendedController;
+            suspendedController = -1;
+            if (devices.getInputDevice(id) == null) {
+                cancelDevice(id);
+                openOptions(true);
+                return;
+            }
+        }
         running = next;
         if (diamond != null) diamond.reset();
         primary.cancelTouch();
         if (secondary != null) secondary.cancelTouch();
-        input.clear();
+        input.clear(heldSticks);
         Log.i(TAG, running ? "resume" : "pause");
         engine.activate(running);
         if (saves != null) saves.activate(next);
     }
 
     void surfaceChanged(PlayerSurface panel) {
-        if (panel == primary && diamond != null) diamond.reset();
         if (panel == secondary) primary.stack(!panel.showing());
         if (panel == primary) updateSession();
+        if (panel == primary && diamond != null) {
+            if (running && diamond.reservesCorner()) {
+                input.retainButtons();
+                input.clear(heldSticks);
+            }
+            diamond.place(primary.originalPanels());
+        }
         if (saves != null) saves.layout(secondary);
         placeOptions();
     }
@@ -221,6 +245,9 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
 
     private void cancelMenuInput() {
         clicks.clear();
+        // Releases may never arrive after losing focus.
+        input.forgetButtons();
+        if (options != null) input.clear(heldSticks);
         if (menu != null) menu.cancelTouch();
     }
 
@@ -252,7 +279,7 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
         if (!play) {
             engine.shutdown();
             finishAndRemoveTask();
-        }
+        } else menuFont = source.menuFont();
         source.detach();
         input.clear();
         clicks.clear();
@@ -266,9 +293,20 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
         PlayerSurface target = secondary != null && secondary.ready() ? secondary : primary;
         android.widget.FrameLayout host = (android.widget.FrameLayout) target.getParent();
         if (host == null || (menu != null && menu.getParent() == host)) return;
+        if (menu != null) menu.clearAnimation();
         removeOptions();
         menu = new PlayerOptionsView(target.getContext(), this, options, menuFont);
         host.addView(menu, -1, -1);
+    }
+
+    private void openOptions(boolean disconnected) {
+        clicks.clear();
+        input.retainButtons();
+        options = new PlayerOptions(audioProfile, enhanced, smooth, depth, realtime);
+        if (disconnected) options.row = PlayerOptions.RHYTHM;
+        updateSession();
+        placeOptions();
+        if (menu != null) menu.transition(true);
     }
 
     private void removeOptions() {
@@ -286,6 +324,8 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
             enhanced = options.adaptive;
             smooth = options.smooth;
             depth = options.depth;
+            realtime = options.realtime;
+            getSharedPreferences("gameplay", MODE_PRIVATE).edit().putBoolean(RHYTHM, realtime).apply();
             getSharedPreferences("audio", MODE_PRIVATE).edit()
                     .putString("profile", PlayerOptions.PROFILES[audioProfile]).apply();
             displayOptions.edit().putBoolean("adaptive", enhanced).putBoolean("smooth", smooth)
@@ -295,6 +335,7 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
             fullscreen(getWindow(), smooth);
         }
         options = null;
+        if (menu != null) menu.transition(false);
         removeOptions();
         clicks.clear();
         updateSession();
@@ -319,21 +360,35 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
     }
 
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
-        if (saves != null) return saves.key(event) || super.dispatchKeyEvent(event);
+        boolean held = input.menuButton(event, options != null || saves != null);
+        // The save list keeps its own text editor and directional repeat.
+        if (saves != null) {
+            if (held && KeyEvent.isGamepadButton(event.getKeyCode())) return true;
+            return saves.key(event) || super.dispatchKeyEvent(event);
+        }
+        if (held) return true;
         int key = event.getKeyCode();
         boolean down = event.getAction() == KeyEvent.ACTION_DOWN;
         boolean press = down && event.getRepeatCount() == 0 && !event.isCanceled();
-        if (options != null && optionKey(key, press && acceptsOptions(menu))) return true;
+        if (options != null) {
+            boolean choose = press && acceptsOptions(menu) && input.fresh(event);
+            // Some D-pads report both a key and a hat for the same press.
+            if (PlayerInput.direction(key) && heldSticks.get(event.getDeviceId())) return true;
+            if (choose && (KeyEvent.isGamepadButton(key)
+                    || event.isFromSource(android.view.InputDevice.SOURCE_DPAD)))
+                input.usedController(event.getDeviceId());
+            if (optionKey(key, choose)) return true;
+        }
         if (running && (key == KeyEvent.KEYCODE_BUTTON_THUMBR
                 || key == KeyEvent.KEYCODE_BUTTON_THUMBL)) {
+            if (!input.fresh(event)) return true;
             if (event.isCanceled()) clicks.cancelDevice(event.getDeviceId());
             else if (press || event.getAction() == KeyEvent.ACTION_UP) {
+                if (press) input.usedController(event.getDeviceId());
                 int action = clicks.event(event.getDeviceId(), key == KeyEvent.KEYCODE_BUTTON_THUMBR,
                         down, event.getEventTime());
                 if (action == PlayerOptions.MENU) {
-                    options = new PlayerOptions(audioProfile, enhanced, smooth, depth);
-                    updateSession();
-                    placeOptions();
+                    openOptions(false);
                 } else if (action == PlayerOptions.LAYOUT) toggleLayout();
                 else if (action == PlayerOptions.DEPTH) toggleDepth();
                 else if (action == PlayerOptions.RATE) {
@@ -364,7 +419,6 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
 
     void toggleLayout() {
         if (!running) return;
-        if (diamond != null && diamond.reservesCorner()) input.clear();
         enhanced = !enhanced;
         displayOptions.edit().putBoolean("adaptive", enhanced).apply();
         primary.output(enhanced, smooth);
@@ -378,18 +432,23 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
         int id = event.getDeviceId();
         if ((saves != null || options != null || heldSticks.get(id))
                 && event.isFromSource(android.view.InputDevice.SOURCE_JOYSTICK)) {
+            if (!input.fresh(event)) return true;
+            input.menuAxes(event);
             float x = event.getAxisValue(MotionEvent.AXIS_HAT_X);
             float y = event.getAxisValue(MotionEvent.AXIS_HAT_Y);
-            if (x == 0 && y == 0) {
-                x = event.getAxisValue(MotionEvent.AXIS_X);
-                y = event.getAxisValue(MotionEvent.AXIS_Y);
+            float sx = event.getAxisValue(MotionEvent.AXIS_X);
+            float sy = event.getAxisValue(MotionEvent.AXIS_Y);
+            if (Math.max(Math.abs(sx), Math.abs(sy)) > Math.max(Math.abs(x), Math.abs(y))) {
+                x = sx;
+                y = sy;
             }
             float size = Math.max(Math.abs(x), Math.abs(y));
             if (size < 0.35f || event.getActionMasked() == MotionEvent.ACTION_CANCEL) heldSticks.delete(id);
             else if (size > 0.55f && !heldSticks.get(id) && (options != null || saves != null)) {
                 heldSticks.put(id, true);
                 if (saves != null) saves.move(id, x, y);
-                else if (acceptsOptions(menu)) {
+                else if (acceptsOptions(menu) && !input.directionHeld(id)) {
+                    input.usedController(id);
                     if (Math.abs(y) >= Math.abs(x)) moveOptions(y > 0 ? 1 : -1, 0);
                     else moveOptions(0, x > 0 ? 1 : -1);
                 }
@@ -405,12 +464,24 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
 
     // The main looper owns the views and their pending gestures. Remove only
     // the affected source, including when Android reuses a previous device ID.
-    @Override public void onInputDeviceAdded(int id) { onInputDeviceRemoved(id); }
-    @Override public void onInputDeviceChanged(int id) { onInputDeviceRemoved(id); }
+    @Override public void onInputDeviceAdded(int id) { cancelDevice(id); }
+    @Override public void onInputDeviceChanged(int id) {
+        if (cancelDevice(id)) input.usedController(id);
+    }
     @Override public void onInputDeviceRemoved(int id) {
+        boolean playing = cancelDevice(id);
+        if (id >= 0 && id == suspendedController) {
+            suspendedController = -1;
+            openOptions(true);
+        } else if (playing && running && saves == null && realtime && diamond.inDungeon()) {
+            openOptions(true);
+        }
+    }
+
+    private boolean cancelDevice(int id) {
         int previous = input.look();
         if (diamond != null) diamond.cancelDevice(id);
-        input.onInputDeviceRemoved(id);
+        boolean playing = input.onInputDeviceRemoved(id);
         if (running && depth && enhanced && previous != input.look()) primary.offer();
         clicks.cancelDevice(id);
         heldSticks.delete(id);
@@ -418,6 +489,7 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
         if (menu != null) menu.cancelDevice(id);
         if (primary != null) primary.cancelDevice(id);
         if (secondary != null) secondary.cancelDevice(id);
+        return playing;
     }
 
     @Override public void onDisplayAdded(int id) { refreshDisplay(); }
@@ -596,6 +668,9 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
         }
 
         private void play(long handle, long epoch, PlayerAudio audio) {
+            // The options sheet always ends this epoch before publishing
+            // another pace. A retiring step keeps its original preference.
+            boolean live = realtime;
             boolean transferFailed = false;
             long start = System.nanoTime();
             long first = primaryPosts.get(), second = secondaryPosts.get();
@@ -630,10 +705,12 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
                     long before = System.nanoTime();
                     int state = input.sample();
                     int keys = state & 4095;
-                    if (view != null) {
+                    boolean shortcuts = view != null || live;
+                    if (shortcuts) {
                         keys |= diamond.sample(input.moves());
-                        flags |= diamond.flags(keys);
+                        flags |= diamond.flags(keys, live);
                     }
+                    if (done || generation != epoch) return;
                     int frames = frame(handle, keys, PlayerInput.x(state), PlayerInput.y(state),
                             w, h, flags, target.panels, samples, target.atlas, target.commands,
                             target.map, target.data);
@@ -644,7 +721,7 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
                     if (done || generation != epoch) return;
                     audio.submit(samples, frames);
                     target.finish(epoch, ++serial, origin, w, h);
-                    if (view != null && !diamond.publish(handle)) {
+                    if (shortcuts && !diamond.publish(handle)) {
                         fail("move overlay rejected");
                         return;
                     }

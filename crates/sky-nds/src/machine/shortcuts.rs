@@ -2,7 +2,7 @@
 //! Nothing queues across turns, menus, focus changes or guest sessions.
 #![forbid(unsafe_code)]
 
-use super::{Machine, Stop};
+use super::{Machine, Stop, realtime};
 #[cfg(test)]
 mod tests;
 use crate::{
@@ -106,6 +106,7 @@ impl Layer {
 /// replay paths continue to use Machine::frame with the original DS sample.
 pub struct Shortcuts {
     catalog: Option<Catalog>,
+    clock: Option<Box<realtime::Clock>>,
     armed: Option<Leader>,
     captured: u16,
     contact: bool,
@@ -115,10 +116,21 @@ pub struct Shortcuts {
     overlay: Option<Overlay>,
 }
 
+// Never leave an enabled scheduler on an unwrapped Machine if a host
+// callback unwinds. The two-part return of an idle decision stays in Core.
+struct LiveStep<'a>(&'a mut Machine);
+
+impl Drop for LiveStep<'_> {
+    fn drop(&mut self) {
+        self.0.a.clock = None;
+    }
+}
+
 impl Shortcuts {
     pub fn new(machine: &Machine) -> Self {
         Self {
             catalog: Catalog::new(&machine.hw.cart.bytes),
+            clock: None,
             armed: None,
             captured: 0,
             contact: false,
@@ -133,8 +145,29 @@ impl Shortcuts {
         self.overlay
     }
 
+    #[cfg(test)]
+    pub(super) fn charge(&self) -> Option<(u16, u64)> {
+        self.clock.as_ref()?.charging()
+    }
+
+    /// Session preference, independent of the save slot and display layout.
+    pub fn set_realtime(&mut self, enabled: bool) {
+        if self.clock.is_some() != enabled {
+            self.cancel();
+            self.clock = enabled.then(Box::default);
+        }
+    }
+
+    /// Keep a controller disconnect safe even during an action or a menu.
+    pub fn in_dungeon(&self, machine: &Machine) -> bool {
+        realtime::in_dungeon(machine)
+    }
+
     /// The caller also cancels its own key and pointer sources on focus loss.
     pub fn cancel(&mut self) {
+        if let Some(clock) = &mut self.clock {
+            clock.cancel();
+        }
         self.close();
         self.captured = 0;
         self.contact = false;
@@ -142,6 +175,39 @@ impl Shortcuts {
 
     /// Advance exactly once. A shortcut never spins the guest through a menu.
     pub fn frame(
+        &mut self,
+        machine: &mut Machine,
+        keys: u16,
+        point: Option<(u8, u8)>,
+        gesture: Gesture,
+        advance: impl FnOnce(&mut Machine, u16, Option<(u8, u8)>) -> Result<(), Stop>,
+    ) -> Result<(), Stop> {
+        let Some(mut clock) = self.clock.take() else {
+            return self.step(machine, keys, point, gesture, advance);
+        };
+        // A trigger may cross a menu, a floor transition or an animation.
+        // Reopen only its panel, never the previous button or confirmation.
+        let held = gesture.held && !gesture.cancelled && !gesture.pressed;
+        if held && self.armed.is_none() {
+            self.resume = true;
+        }
+        let reopens = held && self.feedback == 0 && keys & FACES == 0 && gesture.slot.is_none();
+        let paused =
+            (self.armed.is_some() || gesture.pressed || reopens) && self.turn(machine).is_some();
+        let keys = clock.prepare(machine, keys, paused);
+        machine.a.clock = Some(clock);
+        let frame = LiveStep(machine);
+        let result = self.step(frame.0, keys, point, gesture, |m, k, p| {
+            if let Some(clock) = m.a.clock.as_mut() {
+                clock.command(k, p.is_some());
+            }
+            advance(m, k, p)
+        });
+        self.clock = frame.0.a.clock.take();
+        result
+    }
+
+    fn step(
         &mut self,
         machine: &mut Machine,
         keys: u16,
@@ -307,7 +373,7 @@ pub fn journal(machine: &Machine) -> bool {
     foreground(&machine.hw.mem.bytes) == Some(true)
 }
 
-fn foreground(ram: &[u8]) -> Option<bool> {
+pub(super) fn foreground(ram: &[u8]) -> Option<bool> {
     if word(ram, 0xafad4) != 14 {
         return None;
     }

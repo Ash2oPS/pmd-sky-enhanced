@@ -1,5 +1,9 @@
 # Interfaces, décisions et traduction française
 
+La [cinquième ligne des options](../experiments/QOL-005-temps-reel.md) reprend le panneau validé à 1 240 × 1 080. Les cinq lignes tiennent sans défilement. Les flèches laissent la place à « Tour par tour ». La zone d’aide indique qui agit lorsque le meneur s’arrête. Windows montre les paramètres fixes du lecteur sans flèches et propose le même choix de rythme sur le panneau d’informations, même inversé ou détaché. Les fondus reprennent les durées du losange.
+
+Le signal de préparation d’un coup colore uniquement le corps visible de l’adversaire identifié, jamais la carte cachée, le journal ou un cadre de visée. Aucun nouveau calque interactif sur la grille.
+
 Le [losange des capacités](../experiments/QOL-004-losange.md) est une aide temporaire de l’hôte. Sa maquette du 29 décembre a été validée puis précisée par le retrait du viseur et de toute commande de visée. Chaque capacité conserve son emplacement, même vide ou inutilisable. Seuls les contrôles du jeu déterminent la portée et les cibles. Le rappel, l’ouverture et le retour ne font pas avancer le tour.
 
 L’[import Android](../experiments/M06-flow.md) n’occupe que l’écran principal. Les [maquettes de choix, progression et refus](../experiments/M06-paint.md) ont été validées le 28 décembre 2026. Le bouton A choisit le fichier. B annule la copie ou ferme l’écran. La transmission au lecteur attend la fin de validation et le retour au premier plan.

@@ -4,6 +4,8 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.animation.AlphaAnimation;
+import android.view.animation.DecelerateInterpolator;
 
 /** Sibling above the SurfaceView. No additional producer on either game surface. */
 final class PlayerOptionsView extends View {
@@ -23,6 +25,16 @@ final class PlayerOptionsView extends View {
 
     private float scale() { return Math.min(getWidth() / 1240f, getHeight() / 1080f); }
 
+    // ViewGroup draws the retiring child without keeping it as an input
+    // target. Controls work immediately, even while the menu is fading in.
+    void transition(boolean opening) {
+        if (!android.animation.ValueAnimator.areAnimatorsEnabled()) return;
+        AlphaAnimation fade = new AlphaAnimation(opening ? 0f : 1f, opening ? 1f : 0f);
+        fade.setDuration(opening ? 95 : 85);
+        fade.setInterpolator(new DecelerateInterpolator());
+        startAnimation(fade);
+    }
+
     @Override protected void onDraw(Canvas canvas) {
         float s = scale();
         if (s <= 0) return;
@@ -30,8 +42,7 @@ final class PlayerOptionsView extends View {
         canvas.translate((getWidth() - 1240*s)/2, (getHeight() - 1080*s)/2);
         canvas.scale(s, s);
         canvas.clipRect(0, 0, 1240, 1080);
-        paint.draw(canvas, font, options.row, options.audio, options.adaptive,
-                options.smooth, options.depth);
+        paint.draw(canvas, font, options);
         canvas.restoreToCount(saved);
     }
 
@@ -57,6 +68,11 @@ final class PlayerOptionsView extends View {
         }
         int hit = hit(event.getX(), event.getY(), s);
         if (action == MotionEvent.ACTION_DOWN) {
+            // Separate touch devices can each report a single-pointer DOWN.
+            if (pressed >= 0) {
+                cancelTouch();
+                return true;
+            }
             pressed = hit;
             pointer = event.getPointerId(0);
             device = event.getDeviceId();

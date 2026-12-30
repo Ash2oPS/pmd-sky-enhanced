@@ -1,8 +1,10 @@
 # Limites connues
 
+Le [temps réel tactique](experiments/QOL-005-temps-reel.md) reste sur la grille. Les acteurs ont des délais distincts. L’exécution native peut terminer une animation avant de redonner la main. Le signal orange est réservé aux coups et aux silhouettes reconnus. Une attaque de salle n’est pas nécessairement évitable par déplacement. Les deux premiers donjons et l’arène de la plage ont été joués sur hôte. Les épisodes tardifs, toutes les combinaisons de statuts et le ressenti sur Thor restent à vérifier.
+
 Le [sélecteur de sauvegardes](experiments/SLOT-005-selection.md) a été vérifié sur Windows et sur le banc Android du poste. Les parties de test jouées couvrent les deux premiers chapitres. Les étapes suivantes et les évolutions utilisent des fiches de test. Le décor de repli garde deux paillasses lorsque le scénario ne permet pas de confirmer la halte. Le lecteur Android n’a pas été déployé sur la Thor pour cette vérification.
 
-Les [capacités rapides](experiments/QOL-004-losange.md) concernent le meneur dans un donjon reconnu, en affichage adaptatif sur Android. Une capacité liée reste dans le menu. Les boutons affichés sur Android suivent le profil Thor. La manette physique, la réaffectation personnalisée, les situations de fin de jeu et les capacités modifiées restent à éprouver. La validation PC ne mesure pas la latence de la console.
+Les [capacités rapides](experiments/QOL-004-losange.md) concernent le meneur dans un donjon reconnu, en affichage adaptatif sur Android et aussi en disposition DS quand le temps réel est actif. Une capacité liée reste dans le menu. Les boutons affichés sur Android suivent le profil Thor. La manette physique, la réaffectation personnalisée, les situations de fin de jeu et les capacités modifiées restent à éprouver. La validation PC ne mesure pas la latence de la console.
 
 Les [228 éclairages en relief](experiments/GFX-023-ambiances.md) ont été dessinés sur PC. Deux parcours seulement ont été rejoués dans la simulation. Les météos non neutres proviennent de scènes de test. L’état du temps figé dépend de la section. Sur un pilote sans import de programme compilé, la première entrée peut ralentir. La cadence sur deux écrans et la chauffe en jeu sur la Thor restent inconnues.
 

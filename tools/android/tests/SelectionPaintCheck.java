@@ -165,6 +165,68 @@ public final class SelectionPaintCheck {
         assertTrue(owner.dispatchKeyEvent(KeyEvent.changeAction(event, KeyEvent.ACTION_UP)));
     }
 
+    @Test public void firstNativeLaunchRestoresRhythmAndHandsOffThePauseFont() throws Exception {
+        install();
+        OptionsActivityCheck.Focus.granted = false;
+        ShadowAudioTrack.setMinBufferSize(AudioTrack.ERROR);
+        RuntimeEnvironment.getApplication().getSharedPreferences("display", 0).edit()
+                .putBoolean("adaptive", false).apply();
+        RuntimeEnvironment.getApplication().getSharedPreferences("gameplay", 0).edit()
+                .putBoolean("dungeon.realtime", true).apply();
+        ActivityController<PlayerActivity> controller = Robolectric.buildActivity(PlayerActivity.class);
+        PlayerActivity owner = controller.get();
+        Thread engine = getField(owner, "engine");
+        try {
+            controller.create().start().resume();
+            PlayerSurface primary = getField(owner, "primary");
+            primary.surfaceChanged(primary.getHolder(), 0, WIDTH, HEIGHT);
+            setField(primary, "queued", true);
+            assertFalse(owner.adaptive());
+            assertTrue((boolean) getField(owner, "realtime"));
+            PlayerSaves saves = getField(owner, "saves");
+            OptionsActivityCheck.Focus.granted = true;
+            owner.onWindowFocusChanged(true);
+            await(saves::ready);
+            press(owner, KeyEvent.KEYCODE_BUTTON_A);
+            await(() -> getField(owner, "saves") == null && (long) getField(engine, "serial") >= 3);
+            int[] face = getField(owner, "menuFont");
+            assertNotNull(face);
+            assertSame(saves.menuFont(), face);
+            assertEquals(224 * 13, face.length);
+            assertTrue(face[('R' - 32) * 13] > 0);
+
+            long now = SystemClock.uptimeMillis();
+            KeyEvent left = new KeyEvent(now, now, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BUTTON_THUMBL,
+                    0, 0, 1, 0, 0, InputDevice.SOURCE_GAMEPAD);
+            assertTrue(owner.dispatchKeyEvent(left));
+            press(owner, KeyEvent.KEYCODE_BUTTON_THUMBR);
+            assertTrue(owner.dispatchKeyEvent(KeyEvent.changeAction(left, KeyEvent.ACTION_UP)));
+            press(owner, KeyEvent.KEYCODE_DPAD_UP);
+            PlayerOptionsView view = getField(owner, "menu");
+            PlayerOptions choice = getField(view, "options");
+            assertSame(face, getField(view, "font"));
+            assertEquals(PlayerOptions.RHYTHM, choice.row);
+            assertTrue(choice.realtime);
+            assertFalse(choice.adaptive);
+            await(() -> getField(engine, "output") == null);
+            long paused = getField(engine, "serial");
+            press(owner, KeyEvent.KEYCODE_DPAD_LEFT);
+            press(owner, KeyEvent.KEYCODE_BUTTON_A);
+            await(() -> (long) getField(engine, "serial") >= paused + 3);
+            assertFalse(owner.adaptive());
+            assertFalse((boolean) getField(owner, "realtime"));
+            assertFalse(owner.getSharedPreferences("gameplay", 0).getBoolean("dungeon.realtime", true));
+            assertSame(face, getField(owner, "menuFont"));
+            assertEquals(0, owner.input().sample());
+            assertFalse(owner.isFinishing());
+        } finally {
+            controller.close();
+            engine.join(5000);
+            assertFalse(engine.isAlive());
+            OptionsActivityCheck.Focus.granted = false;
+        }
+    }
+
     private static boolean scheduled(PlayerSavePanel panel) {
         Handler clock = getField(panel, "clock");
         Runnable tick = getField(panel, "tick");

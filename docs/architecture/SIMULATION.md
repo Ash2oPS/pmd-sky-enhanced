@@ -1,5 +1,9 @@
 # Simulation et ordre des effets
 
+Le [temps réel tactique](../experiments/QOL-005-temps-reel.md) ajoute des échéances indépendantes aux occasions d’action de l’étage européen. Seul un retour vérifié de l’attente du meneur autorise une décision autonome. Le contrôleur distingue la fin de cette attente et le début du prochain tour du meneur. Une bascule vers le mode classique pendant une animation termine cette distinction avant de retirer le dernier contrôle.
+
+L’ordre des effets d’une attaque reste celui du programme, y compris les débits tardifs. Un nouveau propriétaire de case, une autre apparition, un changement d’étage, de meneur ou de capacité invalide la préparation correspondante. Le mode, les délais et les indications de charge ne sont pas ajoutés aux octets de sauvegarde.
+
 La [consommation observée](../experiments/M05-progress.md) commence avant la sortie de l’objet du sac. Le compteur de tour progresse 177 trames après le début de l’action. Une fenêtre fixe de 120 trames manque donc cet effet.
 
 Le [parcours de 200 tours](../experiments/M05-turns.md) distingue les commandes refusées des actions valides. Une collision, la consultation de la carte et un raccourci sans capacité assignée laissent le compteur inchangé.

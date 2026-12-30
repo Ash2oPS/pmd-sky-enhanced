@@ -102,7 +102,7 @@ impl Numbers {
                         continue;
                     }
                     let (depth, writer) = video.raster.provenance(i);
-                    let actual = video.screens().1[i];
+                    let actual = video.panels[1][i];
                     let matched = if alpha == 31 {
                         depth == DEPTH && writer == 255 && actual == compositor::output(color, 0)
                     } else {

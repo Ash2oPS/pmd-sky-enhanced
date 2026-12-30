@@ -15,6 +15,9 @@ const RIGHT: u16 = 16;
 const LEFT: u16 = 32;
 const UP: u16 = 64;
 const DOWN: u16 = 128;
+// XINPUT_GAMEPAD_LEFT_THUMB and XINPUT_GAMEPAD_RIGHT_THUMB. Neither
+// isolated click is a DS key. Never assemble the chord across controllers.
+const THUMBS: u16 = 0x0040 | 0x0080;
 // In DS register bit order: A, B, Select, Start, right, left, up, down, R, L, X, Y.
 const XINPUT: [u16; 12] = [
     0x1000, 0x2000, 0x20, 0x10, 8, 4, 1, 2, 0x200, 0x100, 0x4000, 0x8000,
@@ -89,6 +92,7 @@ impl Buttons {
 struct Pad {
     active: bool,
     trigger: bool,
+    thumbs: bool,
     #[cfg(windows)]
     retry: u8,
     stick: u16,
@@ -116,6 +120,9 @@ pub struct Controls {
     keyboard: Buttons,
     chords: Chords,
     pads: [Pad; 4],
+    active_pad: Option<usize>,
+    unplugged: bool,
+    options: bool,
     contact: Option<(u8, u8)>,
     tap: Option<(u8, u8)>,
 }
@@ -138,11 +145,15 @@ impl Controls {
         Ok(())
     }
 
-    fn reset(&mut self) {
+    /// Cancel held and buffered input without changing focus or detaching
+    /// either display. Re-arm each controller on its next neutral packet.
+    pub fn reset(&mut self) {
         self.chords = Chords::default();
         self.down = 0;
         self.keyboard = Buttons::default();
         self.pads = [Pad::default(); 4];
+        self.unplugged = false;
+        self.options = false;
         self.cancel_pointer();
     }
 
@@ -170,16 +181,21 @@ impl Controls {
             return false;
         }
         let scan = ((lparam >> 16) & 0x1ff) as u16;
-        if self.chords.key(scan, pressed, lparam & (1 << 30) != 0) {
+        let repeat = lparam & (1 << 30) != 0;
+        if self.chords.key(scan, pressed, repeat) {
+            if pressed && !repeat {
+                self.active_pad = None;
+            }
             return true;
         }
         let Some(i) = KEYS.iter().position(|&(code, _)| code == scan) else {
             return false;
         };
         if pressed {
-            if lparam & (1 << 30) != 0 {
+            if repeat {
                 return true;
             }
+            self.active_pad = None;
             self.chords.used(Source::Keys);
             self.down |= 1 << i;
         } else {
@@ -206,6 +222,10 @@ impl Controls {
         };
         let Some((bits, x, y, pressure)) = state.filter(|_| self.focused) else {
             self.chords.disconnect(index);
+            if self.focused && self.active_pad == Some(index) {
+                self.unplugged = true;
+                self.active_pad = None;
+            }
             *pad = Pad::default();
             return;
         };
@@ -222,10 +242,17 @@ impl Controls {
         let previous = std::mem::replace(&mut pad.trigger, held);
         // A newly connected device must be neutral before it can confirm.
         if !pad.active {
-            pad.active = next == 0 && !held;
+            pad.active = next == 0 && !held && bits & THUMBS == 0;
             return;
         }
+        let thumbs = bits & THUMBS == THUMBS;
+        let pause = thumbs && !pad.thumbs;
+        pad.thumbs = thumbs;
+        self.options |= pause;
         let edges = next & !pad.buttons.held;
+        if edges != 0 || held && !previous || pause {
+            self.active_pad = Some(index);
+        }
         if edges != 0 {
             self.chords.used(Source::Pad(index));
         }
@@ -233,6 +260,20 @@ impl Controls {
         self.chords
             .update(Source::Pad(index), previous, held, slot.map(|i| i as u8));
         pad.buttons.update(next);
+    }
+
+    /// The last source survives an input reset. Losing it during a modal
+    /// pause still matters when control returns to a live dungeon.
+    pub fn using_mouse(&mut self) {
+        self.active_pad = None;
+    }
+
+    pub fn take_options(&mut self) -> bool {
+        std::mem::take(&mut self.options)
+    }
+
+    pub fn take_disconnect(&mut self) -> bool {
+        std::mem::take(&mut self.unplugged)
     }
 
     #[cfg(windows)]

@@ -18,6 +18,19 @@ pub(super) mod terrain;
 use cast::{Cast, Stamp};
 use shadow::Shadow;
 
+// Reuse the same evidence for the two LCDs, the wide view and relief.
+// The pointer above a body has the same id but is not part of its pose.
+pub(in crate::video) fn warning_sources(
+    map: &crate::world::dungeon::Dungeon<'_>,
+    memory: &Memory,
+) -> [u16; 128] {
+    cast::identify(map, memory).map(|entry| {
+        entry
+            .filter(|s| s.layer == Layer::Body && !s.marker && s.id >> 62 == 2)
+            .map_or(0, |s| (s.id >> 46) as u16)
+    })
+}
+
 pub(super) struct Relief {
     pub batch: Batch,
     samples: Vec<Sample>,

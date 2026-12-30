@@ -38,7 +38,7 @@ fn manifest(slot: &str, generation: u64, context: [u8; 32], image: &[u8]) -> Str
     )
 }
 
-fn source_file(path: &Path, context: [u8; 32], generation: u64) -> SaveImage {
+pub(super) fn source_file(path: &Path, context: [u8; 32], generation: u64) -> SaveImage {
     let parent = path.parent().unwrap();
     let slot = parent
         .parent()

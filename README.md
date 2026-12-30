@@ -10,6 +10,17 @@ Fondations indépendantes en Rust pour l’édition européenne personnelle, sur
 
 Avec la source locale autorisée et son empreinte dans le dossier privé, ouvrir `target/release/sky-desktop.exe` dans le dépôt. La fenêtre regroupe les deux écrans. Les sauvegardes du lecteur restent dans `private/desktop`. Pour reconstruire le programme, voir [la préparation](docs/BUILD.md).
 
+## Choisir le rythme des donjons
+
+Cliquer sur les deux sticks **L3 + R3**. Sous Windows, **F1** ou un clic sur **Options** ouvre aussi le panneau. Sélectionner **Rythme en donjon**, choisir **Temps réel** avec gauche ou droite et valider avec **A** ou **Entrée**. **B** ou **Échap** annule. Le lecteur mémorise le choix indépendamment des parties. Revenir au même réglage pour retrouver **Tour par tour**, le mode par défaut.
+
+- Les alliés et les ennemis peuvent agir même si le meneur reste immobile. Les déplacements suivent les huit directions de la grille. **A** attaque. Attendre la récupération avant de frapper à nouveau.
+- Une lueur orange annonce certaines attaques puissantes. Pour une frappe en ligne, quitter la trajectoire avant l’impact. Une attaque de salle peut encore toucher après un pas de côté.
+- Maintenir **R2** sur Thor, **RT** ou **Maj** sous Windows, pour choisir une capacité en pause. Utiliser **A, B, X, Y** ou les touches **1 à 4**. Relâcher sans choisir annule. La direction reste celle du meneur.
+- Le sac, la carte détaillée et les décisions suspendent les délais. Une action engagée termine son animation. L’attente immobile ne soigne pas le meneur. **B + A** permet encore de se reposer et vide progressivement l’Estomac.
+
+Le [contrôle en jeu](docs/experiments/QOL-005-temps-reel.md) détaille les essais sur PC et les limites sur Thor.
+
 ## Sauvegardes sur Windows et Android
 
 Au lancement, la dernière partie jouée est sélectionnée. Les flèches haut et bas changent de ligne. Gauche et droite changent de page. Au toucher, choisir une ligne puis valider en bas de l’écran. La fiche montre les informations vérifiées et le duo au repos à l’étape actuelle de l’histoire.
@@ -31,6 +42,8 @@ En jeu, sauvegarder normalement. Pour revenir à la liste, attendre le menu prin
 | Valider, revenir | Entrée, Échap |
 | Se déplacer | Flèches ou manette XInput |
 | Toucher l’écran inférieur | Clic gauche ou glisser |
+| Régler le rythme des donjons | L3 + R3, F1 ou clic sur Options |
+| Choisir une capacité | RT et un bouton de façade ou Maj et une touche de 1 à 4 |
 | Alterner paysage, vertical et deux fenêtres | F2 |
 | Inverser les vues | F3 |
 | Fermer le jeu | Fermer la fenêtre principale après la fin des écritures |

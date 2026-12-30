@@ -13,6 +13,7 @@ pub enum Boundary {
 pub enum Impact {
     View,
     Assist,
+    Pace,
     Observe,
     Dev,
     Content,
@@ -111,6 +112,7 @@ options! {
     Randomizer "rules.randomizer" false Reload Rules Medium [] [];
     Nuzlocke "rules.nuzlocke" false Reload Rules Low [] [];
     CustomRules "rules.custom" false Reload Rules Medium [] [];
+    Realtime "dungeon.realtime" false Now Pace Low [] [];
 }
 
 impl Feature {

@@ -1,4 +1,6 @@
-# Raccourcis de capacités, textes et cinématiques
+# Rythme des donjons, raccourcis de capacités, textes et cinématiques
+
+Le [temps réel](../experiments/QOL-005-temps-reel.md) est facultatif. En pause, choisir « Rythme en donjon » puis valider. La valeur demandée est mémorisée même hors donjon. Les dialogues, l’exploration en ville et les menus conservent leurs commandes. La préparation d’une attaque en ligne laisse au joueur le temps de changer de case. Son partenaire évite de s’avancer dans une trajectoire connue lorsqu’il peut attendre.
 
 **Spécification fonctionnelle · §§11, 12, 18 à 20.** Le [losange des capacités](../experiments/QOL-004-losange.md) a été éprouvé dans le premier donjon et pendant la rencontre sur la plage. L’accélération de texte et le passage de scène restent à qualifier.
 
@@ -13,6 +15,7 @@ Au tour du meneur, maintenir la gâchette et appuyer sur le bouton de la capacit
 | Accès | Geste |
 |---|---|
 | Android en affichage adaptatif | R2 puis A, B, X ou Y pour les emplacements 1 à 4. R3 permet de revenir à l’affichage DS et aux commandes d’origine. |
+| Android en affichage DS et en temps réel | R2 ouvre également le losange. Sa position dépend de la place disponible et du nombre d’écrans. |
 | Manette XInput sous Windows | RT puis A, B, X ou Y. Les boutons suivent la disposition Xbox. |
 | Clavier Windows | Maj puis l’une des quatre premières touches numériques au-dessus des lettres. |
 | Toucher ou clic | Toucher le rappel lorsqu’il apparaît puis une capacité. Le bouton central annule. Un glissement hors de la case annule l’appui. |

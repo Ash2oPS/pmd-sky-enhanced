@@ -108,7 +108,11 @@ fn commands() -> Result<Vec<Sample>> {
     load_inputs("SKY_MENU_INPUTS", STEPS, 0xc3)
 }
 
-pub(super) fn load_inputs(name: &str, steps: usize, allowed: usize) -> Result<Vec<Sample>> {
+pub(in crate::session) fn load_inputs(
+    name: &str,
+    steps: usize,
+    allowed: usize,
+) -> Result<Vec<Sample>> {
     let mut data = String::new();
     fs::File::open(env::var_os(name).ok_or("missing input file")?)?
         .take(65536)

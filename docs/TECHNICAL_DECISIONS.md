@@ -4,6 +4,8 @@
 
 ## Conditions éliminatoires
 
+Pour le [temps réel des donjons](experiments/QOL-005-temps-reel.md), distinguer les occasions d’agir, la commande du joueur et la résolution de l’action. Une attente autonome rend la main aux autres acteurs sans choisir le repos du meneur. Ne pas simuler B + A en boucle. Garder les gestes, les menus, les collisions, les effets de combat et la sauvegarde sous le contrôle du programme. Une échéance de présentation ou une seconde de veille n’ajoute aucune occasion d’agir.
+
 Pour les [sauvegardes du lecteur](architecture/SAVE_SLOTS.md#catalogue-du-lecteur), séparer choix de partie et choix du jeu. Charger une génération vérifiée dans une machine vierge. Inventorier et afficher sans exécuter de pas. En cas de retour, attendre le menu d’origine et la fin des écritures. Toute copie doit conserver sa source. Un échec de lecture ne vaut jamais permission de recommencer à zéro.
 
 Pour le [losange des capacités](experiments/QOL-004-losange.md), garder la direction native et résoudre la capacité par le chemin L + A de l’édition contrôlée. Réserver le seul bit de favori pendant un pas, puis rétablir les affectations avant la publication du stockage. Ne jamais programmer une deuxième attaque, modifier un coût ni déduire une cible d’informations cachées. Le menu reste accessible.

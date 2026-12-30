@@ -63,6 +63,7 @@ final class PlayerSurface extends SurfaceView implements SurfaceHolder.Callback,
     boolean showing() { return ready() && shown != null; }
     boolean projects() { return world; }
     PlayerLayout requested() { return projects() ? layout : null; }
+    PlayerLayout originalPanels() { return projects() ? null : layout; }
 
     /** Main-thread policy. Frequency and projection are independent requests. */
     void output(boolean project, boolean interpolate) {

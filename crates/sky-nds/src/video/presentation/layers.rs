@@ -264,7 +264,7 @@ impl Layers {
                 io,
                 &video.transforms[0],
                 None,
-                Some(source),
+                compositor::Sources::only(source),
             );
             for (dst, pixel) in under[offset..offset + WIDTH].iter_mut().zip(line) {
                 *dst = compositor::output(pixel, 0);
@@ -421,9 +421,20 @@ impl Layers {
         };
         if hud {
             self.numbers.finish(video, tags, &self.pixels);
-            self.hud = self.validate_hud(video.screens().1, tags, |x, y| video.raster.pixel(x, y));
+            self.hud = self.validate_hud(&video.panels[1], tags, |x, y| video.raster.pixel(x, y));
         }
-        self.ready = menu && self.verify(video.screens().1, tags);
+        self.ready = menu && self.verify(&video.panels[1], tags);
+        // Verification always uses the untouched scanout. A window cut can
+        // only inherit a warning where its own body was already on top.
+        if self.ready
+            && let Some(lit) = video.warnings.output()
+        {
+            for (i, &tag) in tags.iter().enumerate() {
+                if tag >= 128 && self.sources[i] == tag {
+                    self.pixels[i] = lit[i];
+                }
+            }
+        }
     }
 
     fn verify(&mut self, screen: &[u32], tags: &[u8]) -> bool {

@@ -15,6 +15,7 @@ use crate::{
     memory::Stamp,
 };
 use std::collections::VecDeque;
+mod realtime;
 pub mod shortcuts;
 #[cfg(test)]
 mod tests;
@@ -66,6 +67,10 @@ struct Core<const NINE: bool> {
     instructions: u64,
     engine: Engine<NINE, Stamp>,
     translate: bool,
+    // Installed on ARM9 only for the duration of a controlled player step.
+    clock: Option<Box<realtime::Clock>>,
+    // A native animation can outlive a controller or a mode change.
+    pending_turn: realtime::PendingTurn,
 }
 const IRQ_REG: [usize; 6] = [0, 1, 2, 3, 12, 14];
 impl<const NINE: bool> Core<NINE> {
@@ -86,6 +91,8 @@ impl<const NINE: bool> Core<NINE> {
             instructions: 0,
             engine,
             translate: true,
+            clock: None,
+            pending_turn: realtime::PendingTurn::default(),
         }
     }
     fn state(&self, h: &Hardware) -> CoreState {
@@ -201,6 +208,18 @@ impl<const NINE: bool> Core<NINE> {
                     self.credit -=
                         i64::from(retired.cycles) + i64::from(std::mem::take(&mut h.delay[p]));
                     self.instructions += u64::from(retired.instructions);
+                    continue;
+                }
+            }
+            if NINE && h.arm9_boundary.is_some() && !self.cpu.thumb() && realtime::boundary(pc) {
+                if !self.pending_turn.complete(h, &mut self.cpu.r)
+                    && let Some(clock) = self.clock.as_mut()
+                {
+                    clock.dispatch(h, &mut self.cpu.r, &mut self.pending_turn);
+                }
+                if self.cpu.r[15] != pc {
+                    // A completed callback resumes through normal dispatch,
+                    // including interrupt and physical mapping checks.
                     continue;
                 }
             }
@@ -364,6 +383,14 @@ impl Machine {
         self.hw.video.screens()
     }
 
+    pub(crate) fn preview_warnings(&mut self, warnings: &[crate::video::Warning]) {
+        self.hw.video.set_warnings(
+            warnings,
+            &self.hw.mem.bytes[..crate::boot::RAM],
+            &self.hw.io[0],
+        );
+    }
+
     /// Only the root menu may hand control back to the slot selector.
     /// A controls page alone is also visible during ordinary play. Require
     /// both visible panels, the opening instructions and a root item.
@@ -508,6 +535,12 @@ impl Machine {
     ) -> Result<(), Stop> {
         if let Some(stop) = self.failed {
             return Err(stop);
+        }
+        if self.hw.arm9_boundary.is_some() && self.a.clock.is_none() {
+            if !self.a.pending_turn.pending(&self.hw) {
+                self.hw.arm9_boundary = None;
+            }
+            self.preview_warnings(&[]);
         }
         self.hw.sound.clear_samples();
         self.hw.buttons(pressed, touch.filter(|p| p.1 < 192));

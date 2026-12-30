@@ -19,6 +19,7 @@ const FADE_MS: u128 = 110;
 type Screens<'a> = (&'a [u32], &'a [u32]);
 
 mod moves;
+mod options;
 mod picker;
 #[cfg(test)]
 mod tests;
@@ -78,6 +79,7 @@ struct Displays {
     views: [Option<View>; 2],
     inputs: Controls,
     moves: Option<moves::Moves>,
+    options: Option<options::Options>,
     visible: bool,
 }
 
@@ -91,6 +93,7 @@ impl Displays {
             views: [None, None],
             inputs: Controls::default(),
             moves: None,
+            options: None,
             visible,
         };
         display.configure(Mode::Landscape, 2)?;
@@ -107,6 +110,10 @@ impl Displays {
 
     fn active(&self) -> bool {
         self.primary.active() || self.secondary.as_ref().is_some_and(Window::active)
+    }
+
+    fn ready(&self) -> bool {
+        self.views[0].is_some() && (self.secondary.is_none() || self.views[1].is_some())
     }
 
     fn configure(&mut self, mode: Mode, scale: u16) -> Result<()> {
@@ -182,6 +189,9 @@ impl Displays {
         if changed && let Some(menu) = &mut self.moves {
             menu.reset();
         }
+        if changed && let Some(options) = &mut self.options {
+            options.cancel_contacts();
+        }
         Ok(changed)
     }
 
@@ -198,6 +208,9 @@ impl Displays {
                 v.painter.draw(v.layout, screens)?;
                 if let Some(menu) = &mut self.moves {
                     menu.draw(&mut v.painter, now);
+                }
+                if let Some(options) = &self.options {
+                    options.draw(&mut v.painter);
                 }
                 w.present(v.size, v.painter.pixels())?;
             }
@@ -217,6 +230,9 @@ impl Displays {
         if !active && let Some(menu) = &mut self.moves {
             menu.reset();
         }
+        if !active && let Some(options) = &mut self.options {
+            options.cancel_contacts();
+        }
     }
 
     fn step(&mut self, machine: &mut Machine, now: Instant) -> Result<()> {
@@ -231,6 +247,17 @@ impl Displays {
     }
 
     fn input(&mut self, index: usize, event: Event) {
+        // A detached, minimised panel may be the only view of the draft.
+        // Do not let a key in its sibling confirm a now-invisible setting.
+        if !self.ready() || !self.inputs.ready() {
+            return;
+        }
+        if matches!(event, Event::Mouse(sky_core::input::Phase::Down(_))) {
+            self.inputs.using_mouse();
+        }
+        if self.intercept(index, event) {
+            return;
+        }
         let Some(view) = &self.views[index] else {
             return;
         };
@@ -278,10 +305,15 @@ fn opacity(elapsed: Duration) -> u8 {
     (elapsed.as_millis().min(FADE_MS) * 255 / FADE_MS) as u8
 }
 
-fn run(mut display: Displays, machine: &mut Machine, store: &mut NativeStore) -> Result<bool> {
+fn run(
+    mut display: Displays,
+    machine: &mut Machine,
+    store: &mut NativeStore,
+    root: &std::path::Path,
+) -> Result<bool> {
     display.visible = true;
     display.configure(Mode::Landscape, 2)?;
-    display.moves = Some(moves::Moves::new(machine));
+    display.prepare(machine, root)?;
     display.draw(machine.screens())?;
     display.opacity(0);
     display.primary.show(true);
@@ -348,14 +380,19 @@ fn run(mut display: Displays, machine: &mut Machine, store: &mut NativeStore) ->
                 }
             }
         }
-        let active = !closing
-            && display.active()
-            && display.views[0].is_some()
-            && (display.secondary.is_none() || display.views[1].is_some());
-        if active != running {
+        let active = !closing && display.active() && display.ready();
+        if active && display.paused() {
+            // The UI can still receive gamepad input with the guest paused.
+            display.inputs.focus(true);
+            display.inputs.poll_pads();
+            display.pad_options(machine, Instant::now());
+            repaint |= display.update_options(Instant::now());
+        }
+        let playing = active && !display.paused();
+        if playing != running {
             display.focus(active);
-            repaint |= !active;
-            if active {
+            repaint |= !playing;
+            if playing {
                 pacer.resume(nanos());
             } else {
                 pacer.pause(nanos());
@@ -363,13 +400,24 @@ fn run(mut display: Displays, machine: &mut Machine, store: &mut NativeStore) ->
                     out.clear();
                 }
             }
-            running = active;
+            running = playing;
         }
-        let mut wait = 100_000_000;
+        let mut wait = if active { 16_000_000 } else { 100_000_000 };
         if running {
             let pulse = pacer.poll(nanos());
             for _ in 0..pulse.steps {
                 display.inputs.poll_pads();
+                if display.pad_options(machine, Instant::now()) {
+                    // The chord or a live controller loss wins over any
+                    // simultaneous guest action, including a root-menu exit.
+                    pacer.pause(nanos());
+                    if let Some(out) = &mut audio {
+                        out.clear();
+                    }
+                    running = false;
+                    repaint = true;
+                    break;
+                }
                 if display.inputs.back_pressed() && !store.dirty() && machine.at_main_menu() {
                     choose_again = true;
                     closing = true;
@@ -422,7 +470,7 @@ pub fn play() -> Result<()> {
         let Some(mut store) = picker::choose(&display.primary, &home, &mut machine)? else {
             return Ok(());
         };
-        let result = run(display, &mut machine, &mut store);
+        let result = run(display, &mut machine, &mut store, &root);
         store.flush(&machine)?;
         drop(store);
         if !result? {

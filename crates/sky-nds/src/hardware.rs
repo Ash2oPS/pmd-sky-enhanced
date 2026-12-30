@@ -108,6 +108,8 @@ pub(crate) enum Effect {
 pub(crate) type AuditEvent = (u64, usize, Effect);
 
 pub(crate) struct Hardware {
+    /// Optional host policy. A marked instruction must start in scalar dispatch.
+    pub arm9_boundary: Option<fn(u32) -> bool>,
     #[cfg(test)]
     pub meter: cost::Meter,
     #[cfg(test)]
@@ -198,6 +200,7 @@ impl Hardware {
             cp[6 * 128 + i * 8 + 1] = reg;
         }
         Self {
+            arm9_boundary: None,
             #[cfg(test)]
             meter: cost::Meter::default(),
             #[cfg(test)]

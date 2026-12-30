@@ -294,7 +294,7 @@ impl Ink {
 
 pub(crate) fn scan(witness: Witness, video: &Video) -> Option<Glow> {
     let owners = video.owners.as_deref()?.get(..WIDTH * HEIGHT)?;
-    let pixels = video.screens().1;
+    let pixels = &video.panels[1];
     let mut best = Ink::default();
     for part in witness.parts {
         if part.owner == 0 {

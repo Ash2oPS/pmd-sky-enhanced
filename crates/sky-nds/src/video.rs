@@ -19,6 +19,8 @@ mod menu_layers;
 #[path = "video/objects.rs"]
 mod objects;
 pub mod presentation;
+mod warnings;
+pub(crate) use warnings::Warning;
 #[cfg(test)]
 #[path = "video/tests.rs"]
 mod tests;
@@ -53,6 +55,7 @@ pub struct Video {
     filled: usize,
     owners: Option<Box<[u8]>>,
     record: bool,
+    warnings: warnings::Warnings,
 }
 
 // Engine B in text mode has no affine state, geometry, capture or owner
@@ -109,6 +112,7 @@ impl Video {
             filled: 0,
             owners: None,
             record: false,
+            warnings: warnings::Warnings::default(),
         }
     }
 
@@ -161,6 +165,7 @@ impl Video {
     /// The bus clears DISPCAPCNT.31 only when the return value is true.
     pub fn end_visible(&mut self) -> bool {
         self.filled = 0;
+        self.warnings.finish(&self.panels[1]);
         std::mem::take(&mut self.capture)
     }
 
@@ -176,7 +181,10 @@ impl Video {
 
     /// Physical top then bottom, 256 by 192 in 0xFFRRGGBB.
     pub fn screens(&self) -> (&[u32], &[u32]) {
-        (&self.panels[0], &self.panels[1])
+        (
+            &self.panels[0],
+            self.warnings.output().unwrap_or(&self.panels[1]),
+        )
     }
 
     /// Sample IO9 once at the visible line boundary. Never advance guest time.
@@ -222,12 +230,19 @@ impl Video {
                     io,
                     &self.transforms[engine],
                     gx,
-                    if self.record && engine == 0 {
-                        self.owners
-                            .as_mut()
-                            .map(|all| &mut all[line * WIDTH..(line + 1) * WIDTH])
-                    } else {
-                        None
+                    compositor::Sources {
+                        owners: if self.record && engine == 0 {
+                            self.owners
+                                .as_mut()
+                                .map(|all| &mut all[line * WIDTH..(line + 1) * WIDTH])
+                        } else {
+                            None
+                        },
+                        warning: if engine == 0 {
+                            self.warnings.line(line, regs, &self.memory.oam)
+                        } else {
+                            None
+                        },
                     },
                 );
             }

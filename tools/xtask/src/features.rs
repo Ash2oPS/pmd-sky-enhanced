@@ -40,6 +40,7 @@ Le [registre Rust](../../crates/sky-core/src/config/registry.rs) définit les id
         let impact = match d.impact {
             Impact::View => "Présentation",
             Impact::Assist => "Confort",
+            Impact::Pace => "Rythme",
             Impact::Observe => "Suivi",
             Impact::Dev => "Diagnostic",
             Impact::Content => "Contenu",
@@ -64,6 +65,7 @@ Le [registre Rust](../../crates/sky-core/src/config/registry.rs) définit les id
 
 - **Présentation** conserve les octets natifs et les critères de progression. Contrôler le cadrage et la visibilité pour maintenir cette hypothèse.
 - **Confort** conserve les règles du moteur. Signaler les aides utilisées dans l’historique, sans attribuer de succès automatiquement.
+- **Rythme** modifie le calendrier des décisions de la session sur demande explicite. Le réglage reste hors des sauvegardes. Une action engagée se termine avant la prochaine décision.
 - **Suivi** lit les événements et n’écrit que dans les métadonnées du slot. Les données existantes doivent survivre à la désactivation.
 - **Diagnostic** est refusé pour le public joueur. Exclure également les outils des binaires distribués.
 - **Contenu et règles** nécessitent une identité de compatibilité. Le prototype bloque tout changement sur un slot lié. Préparer les migrations ou les nouvelles parties séparément.

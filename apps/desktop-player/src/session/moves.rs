@@ -8,7 +8,7 @@ use sky_nds::{
 };
 use std::time::{Duration, Instant};
 
-fn opacity(from: u8, opening: bool, elapsed: Duration) -> u8 {
+pub(super) fn opacity(from: u8, opening: bool, elapsed: Duration) -> u8 {
     let (to, ms) = if opening { (255, 95) } else { (0, 85) };
     let t = elapsed.as_millis().min(ms as u128) as i32;
     let tail = (ms - t) * (ms - t);
@@ -16,7 +16,7 @@ fn opacity(from: u8, opening: bool, elapsed: Duration) -> u8 {
 }
 
 pub(super) struct Moves {
-    controller: Shortcuts,
+    pub(super) controller: Shortcuts,
     layer: Layer,
     guide: Guide,
     anchor: Anchor,

@@ -10,14 +10,17 @@ use sky_nds::{
 
 pub const ENABLE: jint = 16;
 pub const RESERVE: jint = 32;
+pub const REALTIME: jint = 64;
 const HELD: jint = 1 << 12;
 const PRESS: jint = 1 << 13;
 const CANCEL: jint = 1 << 17;
 const SLOT: jint = 14;
 const DIRTY: jint = 1 << 3;
+const DUNGEON: jint = 1 << 4;
 
 pub struct Controls {
     pub moves: Shortcuts,
+    pub live_dungeon: bool,
     layer: Layer,
 }
 
@@ -25,6 +28,7 @@ impl Controls {
     pub fn new(m: &Machine) -> Self {
         Self {
             moves: Shortcuts::new(m),
+            live_dungeon: false,
             layer: Layer::default(),
         }
     }
@@ -32,7 +36,12 @@ impl Controls {
 
 pub fn valid(keys: jint, flags: jint) -> bool {
     if flags & ENABLE == 0 {
-        return flags & RESERVE == 0 && (0..4096).contains(&keys);
+        return flags & (RESERVE | REALTIME) == 0 && (0..4096).contains(&keys);
+    }
+    // A native DS presentation has no alternate command list. Only an
+    // explicit live session also accepts its tactical trigger in this mode.
+    if flags & 3 != 3 && (flags & 3 != 0 || flags & REALTIME == 0) {
+        return false;
     }
     (0..1 << 18).contains(&keys)
         && ((keys >> SLOT) & 7) <= 4
@@ -63,14 +72,15 @@ unsafe extern "system" fn Java_org_skyfoundation_player_PlayerActivity_moves(
             return Err(BAD_ARGUMENT);
         }
         player(handle, |p| {
+            let status = if p.quick.live_dungeon { DUNGEON } else { 0 };
             let Some(view) = p.quick.moves.overlay() else {
-                return Ok(0);
+                return Ok(status);
             };
             let layer = &mut p.quick.layer;
             let previous = layer.revision;
             if !layer.update(&p.machine, view.display, Layout::Thor) {
                 p.quick.moves.cancel();
-                return Ok(0);
+                return Ok(status);
             }
             let mut mode = match view.display.mode {
                 Mode::Hint => 1,
@@ -107,7 +117,7 @@ unsafe extern "system" fn Java_org_skyfoundation_player_PlayerActivity_moves(
                 check()?;
                 mode |= DIRTY;
             }
-            Ok(mode)
+            Ok(mode | status)
         })
     })
 }
@@ -119,6 +129,13 @@ mod tests {
     fn move_words_require_explicit_gameplay_and_valid_edges() {
         assert!(valid(4095, 0));
         assert!(!valid(0, RESERVE));
+        assert!(!valid(0, REALTIME));
+        assert!(!valid(0, ENABLE));
+        assert!(!valid(0, ENABLE | REALTIME | 1));
+        assert!(!valid(0, ENABLE | REALTIME | 2));
+        assert!(valid(0, ENABLE | REALTIME));
+        assert!(valid(PRESS | HELD, ENABLE | REALTIME | RESERVE));
+        assert!(valid(PRESS | HELD, 3 | ENABLE | REALTIME | RESERVE));
         for n in 1..=4 {
             let keys = HELD | PRESS | (n << SLOT) | 4;
             assert!(!valid(keys, 3));
@@ -129,6 +146,7 @@ mod tests {
             assert!(!valid(word, 3 | ENABLE));
         }
         assert!(gesture(CANCEL).cancelled);
-        assert!(valid(CANCEL | 1, ENABLE));
+        assert!(valid(CANCEL | 1, 3 | ENABLE));
+        assert!(valid(CANCEL | 1, REALTIME | ENABLE));
     }
 }

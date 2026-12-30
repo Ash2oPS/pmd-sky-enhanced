@@ -10,9 +10,10 @@ import android.view.View;
 
 /** Independent of the native panels. Only a changed diamond crosses JNI. */
 final class PlayerMoves extends View {
-    private static final int ENABLE = 16, RESERVE = 32;
+    private static final int ENABLE = 16, RESERVE = 32, REALTIME = 64;
     private static final int HELD = 1 << 12, EDGE = 1 << 13, CANCEL = 1 << 17;
-    private static final int DIRTY = 1 << 3, HINT = 1, OPEN = 2, CHOSEN = 3, REFUSED = 4;
+    private static final int DIRTY = 1 << 3, DUNGEON = 1 << 4;
+    private static final int HINT = 1, OPEN = 2, CHOSEN = 3, REFUSED = 4;
     private static final int WIDTH = 920, HEIGHT = 540;
     private static final int[] LEFT = {1512, 1264, 1264, 1016};
     private static final int[] TOP = {718, 878, 558, 718};
@@ -25,7 +26,8 @@ final class PlayerMoves extends View {
     private int published, slide;
     private long changed;
     private int from, to;
-    private boolean painted;
+    private boolean painted, inDungeon;
+    private PlayerLayout original;
 
     PlayerMoves(Context context) {
         super(context);
@@ -39,14 +41,16 @@ final class PlayerMoves extends View {
         return mode == OPEN || mode == REFUSED;
     }
 
+    synchronized boolean inDungeon() { return inDungeon; }
+
     // Keep the passive message clear of the closing animation too.
     synchronized boolean reservesCorner() {
         return (published & 7) >= OPEN || (published == 0 && from > 0
                 && SystemClock.uptimeMillis() - changed < 85);
     }
 
-    int flags(int keys) {
-        return ENABLE | ((keys & EDGE) != 0 || reservesCorner() ? RESERVE : 0);
+    int flags(int keys, boolean realtime) {
+        return ENABLE | (realtime ? REALTIME : 0) | ((keys & EDGE) != 0 || reservesCorner() ? RESERVE : 0);
     }
 
     // The engine samples once per native step. Either the physical controller
@@ -68,6 +72,8 @@ final class PlayerMoves extends View {
         if (sampled != epoch) return true;
         int next = PlayerActivity.moves(handle, argb, refresh ? 1 : 0);
         if (next < 0) return false;
+        inDungeon = (next & DUNGEON) != 0;
+        next &= ~DUNGEON;
         if ((next & DIRTY) != 0) {
             upload = true;
             refresh = false;
@@ -90,6 +96,11 @@ final class PlayerMoves extends View {
     }
 
     synchronized void reset() {
+        inDungeon = false;
+        resetGesture();
+    }
+
+    private void resetGesture() {
         ++epoch;
         pointer = -1;
         pending = published == 0 ? 0 : CANCEL;
@@ -120,7 +131,24 @@ final class PlayerMoves extends View {
         return to + Math.round((from - to) * (1 - t) * (1 - t));
     }
 
-    private float scale() { return Math.min(getWidth() / 1920f, getHeight() / 1080f); }
+    // The native layout keeps wide black margins. Prefer those to covering
+    // the battle or the command guide. Keep touch and drawing on one transform.
+    synchronized void place(PlayerLayout original) {
+        this.original = original;
+        // A resize does not retire the live floor or its disconnect guard.
+        resetGesture();
+    }
+
+    private float scale() {
+        float full = Math.min(getWidth() / 1920f, getHeight() / 1080f);
+        if (original == null) return full;
+        int margin = getWidth() - original.left - original.width;
+        float minimum = full * (original.rows == 384 ? .66f : .6f);
+        return Math.max(minimum, Math.min(full, margin / (float)WIDTH));
+    }
+
+    private float left(float s) { return (getWidth() - 1920*s) * (original == null ? .5f : 1f); }
+    private float top(float s) { return (getHeight() - 1080*s) * (original == null ? .5f : 1f); }
 
     @Override protected void onDraw(Canvas canvas) {
         drawStep(canvas, SystemClock.uptimeMillis());
@@ -142,7 +170,7 @@ final class PlayerMoves extends View {
         float s = scale();
         if (alpha == 0 || s <= 0) return;
         int saved = canvas.save();
-        canvas.translate((getWidth() - 1920*s)/2, (getHeight() - 1080*s)/2);
+        canvas.translate(left(s), top(s));
         canvas.scale(s, s);
         paint.setAlpha(alpha);
         slide = Math.round(14f * (255 - alpha) / 255);
@@ -153,8 +181,8 @@ final class PlayerMoves extends View {
     private int hit(float x, float y) {
         float s = scale();
         if (s <= 0) return -1;
-        x = (x - getWidth()/2f) / s + 960;
-        y = (y - getHeight()/2f) / s + 540 - slide;
+        x = (x - left(s)) / s;
+        y = (y - top(s)) / s - slide;
         if ((published & 7) == HINT)
             return x >= 1450 && x < 1882 && y >= 922 && y < 1038 ? TRIGGER : -1;
         if (!choosing()) return -1;
@@ -167,6 +195,10 @@ final class PlayerMoves extends View {
         int action = event.getActionMasked();
         int at = hit(event.getX(), event.getY());
         if (action == MotionEvent.ACTION_DOWN) {
+            if (pointer != -1 || event.getPointerCount() != 1) {
+                pointer = -1;
+                return true;
+            }
             if (at < 0 && !choosing()) return reservesCorner();
             pointer = event.getPointerId(0);
             device = event.getDeviceId();

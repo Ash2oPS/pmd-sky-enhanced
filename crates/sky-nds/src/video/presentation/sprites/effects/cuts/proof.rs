@@ -42,7 +42,7 @@ fn underlay(video: &Video, y: usize) -> [u8; WIDTH] {
         &regs,
         &video.transforms[0],
         None,
-        Some(&mut owners),
+        compositor::Sources::only(&mut owners),
     );
     owners
 }
@@ -79,7 +79,7 @@ pub(super) fn witnessed(
         palette: usize::from(c >> 12),
     };
     let owner = 128 + slot as u8;
-    let screen = video.screens().1;
+    let screen = &video.panels[1];
     for y in pose.y.max(0)..(pose.y + p.h).min(192) {
         let mut under = None;
         for x in pose.x.max(0)..(pose.x + p.w).min(256) {

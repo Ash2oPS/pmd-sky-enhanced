@@ -58,7 +58,7 @@ fn font(weight: u32) -> io::Result<Object> {
     })
 }
 
-pub(super) fn draw(width: u16, dst: &mut [u32]) -> io::Result<()> {
+pub(super) fn draw(width: u16, dst: &mut [u32], game: bool) -> io::Result<()> {
     let normal = font(FW_NORMAL)?;
     let bold = font(FW_SEMIBOLD)?;
     // Keep ownership outside the DC's scope so all error paths deselect first.
@@ -124,14 +124,24 @@ pub(super) fn draw(width: u16, dst: &mut [u32]) -> io::Result<()> {
         write(left, &bold, 0xd1d882, key)?;
         write(action, &normal, 0xe3dbd4, name)
     };
-    if width < 400 {
-        pair(10, 27, "F2", "Vue")?;
-        pair(62, 80, "F3", "Inverser")?;
+    let offset = if game {
+        pair(10, 28, "F1", "Options")?;
+        super::options::BUTTON_WIDTH
     } else {
-        pair(10, 28, "F2", "Disposition")?;
-        pair(101, 119, "F3", "Inverser")?;
-        pair(175, 214, "Entrée", "Valider")?;
-        pair(264, 301, "Échap", "Retour")?;
+        0
+    };
+    if i32::from(width) < 400 + offset {
+        pair(10 + offset, 27 + offset, "F2", "Vue")?;
+        pair(62 + offset, 80 + offset, "F3", "Inverser")?;
+        if width >= 400 {
+            pair(201, 239, "Entrée", "Valider")?;
+            pair(281, 317, "Échap", "Retour")?;
+        }
+    } else {
+        pair(10 + offset, 28 + offset, "F2", "Disposition")?;
+        pair(101 + offset, 119 + offset, "F3", "Inverser")?;
+        pair(175 + offset, 214 + offset, "Entrée", "Valider")?;
+        pair(264 + offset, 301 + offset, "Échap", "Retour")?;
     }
     // SAFETY: this live DC is still private to the calling thread.
     if unsafe { SetTextAlign(dc.0, TA_RIGHT | TA_BASELINE) } == u32::MAX {

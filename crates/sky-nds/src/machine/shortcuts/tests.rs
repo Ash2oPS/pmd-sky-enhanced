@@ -43,6 +43,28 @@ fn step(m: &mut Machine, c: &mut Shortcuts, keys: u16, gesture: Gesture) -> u16 
 }
 
 #[test]
+fn live_host_error_cannot_leave_a_clock_or_move_reservation_behind() {
+    let (mut m, mut c) = floor();
+    c.set_realtime(true);
+    let moves = m.hw.mem.bytes[MOVE..MOVE + 32].to_vec();
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let _ = c.frame(
+            &mut m,
+            1,
+            None,
+            Gesture {
+                slot: Some(0),
+                ..DOWN
+            },
+            |_, _, _| panic!("simulated failure while dispatching a live move"),
+        );
+    }));
+    assert!(result.is_err());
+    assert!(m.a.clock.is_none());
+    assert!(m.hw.mem.bytes[MOVE..MOVE + 32] == moves);
+}
+
+#[test]
 fn choose_a_slot_without_touching_the_native_direction() {
     let (mut m, mut c) = floor();
     for i in 0..4 {

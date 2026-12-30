@@ -1,5 +1,7 @@
 # Configuration et publication des réglages
 
+Le [rythme de donjon](../experiments/QOL-005-temps-reel.md), identifiant `dungeon.realtime`, s’applique à la session. Le mode d’origine reste la valeur de tous les profils de départ. Le lecteur Android utilise la préférence locale `gameplay`. Le lecteur Windows publie son choix dans `private/desktop-options.v1`. Une valeur absente ou inconnue conserve le tour par tour. La catégorie Rythme n’autorise ni le remplacement d’un contenu ni le changement des règles permanentes d’un slot.
+
 **Implémenté.** [Config](../../crates/sky-core/src/config.rs) valide un document JSON v1 de 16 Kio maximum. Il compile les choix dans une valeur copiable constituée d’un préréglage, de paramètres et d’un masque local. Les champs privés interdisent la construction d’une valeur incohérente par l’appelant. Voir le [registre généré](FEATURE_FLAGS.md) et les [essais croisés](../experiments/EXP-0016-options.md).
 
 ## Format v1 du laboratoire

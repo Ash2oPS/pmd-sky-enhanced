@@ -210,6 +210,21 @@ public final class SelectionActivityCheck {
         assertTrue(owner.acceptsTouch(main));
     }
 
+    @Test public void launchButtonMustReturnUpBeforeItCanActInTheGame() {
+        KeyEvent held = pressed(KEYCODE_BUTTON_A, 0);
+        assertTrue(owner.dispatchKeyEvent(held));
+        reply(take(CONFIRM), PLAY, null);
+        waitForFrames(180);
+        time = Math.max(time, SystemClock.uptimeMillis());
+        assertNull(getField(owner, "saves"));
+        assertTrue(owner.acceptsTouch(main));
+        assertTrue(owner.dispatchKeyEvent(pressed(KEYCODE_BUTTON_A, 0)));
+        assertEquals(0, owner.input().sample());
+        assertTrue(owner.dispatchKeyEvent(KeyEvent.changeAction(pressed(KEYCODE_BUTTON_A, 0), ACTION_UP)));
+        key(KEYCODE_BUTTON_A);
+        assertEquals(1, owner.input().sample());
+    }
+
     @Test public void touchBoundsSwipeCancelAndHalfScaleLetterbox() {
         top.layout(0, 0, 1600, 540);
         for (float x : new float[]{0,319,1280,Float.NaN,Float.POSITIVE_INFINITY}) tap(top, x, 197);

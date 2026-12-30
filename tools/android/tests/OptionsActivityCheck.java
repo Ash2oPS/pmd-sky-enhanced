@@ -9,6 +9,8 @@ import android.os.SystemClock;
 import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
+import android.view.animation.Animation;
+import android.view.animation.Transformation;
 import android.widget.FrameLayout;
 import org.junit.After;
 import org.junit.Before;
@@ -135,6 +137,68 @@ public final class OptionsActivityCheck {
         assertSame(engine, getField(activity, "engine"));
     }
 
+    private void assertRealtime(boolean enabled) {
+        assertEquals(enabled, (boolean) getField(activity, "realtime"));
+        assertEquals(enabled, activity.getSharedPreferences("gameplay", 0)
+                .getBoolean("dungeon.realtime", false));
+    }
+
+    private static void verifyFade(Animation fade, boolean opening) {
+        assertNotNull(fade);
+        assertEquals(opening ? 95 : 85, fade.getDuration());
+        fade.initialize(1240, 1080, 1240, 1080);
+        fade.setStartTime(10);
+        Transformation frame = new Transformation();
+        fade.getTransformation(10, frame);
+        assertEquals(opening ? 0f : 1f, frame.getAlpha(), .001f);
+        fade.getTransformation(10 + fade.getDuration()/2, frame);
+        assertTrue(frame.getAlpha() > 0 && frame.getAlpha() < 1);
+        fade.getTransformation(10 + fade.getDuration(), frame);
+        assertEquals(opening ? 1f : 0f, frame.getAlpha(), .001f);
+    }
+
+    @Test public void rhythmPersistsOnlyOnApplyAndSupportsBothDisplayModes() {
+        assertRealtime(false);
+        open(true);
+        PlayerOptionsView first = menu();
+        Animation opening = first.getAnimation();
+        tap(KEYCODE_DPAD_UP);
+        tap(KEYCODE_DPAD_RIGHT);
+        assertEquals(4, draft().row);
+        assertTrue(draft().realtime);
+        assertRealtime(false);
+        verifyFade(opening, true);
+        tap(KEYCODE_BUTTON_A);
+        assertNull(menu());
+        verifyFade(first.getAnimation(), false);
+        assertTrue(activity.acceptsTouch(primary));
+        assertRealtime(true);
+        assertEquals(0, activity.input().sample());
+        for (boolean apply : new boolean[]{false, true}) {
+            open(false);
+            assertTrue(draft().realtime);
+            PlayerOptionsView view = menu();
+            view.layout(0, 0, 1240, 1080);
+            click(view, 1125, 322);
+            assertFalse(draft().adaptive);
+            click(view, 699, 592);
+            assertEquals(4, draft().row);
+            assertFalse(draft().realtime);
+            click(view, apply ? 350 : 870, 985);
+            assertEquals(!apply, activity.adaptive());
+            assertRealtime(!apply);
+            assertEquals(0, activity.input().sample());
+        }
+        open(false);
+        assertFalse(draft().realtime);
+        tap(KEYCODE_DPAD_UP);
+        tap(KEYCODE_DPAD_LEFT);
+        tap(KEYCODE_BUTTON_A);
+        assertFalse(activity.adaptive());
+        assertRealtime(true);
+        assertFalse(activity.getSharedPreferences("display", 0).getBoolean("adaptive", true));
+    }
+
     @Test public void sameDeviceOnlyAndIndependentShortcuts() {
         key(1, KEYCODE_BUTTON_THUMBL, true);
         key(2, KEYCODE_BUTTON_THUMBR, true);
@@ -223,7 +287,7 @@ public final class OptionsActivityCheck {
         open(true);
         PlayerOptionsView view = menu();
         view.layout(0, 0, 1280, 540);
-        click(view, 860, 290); // Enable relief on a letterboxed menu.
+        click(view, 860, 250); // Enable relief on a letterboxed menu.
         assertTrue(draft().depth);
         for (boolean cross : new boolean[]{true, false}) {
             touch(view, MotionEvent.ACTION_DOWN, 480, 480);
@@ -314,12 +378,16 @@ public final class OptionsActivityCheck {
     }
 
     private void point(PlayerOptionsView view, int action, int device, int id) {
+        point(view, action, device, id, 300, 960);
+    }
+
+    private void point(PlayerOptionsView view, int action, int device, int id, int x, int y) {
         MotionEvent.PointerProperties pointer = new MotionEvent.PointerProperties();
         pointer.id = id;
         pointer.toolType = MotionEvent.TOOL_TYPE_FINGER;
         MotionEvent.PointerCoords contact = new MotionEvent.PointerCoords();
-        contact.x = 300;
-        contact.y = 960;
+        contact.x = x;
+        contact.y = y;
         MotionEvent e = MotionEvent.obtain(time, ++time, action, 1,
                 new MotionEvent.PointerProperties[]{pointer}, new MotionEvent.PointerCoords[]{contact},
                 0, 0, 1, 1, device, 0, InputDevice.SOURCE_TOUCHSCREEN, 0);
@@ -328,6 +396,66 @@ public final class OptionsActivityCheck {
             assertEquals(id, e.getPointerId(0));
             assertTrue(view.dispatchTouchEvent(e));
         } finally { e.recycle(); }
+    }
+
+    @Test public void twoFingersOrCompetingTouchDevicesCannotChangeTheRhythm() {
+        open(true);
+        PlayerOptionsView view = menu();
+        view.layout(0,0,1240,1080);
+        point(view,MotionEvent.ACTION_DOWN,7,0,1125,592);
+        MotionEvent.PointerProperties[] ids = new MotionEvent.PointerProperties[2];
+        MotionEvent.PointerCoords[] positions = new MotionEvent.PointerCoords[2];
+        for (int i=0;i<2;++i) {
+            ids[i] = new MotionEvent.PointerProperties();
+            ids[i].id = i;
+            ids[i].toolType = MotionEvent.TOOL_TYPE_FINGER;
+            positions[i] = new MotionEvent.PointerCoords();
+            positions[i].x = i == 0 ? 1125 : 300;
+            positions[i].y = i == 0 ? 592 : 960;
+        }
+        for (int action : new int[]{MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_POINTER_UP}) {
+            MotionEvent event = MotionEvent.obtain(time,++time,
+                    action | (1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT),2,ids,positions,
+                    0,0,1,1,7,0,InputDevice.SOURCE_TOUCHSCREEN,0);
+            try { assertTrue(view.dispatchTouchEvent(event)); } finally { event.recycle(); }
+        }
+        point(view,MotionEvent.ACTION_UP,7,0,1125,592);
+        assertSame(view,menu());
+        assertFalse(draft().realtime);
+        point(view,MotionEvent.ACTION_DOWN,7,0,1125,592);
+        point(view,MotionEvent.ACTION_DOWN,8,2,1125,592);
+        point(view,MotionEvent.ACTION_UP,8,2,1125,592);
+        point(view,MotionEvent.ACTION_UP,7,0,1125,592);
+        assertFalse(draft().realtime);
+        point(view,MotionEvent.ACTION_DOWN,7,0,1125,592);
+        point(view,MotionEvent.ACTION_UP,7,0,1125,592);
+        assertTrue(draft().realtime);
+    }
+
+    @Test public void rapidSwitchesNeverCommitThePreviousTouchOrLeakAKey() {
+        boolean enabled = false;
+        PlayerOptionsView retired = null;
+        for (int i=0;i<12;++i) {
+            open(i % 2 == 0);
+            PlayerOptionsView view = menu();
+            view.layout(0,0,1240,1080);
+            assertEquals(enabled,draft().realtime);
+            if (retired != null) {
+                touch(retired,MotionEvent.ACTION_UP,300,960);
+                assertSame(view,menu());
+            }
+            click(view,1125,592);
+            assertEquals(!enabled,draft().realtime);
+            touch(view,MotionEvent.ACTION_DOWN,300,960);
+            boolean apply = i % 3 != 0;
+            tap(apply ? KEYCODE_BUTTON_A : KEYCODE_BUTTON_B);
+            if (apply) enabled = !enabled;
+            assertNull(menu());
+            assertRealtime(enabled);
+            assertTrue(activity.acceptsTouch(primary));
+            assertEquals(0,activity.input().sample());
+            retired = view;
+        }
     }
 
     @Test public void deviceOrPointerChangeBetweenDownAndUpCancelsApplication() {
@@ -368,16 +496,22 @@ public final class OptionsActivityCheck {
         assertSame(root, view.getParent());
         view.layout(0, 0, 1240, 1080);
         tap(KEYCODE_DPAD_RIGHT);
+        click(view,1125,592);
+        assertTrue(draft().realtime);
         touch(view, MotionEvent.ACTION_DOWN, 300, 960);
         activity.onDisplayRemoved(3);
         assertNotSame(view, menu());
         assertSame(primary.getParent(), menu().getParent());
         assertEquals(2, draft().audio);
+        assertEquals(4, draft().row);
+        assertTrue(draft().realtime);
         touch(view, MotionEvent.ACTION_UP, 300, 960);
         assertNotNull("detached menu applied to the new host", menu());
         assertProfile(1);
+        assertRealtime(false);
         tap(KEYCODE_BUTTON_A);
         assertProfile(2);
+        assertRealtime(true);
         assertTrue(activity.acceptsTouch(primary));
     }
 
@@ -418,8 +552,10 @@ public final class OptionsActivityCheck {
             tap(KEYCODE_DPAD_RIGHT);
             tap(KEYCODE_DPAD_UP);
             tap(KEYCODE_DPAD_RIGHT);
+            tap(KEYCODE_DPAD_UP);
+            tap(KEYCODE_DPAD_RIGHT);
             assertEquals(2, draft().audio);
-            assertTrue(!draft().smooth && !draft().adaptive && draft().depth);
+            assertTrue(!draft().smooth && !draft().adaptive && draft().depth && draft().realtime);
             if (exit == 0) tap(KEYCODE_BUTTON_B);
             if (exit == 1) activity.onBackPressed();
             if (exit == 2) {
@@ -433,6 +569,7 @@ public final class OptionsActivityCheck {
             assertFalse((boolean) getField(activity, "depth"));
             assertTrue(activity.adaptive());
             assertProfile(1);
+            assertRealtime(false);
             assertEquals(0, activity.input().sample());
         }
     }

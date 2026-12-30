@@ -106,6 +106,32 @@ fn correlate(
 }
 
 impl DisplayList {
+    // Both wide presentations borrow these already clipped texels. Never
+    // paint a hole, a shadow, a marker or a second copy of native pixels.
+    pub(super) fn warn_exterior(&mut self, warnings: &[crate::video::Warning]) {
+        for &piece in self.current.iter().filter(|p| p.visible && p.extra) {
+            let Some(p) = piece.pose.filter(|p| p.id >> 62 == 2) else {
+                continue;
+            };
+            let id = (p.id >> 46) as u16;
+            let Some(signal) = warnings.iter().find(|w| w.id == id && w.intensity != 0) else {
+                continue;
+            };
+            for y in 0..p.h {
+                let at = (piece.src.1 + y as usize) * self.width + piece.src.0;
+                for x in 0..p.w {
+                    if (0..256).contains(&(p.x + x)) && (0..192).contains(&(p.y + y)) {
+                        continue;
+                    }
+                    let pixel = &mut self.pixels[at + x as usize];
+                    if *pixel >> 24 == 255 {
+                        *pixel = crate::video::warnings::warm(*pixel, signal.intensity, false);
+                    }
+                }
+            }
+        }
+    }
+
     pub(super) fn prepare_sprites(
         &mut self,
         scene: &Scene<'_>,
@@ -349,6 +375,42 @@ impl DisplayList {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn warnings_color_only_verified_exterior_body_ink() {
+        let mut list = DisplayList::new();
+        list.width = 512;
+        let id = (1 << 63) | (7 << 46);
+        let original = 0xff00_88aa;
+        for (i, key) in [id, id | (1 << 62), (1 << 63) | (8 << 46)]
+            .into_iter()
+            .enumerate()
+        {
+            list.current[i] = Piece {
+                visible: true,
+                extra: true,
+                pose: Some(Pose {
+                    id: key,
+                    x: 255,
+                    y: 80,
+                    w: 4,
+                    h: 1,
+                    ..Pose::default()
+                }),
+                src: (4 * i, 0),
+                ..Piece::default()
+            };
+            list.pixels[4 * i..4 * i + 4].copy_from_slice(&[original, original, 0, 0xa6ff_c442]);
+        }
+        let before = list.pixels[..12].to_vec();
+        list.warn_exterior(&[crate::video::Warning {
+            id: 7,
+            intensity: 255,
+        }]);
+        assert_ne!(list.pixels[1], original);
+        assert_eq!(list.pixels[0], original);
+        assert_eq!(list.pixels[2..12], before[2..]);
+    }
+
     #[test]
     fn ambiguous_address_or_identity_never_grants_motion() {
         let mut attrs = [[0; 3]; 128];

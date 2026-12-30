@@ -110,6 +110,22 @@ fn safe_defaults_and_presets_have_no_rules_content_or_private_tools() {
 }
 
 #[test]
+fn dungeon_pace_is_an_opt_in_session_setting() {
+    let enabled = custom(&[Feature::Realtime], Options::default()).unwrap();
+    assert!(!Config::preset(Preset::Enhanced).enabled(Feature::Realtime));
+    let mut cfg = Config::default();
+    cfg.apply(enabled, true, Boundary::Now, Audience::Player)
+        .unwrap();
+    assert!(cfg.enabled(Feature::Realtime));
+    assert_eq!(cfg.speed(false), crate::clock::Speed::Normal);
+    let rules = custom(&[Feature::Difficulty], Options::default()).unwrap();
+    assert_eq!(cfg.boundary(rules, true), Err(ConfigError::SlotLocked));
+    cfg.apply(Config::default(), true, Boundary::Now, Audience::Player)
+        .unwrap();
+    assert!(!cfg.enabled(Feature::Realtime));
+}
+
+#[test]
 fn dynamic_switches_do_not_reprice_or_drop_owed_ticks() {
     use crate::clock::{BUS_HZ, Clock, FRAME_CYCLES};
     use std::time::Duration;

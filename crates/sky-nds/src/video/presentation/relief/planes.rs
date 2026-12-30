@@ -190,7 +190,7 @@ impl Planes {
                 // Require both an independently identified sprite and this
                 // exact scanline composite. Never publish its undimmed ink.
                 let under = layers.underneath(i);
-                if !self.through_veil(i, color, under, native[i]) {
+                if !self.through_veil(i, color, under, video.panels[1][i]) {
                     self.scene[i] = MASK;
                     continue;
                 }

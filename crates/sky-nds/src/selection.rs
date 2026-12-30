@@ -2,6 +2,7 @@
 //! unstepped machine and delivers discrete gestures on the engine thread.
 //! No simulation, clock, game audio or save writer starts during browsing.
 mod art;
+pub mod options;
 mod paint;
 mod view;
 
@@ -110,6 +111,12 @@ pub struct Menu {
 }
 
 impl Menu {
+    /// The host can copy the verified menu font for the pause sheet before
+    /// handing control to the game, including in the native DS layout.
+    pub fn font_rows(&self) -> Option<&[u16; 224 * 13]> {
+        self.art.font.as_deref()
+    }
+
     /// Two native sleep steps. The UI schedules only these presentation
     /// opportunities. The emulated processors and save data stay untouched.
     pub fn sleep_ms(&self) -> Option<[u32; 2]> {

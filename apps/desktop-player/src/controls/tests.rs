@@ -18,6 +18,59 @@ fn setup() -> (Controls, Token) {
 }
 
 #[test]
+fn options_chord_needs_two_fresh_clicks_on_the_same_pad() {
+    let (mut c, _) = setup();
+    c.pad(1, Some((0, 0, 0)));
+    for (a, b) in [(0x40, 0x80), (0x80, 0x40)] {
+        c.pad(0, Some((a, 0, 0)));
+        c.pad(1, Some((b, 0, 0)));
+        assert!(!c.take_options());
+        c.pad(0, Some((a | b, 0, 0)));
+        assert!(c.take_options());
+        assert!(!c.take_options());
+        assert_eq!(c.sample(), Sample::default());
+        c.pad(0, Some((a | b, 0, 0)));
+        assert!(!c.take_options());
+        c.focus(false);
+        c.focus(true);
+        c.pad(0, Some((a | b, 0, 0)));
+        assert!(!c.take_options());
+        c.pad(0, Some((0, 0, 0)));
+        c.pad(1, Some((0, 0, 0)));
+    }
+}
+
+#[test]
+fn only_the_last_active_pad_can_trigger_a_safety_pause() {
+    let (mut c, token) = setup();
+    c.pad(0, None);
+    assert!(!c.take_disconnect());
+    for index in 0..4 {
+        c.pad(0, Some((0, 0, 0)));
+        c.pad_rt(0, Some((0, 0, 0, 220)));
+        match index {
+            0 => c.using_mouse(),
+            1 => {
+                c.key(token, 0x14b << 16, true);
+                c.key(token, 0x14b << 16, false);
+            }
+            2 => {
+                c.pad(1, Some((0, 0, 0)));
+                c.pad(1, Some((0, 24576, 0)));
+            }
+            _ => {
+                c.focus(false);
+                c.focus(true);
+            }
+        }
+        c.pad(0, None);
+        assert_eq!(c.take_disconnect(), index == 3);
+        assert!(!c.take_disconnect());
+        assert!(!c.take_options());
+    }
+}
+
+#[test]
 fn keyboard_aliases_do_not_repeat_or_steal_a_release() {
     let (mut c, t) = setup();
     assert!(!c.key(t, 0x3c << 16, true));

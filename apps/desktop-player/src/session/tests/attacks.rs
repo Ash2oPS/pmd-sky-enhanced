@@ -90,7 +90,7 @@ fn measure(d: &mut Displays, machine: &Machine, now: Instant) -> Result<()> {
     Ok(())
 }
 
-fn start(at: usize) -> Result<(Machine, Displays)> {
+pub(in crate::session) fn start(at: usize) -> Result<(Machine, Displays)> {
     let cartridge = Cartridge::open(
         Path::new(&env::var_os("SKY_MENU_IMAGE").ok_or("missing image")?),
         &env::var("SKY_MENU_SHA")?,

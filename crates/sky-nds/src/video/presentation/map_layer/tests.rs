@@ -129,7 +129,7 @@ fn fixed_priority_rows_match_the_full_compositor_for_every_lower_layer() {
                     &f.io,
                     &f.video.transforms[0],
                     None,
-                    Some(&mut owners),
+                    compositor::Sources::only(&mut owners),
                 );
                 MapLayer::underlying(&f.video, &f.io, y, &mut fixed);
                 for (dx, &packed) in fixed.iter().enumerate() {

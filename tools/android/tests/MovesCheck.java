@@ -40,6 +40,7 @@ public final class MovesCheck {
     private PlayerMoves view;
     private long id;
     private int step;
+    private boolean realtime, nativePanels;
 
     // Replay through the real scheduler. Only the last scene needs a
     // presentation, the earlier frames still execute normal native drawing.
@@ -50,18 +51,30 @@ public final class MovesCheck {
         int plan = PlayerActivity.poll(id, now);
         assertTrue("reservation at " + step, plan >= 0 && (plan & 3) == 1);
         boolean probe = step >= AT;
-        int flags = probe ? PlayerFrame.EXTEND | PlayerFrame.READ_WINDOWS | PlayerFrame.LOWER_MAP
-                | PlayerFrame.RELIEF | view.flags(keys) : 0;
+        boolean adaptive = probe && !nativePanels;
+        int flags = adaptive ? PlayerFrame.EXTEND | PlayerFrame.READ_WINDOWS
+                | PlayerFrame.LOWER_MAP | PlayerFrame.RELIEF : 0;
+        boolean shortcuts = adaptive || realtime;
+        if (shortcuts) flags |= view.flags(keys, realtime);
         f.recycle();
-        int n = PlayerActivity.frame(id,keys,x,y,probe ? W : 0,probe ? H : 0,flags,
+        int n = PlayerActivity.frame(id,keys,x,y,adaptive ? W : 0,adaptive ? H : 0,flags,
                 f.panels,sound,f.atlas,f.commands,f.map,f.data);
         assertTrue("native step " + step + " status " + n, n >= 0 && n <= sound.length/2);
         if (!probe) return;
-        f.finish(1,step,0,W,H);
-        if (f.relief == null) f.relief = new int[PlayerFrame.RELIEF_CAPACITY];
-        assertTrue(f.finishRelief(PlayerActivity.relief(id, f.relief)));
-        assertTrue(view.publish(id));
-        f.moveOverlay = view.reservesCorner();
+        f.finish(1,step,0,adaptive ? W : 0,adaptive ? H : 0);
+        if (adaptive) {
+            if (f.relief == null) f.relief = new int[PlayerFrame.RELIEF_CAPACITY];
+            assertTrue(f.finishRelief(PlayerActivity.relief(id, f.relief)));
+        } else {
+            assertEquals(0, f.data[6]);
+            assertEquals(PlayerFrame.ORIGINAL, f.data[7]);
+            assertEquals(0, f.reliefWords);
+        }
+        if (shortcuts) {
+            assertTrue(view.publish(id));
+            assertEquals("dungeon status at " + step, realtime, view.inDungeon());
+        }
+        f.moveOverlay = adaptive && view.reservesCorner();
     }
 
     private void next() {
@@ -127,8 +140,9 @@ public final class MovesCheck {
         ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(elapsed));
     }
 
-    private void canvasShot() throws Exception {
-        Bitmap screen=Bitmap.createBitmap(W,H,Bitmap.Config.ARGB_8888);
+    private void canvasShot(String name, PlayerLayout placement, boolean adaptive) throws Exception {
+        Bitmap screen=Bitmap.createBitmap(placement.surfaceWidth, placement.surfaceHeight,
+                Bitmap.Config.ARGB_8888);
         Canvas canvas=new Canvas(screen);
         SurfaceHolder holder = (SurfaceHolder) Proxy.newProxyInstance(
                 SurfaceHolder.class.getClassLoader(), new Class<?>[]{SurfaceHolder.class},(p,m,a)-> {
@@ -139,10 +153,107 @@ public final class MovesCheck {
                     }
                 });
         PlayerBlitter flat = new PlayerBlitter(new PlayerCanvas(holder));
-        assertEquals(1,flat.draw(f,layout,true,false,f.due));
+        assertEquals(1,flat.draw(f,placement,adaptive,false,f.due));
+        int safe = 0;
+        if (!adaptive) {
+            // Preserve the full command text on the upper DS panel and
+            // the encounter on the lower half of a stacked presentation.
+            safe = placement.left + (placement.rows == 192 ? 4 * placement.width / 5 : placement.width);
+        }
+        int bottom = placement.top + placement.height;
+        int[] before = new int[safe * bottom];
+        if (safe > 0) screen.getPixels(before,0,safe,0,0,safe,bottom);
         view.drawStep(canvas,SystemClock.uptimeMillis()+200);
-        shot("adaptive",screen);
+        if (safe > 0) {
+            int[] after = new int[before.length];
+            screen.getPixels(after,0,safe,0,0,safe,bottom);
+            assertEquals("move panel covered the scene", -1, java.util.Arrays.mismatch(before,after));
+        }
+        shot(name,screen);
         screen.recycle();
+    }
+
+    private void tacticalPause() throws Exception {
+        realtime = true;
+        int count = 0;
+        int[][] empty = {{1458,906}, {1331,858}, {911,957}, {665,429}, {1150,790}};
+        // The native path has no projection metadata. Check the main panel
+        // alone, both panels stacked, and a single lower-sized surface.
+        for (PlayerLayout placement : new PlayerLayout[]{layout, new PlayerLayout(W,H,true),
+                new PlayerLayout(1240,H,true), new PlayerLayout(960,540,true), layout}) {
+            nativePanels = count < 4;
+            int w = placement.surfaceWidth, h = placement.surfaceHeight;
+            view.layout(0,0,w,h);
+            view.place(nativePanels ? placement : null);
+            button(KeyEvent.KEYCODE_BUTTON_R2,true);
+            next();
+            assertEquals(2,mode());
+            // Hold far longer than the idle interval. The leader, move list,
+            // and opponent must not be retired while deciding.
+            for (int j=0;j<180;j++) {
+                next();
+                assertEquals("tactical pause at " + step, 2, mode());
+            }
+            ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(200));
+            canvasShot("live-" + count,placement,!nativePanels);
+            int x = empty[count][0], y = empty[count][1];
+            touch(x,y,x,y);
+            next();
+            assertEquals("empty slot must not become a regular action",4,mode());
+            button(KeyEvent.KEYCODE_BUTTON_R2,false);
+            next();
+            assertEquals(0,mode());
+            ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(100));
+            count++;
+        }
+        // A live DS shortcut is opt-in. The native classic path drops the
+        // overlay and forgets the live context even before another R2 edge.
+        nativePanels = true;
+        realtime = false;
+        view.reset();
+        next();
+        assertFalse(view.inDungeon());
+        assertEquals(0,PlayerActivity.moves(id,new int[0],0));
+        nativePanels = false;
+        next();
+        System.out.println("PASS tactical pause, 4 DS placements and adaptive, 900 decision steps");
+    }
+
+    private boolean battleLog() {
+        for (int i=0;i<f.data[19];i++) {
+            int p = PlayerFrame.HEADER + i * PlayerFrame.WINDOW;
+            if (f.data[p+2] == 13 && f.data[p+4] == 8 && f.data[p+5] == 128
+                    && f.data[p+6] == 240 && f.data[p+7] == 56) return true;
+        }
+        return false;
+    }
+
+    private void compareIdle() {
+        button(KeyEvent.KEYCODE_BUTTON_R2,false);
+        realtime = nativePanels = false;
+        view.place(null);
+        // Let the move and the passive journal finish. Confirm the party
+        // really has control before comparing the same idle input.
+        for (int i=0;i<960;i++) next();
+        button(KeyEvent.KEYCODE_BUTTON_R2,true);
+        next();
+        assertEquals(2,mode());
+        button(KeyEvent.KEYCODE_BUTTON_R2,false);
+        next();
+        for (int i=0;i<180;i++) {
+            next();
+            assertFalse("combat advanced in turn mode",battleLog());
+        }
+        realtime = nativePanels = true;
+        view.place(layout);
+        int start = step;
+        for (int i=0;i<60;i++) next();
+        // Resume transcript observation without interrupting the DS clock.
+        nativePanels = false;
+        view.place(null);
+        while (!battleLog() && step - start < 720) next();
+        assertTrue("no new combat log after releasing the stick",battleLog());
+        System.out.println("PASS 180 idle turn-based steps, fresh live combat log after " + (step-start));
     }
 
     private static final class Relief implements PlayerTarget {
@@ -173,7 +284,7 @@ public final class MovesCheck {
     private void capture() throws Exception {
         System.out.println("stage " + f.data[7] + " readable " + f.data[17] + " layers "
                 + f.data[41] + " windows " + f.data[19] + " translucent " + f.data[45]);
-        canvasShot();
+        canvasShot("adaptive",layout,true);
         Relief target = new Relief();
         PlayerBlitter relief = new PlayerBlitter(target);
         assertEquals(1,relief.draw(f,layout,true,false,f.due));
@@ -259,6 +370,7 @@ public final class MovesCheck {
         transition(false);
         button(KeyEvent.KEYCODE_DPAD_LEFT,false);
         next();
+        tacticalPause();
         button(KeyEvent.KEYCODE_BUTTON_R2,true);
         next();
         assertEquals(old,PlayerActivity.moves(id,new int[0],0));
@@ -290,14 +402,18 @@ public final class MovesCheck {
         assertEquals(0,mode());
         button(KeyEvent.KEYCODE_BUTTON_R2,false);
         next();
+        nativePanels = true;
+        realtime = true;
+        view.place(layout);
         button(KeyEvent.KEYCODE_BUTTON_R2,true);
         next();
         assertEquals(2,mode());
-        touch(1430,948,1430,948);
+        touch(1626,1001,1626,1001);
         next();
         assertEquals(3,mode());
         view.reset();
         assertFalse(view.dismiss());
+        compareIdle();
         System.out.println("PASS armed, locked direction, cancel, empty, single activation, touch, exit");
     }
 

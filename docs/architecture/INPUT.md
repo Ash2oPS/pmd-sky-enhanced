@@ -2,7 +2,9 @@
 
 Le [losange du meneur](../experiments/QOL-004-losange.md) capte R2 et le premier appui admissible du même périphérique. Le relâchement annule le choix. Les directions et boutons capturés doivent revenir au neutre avant de reprendre leur rôle ordinaire. Les fenêtres de décision gardent la priorité. Un refus ne se transforme jamais en attaque normale.
 
-La combinaison L3 et R3 ouvre les [quatre réglages validés](../experiments/M00-options-paint.md) sur le panneau inférieur. Les directions modifient une sélection temporaire. A applique le choix et B annule. Les quatre captures de référence sont conservées en privé pour le contrôle physique.
+La combinaison L3 et R3 ouvre les options. Les [quatre réglages initiaux](../experiments/M00-options-paint.md) sont complétés par [Rythme en donjon](../experiments/QOL-005-temps-reel.md). Les directions modifient une sélection temporaire. A applique le choix et B annule. Sous Windows, F1 et la barre d’aide ouvrent aussi le panneau. Le changement de rythme exige une nouvelle pression après la reprise.
+
+En temps réel, le retrait de la manette active en donjon ouvre les options. Un appui antérieur ne doit pas les valider. Sur une animation engagée, garder la gâchette enfoncée ouvre le losange à la prochaine décision valide du meneur. Après un menu du jeu, seul l’affichage peut se réarmer, jamais la capacité. L’attente sur la carte ou dans le losange ne crée aucune action à rattraper. B + A garde son sens de repos volontaire avec répétition cadencée.
 
 Les [contrôles de manettes Android](../experiments/M06-controller.md) suivent les identifiants séparément. Lors d’un [ajout, retrait ou changement de périphérique](https://developer.android.com/reference/android/hardware/input/InputManager.InputDeviceListener), l’activité annule les touches, les deux clics de stick, les contacts de jeu et le geste du menu de cette source. Un retour au neutre ne libère que le stick correspondant.
 

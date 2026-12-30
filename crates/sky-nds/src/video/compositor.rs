@@ -87,6 +87,20 @@ fn effect(top: Pixel, under: Pixel, control: u16, a: u16, b: u16, y: u16) -> u16
     0x8000 | adjust(0) | adjust(5) | adjust(10)
 }
 
+pub(super) struct Sources<'a> {
+    pub owners: Option<&'a mut [u8]>,
+    pub warning: Option<super::warnings::Line<'a>>,
+}
+
+impl<'a> Sources<'a> {
+    pub fn only(tags: &'a mut [u8]) -> Self {
+        Self {
+            owners: Some(tags),
+            warning: None,
+        }
+    }
+}
+
 pub(super) fn compose<const MIN_PRIORITY: u8>(
     memory: &Memory,
     engine: usize,
@@ -94,7 +108,7 @@ pub(super) fn compose<const MIN_PRIORITY: u8>(
     io: &[u8],
     affine: &[background::Affine; 2],
     gx: Option<&geometry::Raster>,
-    owners: Option<&mut [u8]>,
+    Sources { owners, warning }: Sources<'_>,
 ) -> [u16; WIDTH] {
     let display = word(io, 0);
     let backdrop = Pixel {
@@ -192,6 +206,23 @@ pub(super) fn compose<const MIN_PRIORITY: u8>(
         }
     }
     let control = half(io, 0x50);
+    if let Some(mut row) = warning {
+        for x in 0..WIDTH {
+            // Only a known half-dark GX veil exposes an underlying object.
+            // Other owners include opaque text, masks and minimap markers.
+            if top[x].layer == 16 {
+                row.mark(x, sprites[x].index, false);
+            } else if top[x].layer == 1
+                && top[x].alpha == 16
+                && top[x].color & 0x7fff == 0
+                && under[x].layer == 16
+                && windows[x] & 32 != 0
+                && control & 0x1000 != 0
+            {
+                row.mark(x, sprites[x].index, true);
+            }
+        }
+    }
     let factor = |index: usize| u16::from(io[index] & 31).min(16);
     let a = factor(0x52);
     let b = factor(0x53);

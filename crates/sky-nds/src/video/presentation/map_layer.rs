@@ -200,7 +200,7 @@ impl MapLayer {
                 return false;
             }
         }
-        let screen = video.screens().1;
+        let screen = &video.panels[1];
         for (row, &active) in self.rows.iter().enumerate() {
             let y = ORIGIN + row;
             let start = y * WIDTH + ORIGIN;

@@ -15,6 +15,9 @@ impl<const NINE: bool> crate::cpu::translate::CodeBus for Port<'_, NINE> {
         self.0.mem.valid(s)
     }
     fn fetch_code(&self, pc: u32, width: u8) -> Option<u32> {
+        if NINE && width == 4 && self.0.arm9_boundary.is_some_and(|stop| stop(pc)) {
+            return None;
+        }
         let i = self.0.mem.offset::<NINE>(pc, true, false)?;
         match width {
             2 if pc & 1 == 0 => Some(self.0.mem.load::<2>(i)),
