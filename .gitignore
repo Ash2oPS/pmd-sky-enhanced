@@ -7,8 +7,11 @@
 !/.cargo/config.toml
 !/Cargo.toml
 !/Cargo.lock
+!/release.json
 !/rust-toolchain.toml
 !/README.md
+!/CONTRIBUTING.md
+!/SECURITY.md
 !/AGENTS.md
 !/ROADMAP.md
 !/TODO.md
@@ -75,3 +78,13 @@ backups/
 __pycache__/
 .idea/
 .vscode/
+
+# Local secrets and player data, including nested imports.
+*.password
+*.pfx
+*.p12
+*.der
+*.pk8
+*.dmp
+*.nds.*
+*.sav.*
