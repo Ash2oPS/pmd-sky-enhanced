@@ -2,11 +2,13 @@
 //! unstepped machine and delivers discrete gestures on the engine thread.
 //! No simulation, clock, game audio or save writer starts during browsing.
 mod art;
+mod home;
 pub mod notice;
 pub mod options;
 mod paint;
 mod portraits;
 mod view;
+pub use home::{Update, UpdateCommand, UpdateState};
 pub use portraits::{SMILE_DELAY_MS, SMILE_WORDS, Smile};
 
 use crate::{
@@ -42,6 +44,7 @@ pub enum Input {
     Manage,
     New,
     Details,
+    Options,
     /// Coordinates in the 1920 by 1080 primary menu, on release.
     Tap {
         x: u32,
@@ -89,6 +92,10 @@ enum Source {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Action {
     Open,
+    Options,
+    Adjust(i32),
+    Setting(usize, i32),
+    Update(UpdateCommand),
     Back,
     Manage,
     New,
@@ -105,6 +112,7 @@ struct Target {
 }
 
 pub struct Menu {
+    home: home::Home,
     catalog: Catalog,
     fingerprint: [u8; 32],
     art: Art,
@@ -180,6 +188,7 @@ impl Menu {
     pub fn new(root: &Path, machine: &Machine) -> Self {
         let fingerprint = machine.fingerprint();
         let mut menu = Self {
+            home: home::Home::default(),
             catalog: Catalog::new(root, fingerprint),
             fingerprint,
             art: Art::load(machine),
@@ -202,6 +211,7 @@ impl Menu {
     }
 
     fn refresh(&mut self, prefer: Option<u64>) {
+        self.home.close();
         self.pages.clear();
         self.invalid_name = false;
         self.unavailable = None;
@@ -345,13 +355,22 @@ impl Menu {
             Input::Tap { x, y } => self.target(x, y).map(|k| self.targets[k].action),
             Input::New => Some(Action::New),
             Input::Manage => Some(Action::Manage),
+            Input::Options => Some(Action::Options),
             Input::Details => Some(Action::Details),
+            // Only dispatch the command that was drawn, even if a download
+            // completed just before the host delivered this button press.
+            Input::Confirm if self.in_update() => self.targets.iter().find_map(|target| {
+                matches!(target.action, Action::Update(_)).then_some(target.action)
+            }),
             Input::Confirm => Some(Action::Open),
             Input::Back => Some(Action::Back),
             Input::Up => Some(Action::Page(-1)),
             Input::Down => Some(Action::Page(1)),
+            Input::Left if self.in_options() => Some(Action::Adjust(-1)),
+            Input::Right if self.in_options() => Some(Action::Adjust(1)),
             Input::Left => Some(Action::Page(-(ROWS as i32))),
             Input::Right => Some(Action::Page(ROWS as i32)),
+            Input::Scroll(by) if self.in_options() => Some(Action::Page(by.signum())),
             Input::Scroll(by)
                 if matches!(
                     self.page(),
@@ -387,6 +406,10 @@ impl Menu {
     }
 
     fn act(&mut self, action: Action, machine: &mut Machine) -> Outcome {
+        if self.in_options() || (action == Action::Options && self.page() == Page::List) {
+            self.home.handle(action);
+            return Outcome::Stay;
+        }
         if action == Action::Back {
             return self.back();
         }

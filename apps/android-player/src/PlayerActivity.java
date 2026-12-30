@@ -33,6 +33,7 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
     // Headless replays use open. Interactive sessions enter through openMenu.
     static native long open(String filesDir, int audioProfile);
     static native long openMenu(String filesDir, int audioProfile);
+    static native int home(long handle, int status, String snapshot);
     static native int choose(long handle, int command, int first, int last,
             String name, boolean single, int offsetMinutes, int[] pixels);
     static native int atMenu(long handle);
@@ -74,6 +75,7 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
     private boolean pickingVisuals;
     private PlayerPackSource openingVisuals;
     private volatile PlayerSaves saves;
+    PlayerUpdates updates;
     private volatile boolean leavingGame;
     private final SparseBooleanArray heldSticks = new SparseBooleanArray();
     private int suspendedController = -1;
@@ -114,6 +116,7 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
                     OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::back);
         }
+        updates = PlayerUpdates.attach(this);
         showSaves();
         engine.start();
     }
@@ -192,6 +195,7 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
     }
 
     @Override public void onDestroy() {
+        if (updates != null) updates.detach(this);
         main.removeCallbacks(visualRefresh);
         cancelSource();
         engine.shutdown();
@@ -290,6 +294,18 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
         saves.layout(secondary);
     }
 
+    void updateChanged() {
+        if (saves != null) saves.updateChanged();
+    }
+
+    boolean updateOpen() {
+        return resumed && !isFinishing() && hasWindowFocus() && saves != null && saves.updateOpen();
+    }
+
+    PlayerOptions preferences() {
+        return new PlayerOptions(audioProfile, enhanced, smooth, depth, realtime);
+    }
+
     void finishSaves(PlayerSaves source, boolean play) {
         if (saves != source) return;
         if (!play) {
@@ -321,7 +337,7 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
     private void openOptions(boolean disconnected) {
         clicks.clear();
         input.retainButtons();
-        options = new PlayerOptions(audioProfile, enhanced, smooth, depth, realtime);
+        options = preferences();
         options.art.attach(visualHandle, visualBridge);
         if (disconnected) options.row = PlayerOptions.RHYTHM;
         updateSession();
@@ -422,26 +438,28 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
             return;
         }
         main.removeCallbacks(visualRefresh);
-        if (apply) {
-            audioProfile = options.audio;
-            enhanced = options.adaptive;
-            smooth = options.smooth;
-            depth = options.depth;
-            realtime = options.realtime;
-            getSharedPreferences("gameplay", MODE_PRIVATE).edit().putBoolean(RHYTHM, realtime).apply();
-            getSharedPreferences("audio", MODE_PRIVATE).edit()
-                    .putString("profile", PlayerOptions.PROFILES[audioProfile]).apply();
-            displayOptions.edit().putBoolean("adaptive", enhanced).putBoolean("smooth", smooth)
-                    .putBoolean("graphics.depth", depth).apply();
-            primary.output(enhanced, smooth);
-            if (secondary != null) secondary.output(enhanced, false);
-            fullscreen(getWindow(), smooth);
-        }
+        if (apply) applyPreferences(options);
         options = null;
         if (menu != null) menu.transition(false);
         removeOptions();
         clicks.clear();
         updateSession();
+    }
+
+    void applyPreferences(PlayerOptions preferences) {
+        audioProfile = preferences.audio;
+        enhanced = preferences.adaptive;
+        smooth = preferences.smooth;
+        depth = preferences.depth;
+        realtime = preferences.realtime;
+        getSharedPreferences("gameplay", MODE_PRIVATE).edit().putBoolean(RHYTHM, realtime).apply();
+        getSharedPreferences("audio", MODE_PRIVATE).edit()
+                .putString("profile", PlayerOptions.PROFILES[audioProfile]).apply();
+        displayOptions.edit().putBoolean("adaptive", enhanced).putBoolean("smooth", smooth)
+                .putBoolean("graphics.depth", depth).apply();
+        primary.output(enhanced, smooth);
+        if (secondary != null) secondary.output(enhanced, false);
+        fullscreen(getWindow(), smooth);
     }
 
     private void moveOptions(int dy, int dx) {

@@ -57,7 +57,7 @@ pub enum Page<'a> {
     },
 }
 
-enum Value<'a> {
+pub(super) enum Value<'a> {
     Fixed(&'a str, u32),
     Toggle(&'a str),
     Locked,
@@ -114,10 +114,7 @@ impl Panel {
         };
         self.pixels.resize(BOTTOM_WIDTH * HEIGHT, 0);
         let mut c = Canvas::new(&mut self.pixels, BOTTOM_WIDTH, &self.font);
-        c.tile();
-        for (y, h) in [(16, 112), (154, 518), (696, 206), (928, 124)] {
-            c.panel(60, y, 1120, h);
-        }
+        frame(&mut c);
         let title = match self.sheet {
             Sheet::Main => "Options Enhanced",
             Sheet::Visuals | Sheet::Transfer => "Visuels Pokémon",
@@ -128,32 +125,7 @@ impl Panel {
         let mut row = |index: u8, name: &str, value: Value<'_>| {
             let y = self.sheet.lines()[usize::from(index)] as i32;
             let h = if self.sheet == Sheet::Main { 70 } else { 82 };
-            let on = index == focus;
-            let tint = if on { SUN } else { 0x878dac };
-            if on {
-                c.fill(96, y + 29 - h / 2, 1048, h, SELECTED);
-                arrow(&mut c, 161, y + 28, -1, SUN);
-            }
-            let color = match value {
-                Value::Locked => 0xa9a9ae,
-                _ if on => SUN,
-                _ => WHITE,
-            };
-            c.line(name, 192, y, 5, color);
-            let (s, color) = match value {
-                Value::Toggle(s) => {
-                    arrow(&mut c, 699, y + 28, 1, tint);
-                    arrow(&mut c, 1125, y + 28, -1, tint);
-                    (s, ICE)
-                }
-                Value::Link(s) => {
-                    arrow(&mut c, 1125, y + 28, -1, tint);
-                    (s, ICE)
-                }
-                Value::Locked => ("Origine", color),
-                Value::Fixed(s, color) => (s, color),
-            };
-            centered(&mut c, s, 914, y, color);
+            draw_row(&mut c, y, h, index == focus, name, value);
         };
         match page {
             Page::Main {
@@ -416,7 +388,7 @@ fn arrow(c: &mut Canvas<'_>, x: i32, y: i32, direction: i32, tint: u32) {
     }
 }
 
-fn footer(c: &mut Canvas<'_>, help: [&str; 2], a: &str, b: &str) {
+pub(super) fn footer(c: &mut Canvas<'_>, help: [&str; 2], a: &str, b: &str) {
     c.line(help[0], 119, 738, 5, WHITE);
     c.line(help[1], 119, 808, 5, WHITE);
     c.line("A", 164, 960, 5, ICE);
@@ -425,6 +397,45 @@ fn footer(c: &mut Canvas<'_>, help: [&str; 2], a: &str, b: &str) {
     c.line(b, 797, 960, 5, WHITE);
 }
 
-fn centered(c: &mut Canvas<'_>, s: &str, x: i32, y: i32, color: u32) {
+pub(super) fn centered(c: &mut Canvas<'_>, s: &str, x: i32, y: i32, color: u32) {
     c.line(s, x - c.units(s) * 5 / 2, y, 5, color);
+}
+
+pub(super) fn frame(c: &mut Canvas<'_>) {
+    c.tile();
+    for (y, h) in [(16, 112), (154, 518), (696, 206), (928, 124)] {
+        c.panel(60, y, 1120, h);
+    }
+}
+
+pub(super) fn draw_row(c: &mut Canvas<'_>, y: i32, h: i32, on: bool, name: &str, value: Value<'_>) {
+    let tint = if on { SUN } else { 0x878dac };
+    if on {
+        c.fill(96, y + 29 - h / 2, 1048, h, SELECTED);
+        arrow(c, 161, y + 28, -1, SUN);
+    }
+    let color = match value {
+        Value::Locked => 0xa9a9ae,
+        _ if on => SUN,
+        _ => WHITE,
+    };
+    c.line(name, 192, y, 5, color);
+    let (s, color) = match value {
+        Value::Toggle(s) => {
+            arrow(c, 699, y + 28, 1, tint);
+            arrow(c, 1125, y + 28, -1, tint);
+            (s, ICE)
+        }
+        Value::Link(s) => {
+            arrow(c, 1125, y + 28, -1, tint);
+            (s, ICE)
+        }
+        Value::Locked => ("Origine", color),
+        Value::Fixed(s, color) => (s, color),
+    };
+    if c.units(s) * 5 > 344 {
+        c.center(s, 914, y + 25, 4, color, 344);
+    } else {
+        centered(c, s, 914, y, color);
+    }
 }

@@ -1,5 +1,10 @@
 # Journal des changements
 
+## Base 0.1.0 · Non publiée
+
+- Accès aux options depuis le choix de partie, détection des mises à jour et installation sur confirmation.
+- [Publication explicite](docs/RELEASES.md) commune aux lecteurs Windows et Android.
+
 ## 2026-12-27 · Fondation locale, non publiée
 
 - Initialisation du workspace Rust et du verrou, chaînes Windows et ARM64, vérification des sources, commandes de développement, mesures et détection de régression.

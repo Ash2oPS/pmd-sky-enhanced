@@ -15,6 +15,7 @@ param(
     [string]$TeamArt
 )
 . "$PSScriptRoot/common.ps1"
+. "$PSScriptRoot/release.ps1"
 $package = if ($Preview) { 'org.skyfoundation.player.preview' } else { 'org.skyfoundation.player' }
 $apk = Join-Path $target $(if ($Preview) { 'android/sky-player-preview.apk' } else { 'android/sky-player.apk' })
 Assert-SkyDevice $Serial
@@ -63,7 +64,10 @@ function Get-PlayerVersion {
         $codes.Count -ne 1 -or $versions.Count -ne 1 -or
         $codes[0] -cnotmatch '^\s*versionCode=([0-9]+)\b') { throw 'Ambiguous installed version or Android users.' }
     $code = [long]$Matches[1]
-    if ($code -lt 1 -or $code -gt 16 -or $versions[0] -cnotmatch '^\s*versionName=0\.[0-9]+\.[0-9]+-local\s*$' -or
+    if ($code -lt 1 -or $code -gt $playerCode -or
+        ($code -eq $playerCode -and $versions[0].Trim() -cne "versionName=$playerVersion") -or
+        ($code -gt 16 -and $versions[0] -cnotmatch '^\s*versionName=[0-9]+\.[0-9]+\.[0-9]+\s*$') -or
+        ($code -le 16 -and $versions[0] -cnotmatch '^\s*versionName=0\.[0-9]+\.[0-9]+-local\s*$') -or
         ($code -eq 16 -and $versions[0] -cnotmatch '^\s*versionName=0\.4\.1-local\s*$') -or
         ($code -eq 15 -and $versions[0] -cnotmatch '^\s*versionName=0\.4\.0-local\s*$') -or
         ($code -eq 14 -and $versions[0] -cnotmatch '^\s*versionName=0\.3\.9-local\s*$') -or
@@ -286,18 +290,19 @@ if ($TeamArt) { $inputs += $team } # Publish the opt-in only after both packs an
 $signer = Get-PlayerSigner $apk
 $meta = Invoke-SkyCommand "$buildTools/aapt.exe" @('dump','badging',$apk)
 $permissions = @($meta -clike 'uses-permission*')
-if (-not ($meta -clike "package: name='$package' versionCode='16' versionName='0.4.1-local'*") -or
+if (-not ($meta -clike "package: name='$package' versionCode='$playerCode' versionName='$playerVersion'*") -or
     -not ($meta -clike "launchable-activity: name='org.skyfoundation.player.ImportActivity'*") -or
-    -not ($meta -eq "native-code: 'arm64-v8a'") -or $permissions.Count -ne 1 -or
-    $permissions[0] -cne "uses-permission: name='android.permission.INTERNET'") {
+    -not ($meta -eq "native-code: 'arm64-v8a'") -or $permissions.Count -ne 2 -or
+    $permissions[0] -cne "uses-permission: name='android.permission.INTERNET'" -or
+    $permissions[1] -cne "uses-permission: name='android.permission.REQUEST_INSTALL_PACKAGES'") {
     throw 'Wrong player package, ABI or permission.'
 }
 if ($Install) { Install-Player $signer }
 $installed = Get-PlayerBase
 $digest = ((Invoke-PlayerShell @('sha256sum',$installed)) -split '\s+')[0]
 if ($digest -ne (Get-FileHash -LiteralPath $apk).Hash) { throw 'Installed player differs from local APK.' }
-if ((Get-PlayerVersion) -ne 16) { throw 'Wrong installed version.' }
-"Verified installed $package 0.4.1-local (arm64-v8a)."
+if ((Get-PlayerVersion) -ne $playerCode) { throw 'Wrong installed version.' }
+"Verified installed $package $playerVersion (arm64-v8a)."
 if ($Image -and !(Confirm-PlayerData)) {
     Assert-Available
     Invoke-Private @('mkdir','-p','files')

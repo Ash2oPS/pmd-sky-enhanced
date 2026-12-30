@@ -7,6 +7,7 @@ mod sleep;
 #[cfg(test)]
 mod tests;
 use super::{Event, FOOTER_HEIGHT, Machine, NativeStore, Painter, Result, Window, opacity, win};
+use super::{options, update::Updates};
 use input::{Draft, InputState};
 use layout::{Arrangement, Layout};
 use sky_nds::selection::{BOTTOM_WIDTH, HEIGHT, Input, Menu, Outcome, TOP_WIDTH};
@@ -90,9 +91,23 @@ enum Reply {
     Exit(Option<NativeStore>),
 }
 
-fn engine(home: &Path, machine: &mut Machine, rx: Receiver<Request>, tx: SyncSender<Reply>) {
+fn engine(
+    home: &Path,
+    machine: &mut Machine,
+    rx: Receiver<Request>,
+    tx: SyncSender<Reply>,
+    updates: Option<&Updates>,
+    settings: &Path,
+) {
     let mut frame = Box::new(Frame::new(home, machine));
+    let path = settings.join("desktop-options.v1");
+    let mut realtime = options::read(&path);
+    let mut draft = realtime;
     loop {
+        frame.menu.set_realtime(draft);
+        if let Some(updates) = updates {
+            updates.refresh(&mut frame.menu);
+        }
         if !frame.draw(machine) || tx.send(Reply::Drawn(frame)).is_err() {
             return;
         }
@@ -102,7 +117,25 @@ fn engine(home: &Path, machine: &mut Machine, rx: Receiver<Request>, tx: SyncSen
         let result = match frame.input(input, machine) {
             Outcome::Play(store) => Some(store),
             Outcome::Quit => None,
-            Outcome::Stay => continue,
+            Outcome::Stay => {
+                if let Some((4, step)) = frame.menu.take_setting() {
+                    if step != 0 {
+                        draft = !draft;
+                    } else if draft != realtime && options::save(&path, draft).is_ok() {
+                        realtime = draft;
+                    }
+                }
+                if !frame.menu.in_options() {
+                    draft = realtime;
+                }
+                if let Some(cmd) = frame.menu.take_update_command()
+                    && updates.is_some_and(|u| u.act(cmd))
+                {
+                    None
+                } else {
+                    continue;
+                }
+            }
         };
         let _ = tx.send(Reply::Exit(result));
         return;
@@ -150,14 +183,18 @@ pub(super) fn choose(
     window: &Window,
     home: &Path,
     machine: &mut Machine,
+    updates: &Updates,
+    settings: &Path,
 ) -> Result<Option<NativeStore>> {
     thread::scope(|scope| {
         let (send, requests) = mpsc::sync_channel(1);
         let (post, replies) = mpsc::sync_channel(1);
         let worker = thread::Builder::new()
             .name("sky-selector".into())
-            .spawn_scoped(scope, move || engine(home, machine, requests, post))?;
-        let result = run(window, send, replies);
+            .spawn_scoped(scope, move || {
+                engine(home, machine, requests, post, Some(updates), settings)
+            })?;
+        let result = run(window, send, replies, updates);
         worker
             .join()
             .map_err(|_| io::Error::other("selector stopped"))?;
@@ -181,6 +218,7 @@ fn run(
     window: &Window,
     send: SyncSender<Request>,
     replies: Receiver<Reply>,
+    updates: &Updates,
 ) -> Result<Option<NativeStore>> {
     let wake = win::Wake::new();
     let mut style = Arrangement::Pair;
@@ -190,7 +228,7 @@ fn run(
     let mut client: Option<Client> = None;
     let mut ready: Option<Box<Frame>> = None;
     let mut ramp = None;
-    let mut versions = false;
+    let mut page = (false, false, false);
     let mut from = 0;
     let mut last_alpha = 0;
     let mut leaving = None;
@@ -201,8 +239,13 @@ fn run(
         if ready.is_none() && leaving.is_none() {
             match replies.try_recv() {
                 Ok(Reply::Drawn(frame)) => {
-                    if versions != frame.menu.choosing_version() {
-                        versions = frame.menu.choosing_version();
+                    let next = (
+                        frame.menu.choosing_version(),
+                        frame.menu.in_options(),
+                        frame.menu.in_update(),
+                    );
+                    if page != next {
+                        page = next;
                         from = last_alpha.min(199);
                         ramp = Some(Instant::now());
                     }
@@ -282,7 +325,8 @@ fn run(
             }
             if let Some(frame) = &mut ready {
                 let single = style == Arrangement::Single;
-                if frame.single != single || command.is_some() {
+                let interaction = frame.single != single || command.is_some();
+                if interaction || (updates.changed() && !input.pressing()) {
                     frame.single = single;
                     let outgoing = ready.take().ok_or("lost selector ownership")?;
                     send.send(Request {
@@ -290,7 +334,9 @@ fn run(
                         input: command,
                     })
                     .map_err(|_| "selector worker closed")?;
-                    input.cancel()
+                    if interaction {
+                        input.cancel()
+                    }
                 } else {
                     let now = Instant::now();
                     let active = window.active();

@@ -3,6 +3,8 @@
 #Requires -Version 7.2
 $ErrorActionPreference = 'Stop'
 $directory = (Resolve-Path "$PSScriptRoot/..").Path
+$root = (Resolve-Path "$directory/../..").Path
+. "$directory/release.ps1"
 function Read-PlayerScript([string]$Name) {
     $errors = $null
     $tree = [Management.Automation.Language.Parser]::ParseFile(
@@ -23,18 +25,21 @@ $null = New-Item -ItemType Directory -Path $work
 try {
     $BuildPlayer = $true
     $Preview = $true
-    $label = 'Sky Player Preview'
     $package = 'org.skyfoundation.player.preview'
-    $manifestPath = "$directory/../../apps/android-player/AndroidManifest.xml"
-    [xml]$expected = Get-Content -LiteralPath $manifestPath -Raw
-    . ([scriptblock]::Create($transform[0].Extent.Text))
-    [xml]$actual = Get-Content -LiteralPath $manifestPath -Raw
-    if ($actual.manifest.package -cne $package -or $actual.manifest.application.label -cne $label) {
-        throw 'Missing isolated identity or label.'
+    foreach ($Release in $true, $false) {
+        $label = if ($Release) { 'Sky Player' } else { 'Sky Player Preview' }
+        $manifestPath = "$directory/../../apps/android-player/AndroidManifest.xml"
+        [xml]$expected = Get-Content -LiteralPath $manifestPath -Raw
+        . ([scriptblock]::Create($transform[0].Extent.Text))
+        [xml]$actual = Get-Content -LiteralPath $manifestPath -Raw
+        $expected.manifest.package = $package
+        $expected.manifest.application.label = $label
+        $expected.manifest.application.debuggable = (!$Release).ToString().ToLowerInvariant()
+        $expected.manifest.application.'meta-data'.value = $releaseConfig.repository
+        $expected.manifest.versionName = $playerVersion
+        $expected.manifest.versionCode = [string]$playerCode
+        if ($actual.OuterXml -cne $expected.OuterXml) { throw 'Incorrect release manifest.' }
     }
-    $actual.manifest.package = 'org.skyfoundation.player'
-    $actual.manifest.application.label = 'Sky Player'
-    if ($actual.OuterXml -cne $expected.OuterXml) { throw 'The preview changed more than package and label.' }
 } finally {
     $generated = Join-Path $work 'AndroidManifest.xml'
     if (Microsoft.PowerShell.Management\Test-Path -LiteralPath $generated) { Remove-Item -LiteralPath $generated }
@@ -142,6 +147,21 @@ $versionName = '0.4.1-local'
 Require ((Get-PlayerVersion) -eq 16)
 $version = 17
 Refuses { Install-Player $localSigner } 'Refusing downgrade*'
+$version = $playerCode
+$versionName = $playerVersion
+Require ((Get-PlayerVersion) -eq $playerCode)
+$version = $playerCode + 1
+Refuses { Install-Player $localSigner } 'Refusing downgrade*'
+# Simulate the first explicitly requested bump, without editing the project.
+$playerCode = 18
+$playerVersion = '0.1.1'
+$versionName = '0.1.0'
+$version = 17
+Require ((Get-PlayerVersion) -eq 17)
+$version = 18
+Refuses { Install-Player $localSigner } 'Refusing downgrade*'
+$versionName = '0.1.1'
+Require ((Get-PlayerVersion) -eq 18)
 $version = 15
 $versionName = '0.3.9-local'
 Refuses { Install-Player $localSigner } 'Refusing downgrade*'

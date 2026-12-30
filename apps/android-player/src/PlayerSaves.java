@@ -17,12 +17,13 @@ final class PlayerSaves {
     static final int WIDTH = 1920, DETAIL = 1240, HEIGHT = 1080;
     static final int FIRST_MS = 25, SECOND_MS = 26, NEW_POSE = 27;
     static final int SMILE_MS = 28, SMILE_X = 29, SMILE_Y = 30, SMILE_WIDTH = 31,
-            SMILE_HEIGHT = 32, NEW_SMILE = 33, HEADER = 34;
+            SMILE_HEIGHT = 32, NEW_SMILE = 33, HOME = 34, HEADER = 38;
     static final int SLEEP_Y = 196, SLEEP_HEIGHT = 393, SLEEP_WORDS = DETAIL * SLEEP_HEIGHT;
     static final int SMILE_WORDS = 546 * 132;
     static final int CAPACITY = HEADER + (WIDTH + DETAIL) * HEIGHT + SLEEP_WORDS + SMILE_WORDS;
     static final int DRAW = 0, UP = 1, DOWN = 2, LEFT = 3, RIGHT = 4, CONFIRM = 5, BACK = 6,
-            MANAGE = 7, NEW = 8, DETAILS = 9, TAP = 10, SCROLL = 11, RENAME = 12, REFRESH = 13;
+            MANAGE = 7, NEW = 8, DETAILS = 9, TAP = 10, SCROLL = 11, RENAME = 12, REFRESH = 13,
+            OPTIONS = 14;
     static final int STAY = 0, PLAY = 1, QUIT = 2, MISS = 3;
     private static final int SYSTEM = Integer.MIN_VALUE;
 
@@ -66,6 +67,7 @@ final class PlayerSaves {
         private String name;
         private Sleep sleep;
         private Smile smile;
+        private int page, command, setting, direction;
 
         private static Bitmap copy(Bitmap image, int width, int[] pixels, int offset) {
             if (image == null) {
@@ -82,6 +84,10 @@ final class PlayerSaves {
             if (pixels[0] < -1 || pixels[0] >= FIRST_MS)
                 throw new IllegalStateException("Invalid label length");
             name = pixels[0] < 0 ? null : new String(pixels, 1, pixels[0]);
+            page = pixels[HOME];
+            command = pixels[HOME + 1];
+            setting = pixels[HOME + 2] - 1;
+            direction = pixels[HOME + 3];
             top = copy(top, WIDTH, pixels, HEADER);
             if (!single) bottom = copy(bottom, DETAIL, pixels, HEADER + WIDTH * HEIGHT);
             sleep = null;
@@ -106,8 +112,13 @@ final class PlayerSaves {
         final String name;
         final boolean single;
         final Picture picture;
+        final int updateStatus;
+        final String snapshot;
 
-        Request(int code, int first, int last, int device, String name, boolean single, Picture spare) {
+        Request(int code, int first, int last, int device, String name, boolean single, Picture spare,
+                int updateStatus, String snapshot) {
+            this.updateStatus = updateStatus;
+            this.snapshot = snapshot;
             this.code = code;
             this.first = first;
             this.last = last;
@@ -119,6 +130,7 @@ final class PlayerSaves {
     }
 
     private final PlayerActivity owner;
+    private PlayerOptions draft;
     private final Thread engine;
     private final AtomicReference<Request> pending = new AtomicReference<>();
     private int[] pixels; // Engine thread only. No copies while the menu is idle.
@@ -134,6 +146,7 @@ final class PlayerSaves {
 
     PlayerSaves(PlayerActivity owner, PlayerSurface primary, Thread engine) {
         this.owner = owner;
+        draft = owner.preferences();
         this.engine = engine;
         top = new PlayerSavePanel((FrameLayout) primary.getParent(), this, WIDTH);
     }
@@ -157,6 +170,8 @@ final class PlayerSaves {
         Request r = pending.getAndSet(null);
         if (r == null) return false;
         if (pixels == null) pixels = new int[CAPACITY];
+        if (PlayerActivity.home(handle, r.updateStatus, r.snapshot) != 0)
+            throw new IllegalStateException("Invalid home menu state");
         int offset = TimeZone.getDefault().getOffset(System.currentTimeMillis()) / 60000;
         int status = PlayerActivity.choose(handle, r.code, r.first, r.last,
                 r.name, r.single, offset, pixels);
@@ -184,7 +199,13 @@ final class PlayerSaves {
         top.cancelTouch();
         busy = true;
         syncSleep();
-        pending.set(new Request(code, a, b, device, label, bottom == null, spare));
+        String audio = draft.audio == 0 ? "Original" : draft.audio == 1 ? "Enhanced" : "Enhanced+";
+        String values = owner.updates.snapshot() + "\n" + audio
+                + (draft.adaptive ? "\nAdaptatif" : "\nDS") + (draft.smooth ? "\n120 Hz" : "\n60 Hz")
+                + (!draft.adaptive ? "\nIndisponible" : draft.depth ? "\nOui" : "\nNon")
+                + (draft.realtime ? "\nTemps réel" : "\nTour par tour");
+        pending.set(new Request(code, a, b, device, label, bottom == null, spare,
+                owner.updates.status(), values));
         spare = null;
         LockSupport.unpark(engine);
     }
@@ -194,6 +215,17 @@ final class PlayerSaves {
             dirty = false;
             post(DRAW, 0, 0, SYSTEM, null);
         } else syncSleep();
+    }
+
+    boolean updateOpen() { return !detached && !closing && front != null && front.page == 2; }
+
+    void updateChanged() {
+        // Avoid redrawing both large displays for background progress while playing,
+        // browsing slots or entering a name. The next command takes a fresh snapshot.
+        if (closing || detached || top.editing() || (front != null && front.page == 0
+                && owner.updates.status() / 101 == PlayerUpdates.Phase.DOWNLOADING.ordinal())) return;
+        dirty = true;
+        redraw();
     }
 
     private void syncSleep() {
@@ -259,8 +291,8 @@ final class PlayerSaves {
 
     private void complete(Request request, int status) {
         if (detached) return;
-        busy = false;
         if (status == PLAY || status == QUIT) {
+            busy = false;
             closing = true;
             play = status == PLAY;
             if (!active) {
@@ -271,14 +303,30 @@ final class PlayerSaves {
             top.fadeOut(() -> owner.finishSaves(this, play));
             return;
         }
+        if (status == STAY) {
+            Picture next = request.picture;
+            if (next.setting >= 0) {
+                if (next.direction == 0) owner.applyPreferences(draft);
+                else {
+                    draft.row = next.setting;
+                    draft.move(0, next.direction);
+                    dirty = true;
+                }
+            }
+            if (next.page == 0 && front != null && front.page != 0) draft = owner.preferences();
+            if (next.command != 0 && active && updateOpen())
+                owner.updates.command(next.command, request.updateStatus);
+        }
+        busy = false;
         if (dirty || status == MISS) {
             spare = request.picture;
             redraw();
             return;
         }
+        boolean pageChanged = front != null && front.page != request.picture.page;
         spare = front != null ? front : new Picture();
         front = request.picture;
-        boolean animate = request.code >= CONFIRM && request.code != SCROLL
+        boolean animate = pageChanged || request.code >= CONFIRM && request.code != SCROLL
                 && (request.code != TAP || request.first / WIDTH >= 896
                     || front.name != null || top.editing());
         top.present(front.top, front.name, animate, bottom == null ? front.sleep : null, front.smile);
@@ -344,6 +392,8 @@ final class PlayerSaves {
                     case KeyEvent.KEYCODE_BUTTON_Y: code = NEW; break;
                     case KeyEvent.KEYCODE_R:
                     case KeyEvent.KEYCODE_BUTTON_R1: code = DETAILS; break;
+                    case KeyEvent.KEYCODE_BUTTON_START:
+                    case KeyEvent.KEYCODE_F1: code = OPTIONS; break;
                     default: return KeyEvent.isGamepadButton(key);
                 }
         }

@@ -1,8 +1,19 @@
 # Explorers of Sky — Enhanced Edition
 
-Fondations indépendantes en Rust pour l’édition européenne personnelle, sur Windows et Android ARM64. La cible prioritaire est l’AYN Thor Base.
+Lecteur expérimental indépendant pour **Windows x64** et **Android ARM64**, conçu en priorité pour l’AYN Thor. Il utilise votre propre exemplaire européen de Pokémon Donjon Mystère – Explorateurs du Ciel. **Aucune ROM ni ressource du jeu n’est fournie.** Ce projet non officiel n’est affilié ni à Nintendo ni à The Pokémon Company.
 
-**État du 28 décembre 2026 · Lecteurs expérimentaux.** Le cœur Rust exécute la source européenne fournie en français. Le premier menu et le premier donjon ont été parcourus dans le laboratoire. Le [lecteur Windows](docs/experiments/M03-displays.md) et le [lecteur Thor](docs/PROJECT_STATUS.md) ont des versions et des tests distincts. La campagne entière reste à vérifier.
+Le début de l’aventure et les premiers donjons ont été testés sur PC. La campagne entière et le comportement sur console restent à vérifier. Conservez une copie de vos sauvegardes.
+
+**[Téléchargements et nouveautés](https://github.com/Ash2oPS/pmd-sky-enhanced/releases)** · [Compilation](docs/BUILD.md) · [Contribuer](CONTRIBUTING.md) · [Signaler une faille](SECURITY.md)
+
+## Installation et mises à jour
+
+Les fichiers de téléchargement apparaîtront à la première publication. En attendant, voir la compilation depuis les sources.
+
+- **Windows** — placer `sky-desktop.exe` dans un dossier accessible en écriture. À côté, créer `private` avec votre `game.nds` et `game.sha256` contenant uniquement son empreinte SHA-256 vérifiée de 64 caractères.
+- **Android** — installer `sky-player.apk` puis sélectionner la cartouche européenne décompressée à la première ouverture. Conserver l’application existante lors des mises à jour.
+
+Sur l’écran des sauvegardes, **START → Options → Mise à jour** affiche les nouveautés. Le lecteur consulte GitHub en arrière-plan. Le jeu reste accessible hors ligne. [Fonctionnement et confidentialité](docs/RELEASES.md).
 
 [Rapport de fondation](docs/FOUNDATION_REPORT.md) · [État actuel](docs/PROJECT_STATUS.md) · [Feuille de route](ROADMAP.md) · [Prochaines tâches](TODO.md)
 
@@ -12,7 +23,7 @@ Avec la source locale autorisée et son empreinte dans le dossier privé, ouvrir
 
 ## Installer des visuels en jeu
 
-Ouvrir **Options Enhanced** avec **L3 + R3** ou **F1** sur Windows. Dans **Visuels Pokémon**, choisir **Télécharger et installer**. Sélectionner un pack local `.skypack` ou un fichier `.skysource` contenant l’adresse HTTPS du pack fourni. On peut revenir en jeu pendant le transfert. Le lecteur ne contacte aucun serveur au démarrage.
+Ouvrir **Options Enhanced** avec **L3 + R3** ou **F1** sur Windows. Dans **Visuels Pokémon**, choisir **Télécharger et installer**. Sélectionner un pack local `.skypack` ou un fichier `.skysource` contenant l’adresse HTTPS du pack fourni. On peut revenir en jeu pendant le transfert. Les téléchargements de visuels restent facultatifs.
 
 - **Portraits** propose **Origine**, **Compléter** pour ajouter uniquement les expressions manquantes et **Pack** pour privilégier les dessins installés.
 - **Sprites** propose **Origine** ou **Pack**, indépendamment des portraits.
@@ -91,7 +102,7 @@ Le premier parcours exécutable rejoue sept simulations synthétiques. Aucun fic
 
 ## Confidentialité et provenance
 
-Les données personnelles et sorties dérivées restent locales. Les expériences s’appuient sur des données synthétiques, sauf lectures choisies sur PC. Ne pas ajouter d’image de jeu, sauvegarde, clé, trace brute ou capture au dépôt. Le projet est local et non publié. Voir [provenance et licences](docs/research/LICENSES.md).
+Les données personnelles et sorties dérivées restent locales. Les expériences s’appuient sur des données synthétiques, sauf lectures choisies sur PC. Ne pas ajouter d’image de jeu, sauvegarde, clé, trace brute ou capture au dépôt. Le dépôt public contient les sources du lecteur. Voir [provenance et licences](docs/research/LICENSES.md).
 
 ---
 

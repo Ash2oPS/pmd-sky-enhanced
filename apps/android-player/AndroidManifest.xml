@@ -1,14 +1,17 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="org.skyfoundation.player" android:versionCode="16" android:versionName="0.4.1-local">
+    package="org.skyfoundation.player" android:versionCode="17" android:versionName="0.1.0">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="36" />
-    <!-- Explicitly selected visual updates only. No account or network-state permission. -->
+    <!-- Stable release metadata at startup. Downloads require explicit confirmation. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-feature android:name="android.hardware.gamepad" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
-    <!-- Local development only. The system picker grants read access to a single file. -->
-    <application android:allowBackup="false" android:debuggable="true" android:usesCleartextTraffic="false"
+    <!-- build.ps1 injects the release identity and enables debugging only for local builds. -->
+    <application android:allowBackup="false" android:debuggable="false" android:usesCleartextTraffic="false"
         android:extractNativeLibs="false" android:label="Sky Player"
         android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen">
+        <meta-data android:name="sky.releases" android:value="disabled" />
+        <receiver android:name="org.skyfoundation.player.UpdateReceiver" android:exported="false" />
         <activity android:name="org.skyfoundation.player.PlayerActivity" android:screenOrientation="sensorLandscape"
             android:exported="false" android:launchMode="singleTask"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|keyboard|keyboardHidden|navigation|uiMode"

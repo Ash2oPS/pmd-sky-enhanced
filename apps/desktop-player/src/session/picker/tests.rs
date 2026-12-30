@@ -6,6 +6,80 @@ use sky_nds::selection::{SLEEP_HEIGHT, SLEEP_Y};
 use std::time::Duration;
 
 #[test]
+#[ignore = "verified EU image, temporary empty profile, no account or network"]
+fn private_windows_updates() -> Result<()> {
+    use sky_nds::{
+        boot::Cartridge,
+        selection::{Update, UpdateCommand, UpdateState},
+    };
+    use std::{env, fs};
+    let target = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../target")
+        .canonicalize()?;
+    let dir = tempfile::tempdir_in(&target)?;
+    let output = tempfile::Builder::new()
+        .prefix("update-desktop-qa-")
+        .tempdir_in(&target)?
+        .keep();
+    println!("Desktop update captures: {}", output.display());
+    let mut machine = Machine::new(Cartridge::open(
+        Path::new(&env::var_os("SKY_MENU_IMAGE").ok_or("missing EU image")?),
+        &env::var("SKY_MENU_SHA")?,
+    )?);
+    let mut frame = Frame::new(dir.path(), &machine);
+    let mut inputs = InputState::default();
+    let area = Arrangement::Single.fit(1920, 1080, false).first;
+    let mut update = Update {
+        current: sky_desktop::release()["version"].as_str().unwrap().into(),
+        version: "0.1.1".into(),
+        notes: [
+            "Sauvegarde automatique en donjon.".into(),
+            "Reprise au début de l'étage.".into(),
+        ],
+        state: UpdateState::Available,
+        percent: 0,
+    };
+    frame.menu.set_update(update.clone());
+    let mut client = None;
+    for (i, key) in [112, 13, 13, 27, 27].into_iter().enumerate() {
+        if i == 3 {
+            update.percent = 62;
+            update.state = UpdateState::Downloading;
+            update.notes[1] = "Une très longue ligne de notes. ".repeat(30);
+            frame.menu.set_update(update.clone());
+        }
+        assert!(frame.draw(&machine));
+        Client::render(
+            &frame,
+            Arrangement::Single,
+            false,
+            (1920, 1080 + FOOTER_HEIGHT),
+            &mut client,
+        )?;
+        let pixels = client.as_ref().unwrap().painter.pixels();
+        assert_eq!(&pixels[..TOP_WIDTH * HEIGHT], &frame.top);
+        fs::write(
+            output.join(format!("{i}.bgra")),
+            pixels
+                .iter()
+                .flat_map(|p| p.to_le_bytes())
+                .collect::<Vec<_>>(),
+        )?;
+        let cmd = inputs.input(Event::MenuKey(key), area, &mut frame).unwrap();
+        assert!(matches!(frame.input(cmd, &mut machine), Outcome::Stay));
+        if i == 2 {
+            assert_eq!(
+                frame.menu.take_update_command(),
+                Some(UpdateCommand::Download)
+            );
+        }
+    }
+    assert!(!frame.menu.in_options());
+    assert_eq!((machine.frames(), machine.cycles()), (0, 0));
+    Ok(())
+}
+
+#[test]
 fn sheet_ramp_uses_the_host_clock_without_a_flash_on_immediate_confirmation() {
     let step = |ms| opacity(Duration::from_millis(ms));
     let at_open = ramp_value(199, true, step(0));
@@ -170,7 +244,7 @@ pub(in crate::session) fn test_launch(home: &Path, machine: &mut Machine) -> Res
     let writer = thread::scope(|s| -> Result<_> {
         let (send, requests) = mpsc::sync_channel(1);
         let (post, replies) = mpsc::sync_channel(1);
-        s.spawn(|| engine(home, machine, requests, post));
+        s.spawn(|| engine(home, machine, requests, post, None, home));
         let frame = receive(&replies);
         let mut client = None;
         for layout in [Arrangement::Stacked, Arrangement::Pair] {

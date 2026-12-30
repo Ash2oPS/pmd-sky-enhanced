@@ -15,7 +15,7 @@ $java = Join-Path $runtime.Jdk 'bin/java.exe'
 if ($LASTEXITCODE) {throw 'Selection test compilation failed'}
 $options = @('-Djava.awt.headless=true','-XX:ActiveProcessorCount=2',"-Djava.io.tmpdir=$work",
     '-Drobolectric.offline=true',"-Drobolectric.dependency.dir=$($runtime.Runtime)")
-& $java @options -cp "$classes;$($runtime.Run)" org.junit.runner.JUnitCore org.skyfoundation.player.SelectionActivityCheck
+& $java @options -cp "$classes;$($runtime.Run)" org.junit.runner.JUnitCore org.skyfoundation.player.SelectionActivityCheck org.skyfoundation.player.SelectionUpdateCheck
 if ($LASTEXITCODE) {throw 'Selection input tests failed'}
 if (!($Image -or $ExpectedSha256 -or $Reference -or $FirstInputs -or $ResumeInputs)) {return}
 if (!$Image -or !$Reference -or !$FirstInputs -or !$ResumeInputs -or $ExpectedSha256 -notmatch '^[a-fA-F0-9]{64}$' -or

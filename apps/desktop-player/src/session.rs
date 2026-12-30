@@ -23,6 +23,7 @@ mod options;
 mod picker;
 #[cfg(test)]
 mod tests;
+mod update;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Mode {
@@ -301,19 +302,23 @@ impl Displays {
 }
 
 fn storage_root() -> Result<PathBuf> {
-    // Resolve only the configured checkout, never scan a personal directory.
     let binary = env::current_exe()?;
-    let target = binary
-        .parent()
-        .and_then(|d| d.parent())
-        .ok_or("missing build directory")?;
-    if target.file_name().is_none_or(|name| name != "target") {
-        return Err("launch the local build from target/release".into());
+    let dir = binary.parent().ok_or("missing player directory")?;
+    // Keep checkout profiles in place. A portable release reads only its
+    // own adjacent private directory, regardless of the working directory.
+    if let Some(target) = dir.parent()
+        && target.file_name().is_some_and(|name| name == "target")
+        && matches!(
+            dir.file_name().and_then(|p| p.to_str()),
+            Some("debug" | "release" | "thin")
+        )
+    {
+        return Ok(target
+            .parent()
+            .ok_or("missing project root")?
+            .join("private"));
     }
-    Ok(target
-        .parent()
-        .ok_or("missing project root")?
-        .join("private"))
+    Ok(dir.join("private"))
 }
 
 fn opacity(elapsed: Duration) -> u8 {
@@ -475,6 +480,12 @@ fn run(
 }
 
 pub fn play() -> Result<()> {
+    if env::args_os()
+        .nth(1)
+        .is_some_and(|arg| arg == "--apply-release")
+    {
+        return Ok(update::apply()?);
+    }
     if env::args_os().len() != 1 {
         return Err("no arguments expected".into());
     }
@@ -484,9 +495,12 @@ pub fn play() -> Result<()> {
     let mut machine = Machine::new(game);
     let home = root.join("desktop");
     fs::create_dir_all(&home)?;
+    let updates = update::Updates::start(&root);
     loop {
         let display = Displays::new(false)?;
-        let Some(mut store) = picker::choose(&display.primary, &home, &mut machine)? else {
+        let Some(mut store) =
+            picker::choose(&display.primary, &home, &mut machine, &updates, &root)?
+        else {
             return Ok(());
         };
         let result = run(display, &mut machine, &mut store, &root);

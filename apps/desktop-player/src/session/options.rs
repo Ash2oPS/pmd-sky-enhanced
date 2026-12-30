@@ -18,7 +18,7 @@ use visuals::{Outcome, Visuals};
 const LIVE: &[u8] = b"dungeon.realtime=1\n";
 const CLASSIC: &[u8] = b"dungeon.realtime=0\n";
 
-fn read(path: &Path) -> bool {
+pub(super) fn read(path: &Path) -> bool {
     let mut bytes = Vec::new();
     fs::File::open(path)
         .and_then(|file| file.take(32).read_to_end(&mut bytes))
@@ -28,7 +28,7 @@ fn read(path: &Path) -> bool {
 
 // Only an explicit change during a pause may replace this host preference.
 // The temporary file is private to this process and outside all game slots.
-fn save(path: &Path, realtime: bool) -> io::Result<()> {
+pub(super) fn save(path: &Path, realtime: bool) -> io::Result<()> {
     let tmp = path.with_extension(format!("pending-{}", std::process::id()));
     let mut file = fs::File::create_new(&tmp)?;
     let result = file.write_all(if realtime { LIVE } else { CLASSIC });

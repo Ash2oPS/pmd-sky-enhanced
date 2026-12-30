@@ -252,6 +252,10 @@ impl Heading<'_> {
 
 impl View<'_> {
     fn primary(&self, h: &mut Heading<'_>) {
+        if self.menu.in_options() {
+            self.menu.home.draw(&mut h.canvas, h.targets);
+            return;
+        }
         let page = self.menu.page();
         if self.menu.unavailable.is_some() {
             h.canvas.tile();
@@ -270,6 +274,7 @@ impl View<'_> {
                 ("A", "Réessayer", Some(Action::Open)),
                 ("B", "Quitter", Some(Action::Back)),
             ]);
+            self.menu.home.launcher(&mut h.canvas, h.targets);
             return;
         }
         if matches!(page, Page::Details | Page::Profile) {
@@ -306,6 +311,7 @@ impl View<'_> {
         }
         self.list(h);
         if page == Page::List {
+            self.menu.home.launcher(&mut h.canvas, h.targets);
             return;
         }
         h.targets.clear();

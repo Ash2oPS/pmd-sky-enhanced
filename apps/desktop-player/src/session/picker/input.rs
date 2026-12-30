@@ -91,6 +91,10 @@ impl Draft {
 }
 
 impl InputState {
+    pub fn pressing(&self) -> bool {
+        self.press.is_some()
+    }
+
     pub fn cancel(&mut self) {
         self.press = None;
         self.wheel = 0;
@@ -110,6 +114,7 @@ impl InputState {
         match edge {
             1 => Some(Input::Confirm),
             2 => Some(Input::Back),
+            8 => Some(Input::Options),
             16 => Some(Input::Right),
             32 => Some(Input::Left),
             64 => Some(Input::Up),
@@ -142,6 +147,7 @@ impl InputState {
                 88 => Some(Input::Manage),
                 89 => Some(Input::New),
                 82 => Some(Input::Details),
+                112 => Some(Input::Options),
                 _ => None,
             },
             Event::Wheel(by) => {

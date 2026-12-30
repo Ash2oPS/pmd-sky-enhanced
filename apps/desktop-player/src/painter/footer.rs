@@ -154,7 +154,7 @@ pub(super) fn draw(width: u16, dst: &mut [u32], game: bool) -> io::Result<()> {
         i32::from(width) - 10,
         &normal,
         0xcebfb1,
-        concat!("v", env!("CARGO_PKG_VERSION")),
+        &format!("v{}", crate::release()["version"].as_str().unwrap_or("?")),
     )?;
     // SAFETY: complete queued writes on this thread before reading the DIB.
     if unsafe { GdiFlush() } == 0 {

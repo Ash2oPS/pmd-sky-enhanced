@@ -8,7 +8,7 @@ use jni_sys::{JNIEnv, jboolean, jclass, jint, jintArray, jlong, jstring};
 use sky_nds::machine::Machine;
 use sky_nds::selection::{
     BOTTOM_WIDTH, HEIGHT, Input, Menu, Outcome, SLEEP_HEIGHT, SLEEP_Y, SMILE_DELAY_MS, SMILE_WORDS,
-    TOP_WIDTH as WIDTH, notice,
+    TOP_WIDTH as WIDTH, Update, UpdateCommand, UpdateState, notice,
 };
 use std::panic::catch_unwind;
 use std::path::{Path, PathBuf};
@@ -20,7 +20,8 @@ const BOTTOM: usize = BOTTOM_WIDTH * HEIGHT;
 // then smile delay, x, y, width, height and a flag for new portrait data.
 const LABEL: usize = 25;
 const FACES: usize = LABEL + 3;
-const HEADER: usize = FACES + 6;
+const HOME: usize = FACES + 6;
+const HEADER: usize = HOME + 4;
 const SLEEP: usize = BOTTOM_WIDTH * SLEEP_HEIGHT;
 const CAPACITY: usize = HEADER + TOP + BOTTOM + SLEEP + SMILE_WORDS;
 const _: () = assert!(SLEEP_Y == 196 && SLEEP_HEIGHT == 393);
@@ -60,6 +61,18 @@ impl Selector {
             return Err(ENGINE);
         }
         header.fill(0);
+        header[HOME] = u32::from(self.menu.in_options()) + u32::from(self.menu.in_update());
+        header[HOME + 1] = match self.menu.take_update_command() {
+            None => 0,
+            Some(UpdateCommand::Check) => 1,
+            Some(UpdateCommand::Download) => 2,
+            Some(UpdateCommand::Pause) => 3,
+            Some(UpdateCommand::Install) => 4,
+        };
+        if let Some((index, direction)) = self.menu.take_setting() {
+            header[HOME + 2] = index as u32 + 1;
+            header[HOME + 3] = direction as u32;
+        }
         header[0] = u32::MAX;
         if let Some(label) = self.menu.editing() {
             for (dest, ch) in header[1..LABEL].iter_mut().zip(label.chars()) {
@@ -149,9 +162,84 @@ impl Selector {
             11 if (-3..=3).contains(&a) && a != 0 => Input::Scroll(a),
             12 => Input::Rename(name.ok_or(BAD_ARGUMENT)?),
             13 => Input::Refresh,
+            14 => Input::Options,
             _ => return Err(BAD_ARGUMENT),
         }))
     }
+}
+
+fn home_snapshot(status: jint, text: &str) -> Result<(Update, [String; 5]), i32> {
+    use UpdateState::*;
+    let states = [
+        Checking,
+        Current,
+        Offline,
+        Available,
+        Downloading,
+        Paused,
+        Interrupted,
+        Verifying,
+        Ready,
+        Failed,
+    ];
+    let status = usize::try_from(status).map_err(|_| BAD_ARGUMENT)?;
+    let state = *states.get(status / 101).ok_or(BAD_ARGUMENT)?;
+    let mut fields = text.split('\n');
+    let mut next = || fields.next().map(str::to_owned).ok_or(BAD_ARGUMENT);
+    let update = Update {
+        current: next()?,
+        version: next()?,
+        notes: [next()?, next()?],
+        state,
+        percent: (status % 101) as u8,
+    };
+    let values = [next()?, next()?, next()?, next()?, next()?];
+    if fields.next().is_some() {
+        return Err(BAD_ARGUMENT);
+    }
+    Ok((update, values))
+}
+
+// SAFETY: the calling engine thread lends the VM table and a local Java
+// String only for this call. No Java object survives the bounded UTF-16 copy.
+#[unsafe(no_mangle)]
+unsafe extern "system" fn Java_org_skyfoundation_player_PlayerActivity_home(
+    env: *mut JNIEnv,
+    _: jclass,
+    handle: jlong,
+    status: jint,
+    text: jstring,
+) -> jint {
+    guarded(|| {
+        // SAFETY: the Java signature supplies a live, thread-local String.
+        let text = unsafe { read_string(env, text, false) }?;
+        let (snapshot, values) = home_snapshot(status, &text)?;
+        SESSION.with(|s| {
+            let mut slot = s.try_borrow_mut().map_err(|_| NOT_OPEN)?;
+            let Some(Session::Selecting(p)) = slot.as_mut() else {
+                return Err(NOT_OPEN);
+            };
+            if handle != p.handle {
+                return Err(NOT_OPEN);
+            }
+            p.menu.set_update(snapshot);
+            p.menu.set_options(values);
+            Ok(0)
+        })
+    })
+}
+
+#[test]
+fn menu_snapshot_rejects_bad_states_and_extra_lines() {
+    let fields = "0.1.0\n0.1.1\nUn\nDeux\nOriginal\nDS\n60 Hz\nNon\nTour par tour";
+    let (release, options) = home_snapshot(4 * 101 + 62, fields).unwrap();
+    assert_eq!(release.state, UpdateState::Downloading);
+    assert_eq!(release.percent, 62);
+    assert_eq!(options[4], "Tour par tour");
+    assert!(home_snapshot(-1, fields).is_err());
+    assert!(home_snapshot(1010, fields).is_err());
+    assert!(home_snapshot(0, "0.1.0").is_err());
+    assert!(home_snapshot(0, &format!("{fields}\n")).is_err());
 }
 
 fn point(at: jint) -> Result<(u32, u32), i32> {

@@ -286,3 +286,105 @@ fn private_autosave_panels() {
     missing_expression(&mut menu, &m, &mut proof);
     assert!(root.path().read_dir().unwrap().next().is_none());
 }
+
+#[test]
+#[ignore = "verified EU image, fresh private output under target"]
+fn private_update_panels() {
+    use crate::selection::{Update, UpdateCommand, UpdateState};
+    let root = tempfile::tempdir().unwrap();
+    let mut m = lab();
+    let mut proof = Proof::new();
+    let mut menu = Menu::new(root.path(), &m);
+    menu.active = samples(&m);
+    menu.index_names();
+    // Sample labels from the approved proposal, independent of the actual
+    // release channel and installed package. Never start a transfer here.
+    let mut status = Update {
+        current: "0.4.1-local".into(),
+        version: "0.4.2".into(),
+        notes: [
+            "Sauvegarde automatique en donjon.".into(),
+            "Reprise au début de l'étage.".into(),
+        ],
+        state: UpdateState::Available,
+        percent: 62,
+    };
+    menu.set_update(status.clone());
+    proof.capture(&mut menu, &m, "list", false);
+    let touch = |menu: &mut Menu, m: &mut Machine, x, y| {
+        assert!(menu.target(x, y).is_some());
+        assert!(matches!(menu.handle(Input::Tap { x, y }, m), Outcome::Stay));
+    };
+    touch(&mut menu, &mut m, 1812, 108);
+    assert!(menu.in_options() && !menu.in_update());
+    proof.capture(&mut menu, &m, "options", false);
+    assert!(menu.smile().is_none());
+    touch(&mut menu, &mut m, 895, 611);
+    assert!(menu.in_update());
+    assert_eq!(menu.take_update_command(), None);
+    proof.capture(&mut menu, &m, "offer", true);
+    touch(&mut menu, &mut m, 582, 989);
+    assert_eq!(menu.take_update_command(), Some(UpdateCommand::Download));
+    for (state, name, expected) in [
+        (
+            UpdateState::Downloading,
+            "download",
+            Some(UpdateCommand::Pause),
+        ),
+        (
+            UpdateState::Interrupted,
+            "interrupted",
+            Some(UpdateCommand::Download),
+        ),
+        (UpdateState::Verifying, "verify", None),
+        (UpdateState::Ready, "ready", Some(UpdateCommand::Install)),
+        (UpdateState::Current, "current", Some(UpdateCommand::Check)),
+        (UpdateState::Offline, "offline", Some(UpdateCommand::Check)),
+    ] {
+        status.state = state;
+        menu.set_update(status.clone());
+        proof.capture(&mut menu, &m, name, true);
+        assert_eq!(menu.target(582, 989).is_some(), expected.is_some());
+        menu.handle(Input::Confirm, &mut m);
+        assert_eq!(menu.take_update_command(), expected);
+        assert_eq!(menu.take_update_command(), None);
+    }
+    menu.handle(Input::Back, &mut m);
+    menu.handle(Input::Back, &mut m);
+    assert!(!menu.in_options());
+    proof.capture(&mut menu, &m, "no-badge", false);
+    // The host may refresh the snapshot between input and drawing. The
+    // published Pause button must not turn into an install confirmation.
+    status.state = UpdateState::Downloading;
+    status.current = "0.1.0".into();
+    status.version = "0.1.1".into();
+    status.notes = [
+        "Amélioration de la fluidité dans les grands donjons. ".repeat(20),
+        "Vérification des fichiers\n et du téléchargement. ".repeat(20),
+    ];
+    status.percent = u8::MAX;
+    menu.set_update(status.clone());
+    menu.set_options(["Enhanced+", "Adaptatif", "120 Hz", "Oui", "Temps réel"].map(String::from));
+    menu.handle(Input::Options, &mut m);
+    proof.capture(&mut menu, &m, "settings", false);
+    menu.handle(Input::Down, &mut m);
+    menu.handle(Input::Right, &mut m);
+    assert_eq!(menu.take_setting(), Some((0, 1)));
+    menu.handle(Input::Up, &mut m);
+    menu.handle(Input::Confirm, &mut m);
+    proof.capture(&mut menu, &m, "long-notes", false);
+    status.state = UpdateState::Ready;
+    menu.set_update(status);
+    menu.handle(Input::Confirm, &mut m);
+    assert_eq!(menu.take_update_command(), None);
+    proof.capture(&mut menu, &m, "before-back", true);
+    touch(&mut menu, &mut m, 1200, 990);
+    assert!(!menu.in_update() && menu.in_options());
+    proof.capture(&mut menu, &m, "after-back", true);
+    touch(&mut menu, &mut m, 1200, 990);
+    assert!(!menu.in_options() && menu.take_setting().is_none());
+    assert_eq!(menu.take_update_command(), None);
+    assert_eq!((m.frames(), m.cycles(), m.revision()), (0, 0, 0));
+    assert_eq!(menu.index, 0);
+    assert!(root.path().read_dir().unwrap().next().is_none());
+}

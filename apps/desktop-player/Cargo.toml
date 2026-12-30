@@ -10,11 +10,11 @@ sky-art = { path = "../../crates/sky-art" }
 sky-core = { path = "../../crates/sky-core" }
 sky-nds = { path = "../../crates/sky-nds" }
 
-[dev-dependencies]
-sha2.workspace = true
-tempfile = "3.27.0"
-
 [target.'cfg(windows)'.dependencies]
+sha2.workspace = true
+serde_json.workspace = true
+ureq = { version = "=3.6.1", default-features = false, features = ["rustls"] }
+tempfile = "3.27.0"
 windows-sys = { version = "=0.61.2", features = [
     "Win32_Foundation",
     "Win32_Graphics_Gdi",

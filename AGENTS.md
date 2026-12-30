@@ -27,6 +27,8 @@ Porter indépendamment l’édition européenne fournie vers Android ARM64, prin
 
 ## Fin de session
 
+La version du lecteur vient de `release.json`. Seule une demande explicite « push X.Y.Z » autorise la montée de version et la publication correspondante avec [la procédure de livraison](docs/RELEASES.md). Un commit, un push ordinaire ou un tag seul ne publient rien. Le dépôt est public. Ne jamais transmettre de ROM, sauvegarde, capture, donnée privée ou secret.
+
 Actualiser preuves, statut, prochaines tâches et décisions. Après changement du registre Rust, `cargo xtask flags --write`. Les vues générées et `cargo xtask docs` doivent passer. Ne déclarer DONE qu’avec les [critères applicables](docs/planning/ACCEPTANCE_CRITERIA.md) remplis. Signaler les essais omis ou partiels. Relever les limites par plateforme.
 
 Avant chaque commit local cohérent, vérifier `git var GIT_AUTHOR_IDENT` et `git var GIT_COMMITTER_IDENT`, puis examiner `git diff --cached` et `git diff --cached --check`. Titre anglais à l’impératif. Ne jamais pousser sans demande explicite.

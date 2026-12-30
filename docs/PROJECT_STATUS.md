@@ -1,5 +1,7 @@
 # État au 30 décembre 2026
 
+**[Lecteur 0.1.0 et mises à jour](RELEASES.md).** La liste des sauvegardes ouvre les options par START ou F1. La publication volontaire et les réponses GitHub ont été simulées. Les comparaisons du menu Windows et du banc Android couvrent l’offre et le téléchargement. Aucune release publiée pour cette base.
+
 **[Crédits des artistes](experiments/GFX-027-credits.md).** Les deux convertisseurs indexent les contributions retenues. Sur Windows et le banc Android, le lecteur affiche les noms publics et le nombre de contributions sans pseudonyme disponible. Quatre pages ont été vérifiées sur un pack de test.
 
 **[Sauvegarde automatique par partie](experiments/SLOT-006-auto.md).** Sur PC, les reprises à froid couvrent deux salles de la guilde et 14 entrées en donjon, dont l’arène et le mode temps réel. Le premier étage peut être rechargé avant toute manuelle. Les quatre portraits du sélecteur, leurs sourires et les indicateurs de sauvegarde concordent avec la maquette. Les essais Android portent sur le poste, sans déploiement sur Thor.

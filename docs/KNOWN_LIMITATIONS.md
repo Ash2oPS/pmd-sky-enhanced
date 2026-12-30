@@ -1,5 +1,7 @@
 # Limites connues
 
+**[Mises à jour](RELEASES.md).** La première installation du lecteur reste manuelle. Le parcours entre deux publications et la confirmation de l’installation sur Thor restent à vérifier. Les installations Android doivent conserver le même certificat. Sous Windows, utiliser un dossier accessible en écriture.
+
 Pour les [crédits des artistes](experiments/GFX-027-credits.md), un identifiant sans pseudonyme public ne permet pas de retrouver un nom hors ligne. Les packs plus anciens doivent être reconstruits avec leur annuaire pour profiter de la résolution complète. Les écritures non latines dépendent des polices de l’hôte.
 
 Les [autos par partie](experiments/SLOT-006-auto.md) ont été rejouées sur les premiers donjons et deux salles de la guilde. Les scènes sans contrôle, menus et transferts incomplets ne déclenchent pas de publication. Les lieux atypiques, les épisodes spéciaux, les parties tardives et une coupure d’alimentation sur Thor restent à éprouver. Les anciennes fiches sans composition vérifiable gardent le duo connu. Un personnage sans expression joyeuse conserve son propre portrait neutre.

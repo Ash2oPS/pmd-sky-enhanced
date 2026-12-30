@@ -1,5 +1,7 @@
 # Interfaces, décisions et traduction française
 
+Depuis le choix de partie, **START** ou **F1** ouvre les options à sept lignes. La pastille est réservée à une [publication compatible plus récente](../RELEASES.md). **A** ouvre la fiche, lance le transfert ou confirme l’installation selon l’état affiché. **B** revient à la page précédente. Les visuels restent dans la pause en jeu.
+
 Dans **Options Enhanced → Visuels Pokémon → Crédits des artistes**, le [lecteur des crédits](../experiments/GFX-027-credits.md) affiche les contributions des packs installés. Les flèches et le toucher parcourent les pages. Le jeu reste en pause. Les noms que la police de la cartouche ne sait pas dessiner passent par la police de l’hôte.
 
 Le [sélecteur de reprise](../experiments/SLOT-006-auto.md) propose deux choix uniquement si une auto plus récente coexiste avec une manuelle vérifiée. La version sélectionnée pilote l’heure, le lieu, l’étage, la durée de jeu, les noms et les niveaux. Une ligne montre un à quatre portraits. L’expression joyeuse s’affiche après 552 ms de sélection continue. Un déplacement du curseur rend immédiatement les portraits précédents à leur état neutre. La scène de repos conserve les deux protagonistes de l’histoire.

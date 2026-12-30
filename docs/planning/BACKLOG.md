@@ -9,10 +9,10 @@ Ce document est produit à partir de [backlog.json](backlog.json), source de vé
 | Priorité | BACKLOG | READY | IN_PROGRESS | BLOCKED | REVIEW | DONE | Total |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | P0 | 24 | 0 | 0 | 1 | 0 | 43 | 68 |
-| P1 | 40 | 0 | 0 | 5 | 2 | 28 | 75 |
+| P1 | 40 | 0 | 0 | 5 | 3 | 28 | 76 |
 | P2 | 17 | 0 | 0 | 1 | 0 | 10 | 28 |
 | P3 | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| Total | 82 | 0 | 0 | 7 | 2 | 81 | 172 |
+| Total | 82 | 0 | 0 | 7 | 3 | 81 | 173 |
 
 ## Progression
 
@@ -31,7 +31,7 @@ Ce document est produit à partir de [backlog.json](backlog.json), source de vé
 | M10 · Présentation et interfaces | 0 | 0 | 1 | 15 | La composition fidèle reste disponible, les vues approuvées et les effets activables tiennent les budgets. |
 | M11 · Confort, suivi et règles | 2 | 0 | 0 | 14 | Les aides, la progression hors ligne et les règles qualifiées sont isolées par slot et désactivables. |
 | M12 · Campagne complète et endurance | 0 | 0 | 0 | 9 | Histoire, contenu secondaire, fin de jeu, reprise, incidents et consommation sont qualifiés sur les configurations annoncées. |
-| M13 · APK stable local | 0 | 0 | 0 | 4 | Le paquet hors ligne signé, ses migrations, les preuves et les notices passent une réinstallation et une mise à jour sur appareils de test. |
+| M13 · APK stable local | 0 | 0 | 0 | 5 | Le paquet hors ligne signé, ses migrations, les preuves et les notices passent une réinstallation et une mise à jour sur appareils de test. |
 | M14 · Maintenance et versions suivantes | 0 | 0 | 0 | 3 | Chaque cycle réexamine les risques, versions, compatibilités et coûts, avec un retour sûr à la version retenue. |
 
 ## Traçabilité du cahier des charges
@@ -46,7 +46,7 @@ Les exigences sont détaillées dans [REQUIREMENTS](../REQUIREMENTS.md). Les lie
 | §4 | [RES-001](#res-001), [BUILD-001](#build-001), [DOC-001](#doc-001) |
 | §5 | [BUILD-001](#build-001), [LIC-001](#lic-001), [RUST-001](#rust-001), [EXEC-001](#exec-001), [FFI-001](#ffi-001), [MEM-001](#mem-001), [EXEC-003](#exec-003), [ANDROID-001](#android-001), [PERF-001](#perf-001), [EXEC-004](#exec-004), [CORE-001](#core-001), [EXEC-005](#exec-005), [MEM-004](#mem-004), [EXEC-007](#exec-007), [CORE-002](#core-002), [PERF-003](#perf-003), [EXEC-008](#exec-008), [ANDROID-003](#android-003), [PERF-004](#perf-004), [SKY-004](#sky-004), [REL-001](#rel-001), [REL-004](#rel-004) |
 | §6 | [EXEC-003](#exec-003), [THOR-001](#thor-001), [GFX-001](#gfx-001), [GFX-002](#gfx-002), [GFX-012](#gfx-012), [GFX-013](#gfx-013), [GFX-024](#gfx-024), [GFX-025](#gfx-025), [GFX-026](#gfx-026), [GFX-014](#gfx-014), [GFX-015](#gfx-015), [GFX-016](#gfx-016), [GFX-017](#gfx-017), [GFX-018](#gfx-018), [GFX-019](#gfx-019), [PERF-001](#perf-001), [EXEC-007](#exec-007), [PERF-002](#perf-002), [TEST-004](#test-004), [PERF-009](#perf-009), [PERF-003](#perf-003), [EXEC-008](#exec-008), [TEST-005](#test-005), [THOR-002](#thor-002), [PERF-004](#perf-004), [THOR-003](#thor-003), [GAME-009](#game-009), [FF-003](#ff-003), [PERF-005](#perf-005), [GFX-005](#gfx-005), [GFX-007](#gfx-007), [GFX-008](#gfx-008), [GFX-009](#gfx-009), [GFX-010](#gfx-010), [GFX-011](#gfx-011), [DISPLAY-004](#display-004), [PERF-006](#perf-006), [PERF-007](#perf-007), [TEST-006](#test-006), [QA-002](#qa-002), [PERF-008](#perf-008), [TEST-007](#test-007), [REL-003](#rel-003), [REL-004](#rel-004), [QA-003](#qa-003), [BAL-001](#bal-001), [BAL-002](#bal-002), [BAL-003](#bal-003), [BAL-004](#bal-004), [GFX-020](#gfx-020), [GFX-027](#gfx-027), [GFX-021](#gfx-021), [GFX-022](#gfx-022), [GFX-023](#gfx-023) |
-| §7 | [BUILD-001](#build-001), [ANDROID-001](#android-001), [THOR-001](#thor-001), [DISPLAY-001](#display-001), [GFX-001](#gfx-001), [SAVE-002](#save-002), [GFX-003](#gfx-003), [AUDIO-002](#audio-002), [DISPLAY-002](#display-002), [GAME-001](#game-001), [GAME-004](#game-004), [ANDROID-002](#android-002), [ANDROID-003](#android-003), [DISPLAY-003](#display-003), [INPUT-003](#input-003), [AUDIO-004](#audio-004), [THOR-002](#thor-002), [PERF-004](#perf-004), [THOR-003](#thor-003), [ANDROID-004](#android-004), [DISPLAY-004](#display-004), [INPUT-004](#input-004), [PERF-006](#perf-006), [PERF-008](#perf-008), [REL-001](#rel-001), [REL-002](#rel-002), [REL-003](#rel-003) |
+| §7 | [BUILD-001](#build-001), [ANDROID-001](#android-001), [THOR-001](#thor-001), [DISPLAY-001](#display-001), [GFX-001](#gfx-001), [SAVE-002](#save-002), [GFX-003](#gfx-003), [AUDIO-002](#audio-002), [DISPLAY-002](#display-002), [GAME-001](#game-001), [GAME-004](#game-004), [ANDROID-002](#android-002), [ANDROID-003](#android-003), [DISPLAY-003](#display-003), [INPUT-003](#input-003), [AUDIO-004](#audio-004), [THOR-002](#thor-002), [PERF-004](#perf-004), [THOR-003](#thor-003), [ANDROID-004](#android-004), [DISPLAY-004](#display-004), [INPUT-004](#input-004), [PERF-006](#perf-006), [PERF-008](#perf-008), [REL-001](#rel-001), [REL-002](#rel-002), [REL-005](#rel-005), [REL-003](#rel-003) |
 | §8 | [DISPLAY-001](#display-001), [INPUT-001](#input-001), [GFX-003](#gfx-003), [GFX-004](#gfx-004), [DISPLAY-002](#display-002), [INPUT-002](#input-002), [GAME-001](#game-001), [DISPLAY-003](#display-003), [INPUT-003](#input-003), [THOR-002](#thor-002), [THOR-003](#thor-003), [GFX-005](#gfx-005), [GFX-006](#gfx-006), [DISPLAY-004](#display-004), [UI-001](#ui-001), [UI-002](#ui-002), [UI-003](#ui-003), [INV-001](#inv-001), [MAP-001](#map-001), [GAME-011](#game-011), [QA-001](#qa-001), [QA-002](#qa-002) |
 | §9 | [GFX-001](#gfx-001), [GFX-002](#gfx-002), [GFX-012](#gfx-012), [GFX-013](#gfx-013), [GFX-024](#gfx-024), [GFX-025](#gfx-025), [GFX-026](#gfx-026), [GFX-014](#gfx-014), [GFX-015](#gfx-015), [GFX-016](#gfx-016), [GFX-017](#gfx-017), [GFX-018](#gfx-018), [GFX-019](#gfx-019), [GFX-003](#gfx-003), [GFX-004](#gfx-004), [DISPLAY-003](#display-003), [GFX-005](#gfx-005), [GFX-006](#gfx-006), [GFX-007](#gfx-007), [GFX-008](#gfx-008), [GFX-009](#gfx-009), [GFX-010](#gfx-010), [GFX-011](#gfx-011), [DISPLAY-004](#display-004), [QA-002](#qa-002), [PERF-008](#perf-008), [GFX-020](#gfx-020), [GFX-027](#gfx-027), [GFX-021](#gfx-021), [GFX-022](#gfx-022), [GFX-023](#gfx-023) |
 | §10 | [DISPLAY-002](#display-002), [ROM-005](#rom-005), [GAME-002](#game-002), [SLOT-005](#slot-005), [SLOT-006](#slot-006), [SLOT-002](#slot-002), [GAME-008](#game-008), [MOD-001](#mod-001), [UI-001](#ui-001), [UI-002](#ui-002), [UI-003](#ui-003), [MOD-003](#mod-003), [CONFIG-002](#config-002), [INV-001](#inv-001), [MAP-001](#map-001), [ACH-004](#ach-004), [PERF-007](#perf-007), [QA-001](#qa-001), [QA-002](#qa-002) |
@@ -72,7 +72,7 @@ Les exigences sont détaillées dans [REQUIREMENTS](../REQUIREMENTS.md). Les lie
 | §30 | [DOC-001](#doc-001), [DOC-002](#doc-002) |
 | §31 | [DOC-001](#doc-001), [REL-004](#rel-004), [DOC-002](#doc-002) |
 | §32 | [EXEC-001](#exec-001), [SIM-001](#sim-001), [SAVE-001](#save-001), [PERF-001](#perf-001), [TEST-001](#test-001), [TEST-002](#test-002), [SIM-002](#sim-002), [SAVE-003](#save-003), [GFX-003](#gfx-003), [ROM-003](#rom-003), [TEST-003](#test-003), [MEM-006](#mem-006), [PERF-002](#perf-002), [REPLAY-001](#replay-001), [GAME-001](#game-001), [TEST-004](#test-004), [GAME-004](#game-004), [REPLAY-002](#replay-002), [GAME-005](#game-005), [PERF-009](#perf-009), [PERF-003](#perf-003), [TEST-005](#test-005), [THOR-003](#thor-003), [SAVE-005](#save-005), [SAVE-006](#save-006), [SLOT-003](#slot-003), [GAME-009](#game-009), [REPLAY-003](#replay-003), [PERF-005](#perf-005), [GAME-010](#game-010), [GAME-011](#game-011), [TEST-006](#test-006), [QA-001](#qa-001), [QA-002](#qa-002), [PERF-008](#perf-008), [TEST-007](#test-007), [QA-003](#qa-003) |
-| §33 | [TEST-001](#test-001), [DOC-001](#doc-001), [TEST-003](#test-003), [TEST-004](#test-004), [TEST-005](#test-005), [THOR-003](#thor-003), [SAVE-006](#save-006), [PERF-008](#perf-008), [TEST-007](#test-007), [LIC-002](#lic-002), [REL-001](#rel-001), [REL-002](#rel-002), [REL-003](#rel-003), [REL-004](#rel-004), [DOC-002](#doc-002) |
+| §33 | [TEST-001](#test-001), [DOC-001](#doc-001), [TEST-003](#test-003), [TEST-004](#test-004), [TEST-005](#test-005), [THOR-003](#thor-003), [SAVE-006](#save-006), [PERF-008](#perf-008), [TEST-007](#test-007), [LIC-002](#lic-002), [REL-001](#rel-001), [REL-002](#rel-002), [REL-005](#rel-005), [REL-003](#rel-003), [REL-004](#rel-004), [DOC-002](#doc-002) |
 | §34 | [RES-001](#res-001), [BUILD-001](#build-001), [DOC-001](#doc-001) |
 | §35 | [RES-001](#res-001), [DOC-001](#doc-001) |
 | §36 | [RES-001](#res-001), [BUILD-001](#build-001), [LIC-001](#lic-001), [TEST-001](#test-001), [DOC-001](#doc-001) |
@@ -3304,6 +3304,25 @@ Tester migration de la version précédente, export préalable et retour en cas 
 - **Contrôle.** Installer deux révisions signées de test, importer deux slots, simuler espace insuffisant, reprendre, exporter et comparer la progression.
 - **Preuve attendue.** Matrice de versions et appareils, contrôles de contenu, procédure de retour testée.
 - **Documentation à tenir à jour.** [docs/BUILD.md](../../docs/BUILD.md), [docs/PROJECT_STATUS.md](../../docs/PROJECT_STATUS.md), [docs/research/LICENSES.md](../../docs/research/LICENSES.md)
+
+### REL-005
+
+**P1 · REVIEW · Livraison et maintenance** — Proposer les versions publiées depuis le choix de partie
+
+Distribuer le lecteur sur demande explicite et laisser le joueur choisir le moment de la mise à jour.
+
+- **But.** Un commit ordinaire ne doit jamais provoquer de notification.
+- **Dépendances.** [SLOT-005](#slot-005)
+- **Prérequis.** Version commune et maquette validée sur les deux écrans.
+- **Approche.** Contrôler la dernière release stable sur un fil séparé. Publier les deux binaires vérifiés ensemble.
+- **Fichiers connus.** [apps/android-player](../../apps/android-player), [apps/desktop-player](../../apps/desktop-player), [crates/sky-nds/src/selection](../../crates/sky-nds/src/selection), [tools](../../tools)
+- **Complexité L et incertitude moyenne.** Une interruption ou un fichier inattendu ne doit pas compromettre les parties.
+- **Performance.** Garder la sélection réactive sans réseau pendant la vérification.
+- **Critère.** Seule une version stable strictement supérieure permet le téléchargement. L’installation reste volontaire.
+- **Contrôle.** Simuler une publication, les versions égales ou inférieures, les coupures et les erreurs de contrôle. Comparer les écrans.
+- **Preuve attendue.** Tests du lecteur et de la publication, limites par plateforme.
+- **Résultats disponibles.** [docs/RELEASES.md](../../docs/RELEASES.md)
+- **Documentation à tenir à jour.** [docs/RELEASES.md](../../docs/RELEASES.md)
 
 ### REL-003
 
