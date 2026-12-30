@@ -9,10 +9,10 @@ Ce document est produit à partir de [backlog.json](backlog.json), source de vé
 | Priorité | BACKLOG | READY | IN_PROGRESS | BLOCKED | REVIEW | DONE | Total |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | P0 | 24 | 0 | 0 | 1 | 0 | 43 | 68 |
-| P1 | 40 | 0 | 0 | 6 | 3 | 32 | 81 |
+| P1 | 40 | 0 | 0 | 5 | 3 | 33 | 81 |
 | P2 | 17 | 0 | 0 | 1 | 0 | 10 | 28 |
 | P3 | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| Total | 82 | 0 | 0 | 8 | 3 | 85 | 178 |
+| Total | 82 | 0 | 0 | 7 | 3 | 86 | 178 |
 
 ## Progression
 
@@ -25,7 +25,7 @@ Ce document est produit à partir de [backlog.json](backlog.json), source de vé
 | M04 · Nouvelle partie et sauvegarde native | 1 | 0 | 0 | 6 | Une nouvelle partie atteint la première sauvegarde normale et la recharge sur PC. |
 | M05 · Premier donjon fidèle | 3 | 0 | 0 | 10 | Un étage, un combat, un changement d’étage et une sortie réussissent depuis la même origine privée. |
 | M06 · Version jouable de test sur Thor | 0 | 0 | 1 | 8 | Un APK hors ligne réalise le même parcours jouable sur Thor, avec commandes, deux sorties, suspension et reprise. |
-| M07 · Transport, historique et slots | 3 | 0 | 2 | 11 | Le cycle réel WatermelonDS est démontré sur copies, avec profil valide et restauration après panne. |
+| M07 · Transport, historique et slots | 4 | 0 | 1 | 11 | Le cycle réel WatermelonDS est démontré sur copies, avec profil valide et restauration après panne. |
 | M08 · Fidélité étendue et accélération | 0 | 0 | 0 | 8 | La voie d’exécution choisie atteint les parcours étendus. Les vitesses qualifiées retrouvent les mêmes états. |
 | M09 · Profils SkyTemple et contenu | 0 | 0 | 0 | 8 | Chaque classe de modification testée possède un verdict par version et un repli explicite. |
 | M10 · Présentation et interfaces | 0 | 0 | 1 | 15 | La composition fidèle reste disponible, les vues approuvées et les effets activables tiennent les budgets. |
@@ -2010,7 +2010,7 @@ Produire un paquet de test distinct du laboratoire avec entrée explicite du mat
 
 - **But.** Démarrer la version EU sur ARM64 sans incorporer de ressource dans Git ou l’APK générique.
 - **Dépendances.** [ANDROID-001](#android-001), [SAVE-002](#save-002), [GAME-001](#game-001)
-- **Blocage.** Installer Preview 0.4.1 sur la Thor dès que les deux écrans sont à l’accueil éveillé. Tester sur une installation vierge le sélecteur, le refus, l’annulation et la reprise hors ligne, sans effacer les données du joueur.
+- **Blocage.** Preview code 17 est installée et contient la partie du joueur. Le test d’import sur installation vierge reste à faire sur un emplacement de test distinct, sans rétrograder le lecteur ni effacer de données.
 - **Prérequis.** Choisir explicitement l’appareil autorisé. Attendre la disponibilité avant d’ouvrir une activité.
 - **Approche.** Valider la maquette d’import avant l’interface. Utiliser le sélecteur système, vérifier l’image dans le stockage privé et isoler tout produit local généré.
 - **Fichiers connus.** [apps/android-lab](../../apps/android-lab), [tools/android](../../tools/android), [apps/android-player/src/CartridgeImport.java](../../apps/android-player/src/CartridgeImport.java), [apps/android-player/src/cartridge.rs](../../apps/android-player/src/cartridge.rs), [apps/android-player/src/ImportActivity.java](../../apps/android-player/src/ImportActivity.java), [apps/android-player/src/ImportView.java](../../apps/android-player/src/ImportView.java)
@@ -2341,13 +2341,12 @@ Démarrer sur Windows et Android avec les nouvelles espèces et les sauvegardes 
 
 ### SLOT-007
 
-**P1 · BLOCKED · Hôte Android et Thor** — Mettre à jour la Thor en conservant la partie du joueur
+**P1 · DONE · Hôte Android et Thor** — Mettre à jour la Thor en conservant la partie du joueur
 
 Installer le lecteur avec les quinze formes sur la console existante et vérifier les emplacements historiques.
 
 - **But.** Retrouver les nouvelles rencontres sans changer de partie ni remplacer les données existantes.
 - **Dépendances.** [BAL-008](#bal-008)
-- **Blocage.** La Thor est connectée en veille. Attendre l’accueil éveillé des deux écrans avant de mettre Preview à jour et de vérifier la copie de la progression sans remplacer de partie.
 - **Prérequis.** Thor autorisée disponible à l’accueil, paquet et certificat de l’application qui détient la progression vérifiés.
 - **Approche.** Contrôler d’abord les emplacements et l’identité de l’application. Utiliser uniquement une mise à jour compatible et vérifier les générations après installation.
 - **Fichiers connus.** [tools/android/player.ps1](../../tools/android/player.ps1), [apps/android-player/src/lib.rs](../../apps/android-player/src/lib.rs)
@@ -2355,7 +2354,8 @@ Installer le lecteur avec les quinze formes sur la console existante et vérifie
 - **Performance.** Vérifier la reprise sur la console et distinguer l’installation des essais en jeu.
 - **Critère.** La version installée correspond au paquet vérifié et les générations de la partie existante sont conservées.
 - **Contrôle.** Contrôler identité, versions, intégrité des sauvegardes et accès au même emplacement sans consommer d’interruption volontaire.
-- **Preuve attendue.** Vérification physique sur la Thor. Les bancs hôtes sont documentés dans BAL-008.
+- **Preuve attendue.** Thor ARM64 API 33. Preview code 17 installée, certificat, empreinte du binaire et toutes les générations de la partie principale vérifiés. Lecteur précédent préservé.
+- **Résultats disponibles.** [docs/experiments/BAL-008-parties.md](../../docs/experiments/BAL-008-parties.md)
 - **Documentation à tenir à jour.** [docs/features/FAMILLES.md](../../docs/features/FAMILLES.md), [docs/PROJECT_STATUS.md](../../docs/PROJECT_STATUS.md), [docs/KNOWN_LIMITATIONS.md](../../docs/KNOWN_LIMITATIONS.md)
 
 ## M08 · Fidélité étendue et accélération

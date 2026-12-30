@@ -3810,7 +3810,7 @@
         23
       ],
       "features": [],
-      "blocker": "Installer Preview 0.4.1 sur la Thor dès que les deux écrans sont à l’accueil éveillé. Tester sur une installation vierge le sélecteur, le refus, l’annulation et la reprise hors ligne, sans effacer les données du joueur."
+      "blocker": "Preview code 17 est installée et contient la partie du joueur. Le test d’import sur installation vierge reste à faire sur un emplacement de test distinct, sans rétrograder le lecteur ni effacer de données."
     },
     {
       "id": "ANDROID-003",
@@ -7645,7 +7645,7 @@
       "description": "Installer le lecteur avec les quinze formes sur la console existante et vérifier les emplacements historiques.",
       "objective": "Retrouver les nouvelles rencontres sans changer de partie ni remplacer les données existantes.",
       "priority": "P1",
-      "status": "BLOCKED",
+      "status": "DONE",
       "milestone": "M07",
       "dependencies": [
         "BAL-008"
@@ -7663,8 +7663,10 @@
       "performance": "Vérifier la reprise sur la console et distinguer l’installation des essais en jeu.",
       "acceptance": "La version installée correspond au paquet vérifié et les générations de la partie existante sont conservées.",
       "validation": "Contrôler identité, versions, intégrité des sauvegardes et accès au même emplacement sans consommer d’interruption volontaire.",
-      "evidence": "Vérification physique sur la Thor. Les bancs hôtes sont documentés dans BAL-008.",
-      "proofs": [],
+      "evidence": "Thor ARM64 API 33. Preview code 17 installée, certificat, empreinte du binaire et toutes les générations de la partie principale vérifiés. Lecteur précédent préservé.",
+      "proofs": [
+        "docs/experiments/BAL-008-parties.md"
+      ],
       "docs": [
         "docs/features/FAMILLES.md",
         "docs/PROJECT_STATUS.md",
@@ -7674,8 +7676,7 @@
         3,
         6
       ],
-      "features": [],
-      "blocker": "La Thor est connectée en veille. Attendre l’accueil éveillé des deux écrans avant de mettre Preview à jour et de vérifier la copie de la progression sans remplacer de partie."
+      "features": []
     }
   ]
 }
