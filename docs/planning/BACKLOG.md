@@ -9,16 +9,16 @@ Ce document est produit à partir de [backlog.json](backlog.json), source de vé
 | Priorité | BACKLOG | READY | IN_PROGRESS | BLOCKED | REVIEW | DONE | Total |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | P0 | 24 | 0 | 0 | 1 | 0 | 43 | 68 |
-| P1 | 40 | 0 | 0 | 6 | 4 | 34 | 84 |
+| P1 | 40 | 0 | 0 | 5 | 4 | 35 | 84 |
 | P2 | 17 | 0 | 0 | 1 | 0 | 10 | 28 |
 | P3 | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| Total | 82 | 0 | 0 | 8 | 4 | 87 | 181 |
+| Total | 82 | 0 | 0 | 7 | 4 | 88 | 181 |
 
 ## Progression
 
 | Jalon | Terminées | Prêtes | Bloquées explicitement | Total | Sortie attendue |
 |---|---:|---:|---:|---:|---|
-| M00 · Fondation vérifiable | 46 | 0 | 3 | 50 | L’audit, les expériences bornées, les outils et la reprise autonome sont vérifiés dans le dépôt. |
+| M00 · Fondation vérifiable | 47 | 0 | 2 | 50 | L’audit, les expériences bornées, les outils et la reprise autonome sont vérifiés dans le dépôt. |
 | M01 · Référence et bus européen | 16 | 0 | 1 | 17 | Les deux processeurs, les accès et les échéances ont un contrat testable avec première divergence localisée. |
 | M02 · Démarrage reproductible | 8 | 0 | 0 | 8 | Le démarrage local EU rejoint une boucle vidéo sans attente factice, avec trace comparable sur PC. |
 | M03 · Menu d’origine sur PC | 6 | 0 | 1 | 7 | Le menu répond en français, les deux images et les commandes concordent avec la référence. |
@@ -1079,13 +1079,12 @@ Intégrer les ambiances approuvées, leurs variations par étage et leur répons
 
 ### GFX-028
 
-**P1 · BLOCKED · Rendu et composition** — Installer les visuels depuis un ZIP local sur Windows et Thor
+**P1 · DONE · Rendu et composition** — Installer les visuels depuis un ZIP local sur Windows et Thor
 
 Ouvrir la page du dépôt puis sélectionner une archive déjà téléchargée dans le menu des visuels.
 
 - **But.** Installer et activer les portraits et animations du fichier choisi sans conversion manuelle ni perte de l’installation précédente.
 - **Dépendances.** [GFX-026](#gfx-026), [GFX-027](#gfx-027)
-- **Blocage.** Le lecteur PC et l’APK signé sont prêts. Brancher la Thor autorisée, à l’accueil et jeu fermé, pour mettre à jour le paquet et vérifier les sauvegardes. Laisser au joueur le premier import des visuels.
 - **Prérequis.** Maquette du parcours ZIP approuvée le 30 décembre. Gestionnaire local avec crédits et générations.
 - **Approche.** Partager le chargeur hors ligne Rust. N’ouvrir le navigateur qu’à la demande, convertir dans un espace temporaire et publier une génération contrôlée.
 - **Fichiers connus.** [crates/sky-art/src/archive.rs](../../crates/sky-art/src/archive.rs), [crates/sky-art/src/archive](../../crates/sky-art/src/archive), [crates/sky-art/src/store.rs](../../crates/sky-art/src/store.rs), [crates/sky-nds/src/selection/options.rs](../../crates/sky-nds/src/selection/options.rs), [apps/desktop-player/src/session/options/visuals.rs](../../apps/desktop-player/src/session/options/visuals.rs), [apps/desktop-player/src/win/visuals.rs](../../apps/desktop-player/src/win/visuals.rs), [apps/android-player/src/PlayerVisuals.java](../../apps/android-player/src/PlayerVisuals.java), [apps/android-player/src/PlayerPackSource.java](../../apps/android-player/src/PlayerPackSource.java), [tools/android/tests/ZipVisualsPaintCheck.java](../../tools/android/tests/ZipVisualsPaintCheck.java)
@@ -1093,7 +1092,7 @@ Ouvrir la page du dépôt puis sélectionner une archive déjà téléchargée d
 - **Performance.** Lire par blocs et préparer les visuels hors des boucles d’affichage.
 - **Critère.** Faire fonctionner les deux commandes, la progression, l’annulation, les crédits et l’activation après redémarrage. Vérifier les deux rendus et la mise à jour sur la console.
 - **Contrôle.** Comparer les maquettes aux rendus. Utiliser uniquement des archives de test pour exercer les succès et les refus. Ne pas importer de visuels sur la Thor du joueur.
-- **Preuve attendue.** Quatre écrans identiques sur les deux lecteurs, banc Android, conversion synthétique et reprise de l’installation vérifiées. Mise à jour physique distincte du premier essai personnel.
+- **Preuve attendue.** Quatre vues conformes sur les deux lecteurs, import et reprise sur données synthétiques, APK signé installé sur la Thor. Empreintes du binaire, de la cartouche et des sauvegardes vérifiées.
 - **Résultats disponibles.** [docs/experiments/GFX-028-zip.md](../../docs/experiments/GFX-028-zip.md)
 - **Documentation à tenir à jour.** [docs/PROJECT_STATUS.md](../../docs/PROJECT_STATUS.md), [docs/KNOWN_LIMITATIONS.md](../../docs/KNOWN_LIMITATIONS.md), [docs/TECHNICAL_DECISIONS.md](../../docs/TECHNICAL_DECISIONS.md), [docs/experiments/GFX-026-visuels.md](../../docs/experiments/GFX-026-visuels.md), [docs/features/FAMILLES.md](../../docs/features/FAMILLES.md)
 

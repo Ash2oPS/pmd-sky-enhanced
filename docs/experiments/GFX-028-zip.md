@@ -35,7 +35,9 @@ Le [stockage](../../crates/sky-art/src/store.rs) vérifie les quatre flux produi
 
 L’essai par flux a d’abord révélé qu’un tube Windows peut annoncer sa taille et accepter un repositionnement fictif. Le test vérifie maintenant que le curseur avance réellement. Les octets déjà lus sont conservés si le fournisseur n’autorise pas l’accès direct. Les 24 contrôles ciblés du filtre `archive::` passent en release. Les dépendances de conversion ont été résolues depuis le registre Cargo verrouillé et contrôlées par le [générateur d’avis](../../tools/release/notices.ps1).
 
-**Compilation et contrôles.** Le lecteur Windows et l’APK ARM64 sont construits avec le verrou Cargo. Le certificat v2/v3 est identique à celui du lecteur existant. Les commandes `cargo xtask validate --android` et `cargo xtask test --release` donnent chacune 1 162 réussites, zéro échec et 138 essais sur demande. Les 24 contrôles ciblés du filtre `archive::` incluent les archives de laboratoire. L’installation sur appareil attend la connexion USB.
+**Compilation et contrôles.** Le lecteur Windows et l’APK ARM64 sont construits avec le verrou Cargo. Le certificat v2/v3 est identique à celui du lecteur existant. Les commandes `cargo xtask validate --android` et `cargo xtask test --release` donnent chacune 1 162 réussites, zéro échec et 138 essais sur demande. Les 24 contrôles ciblés du filtre `archive::` incluent les archives de laboratoire. L’APK contient les deux nouvelles commandes et le lien du dépôt.
+
+**VERIFIED sur la Thor · mise à jour uniquement.** Le 30 décembre 2026, Sky Player 0.1.0, code 17, a été reconstruit depuis le commit `1be7921` puis installé sur le paquet existant, les deux écrans à l’accueil et le jeu fermé. Le certificat était identique. L’empreinte du binaire installé correspond à l’APK signé. La cartouche et tous les fichiers de progression ont conservé leurs empreintes. L’installation n’a ouvert ni le jeu, ni le navigateur, ni le sélecteur. Aucun visuel n’a été importé sur la console.
 
 ### Reproduire sur le poste préparé
 
