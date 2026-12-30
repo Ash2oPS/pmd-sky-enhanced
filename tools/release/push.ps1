@@ -71,7 +71,7 @@ try {
         cargo build --locked --release --target-dir $target -p sky-desktop
         if ($LASTEXITCODE) { throw 'Desktop build failed.' }
         $env:CARGO_ENCODED_RUSTFLAGS = ($remaps + '-Clink-arg=-Wl,-z,max-page-size=16384' + '-Clink-arg=-Wl,-z,common-page-size=16384') -join [char]31
-        & "$root/tools/android/build.ps1" -BuildPlayer -Preview -Release
+        & "$root/tools/android/build.ps1" -BuildPlayer -Release
         if ($LASTEXITCODE) { throw 'Android build failed.' }
         foreach ($file in 'release/sky-desktop.exe','android/sky-player-release.apk','THIRD-PARTY-NOTICES.txt') {
             Assert-SkyPrivacy "$target/$file" @($root,$env:USERPROFILE)

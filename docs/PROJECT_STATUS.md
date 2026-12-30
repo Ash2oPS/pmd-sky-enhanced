@@ -1,6 +1,6 @@
 # État au 30 décembre 2026
 
-**[Cinq familles dans le jeu normal](features/FAMILLES.md).** Le lecteur Windows et le lecteur Android chargent automatiquement les quinze formes et conservent les emplacements habituels. Les parties en cours permettent de les recruter. Seul le choix du duo initial passe par une nouvelle partie. Les [contrôles de compatibilité](experiments/BAL-008-parties.md) couvrent les anciennes générations et les reprises. Sky Player Preview 0.1.0, code 17, est installé sur la Thor. Les générations de la partie principale ont été vérifiées dans Preview et dans le lecteur historique. L’essai des commandes sur la console reste à faire. Sans pack adapté, les dessins restent ceux d’autres espèces de la cartouche.
+**[Cinq familles dans le jeu normal](features/FAMILLES.md).** Le lecteur Windows et le lecteur Android chargent automatiquement les quinze formes et conservent les emplacements habituels. Les parties en cours permettent de les recruter. Seul le choix du duo initial passe par une nouvelle partie. Les [contrôles de compatibilité](experiments/BAL-008-parties.md) couvrent les anciennes générations et les reprises. La Thor contient un seul [Sky Player](experiments/M06-preview.md) 0.1.0, code 17. Toutes les générations de la partie principale ont été vérifiées après retrait de l’ancienne application. L’essai des commandes sur la console reste à faire. Sans pack adapté, les dessins restent ceux d’autres espèces de la cartouche.
 
 **[Lecteur 0.1.0 et mises à jour](RELEASES.md).** La liste des sauvegardes ouvre les options par START ou F1. La publication volontaire et les réponses GitHub ont été simulées. Les comparaisons du menu Windows et du banc Android couvrent l’offre et le téléchargement. Aucune release publiée pour cette base.
 
@@ -94,4 +94,4 @@ Le [rapport de fondation](FOUNDATION_REPORT.md) fige les résultats de la campag
 ## TLDR
 
 - Le rythme des donjons se règle dans les options, par L3 + R3 ou F1 sur Windows. Le tour par tour est le réglage de départ.
-- Les deux premiers donjons ont été parcourus sur PC. Preview 0.4.1 est construite. La validation sur la Thor reste ouverte.
+- Les deux premiers donjons ont été parcourus sur PC. Sky Player est installé sur Thor. Les essais physiques en jeu restent ouverts.

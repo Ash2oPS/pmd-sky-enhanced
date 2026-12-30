@@ -1,6 +1,6 @@
 # Construire sur Windows et pour Android
 
-Toutes les commandes partent de la racine du dépôt sous PowerShell 7. Le développement se fait dans le dossier existant. Les compilations et tests de base se passent de ROM, de sauvegarde, d’Android connecté et de GPU actif. Les bancs graphiques exigent un pilote Vulkan utilisable. La validation Android produit le laboratoire de diagnostic sans icône de jeu. Le lecteur Preview se construit séparément.
+Toutes les commandes partent de la racine du dépôt sous PowerShell 7. Le développement se fait dans le dossier existant. Les compilations et tests de base se passent de ROM, de sauvegarde, d’Android connecté et de GPU actif. Les bancs graphiques exigent un pilote Vulkan utilisable. La validation Android produit le laboratoire de diagnostic sans icône de jeu. Le lecteur Sky Player se construit séparément.
 
 ## Poste de travail
 
@@ -13,9 +13,9 @@ Toutes les commandes partent de la racine du dépôt sous PowerShell 7. Le déve
 
 [Inventaire exact et programmes étudiés](research/RUST_TOOLCHAIN.md). Une première installation peut nécessiter le réseau pour les outils et bibliothèques. Le projet n’a besoin d’aucun service distant pour lancer les sondes locales.
 
-## Lecteur Android de test
+## Sky Player sur Android
 
-Pour tester le parcours d’import sans remplacer l’application de la Thor, utiliser la [variante Preview](experiments/M06-preview.md). Après accord pour générer l’APK, la commande `./tools/android/build.ps1 -BuildPlayer -Preview` produit `target/android/sky-player-preview.apk`. Si cargo-ndk est installé localement, ajouter le dossier `target/android-tools/bin` au PATH du processus courant. Sans la paire de signature initiale, la construction du lecteur principal est refusée.
+La commande `./tools/android/build.ps1 -BuildPlayer` produit `target/android/sky-player.apk`. Si cargo-ndk est installé localement, ajouter le dossier `target/android-tools/bin` au PATH du processus courant. Pour la Thor autorisée à l’accueil, `./tools/android/player.ps1 -Serial $serial -Install` vérifie le paquet et le certificat avant installation. Les [constructions locales et distribuées](experiments/M06-preview.md) ont le même nom et la même identité Android. Préserver la clé installée et sa paire de signature locale.
 
 ## Démarrage sur PC
 

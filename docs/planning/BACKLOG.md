@@ -9,10 +9,10 @@ Ce document est produit à partir de [backlog.json](backlog.json), source de vé
 | Priorité | BACKLOG | READY | IN_PROGRESS | BLOCKED | REVIEW | DONE | Total |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | P0 | 24 | 0 | 0 | 1 | 0 | 43 | 68 |
-| P1 | 40 | 0 | 0 | 5 | 3 | 33 | 81 |
+| P1 | 40 | 0 | 0 | 5 | 3 | 34 | 82 |
 | P2 | 17 | 0 | 0 | 1 | 0 | 10 | 28 |
 | P3 | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| Total | 82 | 0 | 0 | 7 | 3 | 86 | 178 |
+| Total | 82 | 0 | 0 | 7 | 3 | 87 | 179 |
 
 ## Progression
 
@@ -25,7 +25,7 @@ Ce document est produit à partir de [backlog.json](backlog.json), source de vé
 | M04 · Nouvelle partie et sauvegarde native | 1 | 0 | 0 | 6 | Une nouvelle partie atteint la première sauvegarde normale et la recharge sur PC. |
 | M05 · Premier donjon fidèle | 3 | 0 | 0 | 10 | Un étage, un combat, un changement d’étage et une sortie réussissent depuis la même origine privée. |
 | M06 · Version jouable de test sur Thor | 0 | 0 | 1 | 8 | Un APK hors ligne réalise le même parcours jouable sur Thor, avec commandes, deux sorties, suspension et reprise. |
-| M07 · Transport, historique et slots | 4 | 0 | 1 | 11 | Le cycle réel WatermelonDS est démontré sur copies, avec profil valide et restauration après panne. |
+| M07 · Transport, historique et slots | 5 | 0 | 1 | 12 | Le cycle réel WatermelonDS est démontré sur copies, avec profil valide et restauration après panne. |
 | M08 · Fidélité étendue et accélération | 0 | 0 | 0 | 8 | La voie d’exécution choisie atteint les parcours étendus. Les vitesses qualifiées retrouvent les mêmes états. |
 | M09 · Profils SkyTemple et contenu | 0 | 0 | 0 | 8 | Chaque classe de modification testée possède un verdict par version et un repli explicite. |
 | M10 · Présentation et interfaces | 0 | 0 | 1 | 15 | La composition fidèle reste disponible, les vues approuvées et les effets activables tiennent les budgets. |
@@ -42,10 +42,10 @@ Les exigences sont détaillées dans [REQUIREMENTS](../REQUIREMENTS.md). Les lie
 |---|---|
 | §1 | [RES-001](#res-001), [DOC-001](#doc-001), [DOC-002](#doc-002) |
 | §2 | [RES-001](#res-001), [ROM-001](#rom-001), [MEM-001](#mem-001), [EXEC-002](#exec-002), [THOR-001](#thor-001), [EXEC-004](#exec-004), [MEM-002](#mem-002), [ROM-002](#rom-002), [EXEC-005](#exec-005), [EXEC-006](#exec-006), [CORE-002](#core-002), [MEM-005](#mem-005), [CORE-003](#core-003), [MEM-006](#mem-006), [ROM-004](#rom-004), [SIM-003](#sim-003), [ROM-005](#rom-005), [GAME-001](#game-001) |
-| §3 | [RES-001](#res-001), [DOC-001](#doc-001), [ROM-004](#rom-004), [SIM-003](#sim-003), [GFX-004](#gfx-004), [ROM-005](#rom-005), [AUDIO-003](#audio-003), [GAME-001](#game-001), [TEST-004](#test-004), [GAME-002](#game-002), [GAME-003](#game-003), [SAVE-004](#save-004), [GAME-004](#game-004), [GAME-005](#game-005), [GAME-006](#game-006), [GAME-007](#game-007), [TEST-005](#test-005), [THOR-003](#thor-003), [GAME-008](#game-008), [GAME-009](#game-009), [SKY-001](#sky-001), [SKY-002](#sky-002), [GFX-006](#gfx-006), [UI-003](#ui-003), [QOL-002](#qol-002), [QOL-003](#qol-003), [GAME-010](#game-010), [GAME-011](#game-011), [QA-001](#qa-001), [QA-002](#qa-002), [REL-003](#rel-003), [BAL-005](#bal-005), [BAL-006](#bal-006), [BAL-007](#bal-007), [BAL-008](#bal-008), [SLOT-007](#slot-007) |
+| §3 | [RES-001](#res-001), [DOC-001](#doc-001), [ROM-004](#rom-004), [SIM-003](#sim-003), [GFX-004](#gfx-004), [ROM-005](#rom-005), [AUDIO-003](#audio-003), [GAME-001](#game-001), [TEST-004](#test-004), [GAME-002](#game-002), [GAME-003](#game-003), [SAVE-004](#save-004), [GAME-004](#game-004), [GAME-005](#game-005), [GAME-006](#game-006), [GAME-007](#game-007), [TEST-005](#test-005), [THOR-003](#thor-003), [GAME-008](#game-008), [GAME-009](#game-009), [SKY-001](#sky-001), [SKY-002](#sky-002), [GFX-006](#gfx-006), [UI-003](#ui-003), [QOL-002](#qol-002), [QOL-003](#qol-003), [GAME-010](#game-010), [GAME-011](#game-011), [QA-001](#qa-001), [QA-002](#qa-002), [REL-003](#rel-003), [BAL-005](#bal-005), [BAL-006](#bal-006), [BAL-007](#bal-007), [BAL-008](#bal-008), [SLOT-007](#slot-007), [ANDROID-005](#android-005) |
 | §4 | [RES-001](#res-001), [BUILD-001](#build-001), [DOC-001](#doc-001) |
 | §5 | [BUILD-001](#build-001), [LIC-001](#lic-001), [RUST-001](#rust-001), [EXEC-001](#exec-001), [FFI-001](#ffi-001), [MEM-001](#mem-001), [EXEC-003](#exec-003), [ANDROID-001](#android-001), [PERF-001](#perf-001), [EXEC-004](#exec-004), [CORE-001](#core-001), [EXEC-005](#exec-005), [MEM-004](#mem-004), [EXEC-007](#exec-007), [CORE-002](#core-002), [PERF-003](#perf-003), [EXEC-008](#exec-008), [ANDROID-003](#android-003), [PERF-004](#perf-004), [SKY-004](#sky-004), [REL-001](#rel-001), [REL-004](#rel-004) |
-| §6 | [EXEC-003](#exec-003), [THOR-001](#thor-001), [GFX-001](#gfx-001), [GFX-002](#gfx-002), [GFX-012](#gfx-012), [GFX-013](#gfx-013), [GFX-024](#gfx-024), [GFX-025](#gfx-025), [GFX-026](#gfx-026), [GFX-014](#gfx-014), [GFX-015](#gfx-015), [GFX-016](#gfx-016), [GFX-017](#gfx-017), [GFX-018](#gfx-018), [GFX-019](#gfx-019), [PERF-001](#perf-001), [EXEC-007](#exec-007), [PERF-002](#perf-002), [TEST-004](#test-004), [PERF-009](#perf-009), [PERF-003](#perf-003), [EXEC-008](#exec-008), [TEST-005](#test-005), [THOR-002](#thor-002), [PERF-004](#perf-004), [THOR-003](#thor-003), [GAME-009](#game-009), [FF-003](#ff-003), [PERF-005](#perf-005), [GFX-005](#gfx-005), [GFX-007](#gfx-007), [GFX-008](#gfx-008), [GFX-009](#gfx-009), [GFX-010](#gfx-010), [GFX-011](#gfx-011), [DISPLAY-004](#display-004), [PERF-006](#perf-006), [PERF-007](#perf-007), [TEST-006](#test-006), [QA-002](#qa-002), [PERF-008](#perf-008), [TEST-007](#test-007), [REL-003](#rel-003), [REL-004](#rel-004), [QA-003](#qa-003), [BAL-001](#bal-001), [BAL-002](#bal-002), [BAL-003](#bal-003), [BAL-004](#bal-004), [GFX-020](#gfx-020), [GFX-027](#gfx-027), [GFX-021](#gfx-021), [GFX-022](#gfx-022), [GFX-023](#gfx-023), [BAL-005](#bal-005), [BAL-006](#bal-006), [BAL-007](#bal-007), [BAL-008](#bal-008), [SLOT-007](#slot-007) |
+| §6 | [EXEC-003](#exec-003), [THOR-001](#thor-001), [GFX-001](#gfx-001), [GFX-002](#gfx-002), [GFX-012](#gfx-012), [GFX-013](#gfx-013), [GFX-024](#gfx-024), [GFX-025](#gfx-025), [GFX-026](#gfx-026), [GFX-014](#gfx-014), [GFX-015](#gfx-015), [GFX-016](#gfx-016), [GFX-017](#gfx-017), [GFX-018](#gfx-018), [GFX-019](#gfx-019), [PERF-001](#perf-001), [EXEC-007](#exec-007), [PERF-002](#perf-002), [TEST-004](#test-004), [PERF-009](#perf-009), [PERF-003](#perf-003), [EXEC-008](#exec-008), [TEST-005](#test-005), [THOR-002](#thor-002), [PERF-004](#perf-004), [THOR-003](#thor-003), [GAME-009](#game-009), [FF-003](#ff-003), [PERF-005](#perf-005), [GFX-005](#gfx-005), [GFX-007](#gfx-007), [GFX-008](#gfx-008), [GFX-009](#gfx-009), [GFX-010](#gfx-010), [GFX-011](#gfx-011), [DISPLAY-004](#display-004), [PERF-006](#perf-006), [PERF-007](#perf-007), [TEST-006](#test-006), [QA-002](#qa-002), [PERF-008](#perf-008), [TEST-007](#test-007), [REL-003](#rel-003), [REL-004](#rel-004), [QA-003](#qa-003), [BAL-001](#bal-001), [BAL-002](#bal-002), [BAL-003](#bal-003), [BAL-004](#bal-004), [GFX-020](#gfx-020), [GFX-027](#gfx-027), [GFX-021](#gfx-021), [GFX-022](#gfx-022), [GFX-023](#gfx-023), [BAL-005](#bal-005), [BAL-006](#bal-006), [BAL-007](#bal-007), [BAL-008](#bal-008), [SLOT-007](#slot-007), [ANDROID-005](#android-005) |
 | §7 | [BUILD-001](#build-001), [ANDROID-001](#android-001), [THOR-001](#thor-001), [DISPLAY-001](#display-001), [GFX-001](#gfx-001), [SAVE-002](#save-002), [GFX-003](#gfx-003), [AUDIO-002](#audio-002), [DISPLAY-002](#display-002), [GAME-001](#game-001), [GAME-004](#game-004), [ANDROID-002](#android-002), [ANDROID-003](#android-003), [DISPLAY-003](#display-003), [INPUT-003](#input-003), [AUDIO-004](#audio-004), [THOR-002](#thor-002), [PERF-004](#perf-004), [THOR-003](#thor-003), [ANDROID-004](#android-004), [DISPLAY-004](#display-004), [INPUT-004](#input-004), [PERF-006](#perf-006), [PERF-008](#perf-008), [REL-001](#rel-001), [REL-002](#rel-002), [REL-005](#rel-005), [REL-003](#rel-003) |
 | §8 | [DISPLAY-001](#display-001), [INPUT-001](#input-001), [GFX-003](#gfx-003), [GFX-004](#gfx-004), [DISPLAY-002](#display-002), [INPUT-002](#input-002), [GAME-001](#game-001), [DISPLAY-003](#display-003), [INPUT-003](#input-003), [THOR-002](#thor-002), [THOR-003](#thor-003), [GFX-005](#gfx-005), [GFX-006](#gfx-006), [DISPLAY-004](#display-004), [UI-001](#ui-001), [UI-002](#ui-002), [UI-003](#ui-003), [INV-001](#inv-001), [MAP-001](#map-001), [GAME-011](#game-011), [QA-001](#qa-001), [QA-002](#qa-002) |
 | §9 | [GFX-001](#gfx-001), [GFX-002](#gfx-002), [GFX-012](#gfx-012), [GFX-013](#gfx-013), [GFX-024](#gfx-024), [GFX-025](#gfx-025), [GFX-026](#gfx-026), [GFX-014](#gfx-014), [GFX-015](#gfx-015), [GFX-016](#gfx-016), [GFX-017](#gfx-017), [GFX-018](#gfx-018), [GFX-019](#gfx-019), [GFX-003](#gfx-003), [GFX-004](#gfx-004), [DISPLAY-003](#display-003), [GFX-005](#gfx-005), [GFX-006](#gfx-006), [GFX-007](#gfx-007), [GFX-008](#gfx-008), [GFX-009](#gfx-009), [GFX-010](#gfx-010), [GFX-011](#gfx-011), [DISPLAY-004](#display-004), [QA-002](#qa-002), [PERF-008](#perf-008), [GFX-020](#gfx-020), [GFX-027](#gfx-027), [GFX-021](#gfx-021), [GFX-022](#gfx-022), [GFX-023](#gfx-023) |
@@ -2010,7 +2010,7 @@ Produire un paquet de test distinct du laboratoire avec entrée explicite du mat
 
 - **But.** Démarrer la version EU sur ARM64 sans incorporer de ressource dans Git ou l’APK générique.
 - **Dépendances.** [ANDROID-001](#android-001), [SAVE-002](#save-002), [GAME-001](#game-001)
-- **Blocage.** Preview code 17 est installée et contient la partie du joueur. Le test d’import sur installation vierge reste à faire sur un emplacement de test distinct, sans rétrograder le lecteur ni effacer de données.
+- **Blocage.** Sky Player code 17 est installé et contient la partie du joueur. Le test d’import sur installation vierge reste à faire sur un emplacement de test distinct, sans rétrograder le lecteur ni effacer de données.
 - **Prérequis.** Choisir explicitement l’appareil autorisé. Attendre la disponibilité avant d’ouvrir une activité.
 - **Approche.** Valider la maquette d’import avant l’interface. Utiliser le sélecteur système, vérifier l’image dans le stockage privé et isoler tout produit local généré.
 - **Fichiers connus.** [apps/android-lab](../../apps/android-lab), [tools/android](../../tools/android), [apps/android-player/src/CartridgeImport.java](../../apps/android-player/src/CartridgeImport.java), [apps/android-player/src/cartridge.rs](../../apps/android-player/src/cartridge.rs), [apps/android-player/src/ImportActivity.java](../../apps/android-player/src/ImportActivity.java), [apps/android-player/src/ImportView.java](../../apps/android-player/src/ImportView.java)
@@ -2357,6 +2357,25 @@ Installer le lecteur avec les quinze formes sur la console existante et vérifie
 - **Preuve attendue.** Thor ARM64 API 33. Preview code 17 installée, certificat, empreinte du binaire et toutes les générations de la partie principale vérifiés. Lecteur précédent préservé.
 - **Résultats disponibles.** [docs/experiments/BAL-008-parties.md](../../docs/experiments/BAL-008-parties.md)
 - **Documentation à tenir à jour.** [docs/features/FAMILLES.md](../../docs/features/FAMILLES.md), [docs/PROJECT_STATUS.md](../../docs/PROJECT_STATUS.md), [docs/KNOWN_LIMITATIONS.md](../../docs/KNOWN_LIMITATIONS.md)
+
+### ANDROID-005
+
+**P1 · DONE · Hôte Android et Thor** — Conserver un seul Sky Player sur la Thor
+
+Unifier le nom et le paquet du lecteur sur la console existante et pour les futures installations.
+
+- **But.** Conserver toutes les générations dans le lecteur mis à jour et retirer uniquement l’ancienne application indépendante.
+- **Dépendances.** [SLOT-007](#slot-007)
+- **Prérequis.** Identifiants, certificats et progression principale vérifiés. Absence de partie en cours.
+- **Approche.** Conserver le paquet déjà mis à jour et sa clé, vérifier son nom et ses données, puis désinstaller le paquet historique explicitement demandé.
+- **Fichiers connus.** [apps/android-player/AndroidManifest.xml](../../apps/android-player/AndroidManifest.xml), [tools/android/build.ps1](../../tools/android/build.ps1), [tools/android/player.ps1](../../tools/android/player.ps1), [tools/android/tests/player-package.ps1](../../tools/android/tests/player-package.ps1), [tools/release/push.ps1](../../tools/release/push.ps1), [tools/android/release.ps1](../../tools/android/release.ps1), [tools/android/adopt.ps1](../../tools/android/adopt.ps1), [tools/android/tests/PlayerAdoption.java](../../tools/android/tests/PlayerAdoption.java), [apps/android-player/examples/save_promotion.rs](../../apps/android-player/examples/save_promotion.rs)
+- **Complexité M et incertitude moyenne.** Confondre les deux noms et supprimer la progression active.
+- **Performance.** Aucun changement de la simulation ni traitement supplémentaire dans la boucle.
+- **Critère.** Une seule application de jeu, libellé Sky Player et même progression dans le paquet signé compatible.
+- **Contrôle.** Vérifier le manifeste, la signature, les données avant et après intervention, puis inventorier les applications installées.
+- **Preuve attendue.** Paquet unique signé sur la Thor. Libellé Sky Player et activité vérifiés, toutes les générations de la partie principale conservées après retrait du paquet historique.
+- **Résultats disponibles.** [docs/experiments/M06-preview.md](../../docs/experiments/M06-preview.md)
+- **Documentation à tenir à jour.** [docs/BUILD.md](../../docs/BUILD.md), [docs/PROJECT_STATUS.md](../../docs/PROJECT_STATUS.md), [docs/RELEASES.md](../../docs/RELEASES.md)
 
 ## M08 · Fidélité étendue et accélération
 

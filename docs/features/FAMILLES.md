@@ -8,7 +8,7 @@ Sur Windows comme sur Thor, lancer le jeu normalement et choisir **Continuer**. 
 
 Pour incarner une des cinq espèces dès le départ, choisir **Nouvelle partie** dans un autre emplacement. Le questionnaire se présente au début de l’aventure. Une partie déjà avancée peut recruter les nouvelles espèces sans recommencer.
 
-Sur PC, le [lecteur Windows](../BUILD.md) s’ouvre avec `target/release/sky-desktop.exe`. Sur Android, installer la mise à jour par-dessus la même application, avec son certificat d’origine. Conserver l’application existante et ses données. Deux applications Android portant des identifiants différents ont des sauvegardes distinctes. Sur la Thor de test, la partie est disponible dans **Sky Player Preview**. Les prochaines sauvegardes PC et Android restent indépendantes.
+Sur PC, le [lecteur Windows](../BUILD.md) s’ouvre avec `target/release/sky-desktop.exe`. Sur Android, installer la mise à jour par-dessus la même application, avec son certificat d’origine. Conserver l’application existante et ses données. Deux applications Android portant des identifiants différents ont des sauvegardes distinctes. Sur la Thor de test, la partie est disponible dans **Sky Player**. Les prochaines sauvegardes PC et Android restent indépendantes.
 
 **Aspect provisoire.** En attendant les dessins des nouvelles formes, les sprites, portraits et animations de remplacement viennent de la cartouche fournie. On peut donc voir un autre Pokémon à la place du personnage dont le nom et les capacités sont affichés. Les indications de pose des fiches restent des intentions graphiques.
 

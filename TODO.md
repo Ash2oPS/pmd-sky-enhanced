@@ -12,7 +12,7 @@ Les tâches sont classées par priorité, jalon puis ordre technique du [registr
 
 ## Blocages explicites
 
-- **P0 · M06** [ANDROID-002](docs/planning/BACKLOG.md#android-002) — Créer l’hôte joueur hors ligne. Preview code 17 est installée et contient la partie du joueur. Le test d’import sur installation vierge reste à faire sur un emplacement de test distinct, sans rétrograder le lecteur ni effacer de données.
+- **P0 · M06** [ANDROID-002](docs/planning/BACKLOG.md#android-002) — Créer l’hôte joueur hors ligne. Sky Player code 17 est installé et contient la partie du joueur. Le test d’import sur installation vierge reste à faire sur un emplacement de test distinct, sans rétrograder le lecteur ni effacer de données.
 - **P1 · M00** [UI-004](docs/planning/BACKLOG.md#ui-004) — Régler les options Enhanced en pause sur Thor. Sur la Thor à 1 240 × 1 080, vérifier les six lignes, le sélecteur de pack, le transfert et la bascule des visuels. Éprouver le rythme, R2 en mode DS et adaptatif, le retrait de la manette et la reprise en jeu.
 - **P1 · M01** [AUDIO-002](docs/planning/BACKLOG.md#audio-002) — Éprouver une sortie silencieuse native. Exécuter le test silencieux pendant 60 secondes puis vingt réouvertures sur la Thor autorisée à l’accueil éveillé. Aucun autre appareil n’est autorisé.
 - **P1 · M03** [AUDIO-003](docs/planning/BACKLOG.md#audio-003) — Synchroniser les événements sonores invités. La comparaison PC sous perte de sortie passe. Terminer l’essai de rappel natif Android AUDIO-002 avant la qualification du chemin mobile.

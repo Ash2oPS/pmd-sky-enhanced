@@ -19,7 +19,7 @@ public final class PlayerAdoption {
             case "check-current": mode = 3; break;
             default: throw new IllegalArgumentException("Unknown operation");
         }
-        File lib = new File("/data/user/0/org.skyfoundation.player", args[0]);
+        File lib = new File("/data/user/0/org.skyfoundation.player.preview", args[0]);
         if (!lib.isFile() || !lib.equals(lib.getCanonicalFile()))
             throw new IllegalStateException("Missing private bridge");
         System.load(lib.getPath());

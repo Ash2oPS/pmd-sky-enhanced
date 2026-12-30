@@ -1,24 +1,25 @@
-# Offline packages with separate identities. No user payload is an APK input.
-param([switch]$BuildPlayer, [switch]$Preview, [switch]$Release)
-if ($Release -and (!$BuildPlayer -or !$Preview)) { throw 'Use -BuildPlayer -Preview -Release to retain the installed identity.' }
-if ($Preview -and !$BuildPlayer) { throw 'Use -Preview only with -BuildPlayer.' }
+# A single player identity plus the separate diagnostic lab. No user payload.
+param([switch]$BuildPlayer, [switch]$Release)
+if ($Release -and !$BuildPlayer) { throw 'Use -Release only with -BuildPlayer.' }
 . "$PSScriptRoot/common.ps1"
 foreach ($path in @($androidJar,"$llvm/llvm-strip.exe","$jdk/javac.exe","$buildTools/d8.bat","$buildTools/zipalign.exe","$buildTools/apksigner.bat")) {
     if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "Missing $path" }
 }
 if ($BuildPlayer) {
     . "$PSScriptRoot/release.ps1"
-    $package = if ($Preview) { 'org.skyfoundation.player.preview' } else { 'org.skyfoundation.player' }
-    $label = if ($Preview -and !$Release) { 'Sky Player Preview' } else { 'Sky Player' }
-    $apk = Join-Path $target $(if ($Preview) { 'android/sky-player-preview.apk' } else { 'android/sky-player.apk' })
+    $package = $playerPackage
+    $label = $playerLabel
+    $apk = Join-Path $target 'android/sky-player.apk'
     if ($Release) { $apk = Join-Path $target 'android/sky-player-release.apk' }
-    $aliasName = if ($Preview) { 'preview' } else { 'player' }
+    $aliasName = $playerKeyAlias
     $key = Join-Path $root "private/android/$aliasName-debug.keystore"
     $pass = Join-Path $root "private/android/$aliasName-local.password"
     $hasKey = Test-Path -LiteralPath $key -PathType Leaf
     $hasPass = Test-Path -LiteralPath $pass -PathType Leaf
-    if ($hasKey -ne $hasPass -or (!$hasKey -and ($Release -or !$Preview -or (Test-Path -LiteralPath $apk)))) {
-        throw 'Restore the matching local signing pair. Use -BuildPlayer -Preview for a separate first installation.'
+    $previous = Join-Path $target 'android/sky-player-preview.apk'
+    if ($hasKey -ne $hasPass -or (!$hasKey -and ($Release -or
+        (Test-Path -LiteralPath $apk) -or (Test-Path -LiteralPath $previous)))) {
+        throw 'Restore the original Sky Player signing pair. Never delete existing app data.'
     }
     foreach ($file in $key,$pass) {
         if ((Test-Path -LiteralPath $file) -and (!(Test-Path -LiteralPath $file -PathType Leaf) -or
@@ -63,12 +64,12 @@ if ($BuildPlayer) {
     $activities = @($app.SelectNodes('activity'))
     $launcher = @($activities | Where-Object { $_.GetAttribute('name',$ns) -ceq 'org.skyfoundation.player.ImportActivity' })
     $player = @($activities | Where-Object { $_.GetAttribute('name',$ns) -ceq 'org.skyfoundation.player.PlayerActivity' })
-    if ($base.GetAttribute('package') -cne 'org.skyfoundation.player' -or
+    if ($base.GetAttribute('package') -cne $package -or
         $app.GetAttribute('usesCleartextTraffic',$ns) -cne 'false' -or
         @($base.SelectNodes('uses-permission')).Count -ne 2 -or
         $base.SelectNodes('uses-permission')[1].GetAttribute('name',$ns) -cne 'android.permission.REQUEST_INSTALL_PACKAGES' -or
         $base.SelectSingleNode('uses-permission').GetAttribute('name',$ns) -cne 'android.permission.INTERNET' -or
-        $app.GetAttribute('label',$ns) -cne 'Sky Player' -or $activities.Count -ne 2 -or
+        $app.GetAttribute('label',$ns) -cne $label -or $activities.Count -ne 2 -or
         $launcher.Count -ne 1 -or $launcher[0].GetAttribute('exported',$ns) -cne 'true' -or
         $player.Count -ne 1 -or $player[0].GetAttribute('exported',$ns) -cne 'false') {
         throw 'Unexpected player version, component name or exported activity.'
@@ -76,11 +77,7 @@ if ($BuildPlayer) {
     $null = $base.SetAttribute('versionCode',$ns,[string]$playerCode)
     $null = $base.SetAttribute('versionName',$ns,$playerVersion)
     $null = $app.SetAttribute('debuggable',$ns,(!$Release).ToString().ToLowerInvariant())
-    if ($Preview) {
-        $base.SetAttribute('package',$package)
-        $null = $app.SetAttribute('label',$ns,$label)
-        $null = $app.SelectSingleNode('meta-data').SetAttribute('value',$ns,$releaseConfig.repository)
-    }
+    $null = $app.SelectSingleNode('meta-data').SetAttribute('value',$ns,$releaseConfig.repository)
     $manifestPath = "$work/AndroidManifest.xml"
     $sourceManifest.Save($manifestPath)
 }
@@ -97,7 +94,6 @@ if ($BuildPlayer) {
         throw 'Restore the local player signing pair. Never delete existing app data.'
     }
     if (-not (Test-Path -LiteralPath $pass)) {
-        if (!$Preview) { throw 'The original player signing pair is required.' }
         $random = [byte[]]::new(32)
         $rng = [Security.Cryptography.RandomNumberGenerator]::Create()
         try { $rng.GetBytes($random) } finally { $rng.Dispose() }
@@ -111,7 +107,6 @@ if ($BuildPlayer) {
     $signPass = "file:$pass"
 }
 if (-not (Test-Path -LiteralPath $key -PathType Leaf)) {
-    if ($BuildPlayer -and !$Preview) { throw 'The original player signing key is required.' }
     Invoke-SkyCommand "$jdk/keytool.exe" (@('-genkeypair','-keystore',$key,
         '-alias',$aliasName,'-dname',"CN=Local $aliasName, O=Android, C=FR",'-keyalg','RSA','-keysize','2048','-validity','3650','-noprompt') + $keyArgs)
 }

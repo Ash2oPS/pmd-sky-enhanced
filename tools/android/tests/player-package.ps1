@@ -24,10 +24,13 @@ $work = Join-Path ([IO.Path]::GetTempPath()) ('sky-manifest-' + [guid]::NewGuid(
 $null = New-Item -ItemType Directory -Path $work
 try {
     $BuildPlayer = $true
-    $Preview = $true
-    $package = 'org.skyfoundation.player.preview'
+    $package = $playerPackage
+    $label = $playerLabel
+    if ($package -cne 'org.skyfoundation.player.preview' -or
+        $playerKeyAlias -cne 'preview' -or $label -cne 'Sky Player') {
+        throw 'A player build changed the installed identity or launcher label.'
+    }
     foreach ($Release in $true, $false) {
-        $label = if ($Release) { 'Sky Player' } else { 'Sky Player Preview' }
         $manifestPath = "$directory/../../apps/android-player/AndroidManifest.xml"
         [xml]$expected = Get-Content -LiteralPath $manifestPath -Raw
         . ([scriptblock]::Create($transform[0].Extent.Text))
@@ -64,9 +67,8 @@ function Refuses([scriptblock]$Action, [string]$Reason) {
     throw "Expected refusal: $Reason"
 }
 
-$Preview = $true
-$package = 'org.skyfoundation.player.preview'
-$apk = 'mock/preview'
+$package = $playerPackage
+$apk = 'mock/sky-player.apk'
 $buildTools = 'mock'
 $adb = 'fixture'
 $Serial = 'synthetic'
@@ -204,15 +206,12 @@ Refuses { Install-Player $localSigner } 'Expected a single*'
 $base = $old
 $model = 'Other'
 Refuses { Assert-PlayerTarget } 'Player deployment*'
-$Preview = $false
-Refuses { Assert-PlayerTarget } 'Player deployment*'
-$Preview = $true
 $model = 'AYN Thor'
 Require ($script:installs.Count -eq 0)
 Install-Player $localSigner
-Require ($script:installs[0] -ceq '-s synthetic install --user 0 -r mock/preview')
+Require ($script:installs[0] -ceq '-s synthetic install --user 0 -r mock/sky-player.apk')
 $inventory = @('package:org.skyfoundation.player')
 Install-Player $localSigner
-Require ($script:installs[1] -ceq '-s synthetic install --user 0 -R mock/preview')
+Require ($script:installs[1] -ceq '-s synthetic install --user 0 -R mock/sky-player.apk')
 Require ($script:installs.Count -eq 2)
 'Player package preflight tests passed. No device or APK used.'

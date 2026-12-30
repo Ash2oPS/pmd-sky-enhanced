@@ -8,7 +8,8 @@ param(
     [switch]$Rehearsal
 )
 . "$PSScriptRoot/common.ps1"
-$package = 'org.skyfoundation.player'
+. "$PSScriptRoot/release.ps1"
+$package = $playerPackage
 Assert-SkyDevice $Serial
 function Invoke-AdoptionShell([string]$Command) {
     Invoke-SkyCommand $adb @('-s',$Serial,'shell',$Command)

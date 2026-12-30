@@ -3810,7 +3810,7 @@
         23
       ],
       "features": [],
-      "blocker": "Preview code 17 est installée et contient la partie du joueur. Le test d’import sur installation vierge reste à faire sur un emplacement de test distinct, sans rétrograder le lecteur ni effacer de données."
+      "blocker": "Sky Player code 17 est installé et contient la partie du joueur. Le test d’import sur installation vierge reste à faire sur un emplacement de test distinct, sans rétrograder le lecteur ni effacer de données."
     },
     {
       "id": "ANDROID-003",
@@ -7671,6 +7671,52 @@
         "docs/features/FAMILLES.md",
         "docs/PROJECT_STATUS.md",
         "docs/KNOWN_LIMITATIONS.md"
+      ],
+      "sections": [
+        3,
+        6
+      ],
+      "features": []
+    },
+    {
+      "id": "ANDROID-005",
+      "title": "Conserver un seul Sky Player sur la Thor",
+      "description": "Unifier le nom et le paquet du lecteur sur la console existante et pour les futures installations.",
+      "objective": "Conserver toutes les générations dans le lecteur mis à jour et retirer uniquement l’ancienne application indépendante.",
+      "priority": "P1",
+      "status": "DONE",
+      "milestone": "M07",
+      "dependencies": [
+        "SLOT-007"
+      ],
+      "domain": "Hôte Android et Thor",
+      "prerequisites": "Identifiants, certificats et progression principale vérifiés. Absence de partie en cours.",
+      "approach": "Conserver le paquet déjà mis à jour et sa clé, vérifier son nom et ses données, puis désinstaller le paquet historique explicitement demandé.",
+      "files": [
+        "apps/android-player/AndroidManifest.xml",
+        "tools/android/build.ps1",
+        "tools/android/player.ps1",
+        "tools/android/tests/player-package.ps1",
+        "tools/release/push.ps1",
+        "tools/android/release.ps1",
+        "tools/android/adopt.ps1",
+        "tools/android/tests/PlayerAdoption.java",
+        "apps/android-player/examples/save_promotion.rs"
+      ],
+      "complexity": "M",
+      "uncertainty": "medium",
+      "risks": "Confondre les deux noms et supprimer la progression active.",
+      "performance": "Aucun changement de la simulation ni traitement supplémentaire dans la boucle.",
+      "acceptance": "Une seule application de jeu, libellé Sky Player et même progression dans le paquet signé compatible.",
+      "validation": "Vérifier le manifeste, la signature, les données avant et après intervention, puis inventorier les applications installées.",
+      "evidence": "Paquet unique signé sur la Thor. Libellé Sky Player et activité vérifiés, toutes les générations de la partie principale conservées après retrait du paquet historique.",
+      "proofs": [
+        "docs/experiments/M06-preview.md"
+      ],
+      "docs": [
+        "docs/BUILD.md",
+        "docs/PROJECT_STATUS.md",
+        "docs/RELEASES.md"
       ],
       "sections": [
         3,

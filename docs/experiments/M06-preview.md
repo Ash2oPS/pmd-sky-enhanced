@@ -1,4 +1,14 @@
-# ANDROID-002 · Variante isolée pour la Thor
+# Sky Player sur la Thor
+
+## ANDROID-005 · Une seule application
+
+**30 décembre 2026.** Les [deux constructions](../../tools/android/build.ps1) utilisent le même nom **Sky Player**, le même certificat et le même identifiant Android `org.skyfoundation.player.preview`. Le suffixe et l’alias de signature `preview` sont conservés pour permettre la mise à jour en place. Le programme Android et son installateur utilisent la [même configuration](../../tools/android/release.ps1). Le laboratoire sans icône reste indépendant.
+
+**VERIFIED.** Les manifestes compilés des versions locales et de publication portent le même nom et la même identité. La publication désactive le débogage. Les essais de paquet et de publication simulée passent. Le service de maintenance cible le même dossier privé et reste exclu de l’APK.
+
+Sur la Thor, mise à jour en place du code 17 sans ouverture du jeu. Avant de retirer le paquet historique `org.skyfoundation.player`, contrôle du binaire installé, des signatures, des images de sauvegarde et de leurs métadonnées. Une archive locale privée conserve aussi les anciens essais, le pack de portraits et ses crédits. Après la désinstallation demandée, Android ne liste qu’un seul Sky Player. La résolution du lanceur pointe vers l’activité d’entrée prévue. Toutes les générations de la partie principale concordent avec les copies vérifiées. L’essai des commandes physiques en jeu reste à faire.
+
+## Historique de la variante isolée
 
 ## Preview 0.4.1-local · Code 16
 
@@ -50,7 +60,7 @@ Les dix essais d’import, les treize essais d’activité du menu et les sept c
 
 ## Preview 0.3.5-local · Code 10
 
-**But.** Installer une version de test avec son propre stockage lorsque la paire de signature initiale est absente. La [construction](../../tools/android/build.ps1) exige alors `-BuildPlayer -Preview`. Le laboratoire conserve sa commande et sa signature. Aucun accès à une sauvegarde de la version principale n’est nécessaire à la variante.
+**But initial.** Installer une version de test avec son propre stockage lorsque la paire de signature initiale était absente. Les deux identités ci-dessous décrivent cette ancienne configuration. Le laboratoire conserve sa commande et sa signature. Aucun accès à une sauvegarde de la version principale n’est nécessaire à la variante.
 
 | Variante | Paquet Android | Fichier sous `target/android` | Alias local |
 |---|---|---|---|
@@ -61,16 +71,16 @@ Les deux variantes du lecteur utilisent la version 0.3.5-local, code 10. Seuls l
 
 Les fichiers de signature de test sont `private/android/preview-debug.keystore` et `private/android/preview-local.password`. Les conserver ensemble hors Git. Une première construction de cette variante peut créer la paire. La paire principale manquante ou une paire partielle provoque un refus. Le script ne régénère aucune clé principale.
 
-## Utilisation
+## Utilisation actuelle
 
 Exécuter depuis la racine dans PowerShell 7 avec le [poste Android préparé](../BUILD.md). Les commandes de construction et d’essai nécessitent une demande explicite. Fournir dans `$serial` uniquement la Thor autorisée. Attendre l’accueil éveillé et la disponibilité des deux écrans. Ne réveiller ni fermer aucune application.
 
 ```powershell
 pwsh -NoProfile -File tools/android/tests/player-package.ps1
 $env:PATH = "$PWD\target\android-tools\bin;$env:PATH"
-& ./tools/android/build.ps1 -BuildPlayer -Preview
-& ./tools/android/player.ps1 -Serial $serial -Preview -Install
-& ./tools/android/player.ps1 -Serial $serial -Preview -Run
+& ./tools/android/build.ps1 -BuildPlayer
+& ./tools/android/player.ps1 -Serial $serial -Install
+& ./tools/android/player.ps1 -Serial $serial -Run
 ```
 
 Le [déploiement](../../tools/android/player.ps1) exige le modèle AYN Thor et l’utilisateur Android principal. Le premier envoi interdit le remplacement avec [`-R` du gestionnaire Android](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/main/services/core/java/com/android/server/pm/PackageManagerShellCommand.java). En cas de paquet déjà présent, le script vérifie la base installée, la version, les utilisateurs actifs et le certificat par [apksigner](https://developer.android.com/tools/apksigner). Un écart de signature, une rétrogradation, plusieurs bases ou une identité incertaine bloquent la mise à jour. Le script ne demande ni désinstallation ni effacement des données. Il compare le SHA-256 du paquet installé à celui du fichier local.

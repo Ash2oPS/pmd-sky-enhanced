@@ -1,12 +1,12 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="org.skyfoundation.player" android:versionCode="17" android:versionName="0.1.0">
+    package="org.skyfoundation.player.preview" android:versionCode="17" android:versionName="0.1.0">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="36" />
     <!-- Stable release metadata at startup. Downloads require explicit confirmation. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-feature android:name="android.hardware.gamepad" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
-    <!-- build.ps1 injects the release identity and enables debugging only for local builds. -->
+    <!-- Keep the installed application ID across builds. Only local builds allow debugging. -->
     <application android:allowBackup="false" android:debuggable="false" android:usesCleartextTraffic="false"
         android:extractNativeLibs="false" android:label="Sky Player"
         android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen">

@@ -3,7 +3,6 @@
 #Requires -Version 7.2
 param(
     [Parameter(Mandatory)][string]$Serial,
-    [switch]$Preview,
     [switch]$Install,
     [string]$Image,
     [string]$ExpectedSha256,
@@ -16,8 +15,8 @@ param(
 )
 . "$PSScriptRoot/common.ps1"
 . "$PSScriptRoot/release.ps1"
-$package = if ($Preview) { 'org.skyfoundation.player.preview' } else { 'org.skyfoundation.player' }
-$apk = Join-Path $target $(if ($Preview) { 'android/sky-player-preview.apk' } else { 'android/sky-player.apk' })
+$package = $playerPackage
+$apk = Join-Path $target 'android/sky-player.apk'
 Assert-SkyDevice $Serial
 function Invoke-PlayerShell([string[]]$Command) {
     Invoke-SkyCommand $adb (@('-s',$Serial,'shell') + $Command)

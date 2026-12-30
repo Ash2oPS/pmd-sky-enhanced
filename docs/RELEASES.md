@@ -9,7 +9,7 @@ La vérification lit en arrière-plan la [dernière publication stable](https://
 Les deux lecteurs exigent un tag stable `vX.Y.Z`, comparent les trois nombres et ignorent les brouillons, préversions et publications incomplètes. Ils vérifient taille et SHA-256 du binaire. La confiance repose sur GitHub et le contrôle du compte de publication. Windows ne dispose pas d’une signature de code indépendante.
 
 - **Windows x64** utilise un dossier accessible en écriture. Conserver le nom `sky-desktop.exe`. La nouvelle version vérifiée remplace le programme après confirmation et le relance. Le dossier `private` reste en place.
-- **Android ARM64** garde l’identité `org.skyfoundation.player.preview` et la clé Preview d’origine. Android peut demander l’autorisation d’installer depuis cette application. Revenir au lecteur et confirmer à nouveau. Le lecteur contrôle aussi le paquet, la version, le code interne et le certificat. Ne jamais désinstaller pour contourner un refus. Une compilation signée par une autre personne ne peut pas remplacer cette installation.
+- **Sky Player sur Android ARM64** garde l’identité `org.skyfoundation.player.preview` et la clé d’origine. Ce suffixe interne préserve les sauvegardes et les mises à jour de la même application. Android peut demander l’autorisation d’installer depuis cette application. Revenir au lecteur et confirmer à nouveau. Le lecteur contrôle aussi le paquet, la version, le code interne et le certificat. Ne jamais désinstaller pour contourner un refus. Une compilation signée par une autre personne ne peut pas remplacer cette installation.
 
 La première installation contenant le vérificateur doit être effectuée manuellement. Les anciennes Preview ne savent pas encore télécharger leur successeur.
 

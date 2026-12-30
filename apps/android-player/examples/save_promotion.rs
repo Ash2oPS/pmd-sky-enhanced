@@ -12,7 +12,7 @@ mod android {
             return Err("invalid arguments".into());
         }
         let base = std::env::current_dir()?;
-        if base != Path::new("/data/user/0/org.skyfoundation.player") {
+        if base != Path::new("/data/user/0/org.skyfoundation.player.preview") {
             return Err("wrong package root".into());
         }
         let root = base.join(if mode < 2 {

@@ -74,7 +74,7 @@ Une commande pendant le démarrage rend la main au menu d’origine. Pour reveni
 
 ## Essai Android sur la Thor
 
-[Sky Player Preview](docs/experiments/M06-preview.md) possède son propre espace de sauvegarde. Sur une installation neuve, sélectionner le fichier européen `.nds` décompressé de 128 Mio. La copie et sa vérification ont lieu sur l’appareil. B annule avant publication. Au démarrage suivant, la cartouche privée est vérifiée sans redemander le fichier. Les vérifications sur la console restent à effectuer.
+[Sky Player](docs/experiments/M06-preview.md) conserve les parties de la précédente Preview. Pour une première installation, sélectionner le fichier européen `.nds` décompressé de 128 Mio. La copie et sa vérification ont lieu sur l’appareil. B annule avant publication. Au démarrage suivant, la cartouche privée est vérifiée sans redemander le fichier.
 
 ## Vérifier le laboratoire sur un poste préparé
 
