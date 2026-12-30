@@ -1,5 +1,7 @@
 # État au 30 décembre 2026
 
+**[Visuels Pokémon](experiments/GFX-026-visuels.md).** Dans la pause, installer un pack local ou télécharger celui indiqué par un descripteur HTTPS fourni. Les portraits et sprites sont réglables séparément. Le mode **Compléter** préserve les expressions d’origine. Les tests Windows et Android sur hôte emploient des motifs de contrôle. [Preview 0.4.1](experiments/M06-preview.md), code 16, est compilée pour ARM64 et garde le certificat précédent. Aucun dessin distant fourni, aucune installation sur Thor pour cet essai.
+
 **[Temps réel tactique en donjon](experiments/QOL-005-temps-reel.md).** Ouvrir L3 + R3 ou F1 sur Windows. Le tour par tour reste le réglage initial. Sur PC, les essais traversent les quatre premiers étages, gagnent le combat de la plage, reprennent une interruption, puis vérifient séparément les six étages du donjon suivant. Les deux modes concordent avant la première échéance. Le rendu Android du menu correspond aux deux états validés. La campagne physique sur Thor reste ouverte.
 
 **[Sky Player Preview 0.4.0-local](experiments/M06-preview.md), code 15.** L’APK ARM64 est signé avec le même certificat que la 0.3.9. Le binaire Windows est reconstruit. Aucun déploiement sur appareil pour cette version. Les suites ordinaires de développement et de release comptent chacune 1 043 réussites, aucun échec et 70 essais sur demande. Les [contrôles privés du rythme](experiments/QOL-005-temps-reel.md) ont été exécutés séparément.
@@ -66,7 +68,7 @@ Les constats suivants décrivent le laboratoire initial. À ce stade, le premier
 |---|---|
 | Rust stable Windows et Android ARM64, scripts de contrôle, [paquet](BUILD.md) | Diagnostic uniquement, sans icône ni ROM. Une validation de livraison exigera un autre paquet. |
 | Deux surfaces wgpu/Vulkan, calendrier, coordonnées, comparaison de pixels | Mires et cas synthétiques. Le cycle complet de jeu, la cadence soutenue, le son et les commandes du joueur restent ouverts. |
-| [Options Enhanced](experiments/EXP-0081-options.md) par L3 + R3 | Lecteur installé sur Thor. Comparaison visuelle et commandes testées sur hôte, essai en jeu sur console à confirmer. |
+| [Options Enhanced](experiments/GFX-026-visuels.md) par L3 + R3 | Six lignes et sous-menu du pack contrôlés sur hôte. Les versions antérieures installées sur Thor ne comprennent pas ce sous-menu. |
 | [Trois profils audio](experiments/EXP-0076-audio.md), Enhanced par défaut | Tests synthétiques PC et compilation ARM64. Écoute, latence et stabilité sur Thor à vérifier. |
 | Sauvegardes synthétiques, restaurations, protections et contexte | Aucune partie WatermelonDS importée, jouée puis réexportée. |
 | Couches virtuelles, profils de configuration et index de faits | Aucune modification validée en jeu. Les options n’impliquent pas l’existence de leur effet. |
@@ -84,4 +86,4 @@ Le [rapport de fondation](FOUNDATION_REPORT.md) fige les résultats de la campag
 ## TLDR
 
 - Le rythme des donjons se règle dans les options, par L3 + R3 ou F1 sur Windows. Le tour par tour est le réglage de départ.
-- Les deux premiers donjons ont été parcourus sur PC. Preview 0.4.0 est construite. La validation sur la Thor reste ouverte.
+- Les deux premiers donjons ont été parcourus sur PC. Preview 0.4.1 est construite. La validation sur la Thor reste ouverte.

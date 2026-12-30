@@ -10,6 +10,16 @@ Fondations indépendantes en Rust pour l’édition européenne personnelle, sur
 
 Avec la source locale autorisée et son empreinte dans le dossier privé, ouvrir `target/release/sky-desktop.exe` dans le dépôt. La fenêtre regroupe les deux écrans. Les sauvegardes du lecteur restent dans `private/desktop`. Pour reconstruire le programme, voir [la préparation](docs/BUILD.md).
 
+## Installer des visuels en jeu
+
+Ouvrir **Options Enhanced** avec **L3 + R3** ou **F1** sur Windows. Dans **Visuels Pokémon**, choisir **Télécharger et installer**. Sélectionner un pack local `.skypack` ou un fichier `.skysource` contenant l’adresse HTTPS du pack fourni. On peut revenir en jeu pendant le transfert. Le lecteur ne contacte aucun serveur au démarrage.
+
+- **Portraits** propose **Origine**, **Compléter** pour ajouter uniquement les expressions manquantes et **Pack** pour privilégier les dessins installés.
+- **Sprites** propose **Origine** ou **Pack**, indépendamment des portraits.
+- Confirmer avec **A** ou **Entrée**. Les deux réglages restent indépendants des sauvegardes. Remettre les deux sur **Origine** pour désactiver le pack sans le supprimer.
+
+Le [guide du pack](docs/experiments/GFX-026-visuels.md) décrit les sources, la préparation hors ligne, les mises à jour et les limites du rendu.
+
 ## Choisir le rythme des donjons
 
 Cliquer sur les deux sticks **L3 + R3**. Sous Windows, **F1** ou un clic sur **Options** ouvre aussi le panneau. Sélectionner **Rythme en donjon**, choisir **Temps réel** avec gauche ou droite et valider avec **A** ou **Entrée**. **B** ou **Échap** annule. Le lecteur mémorise le choix indépendamment des parties. Revenir au même réglage pour retrouver **Tour par tour**, le mode par défaut.
@@ -42,7 +52,7 @@ En jeu, sauvegarder normalement. Pour revenir à la liste, attendre le menu prin
 | Valider, revenir | Entrée, Échap |
 | Se déplacer | Flèches ou manette XInput |
 | Toucher l’écran inférieur | Clic gauche ou glisser |
-| Régler le rythme des donjons | L3 + R3, F1 ou clic sur Options |
+| Régler les visuels et le rythme des donjons | L3 + R3, F1 ou clic sur Options |
 | Choisir une capacité | RT et un bouton de façade ou Maj et une touche de 1 à 4 |
 | Alterner paysage, vertical et deux fenêtres | F2 |
 | Inverser les vues | F3 |

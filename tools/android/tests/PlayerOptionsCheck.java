@@ -34,40 +34,46 @@ public final class PlayerOptionsCheck {
         m.tap(PlayerOptions.hit(1080, 240));
         check(m.audio == 0);
         m.move(-1, 0);
+        check(m.row == PlayerOptions.VISUALS);
+        m.move(0, 1);
+        check(m.tap(PlayerOptions.hit(310, 602)) == PlayerOptions.APPLY);
+        m.move(-1, 0);
         check(m.row == 4 && !m.realtime);
         m.move(0, -1);
         check(m.realtime);
         m.move(0, 1);
         check(!m.realtime);
-        m.tap(PlayerOptions.hit(310, 580));
+        m.tap(PlayerOptions.hit(310, 526));
         check(m.row == 4 && m.realtime);
         m.move(-1, 0);
         check(m.row == 3);
         m.move(0, 1);
         check(m.depth);
-        m.tap(PlayerOptions.hit(1050, 355));
+        m.tap(PlayerOptions.hit(1050, 298));
         check(!m.adaptive && m.row == 1);
-        m.tap(PlayerOptions.hit(740, 490));
+        m.tap(PlayerOptions.hit(740, 450));
         check(m.row == 3 && m.depth);
-        m.tap(PlayerOptions.hit(1100, 410));
+        m.tap(PlayerOptions.hit(1100, 374));
         check(!m.smooth);
-        m.tap(PlayerOptions.hit(1125, 592));
+        m.tap(PlayerOptions.hit(1125, 526));
         check(m.row == 4 && !m.realtime && !m.adaptive);
+        m.move(1, 0);
+        check(m.row == PlayerOptions.VISUALS);
         m.move(1, 0);
         check(m.row == 0);
         m.tap(PlayerOptions.hit(320, 245));
         check(m.row == 0 && m.audio == 0);
         check(m.tap(PlayerOptions.hit(220, 980)) == PlayerOptions.APPLY);
         check(m.tap(PlayerOptions.hit(830, 980)) == PlayerOptions.CANCEL);
-        for (float y : new float[]{0, 187, 638, 730, 927, 1052, 1080}) {
+        for (float y : new float[]{0, 184, 641, 730, 927, 1052, 1080}) {
             check(PlayerOptions.hit(310, y) == -1);
         }
         check(PlayerOptions.hit(59, 960) == -1 && PlayerOptions.hit(1180, 960) == -1);
         // Check both sides of each half-open action, row and arrow boundary.
-        for (int row = 0; row < 5; row++) {
-            int top = 188 + row * 90;
+        for (int row = 0; row < 6; row++) {
+            int top = 185 + row * 76;
             int start = 3 + row * 3;
-            for (float y : new float[]{top, Math.nextDown(top + 90f)}) {
+            for (float y : new float[]{top, Math.nextDown(top + 76f)}) {
                 check(PlayerOptions.hit(60, y) == start);
                 check(PlayerOptions.hit(Math.nextDown(650f), y) == start);
                 check(PlayerOptions.hit(650, y) == start + 1);

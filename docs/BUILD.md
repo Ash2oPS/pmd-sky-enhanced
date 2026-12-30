@@ -25,7 +25,7 @@ Pour le [lecteur Windows](experiments/M03-displays.md), utiliser le dossier de s
 cargo build --locked --release -p sky-desktop
 ```
 
-Le lecteur recherche uniquement `private/game.nds` et la chaîne SHA-256 indépendante de 64 caractères dans `private/game.sha256`, depuis la racine qui contient `target`. Lancer `target/release/sky-desktop.exe` sur une session disponible. Le programme ne télécharge rien. Conserver les deux fichiers privés et les générations de `private/desktop` en dehors de Git. Les commandes de laboratoire suivantes ne requièrent pas ces fichiers.
+Le lecteur recherche uniquement `private/game.nds` et la chaîne SHA-256 indépendante de 64 caractères dans `private/game.sha256`, depuis la racine qui contient `target`. Lancer `target/release/sky-desktop.exe` sur une session disponible. Le jeu reste utilisable hors ligne. Seule la demande explicite d’un [pack distant](experiments/GFX-026-visuels.md) ouvre une connexion HTTPS. Conserver les deux fichiers privés, les visuels et les générations de `private/desktop` en dehors de Git. Les commandes de laboratoire suivantes ne requièrent pas ces fichiers.
 
 ```powershell
 cargo xtask setup

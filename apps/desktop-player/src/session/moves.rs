@@ -138,6 +138,7 @@ impl Moves {
         inputs: &mut Controls,
         now: Instant,
         compact: bool,
+        options: Option<&mut super::options::Options>,
     ) -> Result<()> {
         if !inputs.ready() {
             return Err("no current output".into());
@@ -149,7 +150,10 @@ impl Moves {
             sample.buttons,
             sample.point,
             gesture,
-            |machine, keys, point| machine.frame(keys, point, true),
+            |machine, keys, point| match options {
+                Some(menu) => menu.frame(machine, keys, point),
+                None => machine.frame(keys, point, true),
+            },
         )?;
         let next = self
             .controller

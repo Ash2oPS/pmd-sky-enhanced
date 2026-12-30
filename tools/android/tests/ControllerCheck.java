@@ -106,11 +106,18 @@ public final class ControllerCheck {
 
     private void realtime() {
         open();
-        tap(1, KEYCODE_DPAD_UP);
+        rhythm(1);
         tap(1, KEYCODE_DPAD_RIGHT);
         tap(1, KEYCODE_BUTTON_A);
         assertNull(menu());
         assertTrue((boolean) getField(activity, "realtime"));
+    }
+
+    private void rhythm(int pad) {
+        tap(pad, KEYCODE_DPAD_UP);
+        assertEquals(PlayerOptions.VISUALS, draft().row);
+        tap(pad, KEYCODE_DPAD_UP);
+        assertEquals(PlayerOptions.RHYTHM, draft().row);
     }
 
     @Test public void onlyLosingTheActiveControllerPausesALiveDungeon() {
@@ -154,7 +161,7 @@ public final class ControllerCheck {
         move(7, 1);
         assertEquals(0, draft().row);
         pressure(8, 1, 0, null);
-        tap(1, KEYCODE_DPAD_UP);
+        rhythm(1);
         tap(1, KEYCODE_DPAD_LEFT);
         tap(1, KEYCODE_BUTTON_A);
         assertTrue((boolean) getField(activity, "realtime"));
@@ -215,7 +222,7 @@ public final class ControllerCheck {
         MotionEvent motion = event(7, InputDevice.SOURCE_JOYSTICK, MotionEvent.ACTION_MOVE, 1, 0, 0, 0);
         ShadowSystemClock.advanceBy(Duration.ofMillis(5));
         open();
-        tap(1, KEYCODE_DPAD_UP);
+        rhythm(1);
         try { assertTrue(activity.dispatchGenericMotionEvent(motion)); }
         finally { motion.recycle(); }
         assertFalse(draft().realtime);
@@ -240,6 +247,7 @@ public final class ControllerCheck {
             assertEquals(0, draft().row);
             send(7, code, false);
         }
+        tap(7, KEYCODE_DPAD_UP);
         send(7, KEYCODE_DPAD_UP, true);
         assertEquals(4, draft().row);
         send(7, KEYCODE_DPAD_LEFT, true);
@@ -267,7 +275,7 @@ public final class ControllerCheck {
     @Test public void aDifferentControllerCanApplyAndHeldActionsNeverSurviveAReconnect() {
         send(7, KEYCODE_BUTTON_A, true);
         open();
-        tap(8, KEYCODE_DPAD_UP);
+        rhythm(8);
         tap(8, KEYCODE_DPAD_RIGHT);
         tap(8, KEYCODE_BUTTON_A);
         assertTrue((boolean) getField(activity, "realtime"));
@@ -292,7 +300,7 @@ public final class ControllerCheck {
     @Test public void aDpadReportingKeyAndHatChangesTheRhythmOnlyOnce() {
         for (boolean hatFirst : new boolean[]{true, false}) {
             open();
-            tap(1, KEYCODE_DPAD_UP);
+            rhythm(1);
             if (!hatFirst) send(7, KEYCODE_DPAD_RIGHT, true);
             MotionEvent hat = event(7, InputDevice.SOURCE_JOYSTICK, MotionEvent.ACTION_MOVE, 0, 0, 1, 0);
             try { assertTrue(activity.dispatchGenericMotionEvent(hat)); } finally { hat.recycle(); }

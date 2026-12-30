@@ -110,6 +110,27 @@ fn safe_defaults_and_presets_have_no_rules_content_or_private_tools() {
 }
 
 #[test]
+fn supplied_art_is_optional_independent_and_reversible() {
+    use Feature::{FillPortraits, Portraits, Sprites};
+    for mode in [FillPortraits, Portraits, Sprites] {
+        assert!(!Config::preset(Preset::Enhanced).enabled(mode));
+        let mut config = Config::default();
+        let choices = custom(&[mode], Options::default()).unwrap();
+        config
+            .apply(choices, true, Boundary::Now, Audience::Player)
+            .unwrap();
+        assert!(config.enabled(mode));
+        config
+            .apply(Config::default(), true, Boundary::Now, Audience::Player)
+            .unwrap();
+        assert!(!config.enabled(mode));
+    }
+    assert!(custom(&[FillPortraits, Portraits], Options::default()).is_err());
+    assert!(custom(&[FillPortraits, Sprites], Options::default()).is_ok());
+    assert!(custom(&[Portraits, Sprites], Options::default()).is_ok());
+}
+
+#[test]
 fn dungeon_pace_is_an_opt_in_session_setting() {
     let enabled = custom(&[Feature::Realtime], Options::default()).unwrap();
     assert!(!Config::preset(Preset::Enhanced).enabled(Feature::Realtime));

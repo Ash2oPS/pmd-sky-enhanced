@@ -62,6 +62,9 @@ Le [registre Rust](../../crates/sky-core/src/config/registry.rs) définit les id
 | `rules.nuzlocke` | Non | Rechargement | Règles | Faible | – | – |
 | `rules.custom` | Non | Rechargement | Règles | Moyen | – | – |
 | `dungeon.realtime` | Non | Immédiate | Rythme | Faible | – | – |
+| `graphics.portraits` | Non | Immédiate | Présentation | Moyen | – | graphics.fill_portraits |
+| `graphics.fill_portraits` | Non | Immédiate | Présentation | Moyen | – | graphics.portraits |
+| `graphics.sprites` | Non | Immédiate | Présentation | Élevé | – | – |
 
 ## Portée
 

@@ -4,8 +4,9 @@ package org.skyfoundation.player;
 final class PlayerOptions {
     static final int NONE = 0, APPLY = 1, CANCEL = 2;
     static final int MENU = 3, RATE = 4, LAYOUT = 5, DEPTH = 6;
-    static final int RHYTHM = 4, ROWS = 5, ROW_HEIGHT = 90, TOP = 188;
+    static final int RHYTHM = 4, VISUALS = 5, ROWS = 6, ROW_HEIGHT = 76, TOP = 185;
     static final String[] PROFILES = {"original", "enhanced", "enhanced+"};
+    final PlayerVisuals art = new PlayerVisuals();
     int row, audio;
     boolean adaptive, smooth, depth, realtime;
 
@@ -18,6 +19,10 @@ final class PlayerOptions {
     }
 
     void move(int vertical, int horizontal) {
+        if (art.page != PlayerVisuals.OPTIONS) {
+            art.move(vertical, horizontal);
+            return;
+        }
         row = (row + vertical + ROWS) % ROWS;
         if (horizontal == 0) return;
         switch (row) {
@@ -26,6 +31,7 @@ final class PlayerOptions {
             case 2: smooth = !smooth; break;
             case 3: if (adaptive) depth = !depth; break;
             case RHYTHM: realtime = !realtime; break;
+            case VISUALS: break;
             default: throw new AssertionError();
         }
     }
@@ -39,9 +45,11 @@ final class PlayerOptions {
     }
 
     int tap(int hit) {
+        if (art.page != PlayerVisuals.OPTIONS) return art.tap(hit);
         if (hit == APPLY || hit == CANCEL) return hit;
         if (hit >= 3 && hit < 3 + ROWS * 3) {
             row = (hit - 3) / 3;
+            if (row == VISUALS) return APPLY;
             if (row == RHYTHM || hit % 3 != 0) move(0, hit % 3 == 1 ? -1 : 1);
         }
         return NONE;

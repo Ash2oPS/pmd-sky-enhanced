@@ -282,6 +282,15 @@ impl DisplayList {
         video.record = false;
         self.world_map = false;
         self.layers.clear();
+        if target.native_art {
+            if self.observe_windows {
+                self.transcript.sample_portraits(ram, io, &video.memory);
+            }
+            self.prepare_scene(video, ram, io, step, target);
+            self.story_insert = false;
+            self.role = self.stats.kind;
+            return;
+        }
         if self.observe_windows {
             self.transcript.sample(ram, io, &video.memory);
             self.world_map = self.transcript.complete(1)
@@ -322,8 +331,9 @@ impl DisplayList {
         step: u64,
         target: Surface,
     ) {
-        if !target.can_expand()
+        if !target.can_compose()
             || io.len() < 0x106e
+            || (target.native_art && (!self.has_costumes() || half(io, 0x6c) & 31 != 0))
             || half(io, 0x304) & 0x8003 != 3
             || word(io, 0) & 0x0003_e887 != 0x0001_0800
             || word(io, 0x64) >> 31 != 0
@@ -392,7 +402,9 @@ impl DisplayList {
             return;
         }
         self.prepare_light(&scene, &video.memory, io);
-        if let Some(light) = self.ambience.as_mut() {
+        if !target.native_art
+            && let Some(light) = self.ambience.as_mut()
+        {
             light.prepare(
                 &scene,
                 frame,
@@ -404,6 +416,13 @@ impl DisplayList {
         }
         if !self.prepare_sprites(&scene, &video.memory, io) {
             self.abort();
+            return;
+        }
+        if target.native_art {
+            // Keep the native HUD, window priority and minimap. Only verified
+            // actors may use a different picture on the original LCD layout.
+            Self::tags(video);
+            self.active = true;
             return;
         }
         self.readout
@@ -582,7 +601,9 @@ impl DisplayList {
             );
         }
         self.verify_effects(video);
-        self.verify_lights(video);
+        if !frame.target.native_art {
+            self.verify_lights(video);
+        }
         if self.stats.kind == Kind::Dungeon
             && let Some(warnings) = video.warnings.exterior()
         {
@@ -597,11 +618,13 @@ impl DisplayList {
             plane: Plane::World,
             data: [0, 0, sx, sy, x + dx * s, y + dy * s, x, y, sx * s, sy * s],
         });
-        if let Some(mut depth) = self.relief.take() {
-            depth.finish(video, self, map_ready, move_map);
-            self.relief = Some(depth);
+        if !frame.target.native_art {
+            if let Some(mut depth) = self.relief.take() {
+                depth.finish(video, self, map_ready, move_map);
+                self.relief = Some(depth);
+            }
+            self.paint_atmosphere();
         }
-        self.paint_atmosphere();
         self.commit_sprites();
         self.extend_ground_fade(video, native_tags);
         let [x, y, w, h] = frame.original();

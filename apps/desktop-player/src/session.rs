@@ -200,6 +200,10 @@ impl Displays {
     }
 
     fn draw_at(&mut self, screens: Screens<'_>, now: Instant) -> Result<()> {
+        let screens = self
+            .options
+            .as_ref()
+            .map_or(screens, |menu| menu.overlay(screens));
         for (window, view) in [Some(&self.primary), self.secondary.as_ref()]
             .into_iter()
             .zip(&mut self.views)
@@ -243,7 +247,13 @@ impl Displays {
         });
         self.moves
             .get_or_insert_with(|| moves::Moves::new(machine))
-            .step(machine, &mut self.inputs, now, compact)
+            .step(
+                machine,
+                &mut self.inputs,
+                now,
+                compact,
+                self.options.as_mut(),
+            )
     }
 
     fn input(&mut self, index: usize, event: Event) {

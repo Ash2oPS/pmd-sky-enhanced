@@ -138,6 +138,10 @@ $remoteHash = $tag
 Require ((Get-PlayerVersion) -eq 15)
 $version = 16
 Refuses { Install-Player $localSigner } 'Refusing downgrade*'
+$versionName = '0.4.1-local'
+Require ((Get-PlayerVersion) -eq 16)
+$version = 17
+Refuses { Install-Player $localSigner } 'Refusing downgrade*'
 $version = 15
 $versionName = '0.3.9-local'
 Refuses { Install-Player $localSigner } 'Refusing downgrade*'

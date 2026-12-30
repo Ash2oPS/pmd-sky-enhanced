@@ -43,6 +43,8 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
             int[] atlas, int[] commands, int[] map, int[] data);
     static native int relief(long handle, int[] words);
     static native int moves(long handle, int[] pixels, int refresh);
+    // The generation identifies a thread-safe pack manager, never the guest.
+    static native int visuals(long handle, int command, int arg, int[] out, char[] text);
     static native int flush(long handle, long elapsed);
     static native void close(long handle);
 
@@ -65,6 +67,11 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
     private final PlayerOptions.Clicks clicks = new PlayerOptions.Clicks();
     private PlayerOptions options;
     private PlayerOptionsView menu;
+    private PlayerVisuals.Bridge visualBridge = PlayerActivity::visuals;
+    private final Runnable visualRefresh = this::refreshVisuals;
+    private volatile long visualHandle;
+    private boolean pickingVisuals;
+    private PlayerPackSource openingVisuals;
     private volatile PlayerSaves saves;
     private volatile boolean leavingGame;
     private final SparseBooleanArray heldSticks = new SparseBooleanArray();
@@ -156,6 +163,7 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
         displays.registerDisplayListener(this, main);
         devices.registerInputDeviceListener(this, main);
         refreshDisplay();
+        refreshVisuals();
         updateSession();
     }
 
@@ -171,6 +179,7 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
 
     @Override public void onPause() {
         cancelMenuInput();
+        main.removeCallbacks(visualRefresh);
         resumed = false;
         displays.unregisterDisplayListener(this);
         devices.unregisterInputDeviceListener(this);
@@ -180,6 +189,8 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
     }
 
     @Override public void onDestroy() {
+        main.removeCallbacks(visualRefresh);
+        cancelSource();
         engine.shutdown();
         if (saves != null) saves.detach();
         saves = null;
@@ -253,7 +264,7 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
 
     boolean acceptsOptions(PlayerOptionsView view) {
         return view != null && view == menu && options != null
-                && resumed && hasWindowFocus() && !isFinishing();
+                && !pickingVisuals && resumed && hasWindowFocus() && !isFinishing();
     }
 
     private void back() {
@@ -303,10 +314,78 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
         clicks.clear();
         input.retainButtons();
         options = new PlayerOptions(audioProfile, enhanced, smooth, depth, realtime);
+        options.art.attach(visualHandle, visualBridge);
         if (disconnected) options.row = PlayerOptions.RHYTHM;
         updateSession();
         placeOptions();
         if (menu != null) menu.transition(true);
+        watchVisuals();
+    }
+
+    private void watchVisuals() {
+        main.removeCallbacks(visualRefresh);
+        if (resumed && options != null && options.art.watching()) main.postDelayed(visualRefresh, 125);
+    }
+
+    private void repaintVisuals(int page, int phase) {
+        if (menu != null) {
+            if (page != options.art.page || phase != options.art.phase()) menu.cancelTouch();
+            if (page != options.art.page) menu.pageChanged(options.art.page > page);
+            menu.invalidate();
+        }
+        watchVisuals();
+    }
+
+    private void refreshVisuals() {
+        if (options == null || !resumed || isFinishing()) return;
+        int page = options.art.page, phase = options.art.phase();
+        if (options.art.poll()) repaintVisuals(page, phase);
+        else watchVisuals();
+    }
+
+    void pickVisuals() {
+        if (options == null || !options.art.pickable() || !acceptsOptions(menu)
+                || openingVisuals != null || pickingVisuals) return;
+        pickingVisuals = true;
+        menu.cancelTouch();
+        try { startActivityForResult(PlayerPackSource.picker(), PlayerPackSource.PICK); }
+        catch (RuntimeException unavailable) {
+            pickingVisuals = false;
+            options.art.fileError = true;
+            menu.invalidate();
+        }
+    }
+
+    @Override protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (request != PlayerPackSource.PICK || !pickingVisuals) return;
+        pickingVisuals = false;
+        if (options == null || !options.art.pickable() || isFinishing() || result != RESULT_OK) return;
+        android.net.Uri uri = PlayerPackSource.document(data);
+        if (uri == null) {
+            options.art.fileError = true;
+        } else {
+            options.art.fileError = false;
+            options.art.opening = true;
+            openingVisuals = new PlayerPackSource(this, visualBridge, visualHandle, uri);
+            openingVisuals.start();
+        }
+        if (menu != null) menu.invalidate();
+    }
+
+    void sourceOpened(PlayerPackSource source, boolean success) {
+        if (source != openingVisuals || options == null || isFinishing() || isDestroyed()) return;
+        openingVisuals = null;
+        int page = options.art.page, phase = options.art.phase();
+        options.art.opened(success);
+        repaintVisuals(page, phase);
+    }
+
+    private boolean cancelSource() {
+        pickingVisuals = false;
+        if (openingVisuals != null && !openingVisuals.cancel()) return false;
+        openingVisuals = null;
+        return true;
     }
 
     private void removeOptions() {
@@ -319,6 +398,22 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
 
     void finishOptions(boolean apply) {
         if (options == null) return;
+        PlayerVisuals art = options.art;
+        if (art.page != PlayerVisuals.OPTIONS || (apply && options.row == PlayerOptions.VISUALS)) {
+            if (pickingVisuals) return;
+            if (art.opening) {
+                if (!apply && cancelSource()) {
+                    art.opening = false;
+                    if (menu != null) menu.invalidate();
+                }
+                return;
+            }
+            int page = art.page, phase = art.phase();
+            if (art.press(apply)) pickVisuals();
+            repaintVisuals(page, phase);
+            return;
+        }
+        main.removeCallbacks(visualRefresh);
         if (apply) {
             audioProfile = options.audio;
             enhanced = options.adaptive;
@@ -342,8 +437,12 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
     }
 
     private void moveOptions(int dy, int dx) {
+        if (pickingVisuals) return;
         options.move(dy, dx);
-        if (menu != null) menu.invalidate();
+        if (menu != null) {
+            menu.cancelTouch();
+            menu.invalidate();
+        }
     }
 
     private boolean optionKey(int key, boolean press) {
@@ -354,6 +453,7 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
             case KeyEvent.KEYCODE_DPAD_RIGHT: if (press) moveOptions(0, 1); break;
             case KeyEvent.KEYCODE_BUTTON_A: if (press) finishOptions(true); break;
             case KeyEvent.KEYCODE_BUTTON_B: if (press) finishOptions(false); break;
+            case KeyEvent.KEYCODE_BUTTON_X: if (press) pickVisuals(); break;
             default: return KeyEvent.isGamepadButton(key) || key == KeyEvent.KEYCODE_F6;
         }
         return true;
@@ -616,6 +716,7 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
                     if ((epoch & 1) == 0) {
                         if (leavingGame && handle != 0) {
                             boolean safe = flushed && atMenu(handle) == 1;
+                            visualHandle = 0;
                             close(handle);
                             handle = 0;
                             main.post(() -> {
@@ -638,6 +739,7 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
                             fail("open failed");
                             return;
                         }
+                        visualHandle = handle;
                     }
                     if (done || generation != epoch) continue;
                     PlayerSaves browser = saves;
@@ -663,6 +765,7 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
                     }
                 }
             } finally {
+                visualHandle = 0;
                 if (handle != 0) close(handle);
             }
         }

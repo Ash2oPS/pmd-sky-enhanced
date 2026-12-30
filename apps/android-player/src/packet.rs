@@ -1,6 +1,6 @@
 //! Versioned transient transport between the engine owner and its Java hosts.
 //! No addresses, file operations or Java references. All offsets are in i32s.
-use crate::{library::FACE, portraits::Portraits};
+use sky_art::render::{FACE, Portraits};
 use sky_nds::machine::Machine;
 use sky_nds::video::presentation::{
     DECOR_LEN, DisplayList, Focus, Kind, MAX_QUADS, TextStatus, Transcript, WindowKind,

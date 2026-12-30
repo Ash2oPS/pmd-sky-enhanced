@@ -4,9 +4,9 @@
 use super::library::{FACE, Faces, Forms};
 use sky_nds::machine::Machine;
 use sky_nds::video::presentation::{Conditions as State, Member, Party, PortraitRequest, Readout};
+use std::sync::Arc;
 
 #[cfg(test)]
-#[path = "portraits/tests.rs"]
 mod tests;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -158,7 +158,9 @@ impl Team {
 
 pub struct Portraits {
     pub(super) forms: Forms,
-    faces: Option<Faces>,
+    faces: Option<Arc<Faces>>,
+    complete_only: bool,
+    pub(super) native: Option<super::native::Panels>,
     team: Team,
     cached: [Option<(u16, Mood)>; 4],
     expressions: [i32; 4],
@@ -167,10 +169,24 @@ pub struct Portraits {
 }
 
 impl Portraits {
-    pub fn new(forms: Forms, faces: Option<Faces>) -> Self {
+    pub(super) fn has_faces(&self) -> bool {
+        self.faces.is_some()
+    }
+
+    pub fn forms(&self) -> &Forms {
+        &self.forms
+    }
+    pub(super) fn new(
+        forms: Forms,
+        faces: Option<Arc<Faces>>,
+        complete_only: bool,
+        sprites: bool,
+    ) -> Self {
         Self {
+            native: (faces.is_some() || sprites).then(|| super::native::Panels::new(sprites)),
             faces,
             forms,
+            complete_only,
             team: Team::default(),
             cached: [None; 4],
             expressions: [0; 4],
@@ -195,12 +211,17 @@ impl Portraits {
             let form = self.forms.actor(kind, Some(i as u8));
             let preview = form.is_some() && self.forms.team[i] == form;
             for &emotion in mood.options() {
+                let native_first = self.complete_only && !preview;
+                if native_first && machine.portrait(kind, emotion, out) {
+                    self.expressions[i] = i32::from(emotion) + 1;
+                    break;
+                }
                 let found = self
                     .faces
                     .as_ref()
                     .zip(form)
                     .is_some_and(|(lib, id)| lib.draw(id, emotion, false, out));
-                if found || (!preview && machine.portrait(kind, emotion, out)) {
+                if found || (!preview && !native_first && machine.portrait(kind, emotion, out)) {
                     self.expressions[i] = i32::from(emotion) + 1;
                     break;
                 }
@@ -213,8 +234,14 @@ impl Portraits {
     pub fn replacement(&mut self, machine: &Machine, request: PortraitRequest) -> Option<&[u32]> {
         let faces = self.faces.as_ref()?;
         let id = self.forms.resolve(request.kind)?;
+        if self.complete_only
+            && machine.portrait(request.kind, request.expression, &mut self.scratch)
+        {
+            return None;
+        }
         if faces.draw(id, request.expression, request.mirrored, &mut self.scratch)
-            || (request.allow_default
+            || (!self.complete_only
+                && request.allow_default
                 && request.expression != 0
                 && !machine.portrait(request.kind, request.expression, &mut self.scratch)
                 && faces.draw(id, 0, request.mirrored, &mut self.scratch))

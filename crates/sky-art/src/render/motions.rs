@@ -6,7 +6,6 @@ use super::library::{Form, Forms, read_art};
 use std::path::Path;
 
 #[cfg(test)]
-#[path = "motions/tests.rs"]
 mod tests;
 
 const MAX_BYTES: usize = 128 * 1024 * 1024;

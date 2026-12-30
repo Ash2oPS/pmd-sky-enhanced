@@ -10,7 +10,7 @@
 
 ## Sources des visages
 
-Le [lecteur](../../apps/android-player/src/library.rs) charge au démarrage le fichier facultatif `art/faces.sky` issu de [l’import local](EXP-0065-local-faces.md). Il exige une forme valide, des clés strictement ordonnées, des dimensions et une transparence conformes. Un fichier incomplet, incompatible ou vide laisse fonctionner la [source locale de la cartouche](EXP-0059-portraits.md). L’index 0 de forme générique est refusé pour les espèces avec plusieurs fiches. À même rang, le dessin retourné explicitement par l’artiste passe avant le miroir calculé.
+Le [lecteur](../../crates/sky-art/src/render/library.rs) charge au démarrage le fichier facultatif `art/faces.sky` issu de [l’import local](EXP-0065-local-faces.md). Il exige une forme valide, des clés strictement ordonnées, des dimensions et une transparence conformes. Un fichier incomplet, incompatible ou vide laisse fonctionner la [source locale de la cartouche](EXP-0059-portraits.md). L’index 0 de forme générique est refusé pour les espèces avec plusieurs fiches. À même rang, le dessin retourné explicitement par l’artiste passe avant le miroir calculé.
 
 Pour une [demande du jeu](EXP-0061-dialogue.md), l’expression exacte du paquet local passe en premier, suivie du dessin natif correspondant. Le neutre externe est réservé aux demandes autorisant un repli quand le dessin natif fait défaut. Une fenêtre instable, masquée ou en fondu conserve la composition originale. L’opération intervient après lecture, sur les tableaux d’affichage de l’hôte. Les écrans de référence, l’horloge, l’audio et la progression ne sont jamais modifiés. Le mode DS désactive la substitution.
 
@@ -18,7 +18,7 @@ Sur les 17 expressions des captures fournies pour le numéro national 39, le con
 
 ## Réactions
 
-[Les réactions](../../apps/android-player/src/portraits.rs) sont comptées en pas du jeu. Les rafraîchissements intermédiaires ne raccourcissent pas une émotion. Après une coupure, un changement d’étage ou d’identité, la nouvelle valeur de PV devient la référence. Chaque place a son propre historique.
+[Les réactions](../../crates/sky-art/src/render/portraits.rs) sont comptées en pas du jeu. Les rafraîchissements intermédiaires ne raccourcissent pas une émotion. Après une coupure, un changement d’étage ou d’identité, la nouvelle valeur de PV devient la référence. Chaque place a son propre historique.
 
 | Événement | Choix initial | Durée ou condition |
 |---|---|---|

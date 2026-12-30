@@ -13,7 +13,7 @@ mod latch;
 #[cfg(test)]
 mod tests;
 
-const SUBJECTS: usize = 20;
+const SUBJECTS: usize = 24;
 const SHADOW_COLOR: u32 = 0x1c1b40;
 const AMBIENT: [u8; 7] = [112, 85, 62, 40, 24, 13, 6];
 const GROUND: u8 = 128;
@@ -122,6 +122,10 @@ impl Lighting {
 }
 
 impl DisplayList {
+    pub(in crate::video::presentation) fn has_costumes(&self) -> bool {
+        self.light.as_ref().is_some_and(|light| light.art.is_some())
+    }
+
     /// A native order can lag the animation controls. Allocate only the
     /// command validated by menu_pairs and let actual owner tags fill it.
     fn targeting_piece(&mut self, body: Fragment, cursor: &mut (usize, usize)) -> Option<Piece> {
@@ -221,6 +225,26 @@ impl DisplayList {
             return;
         };
         lights.begin(self.matched);
+        if let Scene::Ground(map) = scene {
+            if lights.art.is_some() && self.brightness & 31 == 0 {
+                map.motions(
+                    |n| memory.byte(OBJ[0], n),
+                    |n| memory.color(0, true, n),
+                    |motion, shadow, side| {
+                        lights.subjects.push(Subject {
+                            foot: motion.footing(),
+                            motion: Some(motion),
+                            shadow,
+                            strips: [side, None, None, None],
+                        });
+                    },
+                );
+            }
+            return;
+        }
+        if self.view.target.native_art {
+            return;
+        }
         let Scene::Dungeon(room) = scene else { return };
         let frame = self.view;
         let (ox, oy) = frame.native_offset();
@@ -262,9 +286,11 @@ impl DisplayList {
         for i in 0..lights.subjects.len() {
             lights.paint(self, lights.subjects[i]);
         }
-        for (slot, pose, leader) in lights.native.into_iter().flatten() {
-            if self.current[slot].pose == Some(pose) {
-                lights.native_rim(self, slot, if leader { LEADER } else { ALLY });
+        if !self.view.target.native_art {
+            for (slot, pose, leader) in lights.native.into_iter().flatten() {
+                if self.current[slot].pose == Some(pose) {
+                    lights.native_rim(self, slot, if leader { LEADER } else { ALLY });
+                }
             }
         }
         self.light = Some(lights);
@@ -448,7 +474,16 @@ impl DisplayList {
     /// Opt in per host. Native comparison and diagnostics keep the unmodified
     /// command list unless they request the same presentation as the player.
     pub fn dungeon_lighting(&mut self, enabled: bool, art: Option<Box<dyn DungeonArt>>) {
-        self.light = enabled.then(|| Box::new(Lighting::new(art)));
+        // A pack update or a portrait-only toggle can happen between two
+        // guest steps. Keep the existing working buffers but no stale pose.
+        if !enabled {
+            self.light = None;
+        } else if let Some(light) = &mut self.light {
+            light.begin(false);
+            light.art = art;
+        } else {
+            self.light = Some(Box::new(Lighting::new(art)));
+        }
         self.discontinuity();
     }
 }
@@ -521,6 +556,12 @@ impl Lighting {
         }
         // Both components are reserved before removing a single native pixel.
         // Animation substitutions never promote an actor from the targeting grid.
+        let town = list.stats.kind == super::super::Kind::Ground;
+        let priority = if town {
+            piece.pose.map_or(3, |p| p.priority)
+        } else {
+            1
+        };
         let replacement = self
             .art
             .as_ref()
@@ -548,13 +589,17 @@ impl Lighting {
                     // A trimmed replacement can be wholly under a window
                     // while the original pose still has visible pixels.
                     && d.pixels.as_chunks::<4>().0.iter().enumerate().any(|(i, v)| {
-                        v[3] == 255 && unmasked(
+                        v[3] == 255 && accepts(
                             list,
                             foot.x - d.anchor_x + (i % d.width) as i32,
                             foot.y - d.anchor_y + (i / d.width) as i32,
+                            priority,
                         )
                     })
             });
+        if (town || list.view.target.native_art) && replacement.is_none() {
+            return;
+        }
         let (left, top, right, bottom) = if let Some(d) = &replacement {
             let l = foot.x - d.anchor_x;
             let t = foot.y - d.anchor_y;
@@ -573,7 +618,7 @@ impl Lighting {
                     (l.min(p.x), t.min(p.y), r.max(p.x + p.w), b.max(p.y + p.h))
                 })
         };
-        let outline = foot.member.is_some();
+        let outline = !list.view.target.native_art && foot.member.is_some();
         let substitute = replacement.is_some();
         // Allocate through a local cursor to avoid borrowing a drawing provider mutably.
         let old = (self.cursor, list.height);
@@ -592,7 +637,7 @@ impl Lighting {
                 for (j, row) in draw.pixels.chunks_exact(draw.width * 4).enumerate() {
                     let at = dest.at(list.width, 1, 1 + j as i32);
                     for (i, p) in row.as_chunks::<4>().0.iter().enumerate() {
-                        if p[3] == 255 && unmasked(list, left + i as i32, top + j as i32) {
+                        if p[3] == 255 && accepts(list, left + i as i32, top + j as i32, priority) {
                             list.pixels[at + i] = u32::from_le_bytes(*p);
                         }
                     }
@@ -722,12 +767,19 @@ impl Lighting {
 }
 
 fn unmasked(list: &DisplayList, x: i32, y: i32) -> bool {
+    accepts(list, x, y, 1)
+}
+
+fn accepts(list: &DisplayList, x: i32, y: i32, priority: u8) -> bool {
+    if list.view.target.native_art && (!(0..256).contains(&x) || !(0..192).contains(&y)) {
+        return false;
+    }
     let (a, b) = list.view.native_offset();
     let col = (a as i32 + x) as usize;
     let row = (b as i32 + y) as usize;
     col < list.view.source_width()
         && row < list.view.source_height()
-        && list.occupied[row * list.width + col] != 0
+        && list.occupied[row * list.width + col] >= priority
 }
 
 fn rim(list: &mut DisplayList, body: Patch, tint: u32) {

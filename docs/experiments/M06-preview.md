@@ -1,5 +1,11 @@
 # ANDROID-002 · Variante isolée pour la Thor
 
+## Preview 0.4.1-local · Code 16
+
+Le 30 décembre 2026, le [gestionnaire de visuels](GFX-026-visuels.md) ajoute une action de téléchargement à la pause. La seule permission du lecteur est `android.permission.INTERNET`. L’import de cartouche reste local, le démarrage et le jeu restent possibles hors ligne. La construction [vérifie](../../tools/android/build.ps1) les permissions compilées, l’interdiction du trafic en clair et la présence du point d’entrée JNI des visuels. Le diagnostic Android reste sans permission réseau.
+
+**VERIFIED, poste Windows x64, API 36, minimum 26.** Les sept entrées de l’APK ARM64 excluent cartouche, pack et sauvegarde. Les signatures v2 et v3, le certificat précédent, les alignements à 16 Kio et le contrôle de version passent. Les six comparaisons de l’import et les quatre vues des options ont tourné sur hôte. Aucun déploiement sur Thor. Contrôler le sélecteur de fichiers, la reprise et la mémoire physique séparément.
+
 ## Preview 0.4.0-local · Code 15
 
 Le 30 décembre 2026, le paquet ARM64 du lecteur réunit le [temps réel](QOL-005-temps-reel.md), la [sélection des sauvegardes](SLOT-005-selection.md), les [capacités rapides](QOL-004-losange.md) et les changements précédents. L’identité reste `org.skyfoundation.player.preview`. Le script de vérification accepte les anciens couples nom et numéro déjà connus, ainsi que le code 15 avec le nom 0.4.0-local. Le contrôle automatique rejette un nom contradictoire et le code 16.

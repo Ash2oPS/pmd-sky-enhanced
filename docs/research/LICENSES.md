@@ -1,5 +1,17 @@
 # Provenance, licences et vérification des paquets
 
+## Visuels fournis, 30 décembre 2026
+
+Le [lecteur du pack](../experiments/GFX-026-visuels.md) accepte un fichier local ou une adresse fournie explicitement. Les crédits intégraux restent dans les deux rapports privés avec leurs empreintes. L’index visible ne remplace pas ces rapports. Aucun contenu graphique du dépôt distant n’est embarqué dans les exécutables.
+
+Le client [ureq 3.6.1](https://docs.rs/ureq/3.6.1/ureq/) utilise [rustls](https://docs.rs/rustls/0.23.49/rustls/) avec le fournisseur AWS-LC. Les objets NASM précompilés proviennent du même paquet vérifié pour [MSVC x64](https://aws.github.io/aws-lc-rs/requirements/windows). Le certificat éphémère des essais HTTPS est produit par [rcgen](https://docs.rs/rcgen/0.14.12/rcgen/), uniquement en test.
+
+Après lecture des notices des versions verrouillées, [le contrôle](../../tools/deny.toml) autorise spécifiquement BSD-3-Clause pour [aws-lc-sys 0.48.0](https://docs.rs/crate/aws-lc-sys/0.48.0/source/LICENSE) et [subtle 2.6.1](https://docs.rs/crate/subtle/2.6.1/source/LICENSE). Conserver les avis et les conditions correspondantes lors d’une distribution. Pour [webpki-roots 1.0.12](https://docs.rs/crate/webpki-roots/1.0.12/source/LICENSE), fournir la [CDLA-Permissive-2.0](https://cdla.dev/permissive-2-0/) avec les données partagées. Ces décisions sont limitées aux trois versions et ne valent pas autorisation de diffuser un jeu.
+
+Le contrôle local OSV examine 3 388 avis et 206 paquets externes sans correspondance. Cargo-deny 0.22.3 passe les licences et les sources. Sept avertissements signalent des dépendances présentes en plusieurs versions. La couverture des outils reste celle du relevé ci-dessous.
+
+## Relevé initial
+
 **Revue du 27 décembre 2026.** Le dépôt est un développement indépendant non publié. Aucun choix de licence publique pour ses propres sources n’a été effectué. Les champs `publish = false` empêchent la publication ordinaire de ces paquets Cargo. Ils ne constituent pas une licence. Les [conseils GitHub](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/licensing-a-repository) et les [identifiants SPDX](https://spdx.org/licenses/) permettent de repérer les notices à étudier avant toute redistribution. Ce registre décrit les vérifications techniques réalisées. Une diffusion demanderait une analyse spécifique des droits et des conditions effectives.
 
 ## PMD Sprite Repository

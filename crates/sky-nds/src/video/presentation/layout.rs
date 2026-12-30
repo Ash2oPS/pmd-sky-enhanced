@@ -5,12 +5,26 @@ use super::{HEIGHT, MARGIN, MAX_SIDE, ONE, Scene, WIDTH};
 pub struct Surface {
     pub(super) width: i32,
     pub(super) height: i32,
+    pub(super) native_art: bool,
 }
 
 impl Surface {
     pub fn new(width: i32, height: i32) -> Option<Self> {
-        ((1..=16_384).contains(&width) && (1..=16_384).contains(&height))
-            .then_some(Self { width, height })
+        ((1..=16_384).contains(&width) && (1..=16_384).contains(&height)).then_some(Self {
+            width,
+            height,
+            native_art: false,
+        })
+    }
+
+    /// Dedicated 1:1 composition for a host using the two native screens.
+    /// A regular 4:3 surface still keeps the unmodified reference output.
+    pub const fn native_art() -> Self {
+        Self {
+            width: WIDTH as i32,
+            height: HEIGHT as i32,
+            native_art: true,
+        }
     }
     pub fn size(self) -> (i32, i32) {
         (self.width, self.height)
@@ -18,10 +32,11 @@ impl Surface {
     pub fn pixel_count(self) -> usize {
         self.width as usize * self.height as usize
     }
-    pub(super) fn can_expand(self) -> bool {
-        self.width >= WIDTH as i32
-            && self.height >= HEIGHT as i32
-            && self.width * 3 > self.height * 4
+    pub(super) fn can_compose(self) -> bool {
+        self.native_art
+            || self.width >= WIDTH as i32
+                && self.height >= HEIGHT as i32
+                && self.width * 3 > self.height * 4
     }
 }
 
@@ -108,7 +123,7 @@ impl Frame {
         Some(frame)
     }
     pub(super) fn place(camera: (i32, i32), bounds: (i32, i32), target: Surface) -> Option<Self> {
-        if !target.can_expand() {
+        if !target.can_compose() {
             return None;
         }
         let ceiling = (target.width / WIDTH as i32).min(target.height / HEIGHT as i32);

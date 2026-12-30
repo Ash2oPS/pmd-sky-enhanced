@@ -5,6 +5,8 @@ use super::{
     ACTOR_BYTES, Actor, Fragment, Ground, half, heap, heap_halfwords, shadows::Tables, word,
 };
 
+#[path = "edges/motion.rs"]
+mod motion;
 #[path = "edges/submitted.rs"]
 mod submitted;
 
@@ -307,7 +309,7 @@ impl Ground<'_> {
             || !(body.y..body.y + height).contains(&(actor.y - self.camera.1))
             || half(frame, 8) != 0x0c00
             || remaining > duration
-            || !clock_matches(self.ram, c, duration, s, 2, 8)?
+            || clock(self.ram, c, duration, s, 2, 8).is_none()
         {
             return None;
         }
@@ -389,14 +391,21 @@ fn active_frame<'a>(ram: &'a [u8], c: &[u8], frame: u16) -> Option<&'a [u8]> {
     heap_halfwords(ram, word(entries, position), 10)
 }
 
-fn clock_matches(
+struct Step {
+    index: u8,
+    count: u8,
+    elapsed: u16,
+    duration: u16,
+}
+
+fn clock(
     ram: &[u8],
     c: &[u8],
     duration: u16,
     frame: u16,
     active_limit: u32,
     sequence_limit: u32,
-) -> Option<bool> {
+) -> Option<Step> {
     let first = word(c, 0x48);
     let next = word(c, 0x4c);
     let advance = next.checked_sub(first)?;
@@ -419,8 +428,17 @@ fn clock_matches(
         let phase = heap_halfwords(ram, first.checked_add(offset)?, 12)?;
         if phase[0] == 0 {
             let elapsed = u32::from(half(c, 12)) + u32::from(half(c, 6));
-            let delta = elapsed.checked_sub(end?)?;
-            return Some(phase == [0; 12] && period > 0 && delta.is_multiple_of(period));
+            let end = end?;
+            let delta = elapsed.checked_sub(end)?;
+            if phase != [0; 12] || period == 0 || !delta.is_multiple_of(period) {
+                return None;
+            }
+            return Some(Step {
+                index: (advance / 12 - 1) as u8,
+                count: (offset / 12) as u8,
+                elapsed: end.checked_sub(u32::from(half(c, 6)))? as u16,
+                duration: period as u16,
+            });
         }
         if phase[1] != 0 || half(phase, 2) >= 1024 {
             return None;

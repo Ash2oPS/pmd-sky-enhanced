@@ -13,13 +13,14 @@ $classes = (New-Item -ItemType Directory -Force "$work/classes").FullName
 $sources = @(Get-ChildItem "$root/apps/android-player/src/*.java" -File | Select-Object -ExpandProperty FullName)
 Push-Location -LiteralPath $work
 try {
-    & "$($runtime.Jdk)/bin/javac.exe" '-J-XX:ActiveProcessorCount=2' "-J-Djava.io.tmpdir=$work" -encoding UTF-8 -proc:none -cp $runtime.Compile -d $classes @sources "$PSScriptRoot/OptionsActivityCheck.java" "$PSScriptRoot/PlayerOptionsCheck.java"
+    & "$($runtime.Jdk)/bin/javac.exe" '-J-XX:ActiveProcessorCount=2' "-J-Djava.io.tmpdir=$work" -encoding UTF-8 -proc:none -cp $runtime.Compile -d $classes @sources "$PSScriptRoot/OptionsActivityCheck.java" "$PSScriptRoot/PlayerOptionsCheck.java" "$PSScriptRoot/VisualOptionsCheck.java"
     if ($LASTEXITCODE) {throw 'Options test compilation failed'}
-    $argsJvm = @('-Djava.awt.headless=true', '-XX:ActiveProcessorCount=2', "-Djava.io.tmpdir=$work",
+    $argsJvm = @('--add-opens=java.base/java.io=ALL-UNNAMED', '-Djava.awt.headless=true',
+        '-XX:ActiveProcessorCount=2', "-Djava.io.tmpdir=$work",
         '-Drobolectric.offline=true', "-Drobolectric.dependency.dir=$($runtime.Runtime)")
     & "$($runtime.Jdk)/bin/java.exe" @argsJvm -cp $classes org.skyfoundation.player.PlayerOptionsCheck
     if ($LASTEXITCODE) {throw 'Options model checks failed'}
-    & "$($runtime.Jdk)/bin/java.exe" @argsJvm -cp "$classes;$($runtime.Run)" org.junit.runner.JUnitCore org.skyfoundation.player.OptionsActivityCheck
+    & "$($runtime.Jdk)/bin/java.exe" @argsJvm -cp "$classes;$($runtime.Run)" org.junit.runner.JUnitCore org.skyfoundation.player.OptionsActivityCheck org.skyfoundation.player.VisualOptionsCheck
     if ($LASTEXITCODE) {throw 'Options activity checks failed'}
 } finally {
     Pop-Location

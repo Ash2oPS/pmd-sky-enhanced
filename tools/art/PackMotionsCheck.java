@@ -241,6 +241,34 @@ public final class PackMotionsCheck {
         }
     }
 
+    // Three ranks of pure geometry. Each lower rank contributes an expression
+    // and an entire animation that are absent from all higher ranks.
+    private static void portableFixture(Path root) throws IOException {
+        String[] folders = {"0039", "0039/0001", "0039/0002"};
+        String[] moods = {"Normal", "Happy", "Sad"};
+        int[] indices = {0, 1, 7};
+        for (int i = 0; i < folders.length; i++) {
+            Path faces = Files.createDirectories(root.resolve("portrait").resolve(folders[i]));
+            Path sprite = Files.createDirectories(root.resolve("sprite").resolve(folders[i]));
+            for (Path dir : new Path[] {faces, sprite}) {
+                Files.writeString(dir.resolve("credits.txt"), "Geometry contributor " + i + "\n");
+            }
+            StringBuilder body = new StringBuilder();
+            for (int j = 0; j < folders.length - i; j++) {
+                BufferedImage dot = new BufferedImage(40, 40, BufferedImage.TYPE_INT_ARGB);
+                dot.setRGB(19, 20, 0xff000000 | (i + 1) << 16 | j);
+                png(faces.resolve(moods[j] + ".png"), dot);
+                String name = "Test" + indices[j];
+                body.append(anim(name, indices[j], 2));
+                sheets(sprite, name, 2, 8, 10 * (i + 1) + j);
+            }
+            Files.writeString(sprite.resolve("AnimData.xml"), doc(body.toString()));
+        }
+        Files.writeString(root.resolve("tracker.json"), """
+                {"0039":{"subgroups":{"0001":{"name":"AltColor"},"0002":{"name":"Alternate"}}}}
+                """);
+    }
+
     private static void teamFixture(Path root) throws IOException {
         int seed = 60;
         for (String id : new String[] {"0656", "0745", "0745/0002", "0745/0003"}) {
@@ -469,10 +497,15 @@ public final class PackMotionsCheck {
     }
 
     public static void main(String[] args) throws Exception {
-        if (args.length == 2 && args[0].equals("--team-fixture")) {
+        if (args.length == 2 && (args[0].equals("--team-fixture") || args[0].equals("--pack-fixture"))) {
             Path root = PackFaces.local(args[1]);
             check(root.getParent() != null, "expected a new directory");
             PackFaces.inspect(root.getParent(), true, false);
+            if (args[0].equals("--pack-fixture")) {
+                portableFixture(Files.createDirectory(root));
+                System.out.println("PASS pack fixture ranks=3");
+                return;
+            }
             teamFixture(Files.createDirectory(root));
             System.out.println("PASS team fixture forms=4");
             return;

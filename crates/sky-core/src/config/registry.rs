@@ -113,6 +113,9 @@ options! {
     Nuzlocke "rules.nuzlocke" false Reload Rules Low [] [];
     CustomRules "rules.custom" false Reload Rules Medium [] [];
     Realtime "dungeon.realtime" false Now Pace Low [] [];
+    Portraits "graphics.portraits" false Now View Medium [] [FillPortraits];
+    FillPortraits "graphics.fill_portraits" false Now View Medium [] [Portraits];
+    Sprites "graphics.sprites" false Now View High [] [];
 }
 
 impl Feature {

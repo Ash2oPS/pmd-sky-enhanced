@@ -1,0 +1,23 @@
+[package]
+name = "sky-art"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+sky-nds = { path = "../sky-nds" }
+sha2.workspace = true
+ureq = { version = "=3.6.1", default-features = false, features = ["rustls"] }
+
+[target.'cfg(all(windows, target_arch = "x86_64"))'.dependencies]
+# The stock MSVC toolchain need not include a separate assembler.
+aws-lc-rs = { version = "1.20", features = ["prebuilt-nasm"] }
+
+[dev-dependencies]
+tempfile = "3.27.0"
+rcgen = { version = "=0.14.12", default-features = false, features = ["aws_lc_rs"] }
+rustls = { version = "0.23.49", default-features = false, features = ["aws_lc_rs", "std"] }

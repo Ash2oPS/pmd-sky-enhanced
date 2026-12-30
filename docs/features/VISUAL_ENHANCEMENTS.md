@@ -2,6 +2,10 @@
 
 Le [menu de référence](../experiments/M03-video.md) sert de témoin au rendu sans transformation. Une substitution visuelle doit conserver la priorité du curseur, le texte et les pixels des plans non modifiés.
 
+## Portraits et sprites facultatifs
+
+Le [gestionnaire de visuels](../experiments/GFX-026-visuels.md) de la pause sépare l’installation des choix de rendu. Le mode **Compléter** vérifie chaque expression précise de la cartouche avant de consulter le pack. Le mode **Pack** donne la priorité aux dessins installés. Pour les animations, une pose incertaine garde son rendu natif. Préparer les variantes par forme exacte dans l’ordre Alternate, AltColor puis classique. La cartouche reste la dernière source de repli.
+
 **Spécification fonctionnelle.** Le joueur ouvre les réglages graphiques depuis les paramètres généraux ou le menu de pause. Il choisit le panneau à régler, examine le résultat à la taille réelle, compare à l’original, puis applique ou annule. Les options non compatibles indiquent la raison et le cadrage de repli. La préparation d’une autre scène ou d’un pack attend une transition sûre. Les parcours restent à maqueter et à valider avant réalisation.
 
 **M01.** La [référence native](../experiments/EXP-0031-native-video.md) vérifie la composition des deux écrans sur des motifs synthétiques. L’équivalence d’un effet Enhanced demande encore une comparaison en situation.

@@ -1,8 +1,8 @@
 //! Current-frame evidence for a body clipped independently of its shadow.
 //! Keep the separate stationary crossing strictly dependent on a prior pair.
 use super::{
-    ACTOR_BYTES, Actor, Fragment, Ground, Pulse, Tables, active_frame, clock_matches, colors_match,
-    half, heap, heap_halfwords, opaque_actor, pixels_match, word,
+    ACTOR_BYTES, Actor, Fragment, Ground, Pulse, Tables, active_frame, clock, colors_match, half,
+    heap, heap_halfwords, opaque_actor, pixels_match, word,
 };
 
 fn outside(p: Fragment) -> bool {
@@ -155,7 +155,7 @@ impl Ground<'_> {
             || word(c, 0x28) != 0
             || word(c, 0x2c) != 0
             || word(c, 0x6c) != 0
-            || !clock_matches(self.ram, c, duration, frame, 12, 12)?
+            || clock(self.ram, c, duration, frame, 12, 12).is_none()
         {
             return None;
         }

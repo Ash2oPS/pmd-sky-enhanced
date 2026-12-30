@@ -1,10 +1,12 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="org.skyfoundation.player" android:versionCode="15" android:versionName="0.4.0-local">
+    package="org.skyfoundation.player" android:versionCode="16" android:versionName="0.4.1-local">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="36" />
+    <!-- Explicitly selected visual updates only. No account or network-state permission. -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <uses-feature android:name="android.hardware.gamepad" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <!-- Local development only. The system picker grants read access to a single file. -->
-    <application android:allowBackup="false" android:debuggable="true"
+    <application android:allowBackup="false" android:debuggable="true" android:usesCleartextTraffic="false"
         android:extractNativeLibs="false" android:label="Sky Player"
         android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen">
         <activity android:name="org.skyfoundation.player.PlayerActivity" android:screenOrientation="sensorLandscape"

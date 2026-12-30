@@ -9,16 +9,16 @@ Ce document est produit à partir de [backlog.json](backlog.json), source de vé
 | Priorité | BACKLOG | READY | IN_PROGRESS | BLOCKED | REVIEW | DONE | Total |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | P0 | 24 | 0 | 0 | 1 | 0 | 43 | 68 |
-| P1 | 40 | 0 | 0 | 5 | 2 | 25 | 72 |
+| P1 | 40 | 0 | 0 | 5 | 2 | 26 | 73 |
 | P2 | 17 | 0 | 0 | 1 | 0 | 10 | 28 |
 | P3 | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| Total | 82 | 0 | 0 | 7 | 2 | 78 | 169 |
+| Total | 82 | 0 | 0 | 7 | 2 | 79 | 170 |
 
 ## Progression
 
 | Jalon | Terminées | Prêtes | Bloquées explicitement | Total | Sortie attendue |
 |---|---:|---:|---:|---:|---|
-| M00 · Fondation vérifiable | 44 | 0 | 2 | 47 | L’audit, les expériences bornées, les outils et la reprise autonome sont vérifiés dans le dépôt. |
+| M00 · Fondation vérifiable | 45 | 0 | 2 | 48 | L’audit, les expériences bornées, les outils et la reprise autonome sont vérifiés dans le dépôt. |
 | M01 · Référence et bus européen | 16 | 0 | 1 | 17 | Les deux processeurs, les accès et les échéances ont un contrat testable avec première divergence localisée. |
 | M02 · Démarrage reproductible | 8 | 0 | 0 | 8 | Le démarrage local EU rejoint une boucle vidéo sans attente factice, avec trace comparable sur PC. |
 | M03 · Menu d’origine sur PC | 6 | 0 | 1 | 7 | Le menu répond en français, les deux images et les commandes concordent avec la référence. |
@@ -45,12 +45,12 @@ Les exigences sont détaillées dans [REQUIREMENTS](../REQUIREMENTS.md). Les lie
 | §3 | [RES-001](#res-001), [DOC-001](#doc-001), [ROM-004](#rom-004), [SIM-003](#sim-003), [GFX-004](#gfx-004), [ROM-005](#rom-005), [AUDIO-003](#audio-003), [GAME-001](#game-001), [TEST-004](#test-004), [GAME-002](#game-002), [GAME-003](#game-003), [SAVE-004](#save-004), [GAME-004](#game-004), [GAME-005](#game-005), [GAME-006](#game-006), [GAME-007](#game-007), [TEST-005](#test-005), [THOR-003](#thor-003), [GAME-008](#game-008), [GAME-009](#game-009), [SKY-001](#sky-001), [SKY-002](#sky-002), [GFX-006](#gfx-006), [UI-003](#ui-003), [QOL-002](#qol-002), [QOL-003](#qol-003), [GAME-010](#game-010), [GAME-011](#game-011), [QA-001](#qa-001), [QA-002](#qa-002), [REL-003](#rel-003) |
 | §4 | [RES-001](#res-001), [BUILD-001](#build-001), [DOC-001](#doc-001) |
 | §5 | [BUILD-001](#build-001), [LIC-001](#lic-001), [RUST-001](#rust-001), [EXEC-001](#exec-001), [FFI-001](#ffi-001), [MEM-001](#mem-001), [EXEC-003](#exec-003), [ANDROID-001](#android-001), [PERF-001](#perf-001), [EXEC-004](#exec-004), [CORE-001](#core-001), [EXEC-005](#exec-005), [MEM-004](#mem-004), [EXEC-007](#exec-007), [CORE-002](#core-002), [PERF-003](#perf-003), [EXEC-008](#exec-008), [ANDROID-003](#android-003), [PERF-004](#perf-004), [SKY-004](#sky-004), [REL-001](#rel-001), [REL-004](#rel-004) |
-| §6 | [EXEC-003](#exec-003), [THOR-001](#thor-001), [GFX-001](#gfx-001), [GFX-002](#gfx-002), [GFX-012](#gfx-012), [GFX-013](#gfx-013), [GFX-024](#gfx-024), [GFX-025](#gfx-025), [GFX-014](#gfx-014), [GFX-015](#gfx-015), [GFX-016](#gfx-016), [GFX-017](#gfx-017), [GFX-018](#gfx-018), [GFX-019](#gfx-019), [PERF-001](#perf-001), [EXEC-007](#exec-007), [PERF-002](#perf-002), [TEST-004](#test-004), [PERF-009](#perf-009), [PERF-003](#perf-003), [EXEC-008](#exec-008), [TEST-005](#test-005), [THOR-002](#thor-002), [PERF-004](#perf-004), [THOR-003](#thor-003), [GAME-009](#game-009), [FF-003](#ff-003), [PERF-005](#perf-005), [GFX-005](#gfx-005), [GFX-007](#gfx-007), [GFX-008](#gfx-008), [GFX-009](#gfx-009), [GFX-010](#gfx-010), [GFX-011](#gfx-011), [DISPLAY-004](#display-004), [PERF-006](#perf-006), [PERF-007](#perf-007), [TEST-006](#test-006), [QA-002](#qa-002), [PERF-008](#perf-008), [TEST-007](#test-007), [REL-003](#rel-003), [REL-004](#rel-004), [QA-003](#qa-003), [BAL-001](#bal-001), [BAL-002](#bal-002), [BAL-003](#bal-003), [BAL-004](#bal-004), [GFX-020](#gfx-020), [GFX-021](#gfx-021), [GFX-022](#gfx-022), [GFX-023](#gfx-023) |
+| §6 | [EXEC-003](#exec-003), [THOR-001](#thor-001), [GFX-001](#gfx-001), [GFX-002](#gfx-002), [GFX-012](#gfx-012), [GFX-013](#gfx-013), [GFX-024](#gfx-024), [GFX-025](#gfx-025), [GFX-026](#gfx-026), [GFX-014](#gfx-014), [GFX-015](#gfx-015), [GFX-016](#gfx-016), [GFX-017](#gfx-017), [GFX-018](#gfx-018), [GFX-019](#gfx-019), [PERF-001](#perf-001), [EXEC-007](#exec-007), [PERF-002](#perf-002), [TEST-004](#test-004), [PERF-009](#perf-009), [PERF-003](#perf-003), [EXEC-008](#exec-008), [TEST-005](#test-005), [THOR-002](#thor-002), [PERF-004](#perf-004), [THOR-003](#thor-003), [GAME-009](#game-009), [FF-003](#ff-003), [PERF-005](#perf-005), [GFX-005](#gfx-005), [GFX-007](#gfx-007), [GFX-008](#gfx-008), [GFX-009](#gfx-009), [GFX-010](#gfx-010), [GFX-011](#gfx-011), [DISPLAY-004](#display-004), [PERF-006](#perf-006), [PERF-007](#perf-007), [TEST-006](#test-006), [QA-002](#qa-002), [PERF-008](#perf-008), [TEST-007](#test-007), [REL-003](#rel-003), [REL-004](#rel-004), [QA-003](#qa-003), [BAL-001](#bal-001), [BAL-002](#bal-002), [BAL-003](#bal-003), [BAL-004](#bal-004), [GFX-020](#gfx-020), [GFX-021](#gfx-021), [GFX-022](#gfx-022), [GFX-023](#gfx-023) |
 | §7 | [BUILD-001](#build-001), [ANDROID-001](#android-001), [THOR-001](#thor-001), [DISPLAY-001](#display-001), [GFX-001](#gfx-001), [SAVE-002](#save-002), [GFX-003](#gfx-003), [AUDIO-002](#audio-002), [DISPLAY-002](#display-002), [GAME-001](#game-001), [GAME-004](#game-004), [ANDROID-002](#android-002), [ANDROID-003](#android-003), [DISPLAY-003](#display-003), [INPUT-003](#input-003), [AUDIO-004](#audio-004), [THOR-002](#thor-002), [PERF-004](#perf-004), [THOR-003](#thor-003), [ANDROID-004](#android-004), [DISPLAY-004](#display-004), [INPUT-004](#input-004), [PERF-006](#perf-006), [PERF-008](#perf-008), [REL-001](#rel-001), [REL-002](#rel-002), [REL-003](#rel-003) |
 | §8 | [DISPLAY-001](#display-001), [INPUT-001](#input-001), [GFX-003](#gfx-003), [GFX-004](#gfx-004), [DISPLAY-002](#display-002), [INPUT-002](#input-002), [GAME-001](#game-001), [DISPLAY-003](#display-003), [INPUT-003](#input-003), [THOR-002](#thor-002), [THOR-003](#thor-003), [GFX-005](#gfx-005), [GFX-006](#gfx-006), [DISPLAY-004](#display-004), [UI-001](#ui-001), [UI-002](#ui-002), [UI-003](#ui-003), [INV-001](#inv-001), [MAP-001](#map-001), [GAME-011](#game-011), [QA-001](#qa-001), [QA-002](#qa-002) |
-| §9 | [GFX-001](#gfx-001), [GFX-002](#gfx-002), [GFX-012](#gfx-012), [GFX-013](#gfx-013), [GFX-024](#gfx-024), [GFX-025](#gfx-025), [GFX-014](#gfx-014), [GFX-015](#gfx-015), [GFX-016](#gfx-016), [GFX-017](#gfx-017), [GFX-018](#gfx-018), [GFX-019](#gfx-019), [GFX-003](#gfx-003), [GFX-004](#gfx-004), [DISPLAY-003](#display-003), [GFX-005](#gfx-005), [GFX-006](#gfx-006), [GFX-007](#gfx-007), [GFX-008](#gfx-008), [GFX-009](#gfx-009), [GFX-010](#gfx-010), [GFX-011](#gfx-011), [DISPLAY-004](#display-004), [QA-002](#qa-002), [PERF-008](#perf-008), [GFX-020](#gfx-020), [GFX-021](#gfx-021), [GFX-022](#gfx-022), [GFX-023](#gfx-023) |
+| §9 | [GFX-001](#gfx-001), [GFX-002](#gfx-002), [GFX-012](#gfx-012), [GFX-013](#gfx-013), [GFX-024](#gfx-024), [GFX-025](#gfx-025), [GFX-026](#gfx-026), [GFX-014](#gfx-014), [GFX-015](#gfx-015), [GFX-016](#gfx-016), [GFX-017](#gfx-017), [GFX-018](#gfx-018), [GFX-019](#gfx-019), [GFX-003](#gfx-003), [GFX-004](#gfx-004), [DISPLAY-003](#display-003), [GFX-005](#gfx-005), [GFX-006](#gfx-006), [GFX-007](#gfx-007), [GFX-008](#gfx-008), [GFX-009](#gfx-009), [GFX-010](#gfx-010), [GFX-011](#gfx-011), [DISPLAY-004](#display-004), [QA-002](#qa-002), [PERF-008](#perf-008), [GFX-020](#gfx-020), [GFX-021](#gfx-021), [GFX-022](#gfx-022), [GFX-023](#gfx-023) |
 | §10 | [DISPLAY-002](#display-002), [ROM-005](#rom-005), [GAME-002](#game-002), [SLOT-005](#slot-005), [SLOT-002](#slot-002), [GAME-008](#game-008), [MOD-001](#mod-001), [UI-001](#ui-001), [UI-002](#ui-002), [UI-003](#ui-003), [MOD-003](#mod-003), [CONFIG-002](#config-002), [INV-001](#inv-001), [MAP-001](#map-001), [ACH-004](#ach-004), [PERF-007](#perf-007), [QA-001](#qa-001), [QA-002](#qa-002) |
-| §11 | [GAME-002](#game-002), [GAME-003](#game-003), [GAME-006](#game-006), [GAME-007](#game-007), [GAME-008](#game-008), [FF-002](#ff-002), [SKY-002](#sky-002), [UI-002](#ui-002), [QOL-004](#qol-004), [QOL-005](#qol-005), [QOL-001](#qol-001), [QOL-002](#qol-002), [QOL-003](#qol-003), [INV-001](#inv-001), [MAP-001](#map-001), [RULE-001](#rule-001), [QA-001](#qa-001) |
+| §11 | [GFX-026](#gfx-026), [GAME-002](#game-002), [GAME-003](#game-003), [GAME-006](#game-006), [GAME-007](#game-007), [GAME-008](#game-008), [FF-002](#ff-002), [SKY-002](#sky-002), [UI-002](#ui-002), [QOL-004](#qol-004), [QOL-005](#qol-005), [QOL-001](#qol-001), [QOL-002](#qol-002), [QOL-003](#qol-003), [INV-001](#inv-001), [MAP-001](#map-001), [RULE-001](#rule-001), [QA-001](#qa-001) |
 | §12 | [TIME-001](#time-001), [SIM-001](#sim-001), [AUDIO-001](#audio-001), [TIME-002](#time-002), [SIM-002](#sim-002), [AUDIO-002](#audio-002), [MEM-004](#mem-004), [SIM-003](#sim-003), [REPLAY-001](#replay-001), [AUDIO-003](#audio-003), [REPLAY-002](#replay-002), [GAME-005](#game-005), [AUDIO-004](#audio-004), [REPLAY-003](#replay-003), [FF-001](#ff-001), [FF-002](#ff-002), [AUDIO-005](#audio-005), [FF-003](#ff-003), [PERF-005](#perf-005), [GFX-007](#gfx-007), [QOL-002](#qol-002), [STATS-001](#stats-001), [PERF-006](#perf-006), [PERF-008](#perf-008) |
 | §13 | [SAVE-001](#save-001), [SAVE-002](#save-002), [SAVE-003](#save-003), [SAVE-004](#save-004), [SLOT-001](#slot-001), [GAME-004](#game-004), [GAME-007](#game-007), [ANDROID-002](#android-002), [ANDROID-003](#android-003), [THOR-002](#thor-002), [THOR-003](#thor-003), [SAVE-005](#save-005), [SAVE-006](#save-006), [SAVE-007](#save-007), [SLOT-005](#slot-005), [SLOT-002](#slot-002), [SLOT-003](#slot-003), [ANDROID-004](#android-004), [SLOT-004](#slot-004), [GAME-009](#game-009), [SKY-003](#sky-003), [SKY-004](#sky-004), [SAVE-008](#save-008), [ACH-002](#ach-002), [GAME-010](#game-010), [GAME-011](#game-011), [QA-001](#qa-001), [TEST-007](#test-007), [REL-002](#rel-002), [REL-003](#rel-003), [QA-003](#qa-003) |
 | §14 | [ACH-001](#ach-001), [SKY-003](#sky-003), [SAVE-008](#save-008), [ACH-002](#ach-002), [ACH-003](#ach-003), [STATS-001](#stats-001), [ACH-004](#ach-004), [RULE-001](#rule-001), [RAND-001](#rand-001), [RULE-002](#rule-002), [QA-001](#qa-001) |
@@ -139,6 +139,9 @@ Les exigences sont détaillées dans [REQUIREMENTS](../REQUIREMENTS.md). Les lie
 | `rules.nuzlocke` | [RULE-002](#rule-002) |
 | `rules.custom` | [RULE-002](#rule-002) |
 | `dungeon.realtime` | [QOL-005](#qol-005) |
+| `graphics.portraits` | [GFX-026](#gfx-026) |
+| `graphics.fill_portraits` | [GFX-026](#gfx-026) |
+| `graphics.sprites` | [GFX-026](#gfx-026) |
 
 ## M00 · Fondation vérifiable
 
@@ -560,6 +563,25 @@ Permettre de regarder un peu plus loin dans les décors 3D, y compris les donjon
 - **Résultats disponibles.** [docs/experiments/GFX-025-camera.md](../../docs/experiments/GFX-025-camera.md)
 - **Documentation à tenir à jour.** [docs/features/VISUAL_ENHANCEMENTS.md](../../docs/features/VISUAL_ENHANCEMENTS.md)
 
+### GFX-026
+
+**P1 · DONE · Rendu et composition** — Installer et activer un pack de visuels depuis la pause
+
+Télécharger ou ouvrir un pack fourni, compléter ou changer les portraits et choisir les sprites séparément.
+
+- **But.** Garder la cartouche et les parties intactes, rendre les changements réversibles hors ligne.
+- **Dépendances.** [GFX-020](#gfx-020)
+- **Prérequis.** Maquette des options approuvée le 30 décembre. Un pack de contrôle synthétique et la cartouche locale.
+- **Approche.** Séparer transfert, validation et activation. Partager les lecteurs des animations et des portraits entre Windows et Android.
+- **Fichiers connus.** [crates/sky-art](../../crates/sky-art), [crates/sky-core](../../crates/sky-core), [apps/android-player](../../apps/android-player), [apps/desktop-player](../../apps/desktop-player), [tools/art](../../tools/art)
+- **Complexité XL et incertitude forte.** Transfert interrompu, mauvais rattachement à une forme, altération des choix du joueur et blocage de la simulation.
+- **Performance.** Télécharger et vérifier sur un fil distinct. Ne lire aucun fichier par image.
+- **Critère.** Installer et mettre à jour depuis les options, reprendre, annuler, consulter les crédits et retrouver les dessins natifs sur les deux lecteurs. Vérifier séparément le matériel.
+- **Contrôle.** Comparer les quatre écrans approuvés, rejouer les commandes et le rendu avec motifs de contrôle, vérifier le retour à l’origine et les échecs de transfert.
+- **Preuve attendue.** Relevé des tests, comparaisons des écrans sur hôte, compilation du lecteur Windows et du lecteur ARM64.
+- **Résultats disponibles.** [docs/experiments/GFX-026-visuels.md](../../docs/experiments/GFX-026-visuels.md)
+- **Documentation à tenir à jour.** [docs/features/VISUAL_ENHANCEMENTS.md](../../docs/features/VISUAL_ENHANCEMENTS.md), [docs/architecture/CONFIGURATION.md](../../docs/architecture/CONFIGURATION.md), [docs/architecture/UI.md](../../docs/architecture/UI.md)
+
 ### GFX-014
 
 **P2 · DONE · Rendu et composition** — Éclairer les donjons selon le lieu et l’étage
@@ -718,10 +740,10 @@ Conserver Original et activer Enhanced par défaut avec Enhanced+ en option.
 
 Reproduire la maquette approuvée sur le second écran et conserver la session.
 
-- **But.** Changer le profil sonore, le rendu et le rythme des donjons depuis la manette ou le tactile.
+- **But.** Changer le profil sonore, le rendu, les visuels et le rythme des donjons depuis la manette ou le tactile.
 - **Dépendances.** [AUDIO-001](#audio-001)
-- **Blocage.** Comparer le panneau à cinq réglages sur la Thor à 1 240 × 1 080. Éprouver le changement de rythme, R2 en mode DS et adaptatif, le retrait de la manette et la reprise en jeu.
-- **Prérequis.** Maquette validée avec cinq réglages, aide et actions A et B.
+- **Blocage.** Sur la Thor à 1 240 × 1 080, vérifier les six lignes, le sélecteur de pack, le transfert et la bascule des visuels. Éprouver le rythme, R2 en mode DS et adaptatif, le retrait de la manette et la reprise en jeu.
+- **Prérequis.** Maquette validée avec six lignes, aide, gestion des visuels et actions A et B.
 - **Approche.** Suspendre le moteur à la frontière des images et changer la sortie avant la reprise.
 - **Fichiers connus.** [apps/android-player](../../apps/android-player), [crates/sky-nds](../../crates/sky-nds), [tools/android/tests/options-host.ps1](../../tools/android/tests/options-host.ps1), [tools/android/tests/OptionsActivityCheck.java](../../tools/android/tests/OptionsActivityCheck.java), [tools/android/tests/options-paint.ps1](../../tools/android/tests/options-paint.ps1), [tools/android/tests/OptionsPaintCheck.java](../../tools/android/tests/OptionsPaintCheck.java)
 - **Complexité M et incertitude moyenne.** Une entrée peut traverser le menu ou la piste peut reprendre au mauvais débit.
@@ -729,7 +751,7 @@ Reproduire la maquette approuvée sur le second écran et conserver la session.
 - **Critère.** Les choix sont réversibles avant validation. Les raccourcis isolés restent disponibles. Le son change sans recharger la machine.
 - **Contrôle.** Tester la combinaison, les limites tactiles, les profils et les rendus. Vérifier le paquet installé.
 - **Preuve attendue.** Comparaison locale à taille égale et contrôles sans données personnelles.
-- **Résultats disponibles.** [docs/experiments/EXP-0081-options.md](../../docs/experiments/EXP-0081-options.md), [docs/experiments/M00-profiles.md](../../docs/experiments/M00-profiles.md), [docs/experiments/M00-options-host.md](../../docs/experiments/M00-options-host.md), [docs/experiments/M00-options-paint.md](../../docs/experiments/M00-options-paint.md), [docs/experiments/QOL-005-temps-reel.md](../../docs/experiments/QOL-005-temps-reel.md)
+- **Résultats disponibles.** [docs/experiments/EXP-0081-options.md](../../docs/experiments/EXP-0081-options.md), [docs/experiments/M00-profiles.md](../../docs/experiments/M00-profiles.md), [docs/experiments/M00-options-host.md](../../docs/experiments/M00-options-host.md), [docs/experiments/M00-options-paint.md](../../docs/experiments/M00-options-paint.md), [docs/experiments/QOL-005-temps-reel.md](../../docs/experiments/QOL-005-temps-reel.md), [docs/experiments/GFX-026-visuels.md](../../docs/experiments/GFX-026-visuels.md)
 - **Documentation à tenir à jour.** [docs/architecture/AUDIO.md](../../docs/architecture/AUDIO.md), [docs/architecture/INPUT.md](../../docs/architecture/INPUT.md)
 
 ### SAVE-001
@@ -1912,7 +1934,7 @@ Produire un paquet de test distinct du laboratoire avec entrée explicite du mat
 
 - **But.** Démarrer la version EU sur ARM64 sans incorporer de ressource dans Git ou l’APK générique.
 - **Dépendances.** [ANDROID-001](#android-001), [SAVE-002](#save-002), [GAME-001](#game-001)
-- **Blocage.** Installer Preview 0.4.0 sur la Thor dès que les deux écrans sont à l’accueil éveillé. Tester sur une installation vierge le sélecteur, le refus, l’annulation et la reprise hors ligne, sans effacer les données du joueur.
+- **Blocage.** Installer Preview 0.4.1 sur la Thor dès que les deux écrans sont à l’accueil éveillé. Tester sur une installation vierge le sélecteur, le refus, l’annulation et la reprise hors ligne, sans effacer les données du joueur.
 - **Prérequis.** Choisir explicitement l’appareil autorisé. Attendre la disponibilité avant d’ouvrir une activité.
 - **Approche.** Valider la maquette d’import avant l’interface. Utiliser le sélecteur système, vérifier l’image dans le stockage privé et isoler tout produit local généré.
 - **Fichiers connus.** [apps/android-lab](../../apps/android-lab), [tools/android](../../tools/android), [apps/android-player/src/CartridgeImport.java](../../apps/android-player/src/CartridgeImport.java), [apps/android-player/src/cartridge.rs](../../apps/android-player/src/cartridge.rs), [apps/android-player/src/ImportActivity.java](../../apps/android-player/src/ImportActivity.java), [apps/android-player/src/ImportView.java](../../apps/android-player/src/ImportView.java)

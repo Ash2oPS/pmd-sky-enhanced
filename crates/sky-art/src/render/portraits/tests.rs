@@ -1,3 +1,4 @@
+//! Guest-time party reactions and transitions.
 use super::*;
 
 fn member(hp: u16, level: u8) -> Member {

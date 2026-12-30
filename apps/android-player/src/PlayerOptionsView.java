@@ -30,6 +30,16 @@ final class PlayerOptionsView extends View {
     void transition(boolean opening) {
         if (!android.animation.ValueAnimator.areAnimatorsEnabled()) return;
         AlphaAnimation fade = new AlphaAnimation(opening ? 0f : 1f, opening ? 1f : 0f);
+        animate(fade, opening);
+    }
+
+    void pageChanged(boolean entering) {
+        if (android.animation.ValueAnimator.areAnimatorsEnabled()) {
+            animate(new AlphaAnimation(.55f, 1f), entering);
+        }
+    }
+
+    private void animate(AlphaAnimation fade, boolean opening) {
         fade.setDuration(opening ? 95 : 85);
         fade.setInterpolator(new DecelerateInterpolator());
         startAnimation(fade);
@@ -55,7 +65,9 @@ final class PlayerOptionsView extends View {
     }
 
     private int hit(float x, float y, float s) {
-        return PlayerOptions.hit((x - getWidth()/2f)/s + 620, (y - getHeight()/2f)/s + 540);
+        x = (x - getWidth()/2f)/s + 620;
+        y = (y - getHeight()/2f)/s + 540;
+        return options.art.page == PlayerVisuals.OPTIONS ? PlayerOptions.hit(x, y) : options.art.hit(x, y);
     }
 
     @Override public boolean onTouchEvent(MotionEvent event) {
@@ -81,7 +93,8 @@ final class PlayerOptionsView extends View {
         } else if (action == MotionEvent.ACTION_UP) {
             if (pressed == hit && hit >= 0) {
                 int result = options.tap(hit);
-                if (result != PlayerOptions.NONE) owner.finishOptions(result == PlayerOptions.APPLY);
+                if (result == PlayerVisuals.PICK) owner.pickVisuals();
+                else if (result != PlayerOptions.NONE) owner.finishOptions(result == PlayerOptions.APPLY);
                 else invalidate();
             }
             cancelTouch();

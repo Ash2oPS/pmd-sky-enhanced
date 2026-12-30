@@ -61,7 +61,10 @@ if ($BuildPlayer) {
     $launcher = @($activities | Where-Object { $_.GetAttribute('name',$ns) -ceq 'org.skyfoundation.player.ImportActivity' })
     $player = @($activities | Where-Object { $_.GetAttribute('name',$ns) -ceq 'org.skyfoundation.player.PlayerActivity' })
     if ($base.GetAttribute('package') -cne 'org.skyfoundation.player' -or
-        $base.GetAttribute('versionCode',$ns) -cne '15' -or $base.GetAttribute('versionName',$ns) -cne '0.4.0-local' -or
+        $base.GetAttribute('versionCode',$ns) -cne '16' -or $base.GetAttribute('versionName',$ns) -cne '0.4.1-local' -or
+        $app.GetAttribute('usesCleartextTraffic',$ns) -cne 'false' -or
+        @($base.SelectNodes('uses-permission')).Count -ne 1 -or
+        $base.SelectSingleNode('uses-permission').GetAttribute('name',$ns) -cne 'android.permission.INTERNET' -or
         $app.GetAttribute('label',$ns) -cne 'Sky Player' -or $activities.Count -ne 2 -or
         $launcher.Count -ne 1 -or $launcher[0].GetAttribute('exported',$ns) -cne 'true' -or
         $player.Count -ne 1 -or $player[0].GetAttribute('exported',$ns) -cne 'false') {
@@ -110,9 +113,12 @@ Invoke-SkyCommand "$buildTools/apksigner.bat" @('sign','--ks',$key,'--ks-pass',$
 Invoke-SkyCommand "$buildTools/apksigner.bat" @('verify','--verbose',"$work/signed.apk")
 Invoke-SkyCommand "$buildTools/zipalign.exe" @('-c','-P','16','4',"$work/signed.apk")
 $badging = Invoke-SkyCommand "$buildTools/aapt.exe" @('dump','badging',"$work/signed.apk")
-$version = if ($BuildPlayer) { 15 } else { 1 }
+$version = if ($BuildPlayer) { 16 } else { 1 }
+$permissions = @($badging -clike 'uses-permission*')
 if (-not ($badging -like "package: name='$package' versionCode='$version'*") -or
-    -not ($badging -eq "native-code: 'arm64-v8a'") -or ($badging -like 'uses-permission*')) {
+    -not ($badging -eq "native-code: 'arm64-v8a'") -or
+    $permissions.Count -ne [int]$BuildPlayer.IsPresent -or
+    ($BuildPlayer -and $permissions[0] -cne "uses-permission: name='android.permission.INTERNET'")) {
     $badging
     throw 'Unexpected application identity, ABI or permission.'
 }
@@ -122,18 +128,18 @@ if ($BuildPlayer) {
     # aapt badging returns an empty label for a literal without a strings
     # resource. Check the single label in the compiled manifest itself.
     $labels = @($manifest -cmatch '^\s*A: android:label\(')
-    if (-not ($badging -clike "package: name='$package' versionCode='15' versionName='0.4.0-local'*") -or
+    if (-not ($badging -clike "package: name='$package' versionCode='16' versionName='0.4.1-local'*") -or
         $labels.Count -ne 1 -or $labels[0] -cnotmatch ('^\s*A: android:label\(0x01010001\)="' + [regex]::Escape($label) + '"(?:\s|$)') -or
         -not ($badging -clike "launchable-activity: name='org.skyfoundation.player.ImportActivity'*") -or
         -not ($manifest -match 'android.intent.category.LAUNCHER') -or
-        ($manifest -match 'android.permission.|SaveProbeReceiver|LabActivity')) {
+        ($manifest -match 'android\.permission\.(?!INTERNET")|SaveProbeReceiver|LabActivity')) {
         throw 'Unexpected player manifest.'
     }
     $exports = Invoke-SkyCommand "$llvm/llvm-nm.exe" @('-D','--defined-only',$lib)
     if (-not ($exports -match 'Java_org_skyfoundation_player_CartridgeImport_validateNative$')) {
         throw 'Missing cartridge preflight.'
     }
-    foreach ($method in 'open','openMenu','choose','atMenu','audio','poll','frame','relief','moves','flush','close') {
+    foreach ($method in 'open','openMenu','choose','atMenu','audio','poll','frame','relief','moves','visuals','flush','close') {
         if (-not ($exports -match "Java_org_skyfoundation_player_PlayerActivity_$method$")) {
             throw "JNI export missing for $method"
         }

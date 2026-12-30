@@ -156,6 +156,97 @@ fn shadow_evidence_ends_before_the_native_center() {
     assert_eq!(lab.fixture.probe().unwrap().fragments().count(), 2);
 }
 
+const GROUPS: usize = SOURCE + 0x580;
+
+fn walking_actor() -> Lab {
+    const DIRECTIONS: usize = SOURCE + 0x600;
+    let mut lab = Lab::new(true);
+    let data = &mut lab.fixture.ram;
+    for (at, value) in [
+        (NPC + 0x0a, 39),
+        (NPC + 0x15a, 3),
+        (C + 0x1c, 143),
+        (SPECIES + 8 + 39 * 68 + 0x2e, 1),
+        (C + 0x30, 8),
+        (C + 0x76, 7),
+        (ANIM + 12, 8),
+        (GROUP + 18, 135),
+        (GROUP + 24, 36),
+        (GROUP + 26, 0x907f),
+        (GROUP + 28, 0x5802),
+        (PHASE + 12, 16),
+        (PHASE + 14, 1),
+        (C + 6, 13),
+        (C + 12, 99),
+    ] {
+        write16(data, at, value);
+    }
+    for (at, value) in [
+        (NPC + 0x15c, 252 * 256),
+        (NPC + 0x164, 268 * 256),
+        (GRAPHICS + 0x40, 4),
+        (C + 0x50, ptr(FRAMES + 8)),
+        (ANIM + 4, ptr(FRAMES + 8)),
+        (C + 0x4c, ptr(PHASE + 24)),
+        (ANIM + 8, ptr(GROUPS)),
+        (GROUPS + 56, ptr(DIRECTIONS)),
+        (GROUPS + 60, 8),
+        (DIRECTIONS + 12, ptr(PHASE)),
+    ] {
+        write32(data, at, value);
+    }
+    lab.attrs[2][1] = 135;
+    lab.attrs[3] = [36, 0x907f, 0x5802];
+    lab
+}
+
+#[test]
+fn ground_costume_needs_the_submitted_species_facing_art_and_loop_phase() {
+    use crate::world::dungeon::motion::Motion;
+    let mut lab = walking_actor();
+    let observe = |f: &Fixture| -> Option<Motion> {
+        let mut current = None;
+        f.probe()?.motions(
+            |i| if i < 260 { 0 } else { 0x32 },
+            |index| index as u16 - 80,
+            |m, _, side| {
+                assert!(side.is_none());
+                assert!(current.replace(m).is_none());
+            },
+        );
+        current
+    };
+    let m = observe(&lab.fixture).unwrap();
+    assert_eq!(
+        (m.kind, m.animation, m.direction, m.member),
+        (39, 7, 3, None)
+    );
+    assert_eq!((m.x, m.y), (143, 60));
+    assert_eq!((m.frame, m.frames, m.elapsed, m.duration), (1, 2, 43, 56));
+    for (at, value) in [
+        (C + 0x76, 6),
+        (NPC + 0x15a, 2),
+        (C + 0x3c, 0),
+        (C + 0x48, 0),
+        (C + 6, 0),
+        (C + 12, 98),
+        (C + 0x68, 1),
+        (GROUP + 18, 144),
+        (GROUP + 24, 17),
+        (GROUPS + 60, 1),
+        (PHASE + 14, 2),
+        (COLORS + 60, 0),
+        (DATA + 100, 0),
+        (SPRITES + 0x24, 1),
+        (ANIM + 12, 2),
+    ] {
+        let old = half(&lab.fixture.ram, at);
+        write16(&mut lab.fixture.ram, at, value);
+        assert!(observe(&lab.fixture).is_none(), "change at {at:x}");
+        write16(&mut lab.fixture.ram, at, old);
+    }
+}
+
 #[test]
 fn stale_animation_script_modes_palette_changes_and_partial_fragments_fail_closed() {
     let mut lab = Lab::new(true);
@@ -250,7 +341,7 @@ impl Lab {
         v
     }
 
-    fn sample(&self, list: &mut DisplayList, v: &mut Video, step: u64) {
+    fn render(&self, list: &mut DisplayList, v: &mut Video, step: u64, target: Surface) {
         let mut io = [0; 8192];
         io[..32].copy_from_slice(&self.fixture.io);
         write32(&mut io, 0, 0x0021_1810);
@@ -260,12 +351,16 @@ impl Lab {
                 register(v, 0x0700_0000 + (n * 8 + i * 2) as u32, value);
             }
         }
-        let target = Surface::new(768, 432).unwrap();
         list.prepare(v, &self.fixture.ram, &io, step, target);
         for line in 0..192 {
             v.render_line(line, &io);
         }
         list.finish(v);
+    }
+
+    fn sample(&self, list: &mut DisplayList, v: &mut Video, step: u64) {
+        let target = Surface::new(768, 432).unwrap();
+        self.render(list, v, step, target);
         assert_eq!(list.stats().kind, Kind::Ground);
         let mut pixels = vec![0; target.pixel_count()];
         assert!(list.draw(target, ONE, &mut pixels));
@@ -280,6 +375,50 @@ impl Lab {
             }
         }
     }
+}
+
+#[test]
+fn native_ground_replaces_only_the_verified_body_and_preserves_every_other_pixel() {
+    use crate::video::presentation::{Action, Drawing, DungeonArt};
+    struct Mark;
+    impl DungeonArt for Mark {
+        fn drawing(&self, a: Action) -> Option<Drawing<'_>> {
+            assert_eq!(
+                (a.kind, a.animation, a.direction, a.frame, a.elapsed),
+                (39, 7, 3, 1, 43)
+            );
+            Some(Drawing {
+                width: 1,
+                height: 1,
+                anchor_x: 0,
+                anchor_y: 5,
+                pixels: &[0xeb, 0x1d, 0x12, 255],
+            })
+        }
+    }
+    let mut lab = walking_actor();
+    let mut list = DisplayList::new();
+    let mut video = lab.video();
+    let target = Surface::native_art();
+    let mut pixels = vec![0; target.pixel_count()];
+    list.dungeon_lighting(true, Some(Box::new(Mark)));
+    lab.render(&mut list, &mut video, 0, target);
+    assert_eq!(list.stats().costumes, 1);
+    assert!(list.draw(target, ONE, &mut pixels));
+    assert_eq!(pixels[55 * 256 + 143], 0xff12_1deb);
+    for (i, p) in pixels.iter().enumerate() {
+        if !(127..159).contains(&(i % 256)) || !(36..68).contains(&(i / 256)) {
+            assert_eq!(*p, video.screens().1[i]);
+        }
+    }
+    write16(&mut lab.fixture.ram, NPC + 0x15a, 2);
+    lab.render(&mut list, &mut video, 1, target);
+    assert_eq!(list.stats().costumes, 0);
+    assert!(list.draw(target, ONE, &mut pixels));
+    assert!(pixels == video.screens().1);
+    list.dungeon_lighting(true, None);
+    lab.render(&mut list, &mut video, 2, target);
+    assert!(list.quads().is_empty());
 }
 
 #[test]

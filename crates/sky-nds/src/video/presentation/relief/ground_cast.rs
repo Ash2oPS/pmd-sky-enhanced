@@ -132,13 +132,53 @@ impl GroundCast {
             let Some(mut actor) = self.actor(id) else {
                 continue;
             };
-            let edge = Edge { bounds, offset };
+            let edge = Edge {
+                bounds,
+                offset,
+                costume: false,
+            };
             if edge.extend(display, &mut actor) {
                 outside[i] = Some(edge);
             }
             *dst = Some(actor);
         }
         self.split(video, display, &mut cast)?;
+        // The native split establishes occlusion before changing any
+        // geometry. A two-piece actor must not keep its original flank.
+        if display.stats().costumes != 0 {
+            for i in 0..OBJECTS {
+                let Some(patch) = display.ground_patch(i) else {
+                    continue;
+                };
+                let Some(mut body) = cast[i].filter(|s| s.layer == Layer::Body && s.id == patch.id)
+                else {
+                    continue;
+                };
+                let (x, y) = body.anchor;
+                let [l, t, r, b] = patch.bounds;
+                if [l - x, t - y, r - x, b - y]
+                    .iter()
+                    .any(|n| n.unsigned_abs() > 64)
+                    || !(-(LEFT as i32)..(WIDTH - LEFT) as i32).contains(&x)
+                    || !(-(TOP as i32)..(HEIGHT - TOP) as i32).contains(&y)
+                {
+                    continue;
+                }
+                if let Some(side) = patch.side.map(usize::from) {
+                    if cast[side].is_none_or(|s| s.id != (patch.id | 1) || s.layer != Layer::Body) {
+                        continue;
+                    }
+                    cast[side] = None;
+                }
+                body.bounds = patch.bounds;
+                cast[i] = Some(body);
+                outside[i] = Some(Edge {
+                    bounds: patch.bounds,
+                    offset: patch.offset,
+                    costume: true,
+                });
+            }
+        }
         for role in [Layer::Shadow, Layer::Body, Layer::Effect] {
             for i in (0..SLOTS).rev() {
                 let Some(s) = cast[i].filter(|s| s.visible() && s.layer == role) else {
@@ -247,7 +287,9 @@ impl GroundCast {
                 let atlas = batch.atlas_mut();
                 for j in top..bottom {
                     for k in left..right {
-                        let p = if (0..256).contains(&k) && (0..192).contains(&j) {
+                        let p = if let Some(source) = outside.filter(|s| s.costume) {
+                            source.pixel(display, k, j)
+                        } else if (0..256).contains(&k) && (0..192).contains(&j) {
                             let p = self.scene[(j * 256 + k) as usize];
                             if (p >> 24) as usize != slot + 128 {
                                 continue;
@@ -269,6 +311,7 @@ impl GroundCast {
 struct Edge {
     bounds: [i32; 4],
     offset: usize,
+    costume: bool,
 }
 
 impl Edge {

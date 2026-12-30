@@ -205,6 +205,16 @@ public final class SelectionPaintCheck {
             PlayerOptionsView view = getField(owner, "menu");
             PlayerOptions choice = getField(view, "options");
             assertSame(face, getField(view, "font"));
+            assertEquals(PlayerOptions.VISUALS, choice.row);
+            press(owner, KeyEvent.KEYCODE_BUTTON_A);
+            assertEquals(PlayerVisuals.PACK, choice.art.page);
+            assertFalse(choice.art.unavailable);
+            assertFalse(choice.art.installed());
+            assertEquals(PlayerVisuals.UPDATE, choice.art.row);
+            press(owner, KeyEvent.KEYCODE_BUTTON_B);
+            assertEquals(PlayerVisuals.OPTIONS, choice.art.page);
+            assertSame(view, getField(owner, "menu"));
+            press(owner, KeyEvent.KEYCODE_DPAD_UP);
             assertEquals(PlayerOptions.RHYTHM, choice.row);
             assertTrue(choice.realtime);
             assertFalse(choice.adaptive);

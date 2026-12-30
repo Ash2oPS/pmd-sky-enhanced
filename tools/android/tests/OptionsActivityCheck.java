@@ -48,8 +48,8 @@ public final class OptionsActivityCheck {
     }
 
     private long epoch() { return getField(engine, "generation"); }
-    private PlayerOptionsView menu() { return getField(activity, "menu"); }
-    private PlayerOptions draft() { return getField(activity, "options"); }
+    PlayerOptionsView menu() { return getField(activity, "menu"); }
+    PlayerOptions draft() { return getField(activity, "options"); }
 
     @Before public void create() throws Exception {
         Focus.granted = false;
@@ -84,16 +84,22 @@ public final class OptionsActivityCheck {
     }
 
     private void key(int pad, int code, boolean down) {
-        ++time;
+        time = Math.max(time + 1, SystemClock.uptimeMillis());
         assertTrue(activity.dispatchKeyEvent(new KeyEvent(time, time,
                 down ? ACTION_DOWN : ACTION_UP, code, 0, 0, pad, 0, 0,
                 InputDevice.SOURCE_GAMEPAD)));
     }
-    private void tap(int code) {
+    void tap(int code) {
         key(1, code, true);
         key(1, code, false);
     }
-    private void open(boolean leftFirst) {
+    private void rhythm() {
+        tap(KEYCODE_DPAD_UP);
+        assertEquals(PlayerOptions.VISUALS, draft().row);
+        tap(KEYCODE_DPAD_UP);
+        assertEquals(PlayerOptions.RHYTHM, draft().row);
+    }
+    void open(boolean leftFirst) {
         int first = leftFirst ? KEYCODE_BUTTON_THUMBL : KEYCODE_BUTTON_THUMBR;
         int second = leftFirst ? KEYCODE_BUTTON_THUMBR : KEYCODE_BUTTON_THUMBL;
         long before = epoch();
@@ -109,7 +115,7 @@ public final class OptionsActivityCheck {
         assertEquals(0, activity.input().sample());
     }
 
-    private void touch(PlayerOptionsView view, int action, float x, float y) {
+    void touch(PlayerOptionsView view, int action, float x, float y) {
         MotionEvent event = MotionEvent.obtain(time, ++time, action, x, y, 0);
         boolean current = view == menu();
         try {
@@ -118,7 +124,7 @@ public final class OptionsActivityCheck {
         } finally { event.recycle(); }
     }
 
-    private void click(PlayerOptionsView view, float x, float y) {
+    void click(PlayerOptionsView view, float x, float y) {
         touch(view, MotionEvent.ACTION_DOWN, x, y);
         touch(view, MotionEvent.ACTION_UP, x, y);
     }
@@ -162,7 +168,7 @@ public final class OptionsActivityCheck {
         open(true);
         PlayerOptionsView first = menu();
         Animation opening = first.getAnimation();
-        tap(KEYCODE_DPAD_UP);
+        rhythm();
         tap(KEYCODE_DPAD_RIGHT);
         assertEquals(4, draft().row);
         assertTrue(draft().realtime);
@@ -179,9 +185,9 @@ public final class OptionsActivityCheck {
             assertTrue(draft().realtime);
             PlayerOptionsView view = menu();
             view.layout(0, 0, 1240, 1080);
-            click(view, 1125, 322);
+            click(view, 1125, 298);
             assertFalse(draft().adaptive);
-            click(view, 699, 592);
+            click(view, 699, 526);
             assertEquals(4, draft().row);
             assertFalse(draft().realtime);
             click(view, apply ? 350 : 870, 985);
@@ -191,7 +197,7 @@ public final class OptionsActivityCheck {
         }
         open(false);
         assertFalse(draft().realtime);
-        tap(KEYCODE_DPAD_UP);
+        rhythm();
         tap(KEYCODE_DPAD_LEFT);
         tap(KEYCODE_BUTTON_A);
         assertFalse(activity.adaptive());
@@ -257,7 +263,7 @@ public final class OptionsActivityCheck {
         click(view, 495, 95);
         assertEquals(0, draft().audio);
         click(view, 590, 151);
-        click(view, 590, 207);
+        click(view, 590, 187);
         assertFalse(draft().adaptive || draft().smooth);
         assertTrue(activity.adaptive() && (boolean) getField(activity, "smooth"));
         for (float[] outside : new float[][]{{199, 464}, {760, 464}, {300, 526}, {300, 463}}) {
@@ -287,7 +293,7 @@ public final class OptionsActivityCheck {
         open(true);
         PlayerOptionsView view = menu();
         view.layout(0, 0, 1280, 540);
-        click(view, 860, 250); // Enable relief on a letterboxed menu.
+        click(view, 860, 225); // Enable relief on a letterboxed menu.
         assertTrue(draft().depth);
         for (boolean cross : new boolean[]{true, false}) {
             touch(view, MotionEvent.ACTION_DOWN, 480, 480);
@@ -402,7 +408,7 @@ public final class OptionsActivityCheck {
         open(true);
         PlayerOptionsView view = menu();
         view.layout(0,0,1240,1080);
-        point(view,MotionEvent.ACTION_DOWN,7,0,1125,592);
+        point(view,MotionEvent.ACTION_DOWN,7,0,1125,526);
         MotionEvent.PointerProperties[] ids = new MotionEvent.PointerProperties[2];
         MotionEvent.PointerCoords[] positions = new MotionEvent.PointerCoords[2];
         for (int i=0;i<2;++i) {
@@ -411,7 +417,7 @@ public final class OptionsActivityCheck {
             ids[i].toolType = MotionEvent.TOOL_TYPE_FINGER;
             positions[i] = new MotionEvent.PointerCoords();
             positions[i].x = i == 0 ? 1125 : 300;
-            positions[i].y = i == 0 ? 592 : 960;
+            positions[i].y = i == 0 ? 526 : 960;
         }
         for (int action : new int[]{MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_POINTER_UP}) {
             MotionEvent event = MotionEvent.obtain(time,++time,
@@ -419,16 +425,16 @@ public final class OptionsActivityCheck {
                     0,0,1,1,7,0,InputDevice.SOURCE_TOUCHSCREEN,0);
             try { assertTrue(view.dispatchTouchEvent(event)); } finally { event.recycle(); }
         }
-        point(view,MotionEvent.ACTION_UP,7,0,1125,592);
+        point(view,MotionEvent.ACTION_UP,7,0,1125,526);
         assertSame(view,menu());
         assertFalse(draft().realtime);
-        point(view,MotionEvent.ACTION_DOWN,7,0,1125,592);
-        point(view,MotionEvent.ACTION_DOWN,8,2,1125,592);
-        point(view,MotionEvent.ACTION_UP,8,2,1125,592);
-        point(view,MotionEvent.ACTION_UP,7,0,1125,592);
+        point(view,MotionEvent.ACTION_DOWN,7,0,1125,526);
+        point(view,MotionEvent.ACTION_DOWN,8,2,1125,526);
+        point(view,MotionEvent.ACTION_UP,8,2,1125,526);
+        point(view,MotionEvent.ACTION_UP,7,0,1125,526);
         assertFalse(draft().realtime);
-        point(view,MotionEvent.ACTION_DOWN,7,0,1125,592);
-        point(view,MotionEvent.ACTION_UP,7,0,1125,592);
+        point(view,MotionEvent.ACTION_DOWN,7,0,1125,526);
+        point(view,MotionEvent.ACTION_UP,7,0,1125,526);
         assertTrue(draft().realtime);
     }
 
@@ -444,7 +450,7 @@ public final class OptionsActivityCheck {
                 touch(retired,MotionEvent.ACTION_UP,300,960);
                 assertSame(view,menu());
             }
-            click(view,1125,592);
+            click(view,1125,526);
             assertEquals(!enabled,draft().realtime);
             touch(view,MotionEvent.ACTION_DOWN,300,960);
             boolean apply = i % 3 != 0;
@@ -496,7 +502,7 @@ public final class OptionsActivityCheck {
         assertSame(root, view.getParent());
         view.layout(0, 0, 1240, 1080);
         tap(KEYCODE_DPAD_RIGHT);
-        click(view,1125,592);
+        click(view,1125,526);
         assertTrue(draft().realtime);
         touch(view, MotionEvent.ACTION_DOWN, 300, 960);
         activity.onDisplayRemoved(3);
@@ -546,7 +552,7 @@ public final class OptionsActivityCheck {
             long before = epoch();
             open(exit != 1);
             tap(KEYCODE_DPAD_RIGHT);
-            tap(KEYCODE_DPAD_UP);
+            rhythm();
             tap(KEYCODE_DPAD_LEFT);
             tap(KEYCODE_DPAD_UP);
             tap(KEYCODE_DPAD_RIGHT);

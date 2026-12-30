@@ -74,10 +74,9 @@ impl Forms {
         team.iter().any(Option::is_some).then_some(team)
     }
 
-    pub fn load_preview(&mut self, root: &Path) {
-        if let Some(team) = read_art(root, "team.tsv", 64).and_then(|b| self.preview(&b)) {
-            self.team = team;
-        }
+    pub(super) fn load_preview(&mut self, root: &Path) -> Option<()> {
+        self.team = self.preview(&read_art(root, "team.tsv", 64)?)?;
+        Some(())
     }
 
     pub fn valid(&self, form: Form) -> bool {
@@ -128,9 +127,10 @@ pub fn read_art(root: &Path, file: &str, limit: usize) -> Option<Vec<u8>> {
     let len = meta.len() as usize;
     let mut result = Vec::new();
     result.try_reserve_exact(len).ok()?;
-    let mut input = std::fs::File::open(path).ok()?.take((len + 1) as u64);
-    input.read_to_end(&mut result).ok()?;
-    (result.len() == len).then_some(result)
+    let mut input = std::fs::File::open(path).ok()?;
+    result.resize(len, 0);
+    input.read_exact(&mut result).ok()?;
+    (input.read(&mut [0]).ok()? == 0).then_some(result)
 }
 
 fn key(record: &[u8]) -> (Form, u8) {
@@ -230,23 +230,25 @@ impl Faces {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    fn index() -> Forms {
-        let mut forms = Forms {
-            primary: [0; 600],
-            unique: [0; 493],
-            team: [None; 4],
-        };
-        for (n, p) in [(39, 39), (201, 201), (201, 202), (492, 535)] {
-            forms.insert(ArtIdentity {
-                national: n,
-                primary: p,
-                kind: p,
-            });
-        }
-        forms
+pub(crate) fn test_forms() -> Forms {
+    let mut forms = Forms {
+        primary: [0; 600],
+        unique: [0; 493],
+        team: [None; 4],
+    };
+    for (n, p) in [(39, 39), (201, 201), (201, 202), (492, 535)] {
+        forms.insert(ArtIdentity {
+            national: n,
+            primary: p,
+            kind: p,
+        });
     }
+    forms
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{test_forms as index, *};
     fn sample(elements: &[(u8, u8)]) -> Vec<u8> {
         let mut data = b"SKYFACE1".to_vec();
         data.extend_from_slice(&(elements.len() as u32).to_le_bytes());

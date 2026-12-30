@@ -51,33 +51,33 @@ fn pause_fade_changes_direction_from_the_last_painted_opacity() {
     assert_eq!(close.alpha(now + Duration::from_millis(85)), 0);
 }
 
-fn menu(d: &Displays) -> &Options {
+pub(super) fn menu(d: &Displays) -> &Options {
     d.options.as_ref().unwrap()
 }
 
-fn key(d: &mut Displays, scan: isize) {
+pub(super) fn key(d: &mut Displays, scan: isize) {
     for down in [true, false] {
         d.input(0, Event::Key(scan << 16, down));
     }
 }
 
-fn settle(d: &mut Displays) {
+pub(super) fn settle(d: &mut Displays) {
     d.update_options(Instant::now() + Duration::from_millis(180));
 }
 
-fn point(v: &View, x: i32, y: i32) -> (i32, i32) {
+pub(super) fn point(v: &View, x: i32, y: i32) -> (i32, i32) {
     let area = v.layout.viewport(Role::Main).unwrap();
     let s = i32::from(area.scale);
     (i32::from(area.left) + x * s, i32::from(area.top) + y * s)
 }
 
-fn click(d: &mut Displays, index: usize, pt: (i32, i32)) {
+pub(super) fn click(d: &mut Displays, index: usize, pt: (i32, i32)) {
     for phase in [Phase::Down(pt), Phase::Up(pt)] {
         d.input(index, Event::Mouse(phase));
     }
 }
 
-fn output(key: &str) -> Result<PathBuf> {
+pub(super) fn output(key: &str) -> Result<PathBuf> {
     let dir = PathBuf::from(env::var_os(key).ok_or("missing output")?);
     let project = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../..")
@@ -92,7 +92,7 @@ fn output(key: &str) -> Result<PathBuf> {
     Ok(dir)
 }
 
-fn dump(dir: &Path, label: &str, w: usize, data: &[u32]) -> Result<()> {
+pub(super) fn dump(dir: &Path, label: &str, w: usize, data: &[u32]) -> Result<()> {
     let h = data.len() / w;
     let mut file = fs::File::create_new(dir.join(format!("{label}-{w}x{h}.bgra")))?;
     let mut row = vec![0; 4 * w];
@@ -137,7 +137,7 @@ fn private_options_host() -> Result<()> {
                 d.configure(mode, scale)?;
                 let i = usize::from(mode == Mode::Detached && swapped);
                 let v = d.views[i].as_ref().unwrap();
-                let change = point(v, 222, 105);
+                let change = point(v, 222, 93);
                 let apply = point(v, 68, 176);
                 let cancel = point(v, 184, 176);
                 let status = point(v, 220, 43);
@@ -252,7 +252,7 @@ fn private_options_host() -> Result<()> {
     Ok(())
 }
 
-fn pad(d: &mut Displays, m: &Machine, bits: u16) -> bool {
+pub(super) fn pad(d: &mut Displays, m: &Machine, bits: u16) -> bool {
     d.inputs.pad(0, Some((bits, 0, 0)));
     d.pad_options(m, Instant::now())
 }
@@ -394,7 +394,7 @@ fn private_options_resume() -> Result<()> {
         show(&mut d, &m, &dir, stage)?;
     }
     let v = d.views[0].as_ref().unwrap();
-    let change = point(v, 222, 105);
+    let change = point(v, 222, 93);
     let apply = point(v, 68, 176);
     click(&mut d, 0, change);
     show(&mut d, &m, &dir, "live-scene")?;

@@ -1,3 +1,4 @@
+//! Motion pack parsing, identity and timing regressions.
 use super::*;
 
 const SINGLE: Form = Form(39, 39);

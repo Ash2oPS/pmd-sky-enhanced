@@ -29,7 +29,7 @@ $options = @('-Djava.awt.headless=true', '-XX:ActiveProcessorCount=2', "-Djava.i
     "-Dsky.commands=$((Resolve-Path -LiteralPath $InputPath).Path)",
     "-Dsky.references=$((Resolve-Path -LiteralPath $ReferencePath).Path)")
 if ($CompareApproved) {
-    $options += "-Dsky.approved=$root/private/rythme-donjon/approved"
+    $options += "-Dsky.approved=$root/private/visuels-options/approved"
 }
 & "$($t.Jdk)/bin/java.exe" @options -cp "$classes;$($t.Run)" org.junit.runner.JUnitCore org.skyfoundation.player.OptionsPaintCheck
 if ($LASTEXITCODE) {throw 'Options capture failed'}

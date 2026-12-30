@@ -9,10 +9,12 @@ publish.workspace = true
 crate-type = ["cdylib"]
 
 [target.'cfg(any(target_os = "android", target_os = "windows"))'.dependencies]
+sky-art = { path = "../../crates/sky-art" }
 sky-nds = { path = "../../crates/sky-nds" }
 jni-sys = "0.3.1"
 
 [dev-dependencies]
+sky-art = { path = "../../crates/sky-art" }
 sky-nds = { path = "../../crates/sky-nds" }
 
 # Explicit maintenance build, never packaged with the player.

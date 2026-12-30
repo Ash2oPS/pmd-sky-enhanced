@@ -2,15 +2,22 @@
 //! input and presentation follow its current role, even in a detached window.
 use super::{BACKGROUND, HEIGHT, Painter, WIDTH};
 use sky_core::input::{Layout, Role, Viewport};
-use sky_nds::selection::{BOTTOM_WIDTH as W, HEIGHT as H, options::Panel};
+use sky_nds::selection::{
+    BOTTOM_WIDTH as W, HEIGHT as H,
+    options::{Panel, Sheet},
+};
 
 pub(super) const BUTTON_WIDTH: i32 = 72;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Target {
     Options,
+    Up,
+    Down,
     Previous,
     Next,
+    Source,
+    Row { index: u8, previous: bool },
     Apply,
     Cancel,
 }
@@ -44,11 +51,11 @@ impl Bounds {
         ((x - self.inset) * 2 + 1) * W / (2 * (self.w - 2 * self.inset))
     }
 
-    fn v(&self, y: usize) -> usize {
+    fn v(&self, y: usize, sheet: Sheet) -> usize {
         // The DS panel is shorter than the reference sheet. Compact only
         // whitespace and keep each text row centred on the same scanline.
         let scale = self.h / HEIGHT;
-        for line in [204, 294, 384, 474, 564, 738, 808, 960] {
+        for &line in sheet.lines() {
             let top = ((line + 25) * self.h + H / 2) / H - 5 * scale;
             if (top..top + 12 * scale).contains(&y) {
                 return line + ((y - top) * 2 + 1) * 5 / (2 * scale);
@@ -89,14 +96,20 @@ impl Mix {
 }
 
 impl Painter {
-    pub fn options_target(&self, layout: Layout, pt: (i32, i32), open: bool) -> Option<Target> {
+    pub fn options_target(
+        &self,
+        layout: Layout,
+        pt: (i32, i32),
+        open: Option<Sheet>,
+    ) -> Option<Target> {
         let (x, y) = (usize::try_from(pt.0).ok()?, usize::try_from(pt.1).ok()?);
         if pt.0 < BUTTON_WIDTH
             && (self.canvas / self.stride..self.pixels.len() / self.stride).contains(&y)
         {
             return Some(Target::Options);
         }
-        if !open || layout.hit(pt)?.0 != Role::Main {
+        let sheet = open?;
+        if layout.hit(pt)?.0 != Role::Main {
             return None;
         }
         let rect = Bounds::new(layout.viewport(Role::Main)?);
@@ -104,13 +117,45 @@ impl Painter {
         if !(rect.inset..rect.w - rect.inset).contains(&x) {
             return None;
         }
-        match (rect.u(x), rect.v(y - rect.top)) {
-            (60..=839, 547..=636) => Some(Target::Previous),
-            (840..=1179, 547..=636) => Some(Target::Next),
-            (60..=619, 928..=1051) => Some(Target::Apply),
-            (620..=1179, 928..=1051) => Some(Target::Cancel),
-            _ => None,
+        let x = rect.u(x);
+        let y = rect.v(y - rect.top, sheet);
+        if !(60..1180).contains(&x) {
+            return None;
         }
+        if (928..1052).contains(&y) {
+            return Some(if x < 620 {
+                Target::Apply
+            } else {
+                Target::Cancel
+            });
+        }
+        if (696..902).contains(&y) {
+            return match sheet {
+                Sheet::Visuals => Some(Target::Source),
+                Sheet::Credits => Some(if x < 620 {
+                    Target::Previous
+                } else {
+                    Target::Next
+                }),
+                _ => None,
+            };
+        }
+        let range = match sheet {
+            Sheet::Main => 4..6,
+            Sheet::Visuals => 1..5,
+            Sheet::Transfer => 2..4,
+            Sheet::Credits => return None,
+        };
+        for index in range {
+            let top = sheet.lines()[index] - 9;
+            if (top..top + 76).contains(&y) {
+                return Some(Target::Row {
+                    index: index as u8,
+                    previous: (639..840).contains(&x),
+                });
+            }
+        }
+        None
     }
 
     pub fn options(&mut self, panel: &Panel, alpha: u8) {
@@ -131,7 +176,7 @@ impl Painter {
         }
         for y in 0..rect.h {
             let at = (rect.top + y) * self.stride + rect.left;
-            let row = &panel.pixels()[rect.v(y) * W..];
+            let row = &panel.pixels()[rect.v(y, panel.sheet()) * W..];
             let (left, rest) = self.pixels[at..at + rect.w].split_at_mut(rect.inset);
             let (body, right) = rest.split_at_mut(inside.len());
             for dst in left.iter_mut().chain(right) {
@@ -195,17 +240,19 @@ mod tests {
                     assert_eq!(b.u(b.inset + column * s + x) / 5, column);
                 }
             }
-            for top in [204, 294, 384, 474, 564, 738, 808, 960] {
-                let mut coverage = [0; 12];
-                for y in 0..b.h {
-                    let v = b.v(y);
-                    if (top..top + 60).contains(&v) {
-                        coverage[(v - top) / 5] += 1;
+            for sheet in [Sheet::Main, Sheet::Visuals, Sheet::Transfer, Sheet::Credits] {
+                for &top in sheet.lines() {
+                    let mut coverage = [0; 12];
+                    for y in 0..b.h {
+                        let v = b.v(y, sheet);
+                        if (top..top + 60).contains(&v) {
+                            coverage[(v - top) / 5] += 1;
+                        }
                     }
+                    assert_eq!(coverage, [s; 12]);
                 }
-                assert_eq!(coverage, [s; 12]);
+                assert!((1..b.h).all(|y| b.v(y - 1, sheet) <= b.v(y, sheet) && b.v(y, sheet) < H));
             }
-            assert!((1..b.h).all(|y| b.v(y - 1) <= b.v(y) && b.v(y) < H));
         }
     }
 
@@ -221,24 +268,31 @@ mod tests {
             let layout = Layout::fit(w, h, arrangement, first).unwrap();
             let p = Painter::new(w, h + super::super::FOOTER_HEIGHT).unwrap();
             for open in [true, false] {
-                let hit = |x, y| p.options_target(layout, (x, y), open);
+                let hit = |x, y| p.options_target(layout, (x, y), open.then_some(Sheet::Main));
                 assert_eq!(hit(20, i32::from(h) + 5), Some(Target::Options));
                 assert_eq!(hit(BUTTON_WIDTH, i32::from(h)), None);
                 assert_eq!(hit(-1, 0), None);
-                let mut found = [0; 4];
+                let mut found = [0; 5];
                 for y in 0..h {
                     for x in 0..w {
                         let point = (i32::from(x), i32::from(y));
                         if let Some(target) = hit(point.0, point.1) {
                             let (role, (_, line)) = layout.hit(point).unwrap();
                             assert_eq!(role, Role::Main);
-                            assert!(open && line >= 96);
+                            assert!(open && line >= 86);
                             let i = match target {
-                                Target::Previous => 0,
-                                Target::Next => 1,
+                                Target::Row {
+                                    index: 4,
+                                    previous: true,
+                                } => 0,
+                                Target::Row {
+                                    index: 4,
+                                    previous: false,
+                                } => 1,
                                 Target::Apply => 2,
                                 Target::Cancel => 3,
-                                Target::Options => unreachable!(),
+                                Target::Row { index: 5, .. } => 4,
+                                _ => unreachable!(),
                             };
                             found[i] += 1;
                         }

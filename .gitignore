@@ -32,6 +32,8 @@ saves/
 backups/
 **/.env*
 *.nds
+*.skypack
+*.skysource
 *.srl
 *.gba
 *.cia

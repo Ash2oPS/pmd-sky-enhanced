@@ -18,6 +18,8 @@ Des changements SkyTemple peuvent toucher des images, des tables, des scripts, l
 
 Accepter le montage immuable et l’identité de contexte, avec base indépendante. Le prototype accepte des substitutions graphiques et de données de rôle déjà connu. Refuser ce qu’il ne sait pas interpréter. Le profil suivant est intégralement préparé avant publication.
 
+**Application du 30 décembre 2026.** Le [pack de visuels](../experiments/GFX-026-visuels.md) possède quatre flux de types fixes et des crédits. Le chemin des fichiers, le programme et la simulation restent sous le contrôle du lecteur. Un transfert HTTPS explicite peut alimenter le stockage privé. Seule une génération vérifiée est publiée et récupérée par le rendu entre deux images. Le [navigateur de SkyTemple](https://wiki.skytemple.org/index.php?title=SpriteCollab_Browser) illustre la consultation par espèce. Le besoin de bascule réversible correspond au modèle des [packs de Luanti](https://docs.luanti.org/for-players/texture-packs/). Le choix et la validation locale par forme évitent de réécrire la source.
+
 ## Conséquences et risques
 
 Déterminer les rôles depuis l’inventaire validé de la base. Vérifier format, dépendances, conflits, version, ordre, limites et budget avant allocation coûteuse. Une modification de structure ou de code impose une nouvelle analyse locale. Ne jamais lancer un installateur ou un patch Python depuis le jeu.

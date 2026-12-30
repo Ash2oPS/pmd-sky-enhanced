@@ -984,6 +984,53 @@
       "features": []
     },
     {
+      "id": "GFX-026",
+      "title": "Installer et activer un pack de visuels depuis la pause",
+      "description": "Télécharger ou ouvrir un pack fourni, compléter ou changer les portraits et choisir les sprites séparément.",
+      "objective": "Garder la cartouche et les parties intactes, rendre les changements réversibles hors ligne.",
+      "priority": "P1",
+      "status": "DONE",
+      "milestone": "M00",
+      "dependencies": [
+        "GFX-020"
+      ],
+      "domain": "Rendu et composition",
+      "prerequisites": "Maquette des options approuvée le 30 décembre. Un pack de contrôle synthétique et la cartouche locale.",
+      "approach": "Séparer transfert, validation et activation. Partager les lecteurs des animations et des portraits entre Windows et Android.",
+      "files": [
+        "crates/sky-art",
+        "crates/sky-core",
+        "apps/android-player",
+        "apps/desktop-player",
+        "tools/art"
+      ],
+      "complexity": "XL",
+      "uncertainty": "high",
+      "risks": "Transfert interrompu, mauvais rattachement à une forme, altération des choix du joueur et blocage de la simulation.",
+      "performance": "Télécharger et vérifier sur un fil distinct. Ne lire aucun fichier par image.",
+      "acceptance": "Installer et mettre à jour depuis les options, reprendre, annuler, consulter les crédits et retrouver les dessins natifs sur les deux lecteurs. Vérifier séparément le matériel.",
+      "validation": "Comparer les quatre écrans approuvés, rejouer les commandes et le rendu avec motifs de contrôle, vérifier le retour à l’origine et les échecs de transfert.",
+      "evidence": "Relevé des tests, comparaisons des écrans sur hôte, compilation du lecteur Windows et du lecteur ARM64.",
+      "proofs": [
+        "docs/experiments/GFX-026-visuels.md"
+      ],
+      "docs": [
+        "docs/features/VISUAL_ENHANCEMENTS.md",
+        "docs/architecture/CONFIGURATION.md",
+        "docs/architecture/UI.md"
+      ],
+      "sections": [
+        6,
+        9,
+        11
+      ],
+      "features": [
+        "graphics.portraits",
+        "graphics.fill_portraits",
+        "graphics.sprites"
+      ]
+    },
+    {
       "id": "GFX-014",
       "title": "Éclairer les donjons selon le lieu et l’étage",
       "description": "Donner à chaque secteur une ambiance et des particules assorties aux matériaux visibles.",
@@ -1295,7 +1342,7 @@
       "id": "UI-004",
       "title": "Régler les options Enhanced en pause sur Thor",
       "description": "Reproduire la maquette approuvée sur le second écran et conserver la session.",
-      "objective": "Changer le profil sonore, le rendu et le rythme des donjons depuis la manette ou le tactile.",
+      "objective": "Changer le profil sonore, le rendu, les visuels et le rythme des donjons depuis la manette ou le tactile.",
       "priority": "P1",
       "status": "BLOCKED",
       "milestone": "M00",
@@ -1303,7 +1350,7 @@
         "AUDIO-001"
       ],
       "domain": "Ergonomie et commandes",
-      "prerequisites": "Maquette validée avec cinq réglages, aide et actions A et B.",
+      "prerequisites": "Maquette validée avec six lignes, aide, gestion des visuels et actions A et B.",
       "approach": "Suspendre le moteur à la frontière des images et changer la sortie avant la reprise.",
       "files": [
         "apps/android-player",
@@ -1325,7 +1372,8 @@
         "docs/experiments/M00-profiles.md",
         "docs/experiments/M00-options-host.md",
         "docs/experiments/M00-options-paint.md",
-        "docs/experiments/QOL-005-temps-reel.md"
+        "docs/experiments/QOL-005-temps-reel.md",
+        "docs/experiments/GFX-026-visuels.md"
       ],
       "docs": [
         "docs/architecture/AUDIO.md",
@@ -1336,7 +1384,7 @@
         20
       ],
       "features": [],
-      "blocker": "Comparer le panneau à cinq réglages sur la Thor à 1 240 × 1 080. Éprouver le changement de rythme, R2 en mode DS et adaptatif, le retrait de la manette et la reprise en jeu."
+      "blocker": "Sur la Thor à 1 240 × 1 080, vérifier les six lignes, le sélecteur de pack, le transfert et la bascule des visuels. Éprouver le rythme, R2 en mode DS et adaptatif, le retrait de la manette et la reprise en jeu."
     },
     {
       "id": "SAVE-001",
@@ -3762,7 +3810,7 @@
         23
       ],
       "features": [],
-      "blocker": "Installer Preview 0.4.0 sur la Thor dès que les deux écrans sont à l’accueil éveillé. Tester sur une installation vierge le sélecteur, le refus, l’annulation et la reprise hors ligne, sans effacer les données du joueur."
+      "blocker": "Installer Preview 0.4.1 sur la Thor dès que les deux écrans sont à l’accueil éveillé. Tester sur une installation vierge le sélecteur, le refus, l’annulation et la reprise hors ligne, sans effacer les données du joueur."
     },
     {
       "id": "ANDROID-003",

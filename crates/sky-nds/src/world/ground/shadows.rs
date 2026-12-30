@@ -42,7 +42,7 @@ impl<'a> Tables<'a> {
         })
     }
 
-    fn unique(&self, attributes: [u16; 3]) -> bool {
+    pub(super) fn unique(&self, attributes: [u16; 3]) -> bool {
         let mut matches = self.grouped.as_chunks::<8>().0.iter().filter(|row| {
             half(&row[..], 4) == attributes[2]
                 && half(&row[..], 0) == attributes[0]

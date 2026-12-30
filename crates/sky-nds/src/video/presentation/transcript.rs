@@ -268,6 +268,16 @@ impl Transcript {
     }
 
     pub(super) fn sample(&mut self, ram: &[u8], io: &[u8], memory: &Memory) {
+        self.collect(ram, io, memory, false);
+    }
+
+    /// The DS host only needs the guest's choice of portrait. Do not copy
+    /// the font, decode text, or claim a complete transcript for this pass.
+    pub(super) fn sample_portraits(&mut self, ram: &[u8], io: &[u8], memory: &Memory) {
+        self.collect(ram, io, memory, true);
+    }
+
+    fn collect(&mut self, ram: &[u8], io: &[u8], memory: &Memory, portraits_only: bool) {
         self.clear();
         let data = windows::Windows::read(
             ram,
@@ -278,13 +288,20 @@ impl Transcript {
         if data.iter().count() > MAX_WINDOWS {
             return;
         }
-        self.complete = [data.complete(0), data.complete(1)];
-        let font = letters::Letters::read(ram);
+        let font = if portraits_only {
+            None
+        } else {
+            self.complete = [data.complete(0), data.complete(1)];
+            letters::Letters::read(ram)
+        };
         if let Some(font) = &font {
             font.rows(&mut self.face);
             self.valid_face = true;
         }
         for source in data.iter() {
+            if portraits_only && source.kind != windows::Kind::Portrait {
+                continue;
+            }
             let mut record = Window::from(source);
             if source.kind == windows::Kind::Portrait {
                 record.portrait = crate::world::dialogue_faces::request(ram, source);

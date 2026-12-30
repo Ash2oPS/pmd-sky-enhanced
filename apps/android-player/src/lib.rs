@@ -3,19 +3,16 @@
 //! outside the native method that received it.
 #![cfg(any(target_os = "android", target_os = "windows"))]
 mod cartridge;
-mod library;
-mod motions;
 mod packet;
-mod portraits;
 mod quick;
 #[cfg(test)]
 mod recruits;
 mod saves;
+mod visuals;
 use jni_sys::{JNIEnv, jboolean, jclass, jint, jintArray, jlong, jshortArray, jstring};
+use sky_art::render::Portraits;
 use sky_nds::pacing::Pacer;
-use sky_nds::video::presentation::{
-    Action, DisplayList, Drawing, DungeonArt, MAP_HEIGHT, MAP_WIDTH, MAX_PIXELS, Surface,
-};
+use sky_nds::video::presentation::{DisplayList, MAP_HEIGHT, MAP_WIDTH, MAX_PIXELS, Surface};
 use sky_nds::{HEIGHT, WIDTH, boot::Cartridge, machine::Machine, storage::NativeStore};
 use std::cell::RefCell;
 use std::panic::catch_unwind;
@@ -32,33 +29,6 @@ const MANAGED_EXCEPTION: i32 = -3;
 const STORAGE: i32 = -4;
 const ENGINE: i32 = -5;
 const PANIC: i32 = -6;
-struct Costumes {
-    forms: library::Forms,
-    motions: motions::Motions,
-}
-
-impl DungeonArt for Costumes {
-    fn drawing(&self, a: Action) -> Option<Drawing<'_>> {
-        let p = self.motions.pose(
-            self.forms.actor(a.kind, a.member)?,
-            motions::Request {
-                animation: a.animation,
-                direction: a.direction,
-                frame: a.frame,
-                frames: a.frames,
-                elapsed: a.elapsed,
-                duration: a.duration,
-            },
-        )?;
-        Some(Drawing {
-            width: p.width,
-            height: p.height,
-            anchor_x: p.anchor_x,
-            anchor_y: p.anchor_y,
-            pixels: p.pixels,
-        })
-    }
-}
 struct Player {
     machine: Machine,
     store: NativeStore,
@@ -67,7 +37,8 @@ struct Player {
     lost: u64,
     stage: DisplayList,
     packet: packet::Packet,
-    art: portraits::Portraits,
+    art: Portraits,
+    visuals: visuals::Binding,
     quick: quick::Controls,
 }
 enum Session {
@@ -97,32 +68,6 @@ fn audio_profile(profile: jint) -> Result<sky_nds::sound::AudioProfile, i32> {
     }
 }
 
-fn dungeon_art(
-    root: &Path,
-    mut forms: library::Forms,
-    stage: &mut DisplayList,
-) -> portraits::Portraits {
-    forms.load_preview(root);
-    let faces = library::Faces::open(root, &forms);
-    let motions = motions::Motions::open(root, &forms);
-    // Both consumers share a single, all-or-nothing selection. An incomplete
-    // pair must not change the party panel or hide unrelated stock artwork.
-    if !forms.team.iter().flatten().all(|&id| {
-        faces.as_ref().is_some_and(|f| f.has_neutral(id))
-            && motions.as_ref().is_some_and(|m| m.covers_team_form(id))
-    }) {
-        forms.team = [None; 4];
-    }
-    let drawings = motions.map(|motions| {
-        Box::new(Costumes {
-            forms: forms.clone(),
-            motions,
-        }) as Box<dyn DungeonArt>
-    });
-    stage.dungeon_lighting(true, drawings);
-    portraits::Portraits::new(forms, faces)
-}
-
 fn open_at(root: &Path, profile: jint, select: bool) -> Result<jlong, i32> {
     if !root.is_absolute() || !root.is_dir() {
         return Err(BAD_ARGUMENT);
@@ -148,7 +93,7 @@ fn open_at(root: &Path, profile: jint, select: bool) -> Result<jlong, i32> {
 
 fn start(handle: jlong, root: &Path, machine: Machine, store: NativeStore) -> Session {
     let mut stage = DisplayList::new();
-    let art = dungeon_art(root, library::Forms::from_machine(&machine), &mut stage);
+    let (visuals, art) = visuals::Binding::new(handle, root, &machine, &mut stage);
     stage.dungeon_atmosphere(true, true);
     let mut pacer = Pacer::new(0);
     pacer.pause(0);
@@ -161,6 +106,7 @@ fn start(handle: jlong, root: &Path, machine: Machine, store: NativeStore) -> Se
         lost: 0,
         stage,
         packet: packet::Packet::default(),
+        visuals,
         art,
     }))
 }
@@ -395,18 +341,13 @@ unsafe extern "system" fn Java_org_skyfoundation_player_PlayerActivity_frame(
             let due = p.pacer.reserved_ns().ok_or(BAD_ARGUMENT)?;
             let live = flags & quick::REALTIME != 0;
             p.quick.moves.set_realtime(live);
+            p.visuals.refresh(&mut p.art, &mut p.stage);
             p.stage.observe_relief(flags & RELIEF != 0);
             p.stage
                 .move_panel(target.is_some() && flags & quick::RESERVE != 0);
             p.stage.observe_windows(flags & 2 != 0);
             p.stage.lower_map(flags & LOWER_MAP != 0);
-            if target.is_none() {
-                p.stage.discontinuity();
-            }
-            let mut advance = |m: &mut Machine, k, t| match target {
-                Some(size) => m.frame_present(k, t, &mut p.stage, size),
-                None => m.frame(k, t, true),
-            };
+            let mut advance = |m: &mut Machine, k, t| p.art.frame(m, k, t, &mut p.stage, target);
             if flags & quick::ENABLE != 0 {
                 p.quick.moves.frame(
                     &mut p.machine,
@@ -434,7 +375,7 @@ unsafe extern "system" fn Java_org_skyfoundation_player_PlayerActivity_frame(
             {
                 return Err(ENGINE);
             }
-            let (top, bottom) = p.machine.screens();
+            let (top, bottom) = p.art.screens(&p.machine);
             let stereo = p.machine.samples();
             if top.len() != PANEL as usize
                 || bottom.len() != PANEL as usize

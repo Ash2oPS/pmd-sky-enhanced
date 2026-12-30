@@ -14,6 +14,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.Comparator;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 import javax.imageio.ImageIO;
 import org.junit.Test;
@@ -314,12 +316,12 @@ public final class OptionsPaintCheck {
         final int white = 0xffffffff, sun = 0xffffd64a, ice = 0xff00e7e7;
         int gap = margin(image, sun, 96, 36, 825, 108);
         gap = Math.min(gap, margin(image, ice, 825, 36, 1144, 108));
-        for (int row = 0; row < 5; row++) {
-            int y = 192 + row * 90;
+        for (int row = 0; row < 6; row++) {
+            int y = 188 + row * 76;
             boolean unavailable = row == 3 && !options.adaptive;
-            gap = Math.min(gap, margin(image, options.row == row ? sun : white, 166, y, 699, y+82));
+            gap = Math.min(gap, margin(image, options.row == row ? sun : white, 166, y, 699, y+70));
             gap = Math.min(gap, margin(image, unavailable ? 0xffa9a9ae : ice,
-                    unavailable ? 700 : 729, y, unavailable ? 1144 : 1100, y+82));
+                    unavailable ? 700 : 729, y, unavailable ? 1144 : 1100, y+70));
         }
         gap = Math.min(gap, margin(image, white, 96, 720, 1144, 803));
         gap = Math.min(gap, margin(image, white, 96, 803, 1144, 878));
@@ -327,13 +329,14 @@ public final class OptionsPaintCheck {
             gap = Math.min(gap, margin(image, ice, base-24, 952, base+48, 1028));
             gap = Math.min(gap, margin(image, white, base+48, 952, base+392, 1028));
         }
-        System.out.printf("%s labels=18 margin=%d%n", name, gap);
+        System.out.printf("%s labels=20 margin=%d%n", name, gap);
     }
 
     private static void verifyLetters(int[] font) throws Exception {
         StringBuilder text = new StringBuilder("Options Enhanced En pause A Appliquer B Annuler "
                 + "Adaptatif DS 120 Hz 60 Hz Indisponible Oui Non Tour par tour Temps réel");
-        for (String id : new String[]{"LABELS", "AUDIO", "HELP"}) {
+        text.append("Visuels Pokémon SpriteCollab 64 % Crédits CC BY-NC 4.0 X .skypack .skysource");
+        for (String id : new String[]{"LABELS", "AUDIO", "HELP", "PORTRAITS"}) {
             java.lang.reflect.Field field = PlayerOptionsPaint.class.getDeclaredField(id);
             field.setAccessible(true);
             for (Object value : (Object[]) field.get(null)) {
@@ -351,6 +354,64 @@ public final class OptionsPaintCheck {
             assertTrue("empty glyph " + c, c == ' ' || ink != 0);
         }
         System.out.println("distinct characters=" + letters.length);
+    }
+
+    // A real JNI session on Windows. The UI can request snapshots and change
+    // preferences from a different thread while the machine is parked.
+    private static void packBridge(Path root) throws Exception {
+        Path art = Files.createDirectory(root.resolve("art"));
+        ByteBuffer file = ByteBuffer.allocate(12 + 6408).order(ByteOrder.LITTLE_ENDIAN);
+        file.put("SKYFACE1".getBytes(java.nio.charset.StandardCharsets.US_ASCII))
+                .putInt(1).putShort((short) 1).putShort((short) 1)
+                .put((byte) 0).put((byte) 3).putShort((short) 0).putInt(0xff00ccff);
+        Files.write(art.resolve("faces.sky"), file.array(), StandardOpenOption.CREATE_NEW);
+        Files.writeString(art.resolve("faces.sky.credits.txt"), "SKYFACE1\nEssai synthétique\n",
+                StandardOpenOption.CREATE_NEW);
+        for (int expected : new int[]{2, 1, 0}) {
+            long handle = PlayerActivity.open(root.toString(), 1);
+            assertTrue(handle > 0);
+            try {
+                FutureTask<Void> task = new FutureTask<>(() -> {
+                    int[] state = new int[8];
+                    assertTrue(PlayerActivity.visuals(handle, 0, 0, new int[7], null) < 0);
+                    assertEquals(0, PlayerActivity.visuals(handle, 0, 0, state, null));
+                    assertEquals(1, state[2]);
+                    assertEquals(0, state[3]);
+                    assertEquals(expected, state[4]);
+                    assertEquals(0, state[5]);
+                    assertEquals(1, PlayerActivity.visuals(handle, 1, 0, state, null));
+                    assertTrue(PlayerActivity.visuals(handle, 6, 4, state, null) < 0);
+                    assertTrue(PlayerActivity.visuals(handle, 7, 0, state, new char[63]) < 0);
+                    char[] credit = new char[64];
+                    int size = PlayerActivity.visuals(handle, 7, 2, state, credit);
+                    assertEquals("Essai synthétique", new String(credit, 0, size));
+                    PlayerVisuals draft = new PlayerVisuals();
+                    draft.attach(handle, PlayerActivity::visuals);
+                    draft.press(true);
+                    assertEquals(PlayerVisuals.PORTRAITS, draft.row);
+                    if (expected > 0) {
+                        draft.move(0, -1);
+                        draft.press(true);
+                        while (draft.watching() && !Thread.currentThread().isInterrupted()) {
+                            Thread.sleep(5);
+                            draft.poll();
+                        }
+                        assertEquals(PlayerVisuals.OPTIONS, draft.page);
+                        assertEquals(0, PlayerActivity.visuals(handle, 0, 0, state, null));
+                        assertEquals(expected - 1, state[4]);
+                    }
+                    return null;
+                });
+                Thread worker = new Thread(task, "PackStatusCheck");
+                worker.setDaemon(true);
+                worker.start();
+                try { task.get(10, TimeUnit.SECONDS); }
+                finally { task.cancel(true); }
+            } finally { PlayerActivity.close(handle); }
+            assertTrue(PlayerActivity.visuals(handle, 0, 0, new int[8], null) < 0);
+            assertArrayEquals(file.array(), Files.readAllBytes(art.resolve("faces.sky")));
+        }
+        System.out.println("JNI pack status, credits, stale handle and three launches OK");
     }
 
     @Test public void actualAndFallback() throws Exception {
@@ -376,6 +437,7 @@ public final class OptionsPaintCheck {
                 adventure(handle, frame);
             }
             finally { if (handle > 0) PlayerActivity.close(handle); }
+            packBridge(scratch);
         } finally {
             try (Stream<Path> files = Files.walk(scratch)) {
                 for (Path child : files.sorted(Comparator.reverseOrder()).toList()) Files.delete(child);
@@ -396,7 +458,6 @@ public final class OptionsPaintCheck {
                 BufferedImage lower = draw(options, nativeFace ? font : null);
                 save(name, lower);
                 if (nativeFace && (i < 4 || i == 10 || i == 11)) {
-                    if (i >= 10) compare(name, lower);
                     if (i == 11) transitions(options, font);
                     save("context-" + name, stack(upper, lower));
                     int slot = i < 4 ? i : i - 6;
@@ -406,6 +467,71 @@ public final class OptionsPaintCheck {
             }
         }
         verifyLetters(font);
-        save("five-settings", gallery);
+        save("settings", gallery);
+        packPages(font, upper);
+    }
+
+    // Keep actual activity geometry and painter. Only the manager snapshot
+    // is controlled, including its otherwise transient progress percentage.
+    private void packPages(int[] font, BufferedImage upper) throws Exception {
+        int[] sample = new int[8];
+        PlayerOptions options = new PlayerOptions(1, true, true, true, false);
+        PlayerVisuals art = options.art;
+        art.attach(1, (id, command, arg, out, text) -> {
+            System.arraycopy(sample, 0, out, 0, sample.length);
+            if (command == PlayerVisuals.CREDIT) {
+                String line = arg == 0 ? "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW" : "Test " + arg;
+                line.getChars(0, line.length(), text, 0);
+                return line.length();
+            }
+            return 0;
+        });
+        options.row = PlayerOptions.VISUALS;
+        for (String name : new String[]{"options", "new", "busy", "done",
+                "offline", "paused", "verification", "invalid", "credits", "credits-next"}) {
+            switch (name) {
+                case "new":
+                    art.press(true);
+                    break;
+                case "busy":
+                    sample[0] = PlayerVisuals.DOWNLOADING;
+                    sample[1] = 64;
+                    art.opened(true);
+                    break;
+                case "done":
+                    sample[0] = PlayerVisuals.INSTALLED;
+                    sample[2] = sample[3] = 1;
+                    art.poll();
+                    art.move(0, 1);
+                    break;
+                case "offline":
+                    sample[0] = PlayerVisuals.INTERRUPTED;
+                    art.opened(true);
+                    break;
+                case "paused": sample[0] = PlayerVisuals.PAUSED; art.poll(); break;
+                case "verification": sample[0] = PlayerVisuals.VERIFYING; art.poll(); break;
+                case "invalid": sample[0] = PlayerVisuals.INVALID; art.poll(); break;
+                case "credits":
+                    sample[6] = 6;
+                    art.poll();
+                    art.move(1, 0);
+                    art.press(true);
+                    assertEquals(PlayerVisuals.CREDITS, art.page);
+                    break;
+                case "credits-next": art.move(0, 1); assertEquals(5, art.first); break;
+                default: break;
+            }
+            for (boolean nativeFace : new boolean[]{true, false}) {
+                BufferedImage lower = draw(options, nativeFace ? font : null);
+                String key = nativeFace ? name : "fallback-" + name;
+                save(key, lower);
+                if (name.equals("options")) measure(lower, options, key);
+                if (nativeFace && (name.equals("options") || name.equals("new")
+                        || name.equals("busy") || name.equals("done"))) {
+                    compare(name, lower);
+                    save("context-" + name, stack(upper, lower));
+                }
+            }
+        }
     }
 }

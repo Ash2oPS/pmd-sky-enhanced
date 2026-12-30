@@ -1,5 +1,7 @@
 # Limites connues
 
+Les [visuels de remplacement](experiments/GFX-026-visuels.md) demandent un pack compatible fourni séparément. Les contrôles portent sur des marqueurs de forme et un serveur HTTPS local. Les animations non reconnues conservent leurs dessins natifs, notamment hors marche et repos en ville. Les crédits et les anciennes générations restent sur disque. Les sélecteurs système réels, la consommation mémoire et la cadence sur la Thor restent à vérifier.
+
 Le [temps réel tactique](experiments/QOL-005-temps-reel.md) reste sur la grille. Les acteurs ont des délais distincts. L’exécution native peut terminer une animation avant de redonner la main. Le signal orange est réservé aux coups et aux silhouettes reconnus. Une attaque de salle n’est pas nécessairement évitable par déplacement. Les deux premiers donjons et l’arène de la plage ont été joués sur hôte. Les épisodes tardifs, toutes les combinaisons de statuts et le ressenti sur Thor restent à vérifier.
 
 Le [sélecteur de sauvegardes](experiments/SLOT-005-selection.md) a été vérifié sur Windows et sur le banc Android du poste. Les parties de test jouées couvrent les deux premiers chapitres. Les étapes suivantes et les évolutions utilisent des fiches de test. Le décor de repli garde deux paillasses lorsque le scénario ne permet pas de confirmer la halte. Le lecteur Android n’a pas été déployé sur la Thor pour cette vérification.

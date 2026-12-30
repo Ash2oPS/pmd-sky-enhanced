@@ -1,6 +1,8 @@
 # Interfaces, décisions et traduction française
 
-La [cinquième ligne des options](../experiments/QOL-005-temps-reel.md) reprend le panneau validé à 1 240 × 1 080. Les cinq lignes tiennent sans défilement. Les flèches laissent la place à « Tour par tour ». La zone d’aide indique qui agit lorsque le meneur s’arrête. Windows montre les paramètres fixes du lecteur sans flèches et propose le même choix de rythme sur le panneau d’informations, même inversé ou détaché. Les fondus reprennent les durées du losange.
+Les six lignes des options tiennent dans le panneau validé à 1 240 × 1 080. La dernière ouvre [Visuels Pokémon](../experiments/GFX-026-visuels.md). Elle distingue la sélection d’un fichier, la progression, les choix de rendu et les crédits. On peut quitter les options pendant un téléchargement. Revenir aux dessins natifs garde le pack sur l’appareil.
+
+La [cinquième ligne](../experiments/QOL-005-temps-reel.md) conserve le choix du rythme. Les flèches laissent la place à « Tour par tour ». La zone d’aide indique qui agit lorsque le meneur s’arrête. Windows montre les paramètres fixes du lecteur sans flèches et propose le même choix de rythme sur le panneau d’informations, même inversé ou détaché. Les fondus reprennent les durées du losange.
 
 Le signal de préparation d’un coup colore uniquement le corps visible de l’adversaire identifié, jamais la carte cachée, le journal ou un cadre de visée. Aucun nouveau calque interactif sur la grille.
 
