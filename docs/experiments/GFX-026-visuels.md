@@ -4,7 +4,9 @@
 
 ## Dans le jeu
 
-1. Appuyer sur **L3 + R3**, ou sur **F1** sous Windows. Dans **Options Enhanced**, choisir **Visuels Pokémon** puis **Télécharger et installer**.
+Pour une archive locale, suivre le [parcours ZIP](GFX-028-zip.md). Les commandes suivantes concernent les packs préparés et les sources HTTPS.
+
+1. Appuyer sur **L3 + R3**, ou sur **F1** sous Windows. Dans **Options Enhanced**, choisir **Visuels Pokémon → Autre pack** avec X, F4 ou le bouton tactile, puis **Télécharger et installer**.
 2. Choisir dans le sélecteur système un fichier local `.skypack` ou un fichier `.skysource` fourni par le propriétaire du pack. Ce dernier contient une seule adresse HTTPS directe vers un fichier `.skypack`. Aucun catalogue distant ni dessin n’est livré avec le lecteur.
 3. **B** revient à la page précédente. On peut suspendre, reprendre ou annuler un transfert. Après une coupure, **Reprendre** réutilise les octets déjà reçus. Le retour en jeu reste possible. Une première installation laisse les originaux sélectionnés.
 4. Régler **Portraits** et **Sprites** séparément avec gauche et droite. Confirmer avec **A** ou **Entrée**. **B** ou **Échap** abandonne les changements de réglage. Revenir aux deux valeurs **Origine** laisse le pack installé.

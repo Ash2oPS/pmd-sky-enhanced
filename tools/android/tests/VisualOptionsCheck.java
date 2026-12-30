@@ -15,6 +15,7 @@ import android.database.Cursor;
 import android.net.Uri;
 import android.os.Looper;
 import android.os.ParcelFileDescriptor;
+import android.provider.DocumentsContract;
 import android.view.MotionEvent;
 import android.view.animation.Animation;
 import android.view.animation.Transformation;
@@ -42,6 +43,7 @@ import org.robolectric.annotation.LooperMode;
 public final class VisualOptionsCheck {
     private static final long SESSION = 89;
     private static Uri source() { return Uri.parse("content://local.art/test.skypack"); }
+    private static Uri archive() { return Uri.parse("content://local.art/document/opaque"); }
     private final OptionsActivityCheck host = new OptionsActivityCheck();
     private final Service manager = new Service();
     private PlayerActivity activity;
@@ -49,11 +51,12 @@ public final class VisualOptionsCheck {
 
     static final class Service implements PlayerVisuals.Bridge {
         int[] state = new int[8];
-        int applies, imports, starts, cancels, polls, choice;
-        boolean picker;
+        int applies, imports, zips, starts, cancels, polls, choice;
+        boolean picker, immediate;
 
         void phase(int phase) { state[0] = phase; ++state[7]; }
         void install() { state[2] = state[3] = 1; state[1] = 100; phase(INSTALLED); }
+        void imported() { install(); state[4] = 2; state[5] = 1; phase(IMPORTED); }
 
         @Override public synchronized int call(long handle, int command, int arg, int[] out, char[] text) {
             assertEquals(SESSION, handle);
@@ -73,6 +76,12 @@ public final class VisualOptionsCheck {
                     // synthetic fd to the POSIX bridge.
                     ++imports;
                     phase(DOWNLOADING);
+                    break;
+                case IMPORT_ZIP:
+                    assertNotSame(Looper.getMainLooper(), Looper.myLooper());
+                    ++zips;
+                    if (immediate) imported();
+                    else { state[1] = 0; phase(IMPORTING); }
                     break;
                 case PAUSE: phase(PAUSED); break;
                 case RESUME: phase(DOWNLOADING); break;
@@ -101,7 +110,7 @@ public final class VisualOptionsCheck {
     }
 
     @After public void close() {
-        host.teardown();
+        if (!activity.isDestroyed()) host.teardown();
         int before = manager.polls;
         tick();
         assertEquals(before, manager.polls);
@@ -135,8 +144,202 @@ public final class VisualOptionsCheck {
         return host.draft().art;
     }
 
+    private void zipPicker() {
+        Intent pick = shadowOf(activity).getNextStartedActivity();
+        assertNotNull(pick);
+        assertEquals(Intent.ACTION_OPEN_DOCUMENT, pick.getAction());
+        assertTrue(pick.hasCategory(Intent.CATEGORY_OPENABLE));
+        assertEquals("*/*", pick.getType());
+        assertTrue(pick.getBooleanExtra(Intent.EXTRA_LOCAL_ONLY, false));
+        assertFalse(pick.getBooleanExtra(Intent.EXTRA_ALLOW_MULTIPLE, false));
+        assertEquals(Intent.FLAG_GRANT_READ_URI_PERMISSION, pick.getFlags());
+        Uri location = pick.getParcelableExtra(DocumentsContract.EXTRA_INITIAL_URI, Uri.class);
+        assertEquals("primary:Download", DocumentsContract.getDocumentId(location));
+        assertNull(shadowOf(activity).getNextStartedActivity());
+    }
+
+    @Test public void browserIsExplicitAndReturningSelectsZipWithoutStartingAnything() {
+        PlayerVisuals art = open();
+        assertEquals(BROWSE, art.row);
+        assertNull(shadowOf(activity).getNextStartedActivity());
+        press(KEYCODE_BUTTON_A);
+        Intent link = shadowOf(activity).getNextStartedActivity();
+        assertEquals(Intent.ACTION_VIEW, link.getAction());
+        assertEquals("https://github.com/PMDCollab/SpriteCollab", link.getDataString());
+        assertTrue(link.hasCategory(Intent.CATEGORY_BROWSABLE));
+        assertTrue(link.getSelector().hasCategory(Intent.CATEGORY_BROWSABLE));
+        assertEquals("https:", link.getSelector().getDataString());
+        assertEquals(0, link.getFlags());
+        press(KEYCODE_BUTTON_A);
+        controller.pause().resume();
+        assertEquals(UPDATE, art.row);
+        assertEquals(PACK, art.page);
+        assertNull(shadowOf(activity).getNextStartedActivity());
+        press(KEYCODE_BUTTON_A);
+        zipPicker();
+        // A result for the classic picker cannot complete the ZIP request.
+        activity.onActivityResult(PlayerPackSource.PICK, Activity.RESULT_OK,
+                new Intent().setData(source()));
+        press(KEYCODE_DPAD_DOWN);
+        assertEquals(UPDATE, art.row);
+        activity.onActivityResult(PlayerPackSource.PICK_ZIP, Activity.RESULT_CANCELED, null);
+        activity.onActivityResult(PlayerPackSource.PICK_ZIP, Activity.RESULT_OK,
+                new Intent().setData(archive()));
+        assertFalse(art.opening || art.fileError);
+        assertEquals(0, manager.starts + manager.imports + manager.zips);
+        click(320, 445);
+        assertEquals(link.getData(), shadowOf(activity).getNextStartedActivity().getData());
+        activity.onWindowFocusChanged(false);
+        activity.onWindowFocusChanged(true);
+        assertEquals(UPDATE, art.row);
+        click(290, 982);
+        zipPicker();
+        activity.onActivityResult(PlayerPackSource.PICK_ZIP, Activity.RESULT_OK,
+                new Intent().setData(Uri.parse("https://untrusted.invalid/file.zip")));
+        assertTrue(art.fileError);
+        assertEquals(0, manager.starts + manager.imports + manager.zips);
+    }
+
+    @Test public void footerAndClassicEntryKeepTheirOwnNavigation() {
+        PlayerVisuals art = open();
+        click(730, 989);
+        assertEquals(CLASSIC, art.page);
+        assertEquals(UPDATE, art.row);
+        assertEquals(0, manager.starts);
+        assertNull(shadowOf(activity).getNextStartedActivity());
+        click(390, 590);
+        assertEquals(CREDITS, art.page);
+        press(KEYCODE_BUTTON_B);
+        assertEquals(CLASSIC, art.page);
+        assertEquals(AUTHORS, art.row);
+        press(KEYCODE_BUTTON_B);
+        assertEquals(BROWSE, art.row);
+        assertEquals(PACK, art.page);
+        click(350, 601);
+        assertEquals(CREDITS, art.page);
+        click(840, 990);
+        assertEquals(AUTHORS, art.row);
+        assertEquals(PACK, art.page);
+        click(975, 990);
+        assertEquals(OPTIONS, art.page);
+    }
+
+    @Test public void classicBackRestoresTheDraftFromBeforeTheDetour() {
+        manager.install();
+        PlayerVisuals art = open();
+        press(KEYCODE_DPAD_RIGHT);
+        assertEquals(1, art.faces);
+        press(KEYCODE_BUTTON_X);
+        press(KEYCODE_DPAD_UP);
+        assertEquals(SPRITES, art.row);
+        press(KEYCODE_DPAD_RIGHT);
+        assertEquals(1, art.sprites);
+        press(KEYCODE_BUTTON_B);
+        assertEquals(PACK, art.page);
+        assertEquals(PORTRAITS, art.row);
+        assertEquals(1, art.faces);
+        assertEquals(0, art.sprites);
+        assertEquals(0, manager.applies);
+    }
+
+    @Test public void progressStepsAndErrorsRetainAnAlreadyActivePack() {
+        String[] steps = {"Vérification du ZIP", "Préparation des portraits",
+                "Préparation des animations", "Installation des visuels"};
+        int[] limits = {0, 20, 43, 91, 100};
+        for (int i = 0; i < steps.length; ++i) {
+            assertEquals(steps[i], PlayerOptionsPaint.importStep(limits[i]));
+            assertEquals(steps[i], PlayerOptionsPaint.importStep(limits[i + 1] - 1));
+        }
+        manager.install();
+        manager.state[4] = manager.state[5] = 1;
+        manager.phase(IMPORTING);
+        PlayerVisuals art = open();
+        assertFalse(art.enabled(PORTRAITS));
+        assertFalse(art.enabled(SPRITES));
+        click(300, 526);
+        assertEquals(TRANSFER, art.page);
+        assertEquals(-1, art.hit(300, 500));
+        manager.state[1] = 64;
+        tick();
+        assertEquals(64, art.percent());
+        host.touch(host.menu(), MotionEvent.ACTION_DOWN, 300, 990);
+        manager.phase(INVALID_ZIP);
+        tick();
+        host.touch(host.menu(), MotionEvent.ACTION_UP, 300, 990);
+        assertEquals(PACK, art.page);
+        assertEquals(UPDATE, art.row);
+        assertTrue(art.pickable());
+        assertEquals(0, manager.cancels);
+        assertNull(shadowOf(activity).getNextStartedActivity());
+        manager.phase(IMPORTING);
+        controller.pause().resume();
+        press(KEYCODE_BUTTON_A);
+        assertEquals(TRANSFER, art.page);
+        manager.phase(STORAGE);
+        tick();
+        assertEquals(PACK, art.page);
+        assertEquals(UPDATE, art.row);
+        assertTrue(art.pickable());
+        assertEquals(1, art.faces);
+        assertEquals(1, art.sprites);
+        assertEquals(0, manager.applies + manager.starts);
+    }
+
+    @Test public void backResumesTheGameAndOnlyConfirmationCancelsAnImport() {
+        manager.phase(IMPORTING);
+        PlayerVisuals art = open();
+        assertEquals(UPDATE, art.row);
+        press(KEYCODE_BUTTON_A);
+        assertEquals(TRANSFER, art.page);
+        verifyPageFade(95);
+        press(KEYCODE_BUTTON_B);
+        assertEquals(PACK, art.page);
+        verifyPageFade(85);
+        assertEquals(UPDATE, art.row);
+        press(KEYCODE_BUTTON_B);
+        press(KEYCODE_BUTTON_B);
+        assertNull(host.menu());
+        assertEquals(0, manager.cancels);
+        art = open();
+        click(355, 525);
+        assertEquals(TRANSFER, art.page);
+        click(400, 594);
+        assertTrue(art.cancelling);
+        press(KEYCODE_BUTTON_A);
+        assertEquals(1, manager.cancels);
+        manager.phase(0);
+        tick();
+        assertEquals(PACK, art.page);
+        assertEquals(UPDATE, art.row);
+        assertFalse(art.cancelling || art.watching());
+        assertEquals(0, manager.starts + manager.applies);
+    }
+
+    @Test public void partialImportFinishesOnTheFirstUsableChannelWithoutReapplying() {
+        manager.phase(IMPORTING);
+        PlayerVisuals art = open();
+        press(KEYCODE_BUTTON_A);
+        assertEquals(TRANSFER, art.page);
+        manager.state[1] = 100;
+        manager.state[3] = manager.state[5] = 1;
+        manager.phase(IMPORTED_PARTIAL);
+        tick();
+        assertEquals(PACK, art.page);
+        assertEquals(SPRITES, art.row);
+        assertFalse(art.enabled(PORTRAITS));
+        assertEquals(1, art.sprites);
+        assertTrue(art.fresh);
+        assertFalse(art.watching());
+        click(224, 982);
+        assertEquals(OPTIONS, art.page);
+        assertEquals(0, manager.applies + manager.starts);
+    }
+
     @Test public void resumeInGameAndRejectContactsFromTheTransferPage() {
         PlayerVisuals art = open();
+        assertEquals(BROWSE, art.row);
+        press(KEYCODE_BUTTON_X);
+        assertEquals(CLASSIC, art.page);
         assertEquals(UPDATE, art.row);
         click(1125, 322);
         assertEquals(UPDATE, art.row);
@@ -156,8 +359,11 @@ public final class VisualOptionsCheck {
         press(KEYCODE_BUTTON_A);
         assertEquals(DOWNLOADING, art.phase());
         press(KEYCODE_BUTTON_B);
-        assertEquals(PACK, art.page);
+        assertEquals(CLASSIC, art.page);
         verifyPageFade(85);
+        activity.onBackPressed();
+        assertEquals(PACK, art.page);
+        assertEquals(BROWSE, art.row);
         activity.onBackPressed();
         assertEquals(OPTIONS, art.page);
         press(KEYCODE_BUTTON_B);
@@ -280,6 +486,8 @@ public final class VisualOptionsCheck {
         click(1110, 322);
         assertEquals(0, art.faces);
         assertEquals(AUTHORS, art.row);
+        click(530, 990);
+        assertEquals(CLASSIC, art.page);
         click(320, 500);
         click(320, 590);
         assertEquals(1, manager.cancels);
@@ -288,7 +496,7 @@ public final class VisualOptionsCheck {
         assertEquals(1, manager.cancels);
         manager.phase(0);
         tick();
-        assertEquals(PACK, art.page);
+        assertEquals(CLASSIC, art.page);
         assertEquals(1, art.sprites);
         assertFalse(art.cancelling);
         assertEquals(0, manager.applies);
@@ -328,6 +536,7 @@ public final class VisualOptionsCheck {
     @Test public void pickerAcceptsOnlyAnExplicitSingleContentDocument() {
         manager.picker = true;
         PlayerVisuals art = open();
+        press(KEYCODE_BUTTON_X);
         press(KEYCODE_BUTTON_A);
         Intent pick = shadowOf(activity).getNextStartedActivity();
         assertEquals(Intent.ACTION_OPEN_DOCUMENT, pick.getAction());
@@ -356,6 +565,7 @@ public final class VisualOptionsCheck {
 
     public static final class Documents extends ContentProvider {
         volatile File input;
+        volatile Uri document = source();
         volatile boolean opened, onMain;
         volatile FileDescriptor fd;
         final CountDownLatch gate = new CountDownLatch(1);
@@ -371,7 +581,7 @@ public final class VisualOptionsCheck {
         @Override public ParcelFileDescriptor openFile(Uri uri, String mode) throws FileNotFoundException {
             onMain = Looper.myLooper() == Looper.getMainLooper();
             opened = true;
-            if (!uri.equals(source()) || !mode.equals("r") || onMain) throw new FileNotFoundException();
+            if (!uri.equals(document) || !mode.equals("r") || onMain) throw new FileNotFoundException();
             try {
                 if (!gate.await(10, TimeUnit.SECONDS)) throw new FileNotFoundException();
             } catch (InterruptedException stopped) { throw new FileNotFoundException(); }
@@ -390,6 +600,92 @@ public final class VisualOptionsCheck {
         }
     }
 
+    private Documents chooseZip(PlayerVisuals art) throws Exception {
+        Documents documents = Robolectric.setupContentProvider(Documents.class, archive().getAuthority());
+        documents.input = File.createTempFile("upload", ".bin", activity.getCacheDir());
+        documents.document = archive();
+        click(325, 528);
+        zipPicker();
+        controller.pause();
+        Intent result = new Intent().setType("application/octet-stream");
+        result.setClipData(ClipData.newRawUri("selection", archive()));
+        activity.onActivityResult(PlayerPackSource.PICK_ZIP, Activity.RESULT_OK, result);
+        controller.resume();
+        await(() -> documents.opened);
+        assertFalse(documents.onMain);
+        assertTrue(art.opening);
+        press(KEYCODE_BUTTON_X);
+        press(KEYCODE_BUTTON_A);
+        assertNull(shadowOf(activity).getNextStartedActivity());
+        assertEquals(0, manager.imports + manager.zips + manager.starts);
+        return documents;
+    }
+
+    @Test public void genericLocalDocumentIsOpenedOffThreadAndZipActivationIsAutomatic() throws Exception {
+        PlayerVisuals art = open();
+        Documents documents = chooseZip(art);
+        documents.gate.countDown();
+        await(() -> documents.fd != null && !documents.fd.valid() && !art.opening);
+        assertEquals(1, manager.zips);
+        assertEquals(TRANSFER, art.page);
+        assertTrue(art.importing());
+        controller.pause();
+        manager.imported();
+        tick();
+        assertEquals(TRANSFER, art.page);
+        controller.resume();
+        assertEquals(PACK, art.page);
+        assertEquals(PORTRAITS, art.row);
+        assertEquals(2, art.faces);
+        assertEquals(1, art.sprites);
+        assertTrue(art.fresh);
+        assertFalse(art.watching());
+        press(KEYCODE_BUTTON_A);
+        assertEquals(OPTIONS, art.page);
+        assertEquals(0, manager.imports + manager.starts + manager.applies);
+    }
+
+    @Test public void sameChannelsReplacedBeforePickerCallbackDiscardTheOldDraft() throws Exception {
+        manager.install();
+        manager.immediate = true;
+        PlayerVisuals art = open();
+        press(KEYCODE_DPAD_RIGHT);
+        assertEquals(1, art.faces);
+        Documents documents = chooseZip(art);
+        documents.gate.countDown();
+        await(() -> documents.fd != null && !documents.fd.valid() && !art.opening);
+        assertEquals(1, manager.zips);
+        assertTrue(art.fresh);
+        assertEquals(PACK, art.page);
+        assertEquals(PORTRAITS, art.row);
+        assertEquals(2, art.faces);
+        assertEquals(1, art.sprites);
+        press(KEYCODE_DPAD_RIGHT);
+        assertFalse(art.fresh);
+        assertEquals(0, art.faces);
+        assertEquals(0, manager.imports + manager.starts + manager.applies);
+    }
+
+    @Test public void backDuringDocumentOpenRevokesTheZipBeforeHandoff() throws Exception {
+        PlayerVisuals art = open();
+        Documents documents = chooseZip(art);
+        try { press(KEYCODE_BUTTON_B); }
+        finally { documents.gate.countDown(); }
+        await(() -> documents.fd != null && !documents.fd.valid());
+        assertFalse(art.opening);
+        assertEquals(PACK, art.page);
+        assertEquals(UPDATE, art.row);
+        assertEquals(0, manager.imports + manager.zips + manager.cancels);
+    }
+
+    @Test public void destroyedActivityCannotInstallALateZip() throws Exception {
+        Documents documents = chooseZip(open());
+        try { host.teardown(); }
+        finally { documents.gate.countDown(); }
+        await(() -> documents.fd != null && !documents.fd.valid());
+        assertEquals(0, manager.imports + manager.zips + manager.cancels);
+    }
+
     private void choose(boolean cancel) throws Exception {
         Documents documents = Robolectric.setupContentProvider(Documents.class, source().getAuthority());
         documents.input = File.createTempFile("pack", ".skypack", activity.getCacheDir());
@@ -397,8 +693,9 @@ public final class VisualOptionsCheck {
         PlayerVisuals art = open();
         press(KEYCODE_DPAD_RIGHT);
         assertEquals(1, art.faces);
-        press(KEYCODE_DPAD_DOWN);
-        press(KEYCODE_DPAD_DOWN);
+        press(KEYCODE_BUTTON_X);
+        assertEquals(CLASSIC, art.page);
+        assertEquals(UPDATE, art.row);
         if (cancel) click(410, 792);
         else press(KEYCODE_BUTTON_X);
         assertNotNull(shadowOf(activity).getNextStartedActivity());
@@ -414,7 +711,7 @@ public final class VisualOptionsCheck {
             if (cancel) press(KEYCODE_BUTTON_B);
         } finally { documents.gate.countDown(); }
         await(() -> documents.fd != null && !documents.fd.valid() && !art.opening);
-        assertEquals(cancel ? PACK : TRANSFER, art.page);
+        assertEquals(cancel ? CLASSIC : TRANSFER, art.page);
         assertEquals(1, art.faces);
         assertEquals(cancel ? 0 : 1, manager.imports);
         assertEquals(0, manager.applies);

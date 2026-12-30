@@ -11,6 +11,7 @@ use std::io::{self, Read, Seek, SeekFrom, Write};
 
 pub enum Source {
     Selected(File),
+    Zip(File),
     Online(Address),
     Resume(Address),
 }
@@ -18,6 +19,9 @@ pub enum Source {
 pub fn run(work: &Shared, source: Source) -> Result<Option<Installed>> {
     let dir = &work.dir;
     let _guard = store::writer(dir, "transfer.lock")?;
+    if let Source::Zip(file) = source {
+        return crate::archive::install(work, file);
+    }
     let result = run_locked(work, source);
     if !matches!(result, Err(Error::Stopped)) {
         let _ = fs::remove_file(dir.join("pending"));
@@ -59,6 +63,7 @@ fn run_locked(work: &Shared, source: Source) -> Result<Option<Installed>> {
     let mut address = None;
     let mut manifest = None;
     match source {
+        Source::Zip(_) => return Err(Error::Invalid),
         Source::Selected(mut file) => {
             let mut first = [0; HEADER];
             read_exact(&mut file, &mut first[..8])?;

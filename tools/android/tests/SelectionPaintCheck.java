@@ -211,7 +211,7 @@ public final class SelectionPaintCheck {
             assertEquals(PlayerVisuals.PACK, choice.art.page);
             assertFalse(choice.art.unavailable);
             assertFalse(choice.art.installed());
-            assertEquals(PlayerVisuals.UPDATE, choice.art.row);
+            assertEquals(PlayerVisuals.BROWSE, choice.art.row);
             press(owner, KeyEvent.KEYCODE_BUTTON_B);
             assertEquals(PlayerVisuals.OPTIONS, choice.art.page);
             assertSame(view, getField(owner, "menu"));

@@ -7767,6 +7767,61 @@
         6
       ],
       "features": []
+    },
+    {
+      "id": "GFX-028",
+      "title": "Installer les visuels depuis un ZIP local sur Windows et Thor",
+      "description": "Ouvrir la page du dépôt puis sélectionner une archive déjà téléchargée dans le menu des visuels.",
+      "objective": "Installer et activer les portraits et animations du fichier choisi sans conversion manuelle ni perte de l’installation précédente.",
+      "priority": "P1",
+      "status": "BLOCKED",
+      "milestone": "M00",
+      "dependencies": [
+        "GFX-026",
+        "GFX-027"
+      ],
+      "domain": "Rendu et composition",
+      "prerequisites": "Maquette du parcours ZIP approuvée le 30 décembre. Gestionnaire local avec crédits et générations.",
+      "approach": "Partager le chargeur hors ligne Rust. N’ouvrir le navigateur qu’à la demande, convertir dans un espace temporaire et publier une génération contrôlée.",
+      "files": [
+        "crates/sky-art/src/archive.rs",
+        "crates/sky-art/src/archive",
+        "crates/sky-art/src/store.rs",
+        "crates/sky-nds/src/selection/options.rs",
+        "apps/desktop-player/src/session/options/visuals.rs",
+        "apps/desktop-player/src/win/visuals.rs",
+        "apps/android-player/src/PlayerVisuals.java",
+        "apps/android-player/src/PlayerPackSource.java",
+        "tools/android/tests/ZipVisualsPaintCheck.java"
+      ],
+      "complexity": "XL",
+      "uncertainty": "high",
+      "risks": "Fichier partiel, volume, chemins ambigus, perte des crédits ou activation avant validation.",
+      "performance": "Lire par blocs et préparer les visuels hors des boucles d’affichage.",
+      "acceptance": "Faire fonctionner les deux commandes, la progression, l’annulation, les crédits et l’activation après redémarrage. Vérifier les deux rendus et la mise à jour sur la console.",
+      "validation": "Comparer les maquettes aux rendus. Utiliser uniquement des archives de test pour exercer les succès et les refus. Ne pas importer de visuels sur la Thor du joueur.",
+      "evidence": "Quatre écrans identiques sur les deux lecteurs, banc Android, conversion synthétique et reprise de l’installation vérifiées. Mise à jour physique distincte du premier essai personnel.",
+      "proofs": [
+        "docs/experiments/GFX-028-zip.md"
+      ],
+      "docs": [
+        "docs/PROJECT_STATUS.md",
+        "docs/KNOWN_LIMITATIONS.md",
+        "docs/TECHNICAL_DECISIONS.md",
+        "docs/experiments/GFX-026-visuels.md",
+        "docs/features/FAMILLES.md"
+      ],
+      "sections": [
+        6,
+        9,
+        11
+      ],
+      "features": [
+        "graphics.portraits",
+        "graphics.fill_portraits",
+        "graphics.sprites"
+      ],
+      "blocker": "Le lecteur PC et l’APK signé sont prêts. Brancher la Thor autorisée, à l’accueil et jeu fermé, pour mettre à jour le paquet et vérifier les sauvegardes. Laisser au joueur le premier import des visuels."
     }
   ]
 }

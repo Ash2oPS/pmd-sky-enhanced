@@ -16,6 +16,17 @@ pub(crate) const NAMES: [&str; 4] = [
 ];
 pub(crate) const LIMITS: [u32; 4] = [12 + 20_000 * 6408, 16 << 20, 128 << 20, 64 << 20];
 
+// Full source archives contain up to forty expressions per form. Locally
+// converted motion sheets may exceed the smaller network pack budget.
+pub(crate) const LOCAL_FACES: usize = 552 * 40;
+pub(crate) const LOCAL_MOTIONS: usize = 512 << 20;
+pub(crate) const LOCAL_LIMITS: [u32; 4] = [
+    12 + LOCAL_FACES as u32 * 6408,
+    LIMITS[1],
+    LOCAL_MOTIONS as u32,
+    LIMITS[3],
+];
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Error {
     Invalid,
@@ -37,6 +48,12 @@ pub(crate) struct Manifest(pub [u8; HEADER]);
 
 impl Manifest {
     pub fn parse(b: [u8; HEADER]) -> Result<Self> {
+        Self::bounded(b, &LIMITS)
+    }
+    pub fn local(b: [u8; HEADER]) -> Result<Self> {
+        Self::bounded(b, &LOCAL_LIMITS)
+    }
+    fn bounded(b: [u8; HEADER], limits: &[u32; 4]) -> Result<Self> {
         let header = Self(b);
         if !b.starts_with(MAGIC)
             || (header.size(0) == 0 && header.size(2) == 0)
@@ -45,7 +62,7 @@ impl Manifest {
         {
             return Err(Error::Invalid);
         }
-        for (i, &max) in LIMITS.iter().enumerate() {
+        for (i, &max) in limits.iter().enumerate() {
             let n = header.size(i);
             if n > max
                 || (n == 0 && header.digest(i) != [0; 32])
@@ -173,6 +190,15 @@ fn copy(
 /// Build a portable pack from the two offline converters. At least one pair
 /// (data + credits) is required. Never overwrite an existing destination.
 pub fn write_pack(art: &Path, destination: &Path) -> Result<()> {
+    let manifest = Manifest::parse(describe(art, &LIMITS, &|| Ok(()))?)?;
+    write(art, destination, manifest)
+}
+
+pub(crate) fn describe(
+    art: &Path,
+    limits: &[u32; 4],
+    check: &dyn Fn() -> Result<()>,
+) -> Result<[u8; HEADER]> {
     if !art.symlink_metadata()?.is_dir() || art.join("team.tsv").try_exists()? {
         return Err(Error::Invalid);
     }
@@ -185,7 +211,7 @@ pub fn write_pack(art: &Path, destination: &Path) -> Result<()> {
             Err(e) if e.kind() == io::ErrorKind::NotFound => continue,
             Err(e) => return Err(e.into()),
         };
-        if !meta.is_file() || meta.len() > u64::from(LIMITS[i]) || meta.len() < 8 {
+        if !meta.is_file() || meta.len() > u64::from(limits[i]) || meta.len() < 8 {
             return Err(Error::Invalid);
         }
         let expected = if i < 2 { b"SKYFACE1" } else { b"SKYMOTN1" };
@@ -197,13 +223,17 @@ pub fn write_pack(art: &Path, destination: &Path) -> Result<()> {
         let digest = copy(
             &mut File::open(path)?.take(meta.len() + 1),
             &mut io::sink(),
-            &|| Ok(()),
+            check,
         )?;
         let j = 8 + i * 36;
         bytes[j..j + 4].copy_from_slice(&(meta.len() as u32).to_le_bytes());
         bytes[j + 4..j + 36].copy_from_slice(&digest);
     }
-    let manifest = Manifest::parse(bytes)?;
+    Ok(bytes)
+}
+
+fn write(art: &Path, destination: &Path, manifest: Manifest) -> Result<()> {
+    let bytes = manifest.0;
     let mut out = File::create_new(destination)?;
     let result = (|| {
         out.write_all(&bytes)?;

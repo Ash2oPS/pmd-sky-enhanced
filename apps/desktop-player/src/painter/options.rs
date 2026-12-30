@@ -123,6 +123,13 @@ impl Painter {
             return None;
         }
         if (928..1052).contains(&y) {
+            if sheet == Sheet::Visuals {
+                return Some(match x {
+                    0..425 => Target::Apply,
+                    425..810 => Target::Source,
+                    _ => Target::Cancel,
+                });
+            }
             return Some(if x < 620 {
                 Target::Apply
             } else {
@@ -131,7 +138,7 @@ impl Painter {
         }
         if (696..902).contains(&y) {
             return match sheet {
-                Sheet::Visuals => Some(Target::Source),
+                Sheet::Visuals | Sheet::Packs => Some(Target::Source),
                 Sheet::Credits => Some(if x < 620 {
                     Target::Previous
                 } else {
@@ -142,13 +149,21 @@ impl Painter {
         }
         let range = match sheet {
             Sheet::Main => 4..6,
-            Sheet::Visuals => 1..5,
+            Sheet::Visuals => 1..6,
+            Sheet::Packs => 1..5,
             Sheet::Transfer => 2..4,
             Sheet::Credits => return None,
         };
+        if !(85..=1155).contains(&x) {
+            return None;
+        }
+        let (offset, height) = match sheet {
+            Sheet::Main | Sheet::Visuals => (9, 76),
+            _ => (12, 82),
+        };
         for index in range {
-            let top = sheet.lines()[index] - 9;
-            if (top..top + 76).contains(&y) {
+            let top = sheet.lines()[index] - offset;
+            if (top..top + height).contains(&y) {
                 return Some(Target::Row {
                     index: index as u8,
                     previous: (639..840).contains(&x),
@@ -240,7 +255,13 @@ mod tests {
                     assert_eq!(b.u(b.inset + column * s + x) / 5, column);
                 }
             }
-            for sheet in [Sheet::Main, Sheet::Visuals, Sheet::Transfer, Sheet::Credits] {
+            for sheet in [
+                Sheet::Main,
+                Sheet::Visuals,
+                Sheet::Packs,
+                Sheet::Transfer,
+                Sheet::Credits,
+            ] {
                 for &top in sheet.lines() {
                     let mut coverage = [0; 12];
                     for y in 0..b.h {

@@ -85,6 +85,9 @@ fn register() -> io::Result<()> {
     }
 }
 
+mod visuals;
+pub use visuals::ArtFile;
+
 pub struct Window(HWND);
 impl Window {
     pub fn new(secondary: bool) -> io::Result<Self> {
@@ -138,54 +141,6 @@ impl Window {
         unsafe {
             ShowWindow(self.0, if activate { SW_SHOW } else { SW_SHOWNOACTIVATE });
         }
-    }
-
-    /// Only opened from the paused game on explicit selection. The importer
-    /// receives a read handle, never the chosen name or a writable directory.
-    pub fn choose_art(&self) -> io::Result<Option<std::fs::File>> {
-        use std::{ffi::OsString, os::windows::ffi::OsStringExt, path::PathBuf};
-        use windows_sys::Win32::UI::Controls::Dialogs::*;
-        let mut path = vec![0_u16; 32_768];
-        let mut picker = OPENFILENAMEW {
-            lStructSize: size_of::<OPENFILENAMEW>() as u32,
-            hwndOwner: self.0,
-            lpstrFile: path.as_mut_ptr(),
-            nMaxFile: path.len() as u32,
-            lpstrTitle: w!("Choisir un pack ou une source de visuels"),
-            lpstrFilter: w!("Visuels (*.skypack, *.skysource)\0*.skypack;*.skysource\0"),
-            nFilterIndex: 1,
-            Flags: OFN_FILEMUSTEXIST
-                | OFN_EXPLORER
-                | OFN_NOCHANGEDIR
-                | OFN_DONTADDTORECENT
-                | OFN_HIDEREADONLY,
-            ..Default::default()
-        };
-        // SAFETY: the owner is alive on its creating UI thread. The two
-        // strings are static, the filter is double-terminated, and the
-        // writable UTF-16 buffer stays exclusive until the dialog returns.
-        // No callback borrows Rust data. The error belongs to this thread.
-        unsafe {
-            if GetOpenFileNameW(&mut picker) == 0 {
-                return if CommDlgExtendedError() == 0 {
-                    Ok(None)
-                } else {
-                    Err(io::Error::other("could not select artwork"))
-                };
-            }
-        }
-        let n = path
-            .iter()
-            .position(|&w| w == 0)
-            .ok_or(io::ErrorKind::InvalidInput)?;
-        let path = PathBuf::from(OsString::from_wide(&path[..n]));
-        if !path.extension().is_some_and(|ext| {
-            ext.eq_ignore_ascii_case("skypack") || ext.eq_ignore_ascii_case("skysource")
-        }) || !path.symlink_metadata()?.is_file()
-        {
-            return Err(io::ErrorKind::InvalidInput.into());
-        }
-        std::fs::File::open(path).map(Some)
     }
 
     pub fn opacity(&self, alpha: u8) {

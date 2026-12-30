@@ -7,7 +7,7 @@ use std::path::Path;
 
 pub const FACE: usize = 40 * 40;
 const ENTRY: usize = 8 + FACE * 4;
-const MAX_COUNT: usize = 20_000;
+const MAX_COUNT: usize = crate::package::LOCAL_FACES;
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 pub struct Form(pub u16, pub u16);

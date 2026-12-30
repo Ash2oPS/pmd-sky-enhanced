@@ -49,7 +49,8 @@ final class PlayerOptionsPaint {
             centered("En pause", 992, 45, ICE);
             switch (art.page) {
                 case PlayerVisuals.OPTIONS: main(options); break;
-                case PlayerVisuals.PACK: pack(art); break;
+                case PlayerVisuals.PACK:
+                case PlayerVisuals.CLASSIC: pack(art); break;
                 case PlayerVisuals.TRANSFER: progress(art); break;
                 case PlayerVisuals.CREDITS: credits(art); break;
                 default: throw new AssertionError();
@@ -102,14 +103,19 @@ final class PlayerOptionsPaint {
     }
 
     private void item(PlayerVisuals art, int index, String label, String value) {
-        int y = 204 + 90 * index;
+        boolean compact = art.page == PlayerVisuals.PACK;
+        int y = compact ? PlayerOptions.TOP + 9 + index * PlayerOptions.ROW_HEIGHT
+                : 204 + 90 * (index >= PlayerVisuals.UPDATE ? index - 1 : index);
         boolean enabled = art.enabled(index);
-        row(label, y, 82, enabled && art.row == index, !enabled, enabled ? value == null ? 1 : 2 : 0);
+        row(label, y, compact ? 70 : 82, enabled && art.row == index, !enabled,
+                enabled ? value == null ? 1 : 2 : 0);
         if (value != null) centered(value, 914, y, enabled ? ICE : DIM);
     }
 
     private void pack(PlayerVisuals art) {
-        text("SpriteCollab", 192, 204, 5, WHITE);
+        boolean classic = art.page == PlayerVisuals.CLASSIC;
+        int y = classic ? 204 : PlayerOptions.TOP + 9;
+        text("SpriteCollab", 192, y, 5, WHITE);
         String status;
         if (art.opening) status = "Ouverture";
         else if (art.unavailable) status = "Indisponible";
@@ -119,26 +125,46 @@ final class PlayerOptionsPaint {
         else if (art.paused()) status = "En pause";
         else if (art.active()) status = art.percent() + " %";
         else status = art.installed() ? "Installé" : "Non installé";
-        centered(status, 914, 204, art.installed() && !art.active() && !art.locked() ? GREEN : ICE);
-        item(art, 1, "Portraits", PORTRAITS[art.faces]);
-        item(art, 2, "Sprites", art.sprites == 1 ? "Pack" : "Origine");
-        item(art, 3, art.active() ? "Voir le téléchargement"
-                : art.installed() ? "Rechercher une mise à jour" : "Télécharger et installer", null);
-        item(art, 4, "Crédits des artistes", null);
+        centered(status, 914, y, art.installed() && !art.active() && !art.locked() ? GREEN : ICE);
+        item(art, PlayerVisuals.PORTRAITS, "Portraits", PORTRAITS[art.faces]);
+        item(art, PlayerVisuals.SPRITES, "Sprites", art.sprites == 1 ? "Pack" : "Origine");
+        if (!classic) item(art, PlayerVisuals.BROWSE, "Ouvrir PMD Collab", null);
+        String label = art.importing() ? "Voir l'installation" : art.active() ? "Voir le téléchargement"
+                : !classic ? "Installer le ZIP" : art.installed() ? "Rechercher une mise à jour"
+                : "Télécharger et installer";
+        item(art, PlayerVisuals.UPDATE, label, null);
+        item(art, PlayerVisuals.AUTHORS, "Crédits des artistes", null);
         packHelp(art);
-        String action = art.row <= 2 ? "Appliquer" :
-                art.row == 3 && !art.active() && !art.installed() ? "Installer" : "Ouvrir";
-        actions(art.enabled(art.row) ? action : null,
-                (art.row <= 2 && !art.locked()) || art.opening ? "Annuler" : "Retour");
+        boolean editing = art.row <= PlayerVisuals.SPRITES;
+        String action = editing ? art.fresh ? "Terminer" : "Appliquer"
+                : art.row == PlayerVisuals.UPDATE && !art.active() && (!classic || !art.installed())
+                ? "Installer" : "Ouvrir";
+        String back = (editing && !art.fresh && !art.locked()) || art.opening ? "Annuler" : "Retour";
+        if (classic) {
+            actions(art.enabled(art.row) ? action : null, back);
+            return;
+        }
+        if (art.enabled(art.row)) {
+            text("A", 121, 960, 5, ICE);
+            text(action, 174, 960, 5, WHITE);
+        }
+        if (!art.locked() && !art.unavailable) {
+            text("X", 464, 960, 5, ICE);
+            text("Autre pack", 517, 960, 5, WHITE);
+        }
+        text("B", 868, 960, 5, ICE);
+        text(back, 920, 960, 5, WHITE);
     }
 
     private void packHelp(PlayerVisuals art) {
         if (art.unavailable) help("Visuels indisponibles.", "Ferme puis rouvre les options.");
         else if (art.opening) help("Ouverture du fichier.", "Tu peux annuler avec B.");
         else if (art.locked()) help("Patiente un instant.", "Tu peux fermer ce menu.");
-        else if (art.row == 4) help("Consulte la source du pack", "et les crédits des artistes.");
+        else if (art.row == PlayerVisuals.AUTHORS) help("Consulte la source du pack", "et les crédits des artistes.");
         else if (art.saveError && art.row <= 2)
             help("Réglages non enregistrés.", "Vérifie l'espace disponible.");
+        else if (art.page == PlayerVisuals.PACK) zipHelp(art);
+        else if (art.importing()) help("Installation en cours.", "Tu peux reprendre ta partie.");
         else if (art.row == 1) {
             if (art.faces == 0) help("Tous les portraits du jeu restent", "inchangés.");
             else if (art.faces == 1) help("Garde les portraits d'origine.", "Ajoute les expressions manquantes.");
@@ -158,11 +184,38 @@ final class PlayerOptionsPaint {
         else help("Les dessins d'origine restent", "disponibles à tout moment.");
     }
 
+    private void zipHelp(PlayerVisuals art) {
+        if (art.row == PlayerVisuals.BROWSE) {
+            if (art.browserError) help("Navigateur indisponible.", "Tu peux choisir un ZIP local.");
+            else help("Sur GitHub, choisis Code,", "puis Download ZIP.");
+        } else if (art.row == PlayerVisuals.UPDATE) {
+            if (art.active()) help(art.importing() ? "Installation en cours." : "Téléchargement en cours.",
+                    "Tu peux reprendre ta partie.");
+            else if (art.fileError || art.phase() == PlayerVisuals.INVALID_ZIP)
+                help("Ce ZIP est incomplet ou illisible.", "Choisis une autre archive.");
+            else if (art.phase() == PlayerVisuals.STORAGE)
+                help("Vérifie l'espace disponible.", "Puis réessaie l'installation.");
+            else help("Choisis le ZIP téléchargé.", "Inutile de le décompresser.");
+        } else if (art.fresh && art.phase() == PlayerVisuals.IMPORTED_PARTIAL)
+            help("Visuels compatibles activés.", "Certains dessins restent d'origine.");
+        else if (art.fresh) help("Les nouveaux visuels sont actifs.", "Tu peux reprendre ta partie.");
+        else if (art.row == PlayerVisuals.PORTRAITS) help("Choisis les portraits à utiliser.", "Valide avec A.");
+        else help("Choisis les animations à utiliser.", "Valide avec A.");
+    }
+
+    static String importStep(int progress) {
+        if (progress < 20) return "Vérification du ZIP";
+        if (progress < 43) return "Préparation des portraits";
+        if (progress < 91) return "Préparation des animations";
+        return "Installation des visuels";
+    }
+
     private void progress(PlayerVisuals art) {
         boolean broken = art.phase() == PlayerVisuals.INTERRUPTED;
         boolean verify = art.phase() == PlayerVisuals.VERIFYING;
         text(art.cancelling ? "Annulation" : broken ? "Connexion perdue" : art.paused() ? "En pause"
-                : verify ? "Vérification" : "Téléchargement", 145, 215, 5, broken ? 0xff9986 : WHITE);
+                : verify ? "Vérification" : art.importing() ? "Installation" : "Téléchargement",
+                145, 215, 5, broken ? 0xff9986 : WHITE);
         centered(art.percent() + " %", 1005, 215, ICE);
         rect(141, 308, 958, 54, 0x080808);
         rect(146, 313, 948, 44, 0x444a68);
@@ -171,18 +224,21 @@ final class PlayerOptionsPaint {
         rect(155, 322, width, 26, ICE);
         rect(155, 322, width, 6, 0xa8ffff);
         rect(155, 342, width, 6, 0x188fa6);
-        text("Pack SpriteCollab", 145, 389, 5, MUTED);
+        text(art.importing() ? importStep(art.percent()) : "Pack SpriteCollab", 145, 389, 5, MUTED);
         if (!verify && !art.cancelling) {
-            item(art, 3, art.paused() ? "Reprendre" : "Mettre en pause", null);
-            item(art, 4, "Annuler le téléchargement", null);
+            if (!art.importing())
+                item(art, PlayerVisuals.UPDATE, art.paused() ? "Reprendre" : "Mettre en pause", null);
+            item(art, PlayerVisuals.AUTHORS,
+                    art.importing() ? "Annuler l'installation" : "Annuler le téléchargement", null);
         }
         if (art.cancelling) help("Annulation en cours.", "Tu peux fermer ce menu.");
         else if (broken) help("Les fichiers reçus sont conservés.", "Reprends dès que tu es en ligne.");
         else if (art.paused()) help("Tu peux fermer ce menu et", "reprendre plus tard.");
         else if (verify) help("Tu peux reprendre ta partie.", "La vérification continue.");
+        else if (art.importing()) help("Tu peux reprendre ta partie.", "L'installation continue.");
         else help("Tu peux reprendre ta partie.", "Le téléchargement continue.");
         actions(verify || art.cancelling ? null :
-                art.row == 4 ? "Annuler" : art.paused() ? "Reprendre" : "Pause", "Retour");
+                art.row == PlayerVisuals.AUTHORS ? "Annuler" : art.paused() ? "Reprendre" : "Pause", "Retour");
     }
 
     private void credits(PlayerVisuals art) {

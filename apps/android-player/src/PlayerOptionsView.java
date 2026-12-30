@@ -93,7 +93,7 @@ final class PlayerOptionsView extends View {
         } else if (action == MotionEvent.ACTION_UP) {
             if (pressed == hit && hit >= 0) {
                 int result = options.tap(hit);
-                if (result == PlayerVisuals.PICK) owner.pickVisuals();
+                if (result == PlayerVisuals.PICK) owner.otherPack();
                 else if (result != PlayerOptions.NONE) owner.finishOptions(result == PlayerOptions.APPLY);
                 else invalidate();
             }

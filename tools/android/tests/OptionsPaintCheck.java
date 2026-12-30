@@ -34,14 +34,14 @@ public final class OptionsPaintCheck {
     private static final int W = 1240, H = 1080;
     private final Path output = Path.of(System.getProperty("sky.destination"));
 
-    private void save(String name, BufferedImage image) throws Exception {
+    void save(String name, BufferedImage image) throws Exception {
         try (OutputStream out = Files.newOutputStream(output.resolve(name + ".png"),
                 StandardOpenOption.CREATE_NEW)) {
             assertTrue(ImageIO.write(image, "png", out));
         }
     }
 
-    private void compare(String name, BufferedImage actual) throws Exception {
+    void compare(String name, BufferedImage actual) throws Exception {
         String root = System.getProperty("sky.approved");
         if (root == null) return;
         BufferedImage reference = ImageIO.read(Path.of(root, name + ".png").toFile());
@@ -142,7 +142,7 @@ public final class OptionsPaintCheck {
         return font;
     }
 
-    private static BufferedImage draw(PlayerOptions options, int[] font) {
+    static BufferedImage draw(PlayerOptions options, int[] font) {
         Bitmap bitmap = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(bitmap);
         PlayerOptionsView view = new PlayerOptionsView(
@@ -545,6 +545,7 @@ public final class OptionsPaintCheck {
             switch (name) {
                 case "new":
                     art.press(true);
+                    art.classic();
                     break;
                 case "busy":
                     sample[0] = PlayerVisuals.DOWNLOADING;

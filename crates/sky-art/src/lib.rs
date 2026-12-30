@@ -1,5 +1,6 @@
 //! Optional visual resources. A pack never receives a cartridge or save handle.
 #![forbid(unsafe_code)]
+mod archive;
 mod network;
 mod package;
 pub mod render;
@@ -35,6 +36,10 @@ pub enum Phase {
     Saving = 8,
     Installed = 9,
     Loading = 10,
+    Importing = 11,
+    Imported = 12,
+    InvalidZip = 13,
+    ImportedPartial = 14,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
@@ -84,7 +89,9 @@ impl State {
         let mut state = Self::default();
         match store::open(root, dir, forms) {
             Ok(Some(loaded)) => {
-                (state.ui.faces, state.ui.sprites) = store::choices(dir, loaded.legacy());
+                (state.ui.faces, state.ui.sprites) = loaded
+                    .activation
+                    .unwrap_or_else(|| store::choices(dir, loaded.legacy()));
                 state.publish(loaded);
             }
             Ok(None) => {}
@@ -170,19 +177,35 @@ impl Shared {
     }
     fn finish(&self, result: Result<Option<Installed>>) {
         let mut s = self.lock();
+        let importing = s.ui.phase == Phase::Importing;
         s.transferring = false;
         let phase = match result {
             Ok(Some(pack)) => {
+                if let Some((faces, sprites)) = pack.activation {
+                    s.ui.faces = faces;
+                    s.ui.sprites = sprites;
+                }
+                let partial = pack.partial;
                 s.publish(pack);
                 self.changed();
-                Phase::Installed
+                if partial {
+                    Phase::ImportedPartial
+                } else if importing {
+                    Phase::Imported
+                } else {
+                    Phase::Installed
+                }
             }
             Ok(None) => Phase::Current,
             Err(Error::Cancelled | Error::Stopped) => Phase::Idle,
             Err(Error::Storage) => Phase::Storage,
+            Err(_) if importing => Phase::InvalidZip,
             Err(_) => Phase::Invalid,
         };
-        s.ui.percent = if matches!(phase, Phase::Installed | Phase::Current) {
+        s.ui.percent = if matches!(
+            phase,
+            Phase::Installed | Phase::Imported | Phase::ImportedPartial | Phase::Current
+        ) {
             100
         } else {
             0
@@ -299,6 +322,10 @@ impl Manager {
     pub fn install(&self, file: File) {
         self.begin(Source::Selected(file));
     }
+    /// The archive is local, never followed as a URL or a source descriptor.
+    pub fn install_zip(&self, file: File) {
+        self.begin(Source::Zip(file));
+    }
     fn begin(&self, source: Source) {
         let mut s = self.0.lock();
         if s.transferring || s.saving || s.stopping || s.ui.phase == Phase::Loading {
@@ -307,7 +334,11 @@ impl Manager {
         s.transferring = true;
         s.cancelled = false;
         s.ui.percent = 0;
-        s.set_phase(Phase::Downloading);
+        s.set_phase(if matches!(source, Source::Zip(_)) {
+            Phase::Importing
+        } else {
+            Phase::Downloading
+        });
         drop(s);
         self.launch(source);
     }
@@ -360,6 +391,7 @@ impl Manager {
         let mut s = self.0.lock();
         if s.stopping
             || s.saving
+            || s.ui.phase == Phase::Importing
             || !s.ui.installed()
             || faces > 2
             || (faces != 0 && !s.ui.has_faces)

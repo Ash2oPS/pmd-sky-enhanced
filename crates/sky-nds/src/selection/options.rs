@@ -3,9 +3,11 @@
 use super::{
     BOTTOM_WIDTH, HEIGHT,
     art::{Font, font},
-    paint::{Canvas, DANGER, GOOD, ICE, MUTED, SELECTED, SUN, WHITE},
+    paint::{Canvas, GOOD, ICE, SELECTED, SUN, WHITE},
 };
 use crate::machine::Machine;
+mod transfer;
+mod zip;
 
 /// Sampling anchors for a short desktop viewport. Text and hit testing
 /// follow the same grid when there are six rows instead of five.
@@ -13,6 +15,7 @@ use crate::machine::Machine;
 pub enum Sheet {
     Main,
     Visuals,
+    Packs,
     Transfer,
     Credits,
 }
@@ -20,8 +23,8 @@ pub enum Sheet {
 impl Sheet {
     pub fn lines(self) -> &'static [usize] {
         match self {
-            Self::Main => &[194, 270, 346, 422, 498, 574, 738, 808, 960],
-            Self::Visuals | Self::Credits => &[204, 294, 384, 474, 564, 738, 808, 960],
+            Self::Main | Self::Visuals => &[194, 270, 346, 422, 498, 574, 738, 808, 960],
+            Self::Packs | Self::Credits => &[204, 294, 384, 474, 564, 738, 808, 960],
             Self::Transfer => &[215, 389, 474, 564, 738, 808, 960],
         }
     }
@@ -33,6 +36,14 @@ pub enum Transfer {
     Paused,
     Interrupted,
     Verifying,
+    Importing,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum ArtMenu {
+    Zip,
+    Imported,
+    Packs,
 }
 
 pub enum Page<'a> {
@@ -42,11 +53,12 @@ pub enum Page<'a> {
         transferring: bool,
     },
     Visuals {
+        menu: ArtMenu,
         status: &'a str,
         installed: bool,
         portraits: Option<u8>,
         sprites: Option<bool>,
-        transferring: bool,
+        transfer: Option<Transfer>,
         note: Option<[&'a str; 2]>,
     },
     Transfer(Transfer, u8),
@@ -108,6 +120,10 @@ impl Panel {
     pub fn draw(&mut self, focus: u8, page: Page<'_>) {
         self.sheet = match page {
             Page::Main { .. } => Sheet::Main,
+            Page::Visuals {
+                menu: ArtMenu::Packs,
+                ..
+            } => Sheet::Packs,
             Page::Visuals { .. } => Sheet::Visuals,
             Page::Transfer(..) => Sheet::Transfer,
             Page::Credits { .. } => Sheet::Credits,
@@ -117,14 +133,18 @@ impl Panel {
         frame(&mut c);
         let title = match self.sheet {
             Sheet::Main => "Options Enhanced",
-            Sheet::Visuals | Sheet::Transfer => "Visuels Pokémon",
+            Sheet::Visuals | Sheet::Packs | Sheet::Transfer => "Visuels Pokémon",
             Sheet::Credits => "Crédits",
         };
         c.line(title, 113, 38, 6, SUN);
         centered(&mut c, "En pause", 992, 45, ICE);
         let mut row = |index: u8, name: &str, value: Value<'_>| {
             let y = self.sheet.lines()[usize::from(index)] as i32;
-            let h = if self.sheet == Sheet::Main { 70 } else { 82 };
+            let h = if matches!(self.sheet, Sheet::Main | Sheet::Visuals) {
+                70
+            } else {
+                82
+            };
             draw_row(&mut c, y, h, index == focus, name, value);
         };
         match page {
@@ -179,13 +199,15 @@ impl Panel {
                 );
             }
             Page::Visuals {
+                menu,
                 status,
                 installed,
                 portraits,
                 sprites,
-                transferring,
+                transfer,
                 note,
             } => {
+                let transferring = transfer.is_some();
                 row(
                     0,
                     "SpriteCollab",
@@ -198,13 +220,22 @@ impl Panel {
                         },
                     ),
                 );
+                // The worker activates both choices in one transaction. Keep
+                // showing the current pack but do not offer edits meanwhile.
+                let choice = |name| {
+                    if transfer == Some(Transfer::Importing) {
+                        Value::Fixed(name, ICE)
+                    } else {
+                        Value::Toggle(name)
+                    }
+                };
                 row(
                     1,
                     "Portraits",
                     match portraits {
-                        Some(1) => Value::Toggle("Compléter"),
-                        Some(2) => Value::Toggle("Pack"),
-                        Some(_) => Value::Toggle("Origine"),
+                        Some(1) => choice("Compléter"),
+                        Some(2) => choice("Pack"),
+                        Some(_) => choice("Origine"),
                         None => Value::Locked,
                     },
                 );
@@ -212,15 +243,27 @@ impl Panel {
                     2,
                     "Sprites",
                     match sprites {
-                        Some(true) => Value::Toggle("Pack"),
-                        Some(false) => Value::Toggle("Origine"),
+                        Some(true) => choice("Pack"),
+                        Some(false) => choice("Origine"),
                         None => Value::Locked,
                     },
                 );
+                let progress = match transfer {
+                    Some(Transfer::Importing) => "Voir l'installation",
+                    Some(_) => "Voir le téléchargement",
+                    None => "Installer le ZIP",
+                };
+                if menu != ArtMenu::Packs {
+                    row(3, "Ouvrir PMD Collab", Value::Link(""));
+                    row(4, progress, Value::Link(""));
+                    row(5, "Crédits des artistes", Value::Link(""));
+                    zip::footer(&mut c, focus, menu == ArtMenu::Imported, transferring, note);
+                    return;
+                }
                 row(
                     3,
                     if transferring {
-                        "Voir le téléchargement"
+                        progress
                     } else if installed {
                         "Rechercher une mise à jour"
                     } else {
@@ -245,6 +288,9 @@ impl Panel {
                     ],
                     2 => ["Garde les sprites du jeu, même", "si le pack est installé."],
                     4 => ["Consulte la source du pack", "et les crédits des artistes."],
+                    _ if transfer == Some(Transfer::Importing) => {
+                        ["Installation en cours.", "Tu peux reprendre ta partie."]
+                    }
                     _ if transferring => {
                         ["Consulte la progression", "ou suspends le téléchargement."]
                     }
@@ -269,80 +315,7 @@ impl Panel {
                     );
                 }
             }
-            Page::Transfer(state, percent) => {
-                let resume = matches!(state, Transfer::Interrupted | Transfer::Paused);
-                let verify = state == Transfer::Verifying;
-                if !verify {
-                    row(
-                        2,
-                        if resume {
-                            "Reprendre"
-                        } else {
-                            "Mettre en pause"
-                        },
-                        Value::Link(""),
-                    );
-                    row(3, "Annuler le téléchargement", Value::Link(""));
-                }
-                let (title, help) = match state {
-                    Transfer::Downloading => (
-                        "Téléchargement",
-                        [
-                            "Tu peux reprendre ta partie.",
-                            "Le téléchargement continue.",
-                        ],
-                    ),
-                    Transfer::Paused => (
-                        "En pause",
-                        ["Tu peux fermer ce menu et", "reprendre plus tard."],
-                    ),
-                    Transfer::Interrupted => (
-                        "Connexion perdue",
-                        [
-                            "Les fichiers reçus sont conservés.",
-                            "Reprends dès que tu es en ligne.",
-                        ],
-                    ),
-                    Transfer::Verifying => (
-                        "Vérification",
-                        [
-                            "Tu peux reprendre ta partie.",
-                            "Vérification du pack en cours.",
-                        ],
-                    ),
-                };
-                c.line(
-                    title,
-                    145,
-                    215,
-                    5,
-                    if state == Transfer::Interrupted {
-                        DANGER
-                    } else {
-                        WHITE
-                    },
-                );
-                let pct = percent.min(100);
-                centered(&mut c, &format!("{pct} %"), 1005, 215, ICE);
-                c.fill(141, 308, 958, 54, 0x080808);
-                c.fill(146, 313, 948, 44, 0x444a68);
-                c.fill(151, 318, 938, 34, 0x222c49);
-                let w = (930 * i32::from(pct) + 50) / 100;
-                c.fill(155, 322, w, 26, ICE);
-                c.fill(155, 322, w, 6, 0xa8ffff);
-                c.fill(155, 342, w, 6, 0x188fa6);
-                c.line("Pack SpriteCollab", 145, 389, 5, MUTED);
-                let a = if verify {
-                    "Retour"
-                } else if focus == 3 {
-                    "Annuler"
-                } else if resume {
-                    "Reprendre"
-                } else {
-                    "Pause"
-                };
-                footer(&mut c, help, a, "Retour");
-            }
+            Page::Transfer(state, percent) => transfer::draw(&mut c, focus, state, percent),
             Page::Credits { page, pages, lines } => {
                 if lines.is_empty() {
                     c.line("PMDCollab", 147, 214, 6, SUN);

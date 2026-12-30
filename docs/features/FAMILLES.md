@@ -12,7 +12,7 @@ Sur PC, le [lecteur Windows](../BUILD.md) s’ouvre avec `target/release/sky-des
 
 **Aspect provisoire.** En attendant les dessins des nouvelles formes, les sprites, portraits et animations de remplacement viennent de la cartouche fournie. On peut donc voir un autre Pokémon à la place du personnage dont le nom et les capacités sont affichés. Les indications de pose des fiches restent des intentions graphiques.
 
-Pour un dossier d’images fourni localement, préparer un [pack](../experiments/GFX-026-visuels.md) avec `./tools/art/pack.ps1 -Source $source -SetName monpack`. Ouvrir **Options Enhanced → Visuels Pokémon** avec F1 ou L3 + R3. Installer le fichier `.skypack` puis sélectionner les portraits et sprites du pack. Le réglage **Compléter** privilégie aussi le véritable portrait fourni pour une nouvelle forme. Les poses manquantes et les scènes non reconnues conservent leur dessin de remplacement.
+Dans **Options Enhanced → Visuels Pokémon**, ouvrir **PMD Collab** puis choisir **Installer le ZIP** pour [charger l’archive locale](../experiments/GFX-028-zip.md). Les catégories disponibles sont activées automatiquement. Pour un dossier déjà extrait, on peut aussi préparer un [pack](../experiments/GFX-026-visuels.md) avec `./tools/art/pack.ps1 -Source $source -SetName monpack`, puis choisir **Autre pack**. Le réglage **Compléter** privilégie le véritable portrait fourni pour une nouvelle forme. Les poses manquantes et les scènes non reconnues conservent leur dessin de remplacement.
 
 ## Le questionnaire
 

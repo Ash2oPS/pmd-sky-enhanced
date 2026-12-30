@@ -3,7 +3,7 @@
 use super::{Displays, Event, Machine, Painter, Result, Token, View, Window, moves::Moves};
 use sky_core::input::Phase;
 use sky_desktop::painter::options::Target;
-use sky_nds::selection::options::Panel;
+use sky_nds::selection::options::{Panel, Sheet};
 use std::{
     fs,
     io::{self, Read, Write},
@@ -145,9 +145,12 @@ impl Options {
             0x150 => Some(Target::Down),
             0x14b => Some(Target::Previous),
             0x14d => Some(Target::Next),
-            0x1e | 0x3e => Some(Target::Source),
-            0x1c | 0x11c | 0x2c => Some(Target::Apply),
-            0x01 | 0x2d => Some(Target::Cancel),
+            0x2d if matches!(self.panel.sheet(), Sheet::Visuals | Sheet::Packs) => {
+                Some(Target::Source)
+            }
+            0x3e => Some(Target::Source),
+            0x1c | 0x11c | 0x2c | 0x1e | 0x10 => Some(Target::Apply),
+            0x01 | 0x2d | 0x30 => Some(Target::Cancel),
             _ => None,
         }
     }
@@ -198,7 +201,11 @@ impl Options {
             self.visuals.open();
             self.redraw(now);
         } else {
-            match self.visuals.command(target, || owner.choose_art()) {
+            match self.visuals.command(
+                target,
+                |kind| owner.choose_art(kind),
+                || owner.open_collab(),
+            ) {
                 Outcome::Stay => {
                     self.redraw(now);
                     return false;

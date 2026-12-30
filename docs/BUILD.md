@@ -17,6 +17,8 @@ Toutes les commandes partent de la racine du dépôt sous PowerShell 7. Le déve
 
 La commande `./tools/android/build.ps1 -BuildPlayer` produit `target/android/sky-player.apk`. Si cargo-ndk est installé localement, ajouter le dossier `target/android-tools/bin` au PATH du processus courant. Pour la Thor autorisée à l’accueil, `./tools/android/player.ps1 -Serial $serial -Install` vérifie le paquet et le certificat avant installation. Les [constructions locales et distribuées](experiments/M06-preview.md) ont le même nom et la même identité Android. Préserver la clé installée et sa paire de signature locale.
 
+Le lecteur comprend la [conversion des archives ZIP](experiments/GFX-028-zip.md) sur les deux plateformes. L’installation des visuels choisis sur l’appareil ne nécessite aucun outil externe.
+
 ## Démarrage sur PC
 
 Pour le [lecteur Windows](experiments/M03-displays.md), utiliser le dossier de sortie standard de ce dépôt. La commande suivante construit le programme sans l’ouvrir.

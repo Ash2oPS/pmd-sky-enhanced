@@ -1,5 +1,7 @@
 # Limites connues
 
+**[Import du ZIP](experiments/GFX-028-zip.md).** Le joueur télécharge lui-même l’archive puis la sélectionne dans le jeu. Les variantes non prises en charge utilisent les replis disponibles. La durée réelle, le navigateur, le sélecteur de fichiers et l’archive du joueur restent à vérifier sur la console. La fermeture complète du jeu peut interrompre l’import. Il faudra alors sélectionner à nouveau le fichier.
+
 **[Espèces supplémentaires](experiments/BAL-008-parties.md).** Le jeu reprend l’équipe et l’étage déjà enregistrés. Pour rencontrer les nouvelles espèces, atteindre ou revisiter les étages indiqués dans le [guide](features/FAMILLES.md). Le quiz ne se relance pas dans une partie en cours. Les portraits et animations propres aux quinze formes restent à fournir. Les scènes ou poses non couvertes gardent des dessins de remplacement de la cartouche. La campagne complète et l’équilibre en fin d’aventure restent à vérifier. Une interruption brute chargée sans son annexe de partie ne peut pas restituer les charges inutilisées d’Illusion ni l’origine des baisses de précision.
 
 **[Mises à jour](RELEASES.md).** La première installation du lecteur reste manuelle. Le parcours entre deux publications et la confirmation de l’installation sur Thor restent à vérifier. Les installations Android doivent conserver le même certificat. Sous Windows, utiliser un dossier accessible en écriture.

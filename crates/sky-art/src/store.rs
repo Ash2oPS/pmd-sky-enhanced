@@ -14,6 +14,8 @@ pub struct Installed {
     pub address: Option<Address>,
     pub bundle: Bundle,
     pub credits: Credits,
+    pub activation: Option<(u8, bool)>,
+    pub partial: bool,
 }
 
 impl Installed {
@@ -221,6 +223,11 @@ pub fn choices(dir: &Path, legacy: bool) -> (u8, bool) {
 }
 pub fn save_choices(dir: &Path, faces: u8, sprites: bool) -> Result<()> {
     let _guard = writer(dir, "choices.lock")?;
+    if let Some(active) = recorded(dir)?
+        && active.activation.is_some()
+    {
+        return record_zip(dir, &active.id, faces, sprites);
+    }
     atomic(dir, "options", &[faces, u8::from(sprites)])
 }
 
@@ -241,7 +248,23 @@ pub fn pending(dir: &Path) -> Option<(Address, u8)> {
     (meta.len() <= total).then(|| (address, (meta.len() * 100 / total).min(99) as u8))
 }
 
-fn recorded(dir: &Path) -> Result<Option<(String, Option<Address>)>> {
+struct Current {
+    id: String,
+    address: Option<Address>,
+    activation: Option<(u8, bool)>,
+}
+
+// The marker and both initial settings commit in the very same rename.
+// A failed import cannot enable a different pack or reset its options.
+fn record_zip(dir: &Path, id: &str, faces: u8, sprites: bool) -> Result<()> {
+    atomic(
+        dir,
+        "current",
+        format!("{id}\nzip:{faces}{}", u8::from(sprites)).as_bytes(),
+    )
+}
+
+fn recorded(dir: &Path) -> Result<Option<Current>> {
     let path = dir.join("current");
     if !path.try_exists()? {
         return Ok(None);
@@ -258,12 +281,23 @@ fn recorded(dir: &Path) -> Result<Option<(String, Option<Address>)>> {
     {
         return Err(Error::Invalid);
     }
-    let url = if source.is_empty() {
-        None
-    } else {
-        Some(Address::parse(source.as_bytes())?)
+    let (address, activation) = match source.as_bytes() {
+        b"" => (None, None),
+        [
+            b'z',
+            b'i',
+            b'p',
+            b':',
+            mode @ b'0'..=b'2',
+            sprites @ b'0'..=b'1',
+        ] => (None, Some((mode - b'0', *sprites == b'1'))),
+        raw => (Some(Address::parse(raw)?), None),
     };
-    Ok(Some((id.to_owned(), url)))
+    Ok(Some(Current {
+        id: id.to_owned(),
+        address,
+        activation,
+    }))
 }
 
 /// Only inspect metadata here. Reading and hashing a large installation can
@@ -271,7 +305,7 @@ fn recorded(dir: &Path) -> Result<Option<(String, Option<Address>)>> {
 pub fn needs_worker(root: &Path, dir: &Path) -> bool {
     let path = match directory(dir) {
         Ok(true) => match recorded(dir) {
-            Ok(Some((id, _))) => dir.join(id),
+            Ok(Some(active)) => dir.join(active.id),
             Ok(None) => root.to_owned(),
             Err(_) => return false,
         },
@@ -304,23 +338,36 @@ fn load(
         address,
         bundle,
         credits,
+        activation: None,
+        partial: false,
     })
 }
 pub fn open(root: &Path, dir: &Path, forms: &Forms) -> Result<Option<Installed>> {
     if directory(dir)?
-        && let Some((id, address)) = recorded(dir)?
+        && let Some(Current {
+            id,
+            address,
+            activation,
+        }) = recorded(dir)?
     {
         let generation = dir.join(&id);
         if !directory(&generation)? {
             return Err(Error::Invalid);
         }
         let raw = read_small(&generation.join("manifest"), HEADER)?;
-        let header = Manifest::parse(raw.try_into().map_err(|_| Error::Invalid)?)?;
+        let bytes = raw.try_into().map_err(|_| Error::Invalid)?;
+        let header = if activation.is_some() {
+            Manifest::local(bytes)?
+        } else {
+            Manifest::parse(bytes)?
+        };
         if !id.starts_with(&header.id()) {
             return Err(Error::Invalid);
         }
         header.verify(&generation)?;
-        return load(&generation, id, address, forms).map(Some);
+        let mut pack = load(&generation, id, address, forms)?;
+        pack.activation = activation;
+        return Ok(Some(pack));
     }
     // Preserve the explicit, pre-existing offline installation (including
     // lab team selection). Managed downloads can never contain team.tsv.
@@ -329,10 +376,18 @@ pub fn open(root: &Path, dir: &Path, forms: &Forms) -> Result<Option<Installed>>
         address: None,
         bundle,
         credits: Credits::read(root, false).unwrap_or_default(),
+        activation: None,
+        partial: false,
     }))
 }
 
 pub fn record(dir: &Path, id: &str, address: Option<&Address>) -> Result<()> {
+    let _guard = writer(dir, "choices.lock")?;
+    if let Ok(Some(active)) = recorded(dir)
+        && let Some((faces, sprites)) = active.activation
+    {
+        atomic(dir, "options", &[faces, u8::from(sprites)])?;
+    }
     let url = address.map_or("", Address::as_str);
     atomic(dir, "current", format!("{id}\n{url}").as_bytes())
 }
@@ -398,5 +453,38 @@ pub fn publish(
     };
     check()?;
     record(dir, &id, pack.address.as_ref())?;
+    Ok(pack)
+}
+
+/// A local archive already produced the same four fixed streams as a pack.
+/// Verify them in place, avoiding a second unpacked copy on the device.
+pub(super) fn publish_zip(
+    work: &crate::Shared,
+    stage: &Path,
+    header: &Manifest,
+) -> Result<Installed> {
+    let dir = &work.dir;
+    let (id, existing) = destination(dir, header)?;
+    let dest = dir.join(&id);
+    let at = if existing { dest.as_path() } else { stage };
+    if !existing {
+        let mut file = File::create_new(stage.join("manifest"))?;
+        file.write_all(&header.0)?;
+        file.sync_all()?;
+    }
+    work.check()?;
+    work.lock().ui.percent = 96;
+    let mut pack = load(at, id.clone(), None, &work.forms)?;
+    let faces = if pack.bundle.has_faces() { 2 } else { 0 };
+    let sprites = pack.bundle.has_motions();
+    let _guard = writer(dir, "choices.lock")?;
+    work.check()?;
+    if !existing {
+        fs::rename(stage, &dest)?;
+    }
+    work.lock().ui.percent = 99;
+    work.check()?;
+    record_zip(dir, &id, faces, sprites)?;
+    pack.activation = Some((faces, sprites));
     Ok(pack)
 }

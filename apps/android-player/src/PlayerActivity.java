@@ -72,7 +72,8 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
     private PlayerVisuals.Bridge visualBridge = PlayerActivity::visuals;
     private final Runnable visualRefresh = this::refreshVisuals;
     private volatile long visualHandle;
-    private boolean pickingVisuals;
+    private int pickingVisuals;
+    private boolean openingBrowser;
     private PlayerPackSource openingVisuals;
     private volatile PlayerSaves saves;
     PlayerUpdates updates;
@@ -166,6 +167,7 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
     @Override public void onResume() {
         super.onResume();
         resumed = true;
+        openingBrowser = false;
         displays.registerDisplayListener(this, main);
         devices.registerInputDeviceListener(this, main);
         refreshDisplay();
@@ -177,6 +179,7 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
         super.onWindowFocusChanged(focused);
         if (!focused) cancelMenuInput();
         if (focused && primary != null) {
+            openingBrowser = false;
             fullscreen(getWindow(), smooth);
             refreshDisplay();
         }
@@ -272,7 +275,7 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
 
     boolean acceptsOptions(PlayerOptionsView view) {
         return view != null && view == menu && options != null
-                && !pickingVisuals && resumed && hasWindowFocus() && !isFinishing();
+                && pickingVisuals == 0 && !openingBrowser && resumed && hasWindowFocus() && !isFinishing();
     }
 
     private void back() {
@@ -367,14 +370,37 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
         else watchVisuals();
     }
 
-    void pickVisuals() {
-        if (options == null || !options.art.pickable() || !acceptsOptions(menu)
-                || openingVisuals != null || pickingVisuals) return;
-        pickingVisuals = true;
+    void otherPack() {
+        if (!acceptsOptions(menu)) return;
+        PlayerVisuals art = options.art;
+        if (art.page == PlayerVisuals.PACK) {
+            int phase = art.phase();
+            art.classic();
+            repaintVisuals(PlayerVisuals.PACK, phase);
+        } else if (art.page == PlayerVisuals.CLASSIC) pickVisuals();
+    }
+
+    private void browseVisuals() {
+        if (!acceptsOptions(menu)) return;
         menu.cancelTouch();
-        try { startActivityForResult(PlayerPackSource.picker(), PlayerPackSource.PICK); }
+        openingBrowser = true;
+        try {
+            startActivity(PlayerPackSource.browser());
+            options.art.row = PlayerVisuals.UPDATE;
+        } catch (RuntimeException unavailable) {
+            openingBrowser = false;
+            options.art.browserError = true;
+        }
+    }
+
+    private void pickVisuals() {
+        if (!acceptsOptions(menu) || !options.art.pickable() || openingVisuals != null) return;
+        boolean zip = options.art.page == PlayerVisuals.PACK;
+        pickingVisuals = zip ? PlayerPackSource.PICK_ZIP : PlayerPackSource.PICK;
+        menu.cancelTouch();
+        try { startActivityForResult(PlayerPackSource.picker(zip), pickingVisuals); }
         catch (RuntimeException unavailable) {
-            pickingVisuals = false;
+            pickingVisuals = 0;
             options.art.fileError = true;
             menu.invalidate();
         }
@@ -382,16 +408,18 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
 
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
-        if (request != PlayerPackSource.PICK || !pickingVisuals) return;
-        pickingVisuals = false;
-        if (options == null || !options.art.pickable() || isFinishing() || result != RESULT_OK) return;
+        if (pickingVisuals == 0 || request != pickingVisuals) return;
+        pickingVisuals = 0;
+        boolean zip = request == PlayerPackSource.PICK_ZIP;
+        if (options == null || !options.art.pickable() || zip != (options.art.page == PlayerVisuals.PACK)
+                || isFinishing() || isDestroyed() || result != RESULT_OK) return;
         android.net.Uri uri = PlayerPackSource.document(data);
         if (uri == null) {
             options.art.fileError = true;
         } else {
             options.art.fileError = false;
             options.art.opening = true;
-            openingVisuals = new PlayerPackSource(this, visualBridge, visualHandle, uri);
+            openingVisuals = new PlayerPackSource(this, visualBridge, visualHandle, uri, zip);
             openingVisuals.start();
         }
         if (menu != null) menu.invalidate();
@@ -406,7 +434,7 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
     }
 
     private boolean cancelSource() {
-        pickingVisuals = false;
+        pickingVisuals = 0;
         if (openingVisuals != null && !openingVisuals.cancel()) return false;
         openingVisuals = null;
         return true;
@@ -424,7 +452,7 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
         if (options == null) return;
         PlayerVisuals art = options.art;
         if (art.page != PlayerVisuals.OPTIONS || (apply && options.row == PlayerOptions.VISUALS)) {
-            if (pickingVisuals) return;
+            if (pickingVisuals != 0 || openingBrowser) return;
             if (art.opening) {
                 if (!apply && cancelSource()) {
                     art.opening = false;
@@ -433,7 +461,9 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
                 return;
             }
             int page = art.page, phase = art.phase();
-            if (art.press(apply)) pickVisuals();
+            int action = art.press(apply);
+            if (action == PlayerVisuals.PICK) pickVisuals();
+            else if (action == PlayerVisuals.BROWSER) browseVisuals();
             repaintVisuals(page, phase);
             return;
         }
@@ -463,7 +493,7 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
     }
 
     private void moveOptions(int dy, int dx) {
-        if (pickingVisuals) return;
+        if (pickingVisuals != 0 || openingBrowser) return;
         options.move(dy, dx);
         if (menu != null) {
             menu.cancelTouch();
@@ -479,7 +509,7 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
             case KeyEvent.KEYCODE_DPAD_RIGHT: if (press) moveOptions(0, 1); break;
             case KeyEvent.KEYCODE_BUTTON_A: if (press) finishOptions(true); break;
             case KeyEvent.KEYCODE_BUTTON_B: if (press) finishOptions(false); break;
-            case KeyEvent.KEYCODE_BUTTON_X: if (press) pickVisuals(); break;
+            case KeyEvent.KEYCODE_BUTTON_X: if (press) otherPack(); break;
             default: return KeyEvent.isGamepadButton(key) || key == KeyEvent.KEYCODE_F6;
         }
         return true;

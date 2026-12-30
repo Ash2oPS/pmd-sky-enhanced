@@ -23,7 +23,7 @@ Avec la source locale autorisée et son empreinte dans le dossier privé, ouvrir
 
 ## Installer des visuels en jeu
 
-Ouvrir **Options Enhanced** avec **L3 + R3** ou **F1** sur Windows. Dans **Visuels Pokémon**, choisir **Télécharger et installer**. Sélectionner un pack local `.skypack` ou un fichier `.skysource` contenant l’adresse HTTPS du pack fourni. On peut revenir en jeu pendant le transfert. Les téléchargements de visuels restent facultatifs.
+Ouvrir **Options Enhanced** avec **L3 + R3** ou **F1** sur Windows, puis **Visuels Pokémon**. **Ouvrir PMD Collab** affiche le dépôt dans le navigateur. Après téléchargement, **Installer le ZIP** permet de choisir l’archive complète sur l’appareil. Le jeu convertit et active les catégories compatibles. **B** laisse l’installation continuer en arrière-plan. Le [guide de l’import ZIP](docs/experiments/GFX-028-zip.md) décrit les limites et les cas de refus. **X → Autre pack** conserve l’accès aux fichiers `.skypack` et `.skysource`.
 
 - **Portraits** propose **Origine**, **Compléter** pour ajouter uniquement les expressions manquantes et **Pack** pour privilégier les dessins installés.
 - **Sprites** propose **Origine** ou **Pack**, indépendamment des portraits.

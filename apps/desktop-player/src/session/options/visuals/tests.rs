@@ -1,6 +1,7 @@
 //! The installer is real. Only the native file chooser is replaced by a
 //! read handle to a local synthetic marker pack in a fresh test directory.
 use super::*;
+mod zip;
 use crate::session::{
     Displays, Result,
     options::tests::{click, dump, key, menu, output, pad, point, settle},
@@ -16,10 +17,10 @@ use std::{
 fn navigation_skips_unavailable_categories_and_discards_the_draft() {
     use Target::*;
     for (has_faces, has_motions, order) in [
-        (false, false, &[3, 4][..]),
-        (true, false, &[1, 3, 4]),
-        (false, true, &[2, 3, 4]),
-        (true, true, &[1, 2, 3, 4]),
+        (false, false, &[3, 4, 5][..]),
+        (true, false, &[1, 3, 4, 5]),
+        (false, true, &[2, 3, 4, 5]),
+        (true, true, &[1, 2, 3, 4, 5]),
     ] {
         let mut m = Menu::new(Snapshot {
             has_faces,
@@ -43,17 +44,15 @@ fn navigation_skips_unavailable_categories_and_discards_the_draft() {
         m.action(Apply);
         assert_eq!((m.faces, m.sprites), (0, false));
         m.action(Up);
-        assert_eq!(m.focus, 4);
+        assert_eq!(m.focus, 5);
         m.action(Up);
-        if !m.state.installed() {
-            assert_eq!(m.action(Source), Action::Stay);
-            m.refresh(Snapshot {
-                phase: Phase::Invalid,
-                ..m.state
-            });
-        }
-        assert_eq!(m.action(Source), Action::Download { change: true });
-        assert_eq!(m.action(Apply), Action::Download { change: false });
+        assert_eq!(m.action(Apply), Action::Install(ArtFile::Zip));
+        assert_eq!(m.action(Source), Action::Stay);
+        assert_eq!((m.sheet, m.focus), (Sheet::Packs, 3));
+        assert_eq!(m.action(Source), Action::Install(ArtFile::Pack));
+        assert_eq!(m.action(Apply), Action::Update);
+        m.action(Cancel);
+        assert_eq!((m.sheet, m.focus), (Sheet::Visuals, 4));
     }
 }
 
@@ -84,7 +83,7 @@ fn background_update_invalidates_removed_categories_and_credit_pages() {
     });
     assert_eq!(m.page, 0);
     m.action(Target::Apply);
-    assert_eq!((m.sheet, m.focus), (Sheet::Visuals, 4));
+    assert_eq!((m.sheet, m.focus), (Sheet::Visuals, 5));
     m.action(Target::Down);
     assert_eq!((m.focus, m.faces, m.sprites), (2, 0, true));
 }
@@ -97,7 +96,7 @@ fn leaving_a_transfer_keeps_it_running_and_never_activates_a_download() {
         percent: 64,
         ..Snapshot::default()
     });
-    for command in [Down, Apply, Apply] {
+    for command in [Down, Apply, Down, Apply] {
         assert_eq!(m.action(command), Action::Stay);
     }
     assert_eq!(m.sheet, Sheet::Transfer);
@@ -195,7 +194,14 @@ fn wait(d: &mut Displays, ready: impl Fn(&Menu) -> bool) {
 fn provide(d: &mut Displays, file: io::Result<Option<File>>) {
     let options = d.options.as_mut().unwrap();
     assert_eq!(
-        options.visuals.command(Target::Apply, || file),
+        options.visuals.command(
+            Target::Apply,
+            |kind| {
+                assert_eq!(kind, ArtFile::Pack);
+                file
+            },
+            || panic!("unexpected browser request")
+        ),
         Outcome::Stay
     );
     options.redraw(Instant::now());
@@ -244,6 +250,8 @@ fn private_options_visuals() -> Result<()> {
     progress.draw(&mut panel, false, false, |_| None);
     dump(&dir, "offline", 1240, panel.pixels())?;
 
+    key(&mut d, 0x3e);
+    assert_eq!((ui(&d).sheet, ui(&d).focus), (Sheet::Packs, 3));
     provide(&mut d, Ok(None));
     assert_eq!(ui(&d).state.phase, Phase::Idle);
     provide(&mut d, Err(io::ErrorKind::PermissionDenied.into()));
@@ -266,7 +274,7 @@ fn private_options_visuals() -> Result<()> {
     key(&mut d, 0x01);
     key(&mut d, 0x1c);
     assert_eq!(ui(&d).faces, 0);
-    let sprites = point(d.views[0].as_ref().unwrap(), 225, 73);
+    let sprites = point(d.views[0].as_ref().unwrap(), 225, 65);
     click(&mut d, 0, sprites);
     assert!(ui(&d).sprites);
     key(&mut d, 0x1c);
@@ -377,6 +385,7 @@ fn private_native_dialogue_keeps_existing_faces_except_in_pack_mode() -> Result<
     for scan in [0x3b, 0x150, 0x1c] {
         key(&mut d, scan);
     }
+    key(&mut d, 0x3e);
     provide(&mut d, Ok(Some(file)));
     wait(&mut d, |m| m.state.phase == Phase::Installed);
     let before = machine.revision();

@@ -1,17 +1,20 @@
 //! The paused sheet owns a draft. Installation, game preferences and the
 //! renderer all have separate lifetimes. No game slot is opened here.
 use super::{Machine, Panel, Path, Target};
+use crate::win::ArtFile;
 use sky_art::{
     Manager, Phase, Snapshot,
     render::{Bundle, Forms, Portraits},
 };
 use sky_nds::{
     machine::Stop,
-    selection::options::{Page, Sheet, Transfer},
+    selection::options::{Sheet, Transfer},
     video::presentation::DisplayList,
 };
 use std::{fs::File, io};
 
+mod actions;
+mod draw;
 #[cfg(test)]
 mod tests;
 
@@ -82,7 +85,12 @@ impl Visuals {
     }
 
     pub(super) fn open(&mut self) {
-        self.menu = Menu::new(self.manager.snapshot());
+        // A background import should be announced once, even if the player
+        // returned to the dungeon while the archive was being processed.
+        self.menu.refresh(self.manager.snapshot());
+        let fresh = self.menu.fresh;
+        self.menu = Menu::new(self.menu.state);
+        self.menu.fresh = fresh;
     }
 
     pub(super) fn refresh(&mut self) -> bool {
@@ -101,7 +109,8 @@ impl Visuals {
     pub(super) fn command(
         &mut self,
         target: Target,
-        choose: impl FnOnce() -> io::Result<Option<File>>,
+        choose: impl FnOnce(ArtFile) -> io::Result<Option<File>>,
+        browse: impl FnOnce() -> io::Result<()>,
     ) -> Outcome {
         let m = &mut self.menu;
         // A press that began before completion must not activate a control
@@ -111,33 +120,48 @@ impl Visuals {
         if target != Target::Options && prior != (m.sheet, m.focus, m.state.phase) {
             return Outcome::Stay;
         }
-        match m.action(target) {
+        let action = match m.action(target) {
+            // An installed local pack has no online address. Ask for its
+            // replacement through the same bounded picker as a fresh pack.
+            Action::Update if !self.manager.start() => Action::Install(ArtFile::Pack),
+            other => other,
+        };
+        match action {
             Action::Host(result) => return result,
             Action::Stay => {}
-            Action::Download { change } => {
-                if change || !self.manager.start() {
-                    match choose() {
-                        Ok(Some(file)) => {
-                            self.manager.install(file);
-                        }
-                        Ok(None) => return Outcome::Stay,
-                        Err(_) => {
-                            m.file_error = true;
-                            return Outcome::Stay;
-                        }
+            Action::Browse => {
+                m.browser_error = browse().is_err();
+                if !m.browser_error {
+                    m.focus = 4;
+                    m.file_error = false;
+                }
+            }
+            Action::Install(kind) => {
+                m.file_error = false;
+                match choose(kind) {
+                    Ok(Some(file)) => match kind {
+                        ArtFile::Pack => self.manager.install(file),
+                        ArtFile::Zip => self.manager.install_zip(file),
+                    },
+                    Ok(None) => return Outcome::Stay,
+                    Err(_) => {
+                        m.file_error = true;
+                        return Outcome::Stay;
                     }
                 }
+                m.refresh(self.manager.snapshot());
+                m.progress();
+            }
+            Action::Update => {
                 m.file_error = false;
                 m.refresh(self.manager.snapshot());
-                if m.transfer().is_some() {
-                    m.open(Sheet::Transfer, 2);
-                }
+                m.progress();
             }
             Action::Pause => self.manager.pause(),
             Action::Resume => self.manager.resume(),
             Action::Cancel => {
                 self.manager.cancel();
-                m.open(Sheet::Visuals, 3);
+                m.back_from_transfer();
             }
             Action::Apply => {
                 if (m.faces, m.sprites) == (m.state.faces, m.state.sprites) {
@@ -165,7 +189,9 @@ pub(super) enum Outcome {
 enum Action {
     Stay,
     Host(Outcome),
-    Download { change: bool },
+    Browse,
+    Install(ArtFile),
+    Update,
     Pause,
     Resume,
     Cancel,
@@ -182,6 +208,10 @@ struct Menu {
     pending: bool,
     setting_error: bool,
     file_error: bool,
+    browser_error: bool,
+    fresh: bool,
+    // Preserve the ZIP cursor through classic settings, credits and progress.
+    zip_focus: Option<u8>,
 }
 
 impl Menu {
@@ -196,11 +226,15 @@ impl Menu {
             pending: false,
             setting_error: false,
             file_error: false,
+            browser_error: false,
+            fresh: matches!(state.phase, Phase::Imported | Phase::ImportedPartial),
+            zip_focus: None,
         }
     }
 
     fn transfer(&self) -> Option<Transfer> {
         Some(match self.state.phase {
+            Phase::Importing => Transfer::Importing,
             Phase::Downloading => Transfer::Downloading,
             Phase::Paused => Transfer::Paused,
             Phase::Interrupted => Transfer::Interrupted,
@@ -212,12 +246,21 @@ impl Menu {
     fn rows(&self) -> &'static [u8] {
         match self.sheet {
             Sheet::Main => &[4, 5],
-            Sheet::Visuals => match (self.state.has_faces, self.state.has_motions) {
-                (true, true) => &[1, 2, 3, 4],
-                (true, false) => &[1, 3, 4],
-                (false, true) => &[2, 3, 4],
-                (false, false) => &[3, 4],
-            },
+            Sheet::Visuals | Sheet::Packs => {
+                let rows: &'static [u8] = match (self.state.has_faces, self.state.has_motions) {
+                    _ if self.state.phase == Phase::Importing => &[3, 4, 5],
+                    (true, true) => &[1, 2, 3, 4, 5],
+                    (true, false) => &[1, 3, 4, 5],
+                    (false, true) => &[2, 3, 4, 5],
+                    (false, false) => &[3, 4, 5],
+                };
+                if self.sheet == Sheet::Packs {
+                    &rows[..rows.len() - 1]
+                } else {
+                    rows
+                }
+            }
+            Sheet::Transfer if self.state.phase == Phase::Importing => &[3],
             Sheet::Transfer if self.state.phase != Phase::Verifying => &[2, 3],
             _ => &[],
         }
@@ -228,11 +271,39 @@ impl Menu {
         self.focus = focus;
         self.page = 0;
         self.setting_error = false;
+        self.file_error = false;
+        self.browser_error = false;
+    }
+
+    fn progress(&mut self) {
+        if let Some(transfer) = self.transfer() {
+            self.open(
+                Sheet::Transfer,
+                if transfer == Transfer::Importing {
+                    3
+                } else {
+                    2
+                },
+            );
+        }
+    }
+
+    fn back_from_transfer(&mut self) {
+        if self.zip_focus.is_some() {
+            self.open(Sheet::Packs, 3);
+        } else {
+            self.open(Sheet::Visuals, 4);
+        }
     }
 
     fn first_choice(&mut self) {
+        self.zip_focus = None;
         self.open(Sheet::Visuals, 3);
-        self.focus = self.rows()[0];
+        self.focus = if matches!(self.state.phase, Phase::InvalidZip | Phase::Importing) {
+            4
+        } else {
+            self.rows()[0]
+        };
         self.faces = self.state.faces;
         self.sprites = self.state.sprites;
     }
@@ -250,20 +321,21 @@ impl Menu {
         if !state.has_motions {
             self.sprites = false;
         }
+        self.fresh = matches!(state.phase, Phase::Imported | Phase::ImportedPartial);
+        if self.fresh || state.phase == Phase::Importing {
+            self.faces = state.faces;
+            self.sprites = state.sprites;
+        }
+        let installed = matches!(
+            state.phase,
+            Phase::Installed | Phase::Imported | Phase::ImportedPartial
+        );
         match self.sheet {
             Sheet::Main => {}
             Sheet::Credits => {
                 self.page = self.page.min(self.pages().saturating_sub(1));
             }
-            Sheet::Transfer if self.transfer().is_none() => {
-                if state.phase == Phase::Installed {
-                    self.first_choice();
-                } else {
-                    self.open(Sheet::Visuals, 3);
-                }
-            }
-            Sheet::Transfer => {}
-            Sheet::Visuals if self.pending && state.phase != Phase::Saving => {
+            Sheet::Visuals | Sheet::Packs if self.pending && state.phase != Phase::Saving => {
                 self.pending = false;
                 if (self.faces, self.sprites) == (state.faces, state.sprites) {
                     self.open(Sheet::Main, 5);
@@ -271,7 +343,10 @@ impl Menu {
                     self.setting_error = true;
                 }
             }
-            Sheet::Visuals => {
+            _ if installed || state.phase == Phase::InvalidZip => self.first_choice(),
+            Sheet::Transfer if self.transfer().is_none() => self.back_from_transfer(),
+            Sheet::Transfer => {}
+            Sheet::Visuals | Sheet::Packs => {
                 if !self.rows().contains(&self.focus) || !previous.installed() && state.installed()
                 {
                     self.first_choice();
@@ -283,176 +358,5 @@ impl Menu {
 
     fn pages(&self) -> usize {
         self.state.credit_lines.div_ceil(PER_PAGE)
-    }
-
-    fn action(&mut self, mut target: Target) -> Action {
-        use Target::*;
-        if target == Options {
-            return Action::Host(Outcome::Close(false));
-        }
-        if self.pending {
-            return Action::Stay;
-        }
-        if self.sheet == Sheet::Credits {
-            match target {
-                Apply | Down | Next if self.page + 1 < self.pages() => self.page += 1,
-                Apply | Cancel => self.open(Sheet::Visuals, 4),
-                Up | Previous => self.page = self.page.saturating_sub(1),
-                _ => {}
-            }
-            return Action::Stay;
-        }
-        if let Row { index, previous } = target {
-            if !self.rows().contains(&index) {
-                return Action::Stay;
-            }
-            self.focus = index;
-            target = match (self.sheet, index) {
-                (Sheet::Main, 4) | (Sheet::Visuals, 1..=2) => {
-                    if previous {
-                        Previous
-                    } else {
-                        Next
-                    }
-                }
-                _ => Apply,
-            };
-        }
-        if matches!(target, Up | Down) {
-            let rows = self.rows();
-            if let Some(i) = rows.iter().position(|&n| n == self.focus) {
-                self.focus = rows[if target == Up {
-                    (i + rows.len() - 1) % rows.len()
-                } else {
-                    (i + 1) % rows.len()
-                }];
-            }
-            return Action::Stay;
-        }
-        match (self.sheet, target, self.focus) {
-            (Sheet::Main, Cancel, _) => return Action::Host(Outcome::Close(false)),
-            (Sheet::Main, Apply, 4) => return Action::Host(Outcome::Close(true)),
-            (Sheet::Main, Previous | Next, 4) => return Action::Host(Outcome::ToggleRhythm),
-            (Sheet::Main, Apply | Next, 5) => self.first_choice(),
-            (Sheet::Visuals, Cancel, _) => self.open(Sheet::Main, 5),
-            (Sheet::Visuals, Previous | Next, 1) => {
-                self.setting_error = false;
-                self.faces = (self.faces + if target == Previous { 2 } else { 1 }) % 3;
-            }
-            (Sheet::Visuals, Previous | Next, 2) => {
-                self.setting_error = false;
-                self.sprites = !self.sprites;
-            }
-            (Sheet::Visuals, Apply, 1..=2) => return Action::Apply,
-            (Sheet::Visuals, Apply | Source, 3) => {
-                if self.transfer().is_some() {
-                    if target == Apply {
-                        self.open(Sheet::Transfer, 2);
-                    }
-                } else if !matches!(self.state.phase, Phase::Saving | Phase::Loading)
-                    && (target == Apply || self.state.installed() || self.note().is_some())
-                {
-                    return Action::Download {
-                        change: target == Source,
-                    };
-                }
-            }
-            (Sheet::Visuals, Apply, 4) => self.open(Sheet::Credits, 0),
-            (Sheet::Transfer, Cancel, _) => self.open(Sheet::Visuals, 3),
-            (Sheet::Transfer, Apply, _) if self.state.phase == Phase::Verifying => {
-                self.open(Sheet::Visuals, 3)
-            }
-            (Sheet::Transfer, Apply, 2) if self.state.phase == Phase::Downloading => {
-                return Action::Pause;
-            }
-            (Sheet::Transfer, Apply, 2) => return Action::Resume,
-            (Sheet::Transfer, Apply, 3) => return Action::Cancel,
-            _ => {}
-        }
-        Action::Stay
-    }
-
-    fn note(&self) -> Option<[&'static str; 2]> {
-        if self.pending || self.setting_error && self.focus <= 2 {
-            return Some(if self.pending {
-                ["Enregistrement des réglages.", "Patiente un instant."]
-            } else {
-                [
-                    "Impossible de garder ce réglage.",
-                    "Réessaie ou annule avec B.",
-                ]
-            });
-        }
-        if self.focus != 3 {
-            return None;
-        }
-        let choose = "X ou F4  Choisir .skypack ou .skysource";
-        if self.file_error {
-            return Some(["Impossible de lire ce fichier.", choose]);
-        }
-        Some(match self.state.phase {
-            Phase::Invalid => ["Pack invalide ou incomplet.", choose],
-            Phase::Storage => ["Vérifie l'espace disponible.", choose],
-            Phase::Current => ["Ce pack est déjà à jour.", "X ou F4  Changer de source"],
-            Phase::Loading => ["Lecture du pack installé.", "Patiente un instant."],
-            _ => return None,
-        })
-    }
-
-    fn draw(
-        &self,
-        panel: &mut Panel,
-        realtime: bool,
-        write_failed: bool,
-        credit: impl Fn(usize) -> Option<String>,
-    ) {
-        let transfer = self.transfer();
-        let transferring = transfer.is_some();
-        let installed = self.state.installed();
-        let percent;
-        let lines;
-        let page = match self.sheet {
-            Sheet::Main => Page::Main {
-                realtime,
-                write_failed,
-                transferring,
-            },
-            Sheet::Visuals => {
-                let status = match transfer {
-                    Some(Transfer::Paused) => "En pause",
-                    Some(Transfer::Interrupted) => "Hors ligne",
-                    Some(_) => {
-                        percent = format!("{} %", self.state.percent);
-                        &percent
-                    }
-                    None if installed => "Installé",
-                    None => "Non installé",
-                };
-                Page::Visuals {
-                    status,
-                    installed,
-                    portraits: self.state.has_faces.then_some(self.faces),
-                    sprites: self.state.has_motions.then_some(self.sprites),
-                    transferring,
-                    note: self.note(),
-                }
-            }
-            Sheet::Transfer => {
-                Page::Transfer(transfer.unwrap_or(Transfer::Verifying), self.state.percent)
-            }
-            Sheet::Credits => {
-                let first = self.page * PER_PAGE;
-                lines = (first..self.state.credit_lines)
-                    .take(PER_PAGE)
-                    .filter_map(credit)
-                    .collect::<Vec<_>>();
-                Page::Credits {
-                    page: self.page,
-                    pages: self.pages(),
-                    lines: &lines,
-                }
-            }
-        };
-        sky_desktop::painter::draw_options(panel, self.focus, page);
     }
 }

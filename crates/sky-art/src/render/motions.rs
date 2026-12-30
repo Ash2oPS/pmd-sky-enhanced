@@ -8,7 +8,7 @@ use std::path::Path;
 #[cfg(test)]
 mod tests;
 
-const MAX_BYTES: usize = 128 * 1024 * 1024;
+const MAX_BYTES: usize = crate::package::LOCAL_MOTIONS;
 const MAX_COUNT: usize = 20_000;
 // One offset per eight variable-sized poses keeps the index small even for
 // sheets with hundreds of one-pixel frames. Lookup skips at most seven poses.
