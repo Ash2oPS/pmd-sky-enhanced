@@ -25,6 +25,8 @@ Pour le [lecteur Windows](experiments/M03-displays.md), utiliser le dossier de s
 cargo build --locked --release -p sky-desktop
 ```
 
+Pour les [cinq familles supplémentaires](features/FAMILLES.md), utiliser `./tools/play-families.ps1` ou l’argument `--families` du même exécutable. Les parties de ce profil se trouvent dans `private/desktop-families`. Le lancement ordinaire reste inchangé.
+
 Le lecteur recherche uniquement `private/game.nds` et la chaîne SHA-256 indépendante de 64 caractères dans `private/game.sha256`, depuis la racine qui contient `target`. Lancer `target/release/sky-desktop.exe` sur une session disponible. Le jeu reste utilisable hors ligne. Le contrôle des [mises à jour](RELEASES.md) utilise HTTPS en arrière-plan. Le téléchargement d’un [pack distant](experiments/GFX-026-visuels.md) reste volontaire. Conserver les deux fichiers privés, les visuels et les générations de `private/desktop` en dehors de Git. Les commandes de laboratoire suivantes ne requièrent pas ces fichiers.
 
 ```powershell

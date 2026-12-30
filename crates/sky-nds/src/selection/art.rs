@@ -57,6 +57,7 @@ struct Scene {
 
 pub(super) struct Art {
     pub font: Option<Box<Font>>,
+    pub extra: Option<Box<dyn super::PartyArt>>,
     pub day: Option<Image>,
     pub night: Option<Image>,
     pub beach: Option<Image>,
@@ -69,6 +70,7 @@ impl Art {
     pub fn load(machine: &Machine) -> Self {
         Self {
             font: font(machine),
+            extra: None,
             day: map::read(machine, 4),
             night: map::read(machine, 200),
             beach: map::read(machine, 11),
@@ -76,6 +78,15 @@ impl Art {
             sleeping: None,
             revision: 0,
         }
+    }
+
+    pub fn refresh(&mut self) -> bool {
+        if self.extra.as_mut().is_some_and(|p| p.refresh()) {
+            self.scene = None;
+            self.sleeping = None;
+            return true;
+        }
+        false
     }
 
     pub fn select(&mut self, machine: &Machine, summary: Option<&Summary>) {
@@ -91,6 +102,12 @@ impl Art {
         self.revision = self.revision.wrapping_add(1).max(1);
         self.sleeping = None;
         let Some(scene) = next else { return };
-        self.sleeping = rest::Sleep::new(machine, scene.rest, scene.map, scene.team);
+        self.sleeping = rest::Sleep::new(
+            machine,
+            scene.rest,
+            scene.map,
+            scene.team,
+            self.extra.as_deref(),
+        );
     }
 }

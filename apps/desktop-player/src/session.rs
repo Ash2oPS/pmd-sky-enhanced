@@ -486,24 +486,37 @@ pub fn play() -> Result<()> {
     {
         return Ok(update::apply()?);
     }
-    if env::args_os().len() != 1 {
-        return Err("no arguments expected".into());
-    }
+    let mut args = env::args_os().skip(1);
+    let families = match (args.next(), args.next()) {
+        (None, None) => false,
+        (Some(flag), None) if flag == "--families" => true,
+        _ => return Err("usage: sky-desktop [--families]".into()),
+    };
     let root = storage_root()?;
     let expected = fs::read_to_string(root.join("game.sha256"))?;
     let game = Cartridge::open(&root.join("game.nds"), expected.trim())?;
+    let (game, home) = if families {
+        (game.with_families()?, root.join("desktop-families"))
+    } else {
+        (game, root.join("desktop"))
+    };
     let mut machine = Machine::new(game);
-    let home = root.join("desktop");
     fs::create_dir_all(&home)?;
+    if !home.symlink_metadata()?.is_dir() {
+        return Err("invalid player directory".into());
+    }
     let updates = update::Updates::start(&root);
+    let art_root = if families { &home } else { &root };
     loop {
         let display = Displays::new(false)?;
         let Some(mut store) =
-            picker::choose(&display.primary, &home, &mut machine, &updates, &root)?
+            picker::choose(&display.primary, &home, &mut machine, &updates, art_root)?
         else {
             return Ok(());
         };
-        let result = run(display, &mut machine, &mut store, &root);
+        // A pack containing additional form keys is not valid for the
+        // original roster. Keep those installations independent too.
+        let result = run(display, &mut machine, &mut store, art_root);
         store.flush(&machine)?;
         drop(store);
         if !result? {

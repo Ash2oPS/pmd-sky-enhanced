@@ -145,6 +145,8 @@ impl Overlay {
 
 pub struct Cartridge {
     pub(crate) bytes: Box<[u8]>,
+    /// Only the checked family mount enables the extra gameplay boundaries.
+    pub(crate) families: bool,
     pub arm9: Segment,
     pub arm7: Segment,
     pub overlays: Vec<Overlay>,
@@ -232,6 +234,7 @@ impl Cartridge {
         let id = (((bytes.len() >> 20) as u32 - 1) << 8) | 0xc2;
         Ok(Self {
             bytes: bytes.into_boxed_slice(),
+            families: false,
             arm9,
             arm7,
             overlays,

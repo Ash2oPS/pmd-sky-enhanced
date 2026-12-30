@@ -4,7 +4,8 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$Tracker,
-    [Parameter(Mandatory)][string]$OutputPath
+    [Parameter(Mandatory)][string]$OutputPath,
+    [switch]$Families
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -31,6 +32,29 @@ foreach ($n in 1..25) { $others[201][[string][char](65+$n)] = 201+$n }
 $others[201]['Exclamation'] = 227
 $others[201]['Question'] = 228
 
+# Key the optional profile by real primary species. These are never a
+# laboratory assignment to a party position, and never an implicit form 0.
+$extra = @{}
+if ($Families) {
+    $design = Get-Content -Raw -Encoding utf8 -LiteralPath "$PSScriptRoot/../balance/families.json" |
+        ConvertFrom-Json -AsHashtable
+    $primaryKeys = [Collections.Generic.HashSet[int]]::new()
+    foreach ($form in $design.families.forms) {
+        $number = [int]$form.dex
+        $primary = [int]$form.primary
+        if ($number -notin 493..1025 -or $primary -notin 537..551 -or !$primaryKeys.Add($primary)) {
+            throw 'Invalid additional species key.'
+        }
+        if (!$others.ContainsKey($number)) { $others[$number] = @{} }
+        if ($form.Contains('variant')) {
+            $others[$number].Add($form.variant, $primary)
+        } else {
+            $extra.Add($number, $primary)
+        }
+    }
+    if ($primaryKeys.Count -ne 15 -or $extra.Count -ne 13) { throw 'Incomplete family roster.' }
+}
+
 function Get-PrimaryRecord([int]$Number) {
     switch ($Number) {
         412 { return 448 }
@@ -54,12 +78,13 @@ function Add-CatalogEntry([int]$National, [int]$Primary, [int]$Rank, [string]$Fo
     $records.Add("$National`t$Primary`t$Rank`t$Folder")
 }
 
-foreach ($national in 1..492) {
+$numbers = (1..492) + @($extra.Keys | Sort-Object)
+foreach ($national in $numbers) {
     $id = '{0:D4}' -f $national
     if (!$db.Contains($id)) { continue }
     $forms = $db[$id]['subgroups']
     if ($forms -isnot [Collections.IDictionary]) { throw 'Invalid tracker groups.' }
-    $default = Get-PrimaryRecord $national
+    $default = if ($extra.ContainsKey($national)) { $extra[$national] } else { Get-PrimaryRecord $national }
     Add-CatalogEntry $national $default 1 $id
     foreach ($key in ($forms.Keys | Sort-Object -CaseSensitive)) {
         if ($key -cnotmatch '^[0-9]{4}$') { throw 'Invalid tracker path.' }

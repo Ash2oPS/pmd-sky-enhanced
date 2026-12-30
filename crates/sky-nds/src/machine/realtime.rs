@@ -210,7 +210,7 @@ impl Clock {
         let mut incoming = None;
         for (index, timer) in self.actors.iter_mut().enumerate() {
             if let Some(intent) = timer.intent {
-                if room.intent(&h.mem.bytes, index) != Some(intent) {
+                if room.intent(h, index) != Some(intent) {
                     timer.intent = None;
                     timer.releasing = false;
                 } else if !menu {

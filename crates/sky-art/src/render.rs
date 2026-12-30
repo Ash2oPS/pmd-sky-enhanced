@@ -5,7 +5,9 @@
 mod library;
 mod motions;
 mod native;
+mod player;
 mod portraits;
+pub use player::player_menu;
 #[cfg(test)]
 mod tests;
 

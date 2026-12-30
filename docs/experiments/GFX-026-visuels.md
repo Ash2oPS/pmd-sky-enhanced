@@ -28,6 +28,8 @@ Depuis le dépôt préparé avec JDK 17 et PowerShell 7.3, affecter à `$source`
 ./tools/art/pack.ps1 -Source $source -SetName equipe
 ```
 
+Pour le [mode Familles](../features/FAMILLES.md), ajouter `-Families` à cette commande. Les nouvelles formes sont alors reconnues par leur propre identifiant, y compris les trois branches de Lougaroc. Installer le pack dans ce mode. En l’absence du sourire demandé, un portrait neutre de la bonne forme est préféré à un dessin de remplacement. Les portraits des autres espèces suivent les règles précédentes.
+
 Le fichier à ouvrir est `private/visuals-equipe/equipe.skypack`. Utiliser `-Content Portraits` ou `-Content Sprites` pour une seule catégorie. Ajouter `-Modified` pour signaler ses retouches. Si un pack personnel est déjà hébergé, `-UpdateUrl $url` prépare également le descripteur `.skysource`. La commande n’envoie rien. L’adresse doit rester stable, sans identifiant, paramètre, fragment ni redirection. Un simple texte UTF-8 sans marque initiale contenant cette adresse convient aussi.
 
 Le [catalogue](../../tools/art/catalog.ps1) associe chaque variante par son nom et sa forme. Les [portraits](EXP-0065-local-faces.md) sont choisis expression par expression, les [sprites](EXP-0069-local-motion.md) animation par animation. L’ordre est **Alternate, AltColor, classique**, puis le rendu natif en l’absence de correspondance. Les images d’une animation ne sont jamais mélangées entre variantes. Les 21 fiches spéciales du scénario gardent leur apparence habituelle. Le [banc de sélection par place](GFX-020-equipe.md) reste distinct. Un fichier `team.tsv` de laboratoire n’est pas un pack portable.

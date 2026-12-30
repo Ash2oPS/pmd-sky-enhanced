@@ -45,7 +45,7 @@ impl Selector {
         Self {
             handle,
             root: root.into(),
-            menu: Menu::new(root, &machine),
+            menu: sky_art::render::player_menu(root, &machine),
             machine,
             frame: vec![0; CAPACITY],
             sleep_revision: 0,

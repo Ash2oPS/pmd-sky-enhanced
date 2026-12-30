@@ -199,9 +199,7 @@ impl Clock {
         // Continue this actor's already rolled move with its original
         // facing. Resolve occupants and damage *after* the dodge.
         // No second status tick or second random decision.
-        if actor.id == timer.id
-            && room.current(r[0])
-            && room.intent(&h.mem.bytes, actor.index) == Some(intent)
+        if actor.id == timer.id && room.current(r[0]) && room.intent(h, actor.index) == Some(intent)
         {
             timer.releasing |= r[15] == PLAN;
             r[0] = 0;
@@ -253,7 +251,7 @@ impl Clock {
             timer.intent = None;
             timer.releasing = false;
         } else if actor.action == MOVE
-            && let Some(intent) = room.intent(&h.mem.bytes, actor.index)
+            && let Some(intent) = room.intent(h, actor.index)
             && room::resident(h, PLAN)
             && room::resident(h, RECOVER)
         {

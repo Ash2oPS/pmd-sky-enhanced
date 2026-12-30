@@ -13,6 +13,8 @@ sky-inspect = { path = "../../tools/sky-inspect" }
 sky-saves = { path = "../sky-saves" }
 sky-relief = { path = "../sky-relief" }
 sha2.workspace = true
+serde.workspace = true
+serde_json.workspace = true
 
 [dev-dependencies]
 sky-core = { path = "../sky-core" }

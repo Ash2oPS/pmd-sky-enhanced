@@ -34,7 +34,7 @@ struct Frame {
 impl Frame {
     fn new(home: &Path, machine: &Machine) -> Self {
         Self {
-            menu: Menu::new(home, machine),
+            menu: sky_art::render::player_menu(home, machine),
             single: false,
             draft: None,
             sleep: sleep::Animation::default(),

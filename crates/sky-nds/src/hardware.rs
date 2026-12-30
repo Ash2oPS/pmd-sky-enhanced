@@ -110,6 +110,7 @@ pub(crate) type AuditEvent = (u64, usize, Effect);
 pub(crate) struct Hardware {
     /// Optional host policy. A marked instruction must start in scalar dispatch.
     pub arm9_boundary: Option<fn(u32) -> bool>,
+    pub families: Option<Box<crate::families::Session>>,
     #[cfg(test)]
     pub meter: cost::Meter,
     #[cfg(test)]
@@ -201,6 +202,7 @@ impl Hardware {
         }
         Self {
             arm9_boundary: None,
+            families: cart.has_families().then(Box::default),
             #[cfg(test)]
             meter: cost::Meter::default(),
             #[cfg(test)]

@@ -4,6 +4,8 @@
 
 ## Conditions éliminatoires
 
+Pour le [profil Familles](experiments/BAL-005-familles.md), vérifier la source avant de préparer les tables en mémoire. Isoler empreinte, répertoire de sauvegarde et packs. Une erreur de montage interdit d’ouvrir les parties. Garder les questions initiales, les résultats des deux genres et le filtrage par type. Les données propres à Illusion et Explonuit restent dans l’annexe de l’étage, liée à la génération chargée. Ne jamais associer une espèce à la place qu’elle occupe dans l’équipe.
+
 Pour les [crédits des visuels](experiments/GFX-027-credits.md), résoudre les noms lors de la conversion locale. Un artiste intervient sur les dessins conservés pour une catégorie donnée. Préserver la provenance complète et lire uniquement les éléments d’affichage dans le menu. Exclure les coordonnées et identifiants de compte du texte présenté.
 
 Pour les [sauvegardes automatiques](experiments/SLOT-006-auto.md), distinguer arrivée jouable, fin d’écriture et publication durable. Exécuter le sérialiseur du programme vérifié sur un bus privé. Préserver la sauvegarde manuelle et ne jamais consommer le point automatique à la lecture. Rouvrir dans une machine vierge et comparer la progression, le terrain, les acteurs et l’inventaire. Le choix du sélecteur autorise uniquement la reprise reconnue. Une entrée explicite du joueur ou un écran inhabituel garde la priorité.

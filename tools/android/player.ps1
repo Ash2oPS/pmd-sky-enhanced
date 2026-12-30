@@ -12,8 +12,12 @@ param(
     [string[]]$Art,
     [switch]$Main,
     [switch]$Run,
-    [string]$TeamArt
+    [string]$TeamArt,
+    [ValidateSet('Original', 'Families')][string]$Roster
 )
+if ($Roster -eq 'Families' -and ($Main -or $TrialSave -or $ExpectedSaveSha256)) {
+    throw 'Trial and main selection apply only to the original roster.'
+}
 . "$PSScriptRoot/common.ps1"
 . "$PSScriptRoot/release.ps1"
 $package = if ($Preview) { 'org.skyfoundation.player.preview' } else { 'org.skyfoundation.player' }
@@ -192,8 +196,8 @@ function Send-PlayerStream([IO.Stream]$Source,[string]$Name,[bool]$IsArt) {
 }
 function Publish-Private([IO.Stream]$Source,[string]$Name,[string]$Hash) {
     $folder = 'files'
-    if ($Name -cmatch '^files/art/((faces|motions)\.sky(\.credits\.txt)?|team\.tsv)$') {
-        $folder = 'files/art'
+    if ($Name -cmatch '^(files/(?:families/)?art)/((faces|motions)\.sky(\.credits\.txt)?|team\.tsv)$') {
+        $folder = $Matches[1]
     } elseif ($Name -cnotin @('files/game.nds','files/game.sha256','files/trial-origin.sav')) {
         throw 'Unexpected destination.'
     }
@@ -209,7 +213,7 @@ function Publish-Private([IO.Stream]$Source,[string]$Name,[string]$Hash) {
     }
     $temp = 'files/input-' + [guid]::NewGuid().ToString('N') + '.tmp'
     try {
-        Send-PlayerStream $Source $temp ($folder -ceq 'files/art')
+        Send-PlayerStream $Source $temp ($folder -cne 'files')
         if (((Invoke-Private @('sha256sum',$temp)) -split '\s+')[0] -ne $Hash) { throw 'Staged stream mismatch.' }
         Invoke-Private @('chmod','400',$temp)
         Invoke-Private @('sync',$temp)
@@ -349,19 +353,44 @@ if ($TrialSave -or $Main) {
 }
 if ($inputs.Count -gt 0) {
     Assert-Available
-    Invoke-Private @('mkdir','-p','files/art')
-    Invoke-Private @('test','!','-L','files/art')
-    Invoke-Private @('chmod','700','files/art')
+    Invoke-Private @('mkdir','-p','files')
+    Invoke-Private @('test','!','-L','files/use-families')
+    $artFolder = 'files/art'
+    if ($Roster -eq 'Families' -or
+        (!$Roster -and @(Invoke-Private @('ls','-A','files')) -ccontains 'use-families')) {
+        Invoke-Private @('test','!','-L','files/families')
+        Invoke-Private @('mkdir','-p','files/families')
+        $artFolder = 'files/families/art'
+    }
+    Invoke-Private @('test','!','-L',$artFolder)
+    Invoke-Private @('mkdir','-p',$artFolder)
+    Invoke-Private @('chmod','700',$artFolder)
     foreach ($asset in $inputs) {
         $source = [IO.File]::Open($asset.FullName,'Open','Read','Read')
         try {
             $digest = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($source))
             $source.Position = 0
-            Publish-Private $source ('files/art/' + $asset.Name) $digest
+            Publish-Private $source ($artFolder + '/' + $asset.Name) $digest
         } finally { $source.Dispose() }
     }
-    Invoke-Private @('sync','files/art')
+    Invoke-Private @('sync',$artFolder)
     'Verified private art and credits. No existing files replaced.'
+}
+if ($Roster) {
+    # Only an empty marker is toggled. Neither slot directory is renamed,
+    # copied or cleared. Keep the installed cartridge and art unchanged.
+    Assert-Available
+    Invoke-Private @('mkdir','-p','files')
+    Invoke-Private @('test','!','-L','files/use-families')
+    if ($Roster -eq 'Families') {
+        Invoke-Private @('mkdir','-p','files/use-families')
+        Invoke-Private @('test','-d','files/use-families')
+    } elseif (@(Invoke-Private @('ls','-A','files')) -ccontains 'use-families') {
+        Invoke-Private @('rmdir','files/use-families')
+        Invoke-Private @('test','!','-e','files/use-families')
+    }
+    Invoke-Private @('sync','files')
+    "Selected $Roster. Both playthrough collections preserved."
 }
 if ($Run) {
     Assert-PlayerTarget

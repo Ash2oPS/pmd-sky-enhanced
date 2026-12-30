@@ -167,6 +167,9 @@ impl Menu {
         {
             return false;
         }
+        if self.art.refresh() {
+            self.portraits.reset();
+        }
         // Once the second panel returns, the list owns navigation again.
         // Never replay the action that opened a single-screen detail.
         if !single && matches!(self.page(), Page::Details | Page::Profile) {
@@ -204,7 +207,14 @@ impl Menu {
             let mut canvas = Canvas::new(bottom, BOTTOM_WIDTH, font);
             view.details(&mut canvas, detail, self.page() == Page::Manage);
         }
-        self.portraits.prepare(machine, font, heading.focused);
+        self.portraits.prepare(
+            super::portraits::Source {
+                machine,
+                extra: self.art.extra.as_deref(),
+            },
+            font,
+            heading.focused,
+        );
         self.targets = targets;
         true
     }
@@ -462,7 +472,14 @@ impl View<'_> {
         }
         let summary = latest(entry).or_else(|| entry.recovery.as_ref()?.summary.as_ref());
         let row = Row::new(self.machine, summary, entry.number, 170, cy, self.menu.wide);
-        row.draw(self.machine, c, focus);
+        row.draw(
+            super::portraits::Source {
+                machine: self.machine,
+                extra: self.menu.art.extra.as_deref(),
+            },
+            c,
+            focus,
+        );
         if focus && self.menu.page() == Page::List && entry.state == State::Ready {
             h.focused = Some(row);
         }

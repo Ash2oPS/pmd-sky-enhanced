@@ -21,6 +21,7 @@ mod busproof_timing;
 mod dungeon_cost;
 mod dungeon_progress;
 mod dungeon_turns;
+pub(crate) mod families;
 mod floor_origin;
 mod french_start;
 mod hover;
@@ -58,6 +59,7 @@ pub(super) fn system(arm9: &[u32], arm7: &[u32], translate: bool) -> Machine {
     bytes.resize(bytes.len().next_power_of_two(), 0);
     let mut machine = Machine::new(Cartridge {
         bytes: bytes.into_boxed_slice(),
+        families: false,
         arm9,
         arm7,
         overlays: vec![],

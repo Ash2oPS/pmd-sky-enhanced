@@ -1,6 +1,7 @@
 //! Host-independent NTR execution. No external emulation runtime.
 pub mod boot;
 pub mod cpu;
+mod families;
 mod hardware;
 pub mod machine;
 pub mod memory;

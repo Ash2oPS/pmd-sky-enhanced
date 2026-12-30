@@ -223,7 +223,7 @@ impl Motion {
 
 /// Prefer the original two bed poses. Evolved partners do not have this
 /// cutscene group, but their own dungeon sheet contains the Sleep group.
-pub(super) fn sleep(machine: &Machine, kind: u16, direction: usize) -> Option<Motion> {
+fn original_sleep(machine: &Machine, kind: u16, direction: usize) -> Option<Motion> {
     if let Some(poses) = character(machine, kind, b"m_ground.bin")
         .and_then(|d| Sprite::open(d, 1))
         .and_then(|s| s.sleep(13, direction))
@@ -232,6 +232,68 @@ pub(super) fn sleep(machine: &Machine, kind: u16, direction: usize) -> Option<Mo
     }
     let raw = px::monster(character(machine, kind, b"monster.bin")?)?;
     Sprite::open(&raw, 1)?.sleep(5, direction)
+}
+
+pub(super) fn sleep(
+    machine: &Machine,
+    kind: u16,
+    direction: usize,
+    extra: Option<&dyn crate::selection::PartyArt>,
+) -> Option<Motion> {
+    let original = original_sleep(machine, kind, direction)?;
+    if !machine.uses_portrait_standin(kind) {
+        return Some(original);
+    }
+    let Some(art) = extra else {
+        return Some(original);
+    };
+    // Only substitute a complete Sleep pair. Keep the existing clock, bed
+    // positions and camera. Never borrow a walk pose or another form.
+    let pose = |frame: u8| {
+        let d = art.drawing(crate::video::presentation::Action {
+            kind,
+            member: None,
+            animation: 5,
+            direction: direction as u8,
+            frame,
+            frames: 2,
+            elapsed: u16::from(original.ticks[0]) * u16::from(frame),
+            duration: original.ticks.into_iter().map(u16::from).sum(),
+        })?;
+        if !(1..=64).contains(&d.width)
+            || !(1..=64).contains(&d.height)
+            || d.pixels.len() != d.width * d.height * 4
+            || !(-40..=40).contains(&d.anchor_x)
+            || !(-40..=40).contains(&d.anchor_y)
+        {
+            return None;
+        }
+        let pixels: Vec<_> = d
+            .pixels
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|p| u32::from_le_bytes(*p))
+            .collect();
+        if pixels.iter().all(|&p| p == 0) || pixels.iter().any(|&p| p != 0 && p >> 24 != 255) {
+            return None;
+        }
+        Some(vec![Pose {
+            dx: -d.anchor_x,
+            dy: -d.anchor_y,
+            body: Image {
+                width: d.width,
+                pixels,
+            },
+        }])
+    };
+    if let (Some(first), Some(second)) = (pose(0), pose(1)) {
+        return Some(Motion {
+            frames: [first, second],
+            ticks: original.ticks,
+        });
+    }
+    Some(original)
 }
 
 pub(super) fn bedding(machine: &Machine, night: bool) -> Option<[Pose; 2]> {
@@ -281,6 +343,72 @@ fn unpack(data: &[u8], mut at: usize, bytes: usize) -> Option<Vec<u8>> {
 
 #[cfg(test)]
 mod tests {
+    use crate::{
+        machine::Machine,
+        selection::PartyArt,
+        video::presentation::{Action, Drawing, DungeonArt},
+    };
+
+    struct Markers(bool);
+
+    impl PartyArt for Markers {
+        fn refresh(&mut self) -> bool {
+            false
+        }
+        fn portrait(&self, _: u16, _: u8, _: &mut [u32]) -> bool {
+            false
+        }
+    }
+
+    impl DungeonArt for Markers {
+        fn drawing(&self, a: Action) -> Option<Drawing<'_>> {
+            assert!(a.member.is_none() && a.animation == 5 && a.frames == 2);
+            assert!(matches!(a.direction, 2 | 6) && a.elapsed < a.duration);
+            if self.0 && a.frame == 1 {
+                return None;
+            }
+            Some(Drawing {
+                width: 1,
+                height: 1,
+                anchor_x: 0,
+                anchor_y: 1,
+                pixels: if a.frame == 0 {
+                    &[0, 2, 4, 255]
+                } else {
+                    &[1, 3, 5, 255]
+                },
+            })
+        }
+    }
+
+    #[test]
+    #[ignore = "requires a verified local image"]
+    fn private_families_use_complete_sleep_pairs_only() {
+        let m = Machine::new(crate::families::tests::source().with_families().unwrap());
+        for kind in (537..=551).chain(1137..=1151) {
+            for direction in [2, 6] {
+                let native = super::sleep(&m, kind, direction, None).expect("native sleep missing");
+                let partial = super::sleep(&m, kind, direction, Some(&Markers(true))).unwrap();
+                let full = super::sleep(&m, kind, direction, Some(&Markers(false))).unwrap();
+                assert_eq!(native.ticks, full.ticks);
+                assert_eq!(native.rows(), partial.rows());
+                assert_eq!(full.rows(), (-1, -1));
+                for (i, color) in [0xff040200, 0xff050301].into_iter().enumerate() {
+                    let render = |motion: &super::Motion| {
+                        let mut image = super::Image {
+                            width: 128,
+                            pixels: vec![0; 128 * 128],
+                        };
+                        motion.draw(i, &mut image, 64, 64);
+                        image.pixels
+                    };
+                    assert!(render(&native) == render(&partial));
+                    assert_eq!(render(&full)[128 * 63 + 64], color);
+                }
+            }
+        }
+    }
+
     #[test]
     fn sparse_images_must_end_at_the_explicit_size() {
         let mut body = [0; 64];

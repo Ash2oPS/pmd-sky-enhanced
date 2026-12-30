@@ -21,6 +21,7 @@ fn exact_metadata_bounds_and_unknown_versions() {
         dungeon: Some(8),
         floor: Some(-42),
         ground: None,
+        effects: None,
     };
     let mut bytes = original.encode();
     assert_eq!(SaveDetails::decode(&bytes), Some(original));
@@ -51,6 +52,33 @@ fn exact_metadata_bounds_and_unknown_versions() {
         ..Default::default()
     };
     assert_eq!(SaveDetails::decode(&place.encode()), Some(place));
+}
+
+#[test]
+fn family_annex_is_bounded_and_only_valid_on_a_floor() {
+    let mut sample = SaveDetails {
+        dungeon: Some(44),
+        floor: Some(13),
+        effects: Some(crate::families::Effects {
+            available: 9,
+            reductions: std::array::from_fn(|i| (i + 1) as u8),
+        }),
+        ..Default::default()
+    };
+    let bytes = sample.encode();
+    assert_eq!(bytes[0], 2);
+    assert_eq!(SaveDetails::decode(&bytes).as_ref(), Some(&sample));
+    for size in 0..bytes.len() {
+        assert!(SaveDetails::decode(&bytes[..size]).is_none());
+    }
+    for (index, replacement) in [(0, 1), (0, 3), (16, 16), (17, 21), (36, 255)] {
+        let mut bad = bytes.clone();
+        bad[index] = replacement;
+        assert!(SaveDetails::decode(&bad).is_none());
+    }
+    sample.dungeon = None;
+    sample.floor = None;
+    assert!(SaveDetails::decode(&sample.encode()).is_none());
 }
 
 fn put(out: &mut [u8], start: usize, width: usize, value: u32) {

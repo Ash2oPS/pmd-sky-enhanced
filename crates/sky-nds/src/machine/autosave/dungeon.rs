@@ -111,7 +111,7 @@ pub(super) fn interrupting(machine: &Machine) -> bool {
 
 /// Both turn modes share the native input opportunity. Do not wait for
 /// digits in the HUD or an animation in the host presentation layer.
-pub(super) fn ready(machine: &Machine) -> bool {
+pub(in crate::machine) fn ready(machine: &Machine) -> bool {
     let Some(scene) = Scene::read(machine) else {
         return false;
     };
@@ -154,6 +154,11 @@ pub(super) fn details(machine: &Machine) -> Option<SaveDetails> {
         party,
         dungeon: Some(dungeon),
         floor: Some(if up { number } else { -number }),
+        effects: machine
+            .hw
+            .families
+            .as_ref()
+            .and_then(|game| game.effects(&machine.hw.mem)),
         ..Default::default()
     })
 }

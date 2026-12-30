@@ -111,6 +111,13 @@ struct Target {
     action: Action,
 }
 
+/// Optional display data for added species. This provider never receives
+/// the save, party layout, machine or player input.
+pub trait PartyArt: crate::video::presentation::DungeonArt {
+    fn refresh(&mut self) -> bool;
+    fn portrait(&self, kind: u16, expression: u8, pixels: &mut [u32]) -> bool;
+}
+
 pub struct Menu {
     home: home::Home,
     catalog: Catalog,
@@ -208,6 +215,11 @@ impl Menu {
         };
         menu.refresh(None);
         menu
+    }
+
+    pub fn with_party_art(mut self, art: Box<dyn PartyArt>) -> Self {
+        self.art.extra = Some(art);
+        self
     }
 
     fn refresh(&mut self, prefer: Option<u64>) {

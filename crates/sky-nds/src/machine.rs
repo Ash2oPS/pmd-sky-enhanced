@@ -21,6 +21,8 @@ mod resume;
 pub mod shortcuts;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+pub(crate) use tests::families as family_tests;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Cause {
@@ -213,6 +215,16 @@ impl<const NINE: bool> Core<NINE> {
                     continue;
                 }
             }
+            if NINE
+                && let Some(game) = h.families.as_mut()
+                && !self.cpu.thumb()
+                && crate::families::boundary(pc)
+            {
+                game.dispatch(&mut h.mem, &mut self.cpu.r);
+                if self.cpu.r[15] != pc {
+                    continue;
+                }
+            }
             if NINE && h.arm9_boundary.is_some() && !self.cpu.thumb() && realtime::boundary(pc) {
                 if !self.pending_turn.complete(h, &mut self.cpu.r)
                     && let Some(clock) = self.clock.as_mut()
@@ -270,6 +282,22 @@ impl Machine {
     }
     pub fn fingerprint(&self) -> [u8; 32] {
         self.hw.cart.fingerprint
+    }
+
+    pub fn has_families(&self) -> bool {
+        self.hw.cart.has_families()
+    }
+
+    pub(crate) fn restore_effects(&mut self, details: &crate::summary::SaveDetails) {
+        if let (Some(game), Some(effects), Some(dungeon), Some(floor)) = (
+            &mut self.hw.families,
+            details.effects,
+            details.dungeon,
+            details.floor,
+        ) && let Ok(number) = u8::try_from(floor.unsigned_abs())
+        {
+            game.pending = Some((u16::from_le_bytes([dungeon, number]), effects));
+        }
     }
 
     /// The launcher borrows only named files in the already checked cartridge.
@@ -358,6 +386,12 @@ impl Machine {
     /// Resolve an apparent monster record without exposing cartridge bytes.
     pub fn art_identity(&self, kind: u16) -> Option<ArtIdentity> {
         crate::world::portrait::identity(&self.hw.cart.bytes, kind)
+    }
+
+    /// Only the optional profile intentionally borrows these portraits.
+    /// An actual portrait of the selected form is preferable in fill mode.
+    pub fn uses_portrait_standin(&self, kind: u16) -> bool {
+        self.hw.cart.has_families() && matches!(kind, 537..=551 | 1137..=1151)
     }
 
     /// The caller owns a buffer of 40 x 40 straight-alpha ARGB pixels.

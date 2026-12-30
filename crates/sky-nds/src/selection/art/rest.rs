@@ -140,6 +140,7 @@ impl Sleep {
         place: Option<Rest>,
         map: Option<u16>,
         [hero, partner]: [Option<u16>; 2],
+        extra: Option<&dyn crate::selection::PartyArt>,
     ) -> Option<Self> {
         let (scene, mut background) = place
             .and_then(|place| {
@@ -159,8 +160,8 @@ impl Sleep {
                 piece.place(&mut background, x, y)
             }
         }
-        let left = partner.and_then(|kind| room::sleep(machine, kind, 2));
-        let right = hero.and_then(|kind| room::sleep(machine, kind, 6));
+        let left = partner.and_then(|kind| room::sleep(machine, kind, 2, extra));
+        let right = hero.and_then(|kind| room::sleep(machine, kind, 6, extra));
         let (x0, mut y0) = scene.origin;
         let scale = scene.scale;
         for (motion, y) in [(&left, scene.partner.1), (&right, scene.hero.1)] {

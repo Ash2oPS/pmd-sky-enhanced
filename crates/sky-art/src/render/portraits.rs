@@ -210,8 +210,15 @@ impl Portraits {
             let Some((kind, mood)) = key else { continue };
             let form = self.forms.actor(kind, Some(i as u8));
             let preview = form.is_some() && self.forms.team[i] == form;
+            let standin = machine.uses_portrait_standin(kind);
+            let matching = standin
+                && self
+                    .faces
+                    .as_ref()
+                    .zip(form)
+                    .is_some_and(|(lib, id)| lib.has_neutral(id));
             for &emotion in mood.options() {
-                let native_first = self.complete_only && !preview;
+                let native_first = self.complete_only && !preview && !standin;
                 if native_first && machine.portrait(kind, emotion, out) {
                     self.expressions[i] = i32::from(emotion) + 1;
                     break;
@@ -221,7 +228,12 @@ impl Portraits {
                     .as_ref()
                     .zip(form)
                     .is_some_and(|(lib, id)| lib.draw(id, emotion, false, out));
-                if found || (!preview && !native_first && machine.portrait(kind, emotion, out)) {
+                if found
+                    || (!preview
+                        && !matching
+                        && !native_first
+                        && machine.portrait(kind, emotion, out))
+                {
                     self.expressions[i] = i32::from(emotion) + 1;
                     break;
                 }
@@ -230,20 +242,25 @@ impl Portraits {
         Some((self.expressions, &self.pixels))
     }
 
-    /// Keep a native exact expression ahead of any unrelated neutral drawing.
+    /// Keep a genuine native expression ahead of an unrelated drawing.
     pub fn replacement(&mut self, machine: &Machine, request: PortraitRequest) -> Option<&[u32]> {
         let faces = self.faces.as_ref()?;
         let id = self.forms.resolve(request.kind)?;
+        let standin = machine.uses_portrait_standin(request.kind);
         if self.complete_only
+            && !standin
             && machine.portrait(request.kind, request.expression, &mut self.scratch)
         {
             return None;
         }
         if faces.draw(id, request.expression, request.mirrored, &mut self.scratch)
-            || (!self.complete_only
-                && request.allow_default
-                && request.expression != 0
-                && !machine.portrait(request.kind, request.expression, &mut self.scratch)
+            // The quiz requests Happy with native fallback disabled. For
+            // an extra species even that native expression belongs to a
+            // different character. Keep the chosen identity throughout.
+            || (request.expression != 0
+                && (standin
+                    || (!self.complete_only && request.allow_default
+                        && !machine.portrait(request.kind, request.expression, &mut self.scratch)))
                 && faces.draw(id, 0, request.mirrored, &mut self.scratch))
         {
             Some(&self.scratch)

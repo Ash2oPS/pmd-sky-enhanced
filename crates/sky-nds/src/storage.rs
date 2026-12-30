@@ -198,11 +198,22 @@ impl NativeStore {
     fn start(slot: Slot, machine: &mut Machine, player: bool, source: Initial) -> Result<Self> {
         let fingerprint = machine.fingerprint();
         let generation = slot.history()?.first().copied().unwrap_or(0);
+        let mut interrupted = None;
         let (image, initial) = match source {
             Initial::Automatic(image, details) => (Some(image), Some(details)),
             // Continue publishing from the actual head even when the chosen
             // normal image predates a consumed voluntary interruption.
             Initial::EarlierManual(image) => (Some(image), None),
+            Initial::Head if player && machine.has_families() && generation != 0 => {
+                let record = slot.inspect(generation)?;
+                let image = record.image.ok_or(Failure::InvalidNativeData)?;
+                interrupted = record
+                    .details
+                    .as_deref()
+                    .and_then(SaveDetails::decode)
+                    .filter(|details| details.matches_image(&image));
+                (Some(image), None)
+            }
             Initial::Head if generation != 0 => (Some(slot.load(generation)?), None),
             Initial::Head if slot.has_automatic()? => return Err(Failure::WrongSession),
             Initial::Head => (None, None),
@@ -228,6 +239,9 @@ impl NativeStore {
         };
         if player {
             use crate::summary::{Interruption, read};
+            if let Some(details) = store.initial_auto().or(interrupted.as_ref()) {
+                machine.restore_effects(details);
+            }
             if image.is_some()
                 && (store.initial_auto().is_some()
                     || matches!(

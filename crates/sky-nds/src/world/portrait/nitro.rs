@@ -51,7 +51,12 @@ fn find(fnt: &[u8], id: u16, name: &[u8], directory: bool) -> Option<u16> {
     None
 }
 
-pub(crate) fn file<'a>(rom: &'a [u8], directory: &[u8], name: &[u8]) -> Option<&'a [u8]> {
+/// Byte offset of the eight-byte FAT record and its checked file range.
+pub(crate) fn location(
+    rom: &[u8],
+    directory: &[u8],
+    name: &[u8],
+) -> Option<(usize, std::ops::Range<usize>)> {
     if rom.get(12..16)? != b"C2SP" || *rom.get(30)? != 0 {
         return None;
     }
@@ -80,5 +85,11 @@ pub(crate) fn file<'a>(rom: &'a [u8], directory: &[u8], name: &[u8]) -> Option<&
     {
         return None;
     }
-    data.get(start..end)
+    data.get(start..end)?;
+    Some((word(data, 0x48)?.checked_add(at)?, start..end))
+}
+
+pub(crate) fn file<'a>(rom: &'a [u8], directory: &[u8], name: &[u8]) -> Option<&'a [u8]> {
+    let (_, range) = location(rom, directory, name)?;
+    rom.get(range)
 }

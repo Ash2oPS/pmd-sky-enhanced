@@ -8,6 +8,29 @@ use super::{
 };
 use crate::summary::{self, Summary};
 
+#[derive(Clone, Copy)]
+pub(super) struct Source<'a> {
+    pub machine: &'a Machine,
+    pub extra: Option<&'a dyn super::PartyArt>,
+}
+
+impl Source<'_> {
+    fn load(self, kind: u16, smile: bool, out: &mut [u32]) -> (bool, bool) {
+        if self.machine.uses_portrait_standin(kind)
+            && let Some(art) = self.extra
+        {
+            if smile && art.portrait(kind, 1, out) {
+                return (true, true);
+            }
+            if art.portrait(kind, 0, out) {
+                return (true, false);
+            }
+        }
+        let smiling = smile && self.machine.portrait(kind, 1, out);
+        (smiling || self.machine.portrait(kind, 0, out), smiling)
+    }
+}
+
 /// The partner selector waits 33 guest frames before showing Happy (1).
 pub const SMILE_DELAY_MS: u32 = ((33 * crate::FRAME_CYCLES as u64 * 1000
     + crate::pacing::BUS_HZ / 2)
@@ -73,13 +96,13 @@ impl Row {
         }
     }
 
-    pub fn draw(&self, machine: &Machine, c: &mut Canvas<'_>, focus: bool) {
-        self.paint(machine, c, self.left, self.top, focus, false);
+    pub fn draw(&self, source: Source<'_>, c: &mut Canvas<'_>, focus: bool) {
+        self.paint(source, c, self.left, self.top, focus, false);
     }
 
     fn paint(
         &self,
-        machine: &Machine,
+        source: Source<'_>,
         c: &mut Canvas<'_>,
         left: i32,
         top: i32,
@@ -90,11 +113,8 @@ impl Row {
         let mut changed = false;
         for i in 0..self.count {
             let kind = self.kinds[i as usize];
-            let smiling = smile && machine.portrait(kind, 1, &mut pixels);
+            let (loaded, smiling) = source.load(kind, smile, &mut pixels);
             changed |= smiling;
-            // Some species lack Happy. Always retain that member's own
-            // face in that case, even if a neighbour does have Happy.
-            let loaded = smiling || machine.portrait(kind, 0, &mut pixels);
             c.portrait(
                 loaded.then_some(&pixels),
                 left + i * self.step,
@@ -125,7 +145,7 @@ impl Cache {
         self.pixels.clear();
     }
 
-    pub fn prepare(&mut self, machine: &Machine, font: &Font, row: Option<Row>) {
+    pub fn prepare(&mut self, source: Source<'_>, font: &Font, row: Option<Row>) {
         if self.row == row {
             return;
         }
@@ -144,7 +164,7 @@ impl Cache {
         self.revision = self.revision.wrapping_add(1).max(1);
         self.pixels.resize(w * h, 0xff000000 | SELECTED);
         let mut c = Canvas::new(&mut self.pixels, w, font);
-        if !row.paint(machine, &mut c, 6, 6, true, true) {
+        if !row.paint(source, &mut c, 6, 6, true, true) {
             self.pixels.clear();
         }
     }

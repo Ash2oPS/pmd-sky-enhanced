@@ -7459,6 +7459,140 @@
         9
       ],
       "features": []
+    },
+    {
+      "id": "BAL-005",
+      "title": "Rendre les quinze formes jouables dans un profil de partie indépendant",
+      "description": "Associer les fiches, courbes, apprentissages, évolutions et rencontres aux tables natives.",
+      "objective": "Rencontrer et recruter les cinq familles dont les quinze formes dans la Forêt Trompeuse, en conservant la Guilde et la Source.",
+      "priority": "P1",
+      "status": "DONE",
+      "milestone": "M05",
+      "dependencies": [
+        "BAL-004",
+        "GFX-020"
+      ],
+      "domain": "Simulation et progression",
+      "prerequisites": "Version C2SP vérifiée et profils de conception.",
+      "approach": "Préparer les données sur la vue de travail avant le démarrage et séparer les parties modifiées des originales.",
+      "files": [
+        "tools/balance/families.json",
+        "crates/sky-nds/src/families.rs",
+        "crates/sky-nds/src/families",
+        "crates/sky-nds/src/machine/tests/families.rs",
+        "crates/sky-nds/src/selection",
+        "crates/sky-nds/src/storage.rs",
+        "crates/sky-art/src",
+        "apps/desktop-player/src/session.rs",
+        "apps/android-player/src/roster.rs",
+        "tools/play-families.ps1",
+        "tools/android/player.ps1",
+        "tools/art/pack.ps1"
+      ],
+      "complexity": "XL",
+      "uncertainty": "high",
+      "risks": "Écrasement de données, échec d’une évolution tardive ou mélange des profils.",
+      "performance": "Préparer les ressources une fois hors des boucles d'affichage.",
+      "acceptance": "Rendre les quinze fiches cohérentes aux niveaux 1 à 100, vérifier les rencontres, les règles de recrutement et d’évolution et une reprise sans altérer la source.",
+      "validation": "Relire les tables, vérifier les identités sur les deux genres, les étages protégés et les données de partie sur PC.",
+      "evidence": "Quinze formes, 3 000 cas de niveau, 38 étages, offre acceptée et refusée, recrue conservée à la reprise, contrôles de la Source et des portraits sur PC.",
+      "proofs": [
+        "docs/experiments/BAL-005-familles.md"
+      ],
+      "docs": [
+        "docs/features/FAMILLES.md",
+        "docs/PROJECT_STATUS.md",
+        "docs/KNOWN_LIMITATIONS.md"
+      ],
+      "sections": [
+        3,
+        6
+      ],
+      "features": []
+    },
+    {
+      "id": "BAL-006",
+      "title": "Jouer les capacités signatures et les talents des nouvelles familles",
+      "description": "Ajouter les cinq coups et les deux talents manquants de la conception.",
+      "objective": "Conserver les choix de tour, les cibles et les coûts natifs du combat.",
+      "priority": "P1",
+      "status": "DONE",
+      "milestone": "M05",
+      "dependencies": [
+        "BAL-004"
+      ],
+      "domain": "Combats",
+      "prerequisites": "Contrat des nouvelles formes et relevé des capacités libres.",
+      "approach": "Limiter les effets aux actions confirmées du profil supplémentaire.",
+      "files": [
+        "crates/sky-nds/src/families/abilities.rs",
+        "crates/sky-nds/src/families/signatures.rs",
+        "crates/sky-nds/src/families/signatures/battle.rs",
+        "crates/sky-nds/src/machine/realtime/room.rs",
+        "crates/sky-nds/src/summary/details.rs"
+      ],
+      "complexity": "L",
+      "uncertainty": "high",
+      "risks": "Double consommation de PP, mauvais bénéficiaire ou effet répété à chaque image.",
+      "performance": "Traiter les actions aux seules frontières utiles.",
+      "acceptance": "Contrôler chaque capacité, chaque talent et les règles de non-cumul avec les valeurs de la conception.",
+      "validation": "Comparer les effets, les PP et les exclusions aux règles prévues, avec et sans le profil.",
+      "evidence": "23 actions en donjon, trois morsures, refus et reprises des effets d’étage sur PC.",
+      "proofs": [
+        "docs/experiments/BAL-005-familles.md"
+      ],
+      "docs": [
+        "docs/features/FAMILLES.md",
+        "docs/PROJECT_STATUS.md",
+        "docs/KNOWN_LIMITATIONS.md"
+      ],
+      "sections": [
+        3,
+        6
+      ],
+      "features": []
+    },
+    {
+      "id": "BAL-007",
+      "title": "Proposer les cinq nouvelles bases comme héros et partenaires",
+      "description": "Enrichir le questionnaire français et les duos sans supprimer les choix actuels.",
+      "objective": "Relier les réponses au tempérament de chaque héros et proposer chaque famille comme partenaire compatible.",
+      "priority": "P1",
+      "status": "DONE",
+      "milestone": "M05",
+      "dependencies": [
+        "BAL-004"
+      ],
+      "domain": "Scénario et équipes",
+      "prerequisites": "Tables et parcours français du prologue sur C2SP.",
+      "approach": "Conserver les écrans et commandes d’origine et tester plusieurs parcours avec les deux genres.",
+      "files": [
+        "crates/sky-nds/src/families/quiz.rs",
+        "crates/sky-nds/src/families/quiz/questions.rs",
+        "crates/sky-nds/src/families/quiz/tests.rs",
+        "crates/sky-nds/src/machine/tests/families/story.rs",
+        "apps/desktop-player/src/session/tests/families.rs"
+      ],
+      "complexity": "XL",
+      "uncertainty": "high",
+      "risks": "Choix inatteignable, portrait décalé, dépassement de liste ou blocage du prologue.",
+      "performance": "Préparer les questions avant la partie et garder les contrôles instantanés.",
+      "acceptance": "Garder tous les résultats d’origine accessibles et vérifier la présence des cinq familles à chaque rôle.",
+      "validation": "Vérifier le calcul, le texte affiché, la navigation et la reprise du scénario après le choix du duo.",
+      "evidence": "100 000 simulations, 882 listes de partenaires, cinq duos dans le premier donjon et reprise au chapitre 2 sur PC.",
+      "proofs": [
+        "docs/experiments/BAL-005-familles.md"
+      ],
+      "docs": [
+        "docs/features/FAMILLES.md",
+        "docs/PROJECT_STATUS.md",
+        "docs/KNOWN_LIMITATIONS.md"
+      ],
+      "sections": [
+        3,
+        6
+      ],
+      "features": []
     }
   ]
 }

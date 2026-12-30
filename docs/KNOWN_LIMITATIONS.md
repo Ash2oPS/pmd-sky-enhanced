@@ -1,5 +1,7 @@
 # Limites connues
 
+**[Mode Familles](experiments/BAL-005-familles.md).** Profil distinct pour le français sur C2SP révision 0. Un nouveau départ est nécessaire. Les sprites, portraits et animations propres aux quinze formes restent à fournir. Sans pack, et pour les scènes ou poses non couvertes, le lecteur emploie les dessins de remplacement de la cartouche. Les contrôles tardifs utilisent des étages ou des membres préparés. La campagne complète, l’équilibre en fin d’aventure et la Thor restent à vérifier. Une interruption brute chargée sans son annexe de partie ne peut pas restituer les charges inutilisées d’Illusion ni l’origine des baisses de précision.
+
 **[Mises à jour](RELEASES.md).** La première installation du lecteur reste manuelle. Le parcours entre deux publications et la confirmation de l’installation sur Thor restent à vérifier. Les installations Android doivent conserver le même certificat. Sous Windows, utiliser un dossier accessible en écriture.
 
 Pour les [crédits des artistes](experiments/GFX-027-credits.md), un identifiant sans pseudonyme public ne permet pas de retrouver un nom hors ligne. Les packs plus anciens doivent être reconstruits avec leur annuaire pour profiter de la résolution complète. Les écritures non latines dépendent des polices de l’hôte.

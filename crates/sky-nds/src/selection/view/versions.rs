@@ -95,7 +95,14 @@ impl View<'_> {
                 c.cursor(172, cy);
             }
             let row = Row::new(self.machine, summary, entry.number, 232, cy, true);
-            row.draw(self.machine, c, focus);
+            row.draw(
+                crate::selection::portraits::Source {
+                    machine: self.machine,
+                    extra: self.menu.art.extra.as_deref(),
+                },
+                c,
+                focus,
+            );
             if focus {
                 h.focused = Some(row)
             }

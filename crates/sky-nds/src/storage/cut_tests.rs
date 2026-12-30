@@ -41,6 +41,7 @@ pub(super) fn machine(script: &[u32]) -> Machine {
     bytes.resize(end.next_power_of_two(), 0);
     Machine::new(Cartridge {
         fingerprint: Sha256::digest(&bytes).into(),
+        families: false,
         bytes: bytes.into_boxed_slice(),
         arm9: Segment {
             entry: MAIN,

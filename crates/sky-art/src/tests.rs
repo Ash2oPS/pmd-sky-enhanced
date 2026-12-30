@@ -2,6 +2,7 @@ use super::*;
 
 use std::fs;
 use std::time::{Duration, Instant};
+mod families;
 mod https;
 
 #[test]

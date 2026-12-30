@@ -100,6 +100,7 @@ pub struct SaveDetails {
     pub dungeon: Option<u8>,
     pub floor: Option<i16>,
     pub ground: Option<(u16, u16)>,
+    pub(crate) effects: Option<crate::families::Effects>,
 }
 
 impl SaveDetails {
@@ -124,7 +125,11 @@ impl SaveDetails {
     }
 
     pub fn encode(&self) -> Vec<u8> {
-        let mut bytes = vec![1, self.dungeon.unwrap_or(0)];
+        // Version one remains byte-identical for all original saves.
+        let mut bytes = vec![
+            1 + u8::from(self.effects.is_some()),
+            self.dungeon.unwrap_or(0),
+        ];
         bytes.extend(self.floor.unwrap_or(0).to_le_bytes());
         let (map, place) = self.ground.unwrap_or_default();
         bytes.extend(map.to_le_bytes());
@@ -143,13 +148,17 @@ impl SaveDetails {
             bytes.push(text.len() as u8);
             bytes.extend(text);
         }
+        if let Some(effects) = self.effects {
+            bytes.push(effects.available);
+            bytes.extend(effects.reductions);
+        }
         bytes
     }
 
     pub fn decode(mut bytes: &[u8]) -> Option<Self> {
-        if bytes.split_off_first()? != &1 {
+        let version @ (1 | 2) = *bytes.split_off_first()? else {
             return None;
-        }
+        };
         let dungeon = *bytes.split_off_first()?;
         let floor = i16::from_le_bytes(bytes.split_off(..2)?.try_into().ok()?);
         let map = u16::from_le_bytes(bytes.split_off(..2)?.try_into().ok()?);
@@ -183,11 +192,25 @@ impl SaveDetails {
                 name: (!s.is_empty()).then(|| s.to_owned()),
             });
         }
+        let effects = if version == 2 {
+            let available = *bytes.split_off_first()?;
+            let reductions: [u8; 20] = bytes.split_off(..20)?.try_into().ok()?;
+            if dungeon == 0 || available > 15 || reductions.iter().any(|&v| v > 20) {
+                return None;
+            }
+            Some(crate::families::Effects {
+                available,
+                reductions,
+            })
+        } else {
+            None
+        };
         bytes.is_empty().then_some(Self {
             party,
             dungeon: (dungeon != 0).then_some(dungeon),
             floor: (floor != 0).then_some(floor),
             ground,
+            effects,
         })
     }
 

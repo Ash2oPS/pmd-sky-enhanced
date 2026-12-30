@@ -9,10 +9,10 @@ Ce document est produit à partir de [backlog.json](backlog.json), source de vé
 | Priorité | BACKLOG | READY | IN_PROGRESS | BLOCKED | REVIEW | DONE | Total |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | P0 | 24 | 0 | 0 | 1 | 0 | 43 | 68 |
-| P1 | 40 | 0 | 0 | 5 | 3 | 28 | 76 |
+| P1 | 40 | 0 | 0 | 5 | 3 | 31 | 79 |
 | P2 | 17 | 0 | 0 | 1 | 0 | 10 | 28 |
 | P3 | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| Total | 82 | 0 | 0 | 7 | 3 | 81 | 173 |
+| Total | 82 | 0 | 0 | 7 | 3 | 84 | 176 |
 
 ## Progression
 
@@ -23,7 +23,7 @@ Ce document est produit à partir de [backlog.json](backlog.json), source de vé
 | M02 · Démarrage reproductible | 8 | 0 | 0 | 8 | Le démarrage local EU rejoint une boucle vidéo sans attente factice, avec trace comparable sur PC. |
 | M03 · Menu d’origine sur PC | 6 | 0 | 1 | 7 | Le menu répond en français, les deux images et les commandes concordent avec la référence. |
 | M04 · Nouvelle partie et sauvegarde native | 1 | 0 | 0 | 6 | Une nouvelle partie atteint la première sauvegarde normale et la recharge sur PC. |
-| M05 · Premier donjon fidèle | 0 | 0 | 0 | 7 | Un étage, un combat, un changement d’étage et une sortie réussissent depuis la même origine privée. |
+| M05 · Premier donjon fidèle | 3 | 0 | 0 | 10 | Un étage, un combat, un changement d’étage et une sortie réussissent depuis la même origine privée. |
 | M06 · Version jouable de test sur Thor | 0 | 0 | 1 | 8 | Un APK hors ligne réalise le même parcours jouable sur Thor, avec commandes, deux sorties, suspension et reprise. |
 | M07 · Transport, historique et slots | 2 | 0 | 1 | 9 | Le cycle réel WatermelonDS est démontré sur copies, avec profil valide et restauration après panne. |
 | M08 · Fidélité étendue et accélération | 0 | 0 | 0 | 8 | La voie d’exécution choisie atteint les parcours étendus. Les vitesses qualifiées retrouvent les mêmes états. |
@@ -42,10 +42,10 @@ Les exigences sont détaillées dans [REQUIREMENTS](../REQUIREMENTS.md). Les lie
 |---|---|
 | §1 | [RES-001](#res-001), [DOC-001](#doc-001), [DOC-002](#doc-002) |
 | §2 | [RES-001](#res-001), [ROM-001](#rom-001), [MEM-001](#mem-001), [EXEC-002](#exec-002), [THOR-001](#thor-001), [EXEC-004](#exec-004), [MEM-002](#mem-002), [ROM-002](#rom-002), [EXEC-005](#exec-005), [EXEC-006](#exec-006), [CORE-002](#core-002), [MEM-005](#mem-005), [CORE-003](#core-003), [MEM-006](#mem-006), [ROM-004](#rom-004), [SIM-003](#sim-003), [ROM-005](#rom-005), [GAME-001](#game-001) |
-| §3 | [RES-001](#res-001), [DOC-001](#doc-001), [ROM-004](#rom-004), [SIM-003](#sim-003), [GFX-004](#gfx-004), [ROM-005](#rom-005), [AUDIO-003](#audio-003), [GAME-001](#game-001), [TEST-004](#test-004), [GAME-002](#game-002), [GAME-003](#game-003), [SAVE-004](#save-004), [GAME-004](#game-004), [GAME-005](#game-005), [GAME-006](#game-006), [GAME-007](#game-007), [TEST-005](#test-005), [THOR-003](#thor-003), [GAME-008](#game-008), [GAME-009](#game-009), [SKY-001](#sky-001), [SKY-002](#sky-002), [GFX-006](#gfx-006), [UI-003](#ui-003), [QOL-002](#qol-002), [QOL-003](#qol-003), [GAME-010](#game-010), [GAME-011](#game-011), [QA-001](#qa-001), [QA-002](#qa-002), [REL-003](#rel-003) |
+| §3 | [RES-001](#res-001), [DOC-001](#doc-001), [ROM-004](#rom-004), [SIM-003](#sim-003), [GFX-004](#gfx-004), [ROM-005](#rom-005), [AUDIO-003](#audio-003), [GAME-001](#game-001), [TEST-004](#test-004), [GAME-002](#game-002), [GAME-003](#game-003), [SAVE-004](#save-004), [GAME-004](#game-004), [GAME-005](#game-005), [GAME-006](#game-006), [GAME-007](#game-007), [TEST-005](#test-005), [THOR-003](#thor-003), [GAME-008](#game-008), [GAME-009](#game-009), [SKY-001](#sky-001), [SKY-002](#sky-002), [GFX-006](#gfx-006), [UI-003](#ui-003), [QOL-002](#qol-002), [QOL-003](#qol-003), [GAME-010](#game-010), [GAME-011](#game-011), [QA-001](#qa-001), [QA-002](#qa-002), [REL-003](#rel-003), [BAL-005](#bal-005), [BAL-006](#bal-006), [BAL-007](#bal-007) |
 | §4 | [RES-001](#res-001), [BUILD-001](#build-001), [DOC-001](#doc-001) |
 | §5 | [BUILD-001](#build-001), [LIC-001](#lic-001), [RUST-001](#rust-001), [EXEC-001](#exec-001), [FFI-001](#ffi-001), [MEM-001](#mem-001), [EXEC-003](#exec-003), [ANDROID-001](#android-001), [PERF-001](#perf-001), [EXEC-004](#exec-004), [CORE-001](#core-001), [EXEC-005](#exec-005), [MEM-004](#mem-004), [EXEC-007](#exec-007), [CORE-002](#core-002), [PERF-003](#perf-003), [EXEC-008](#exec-008), [ANDROID-003](#android-003), [PERF-004](#perf-004), [SKY-004](#sky-004), [REL-001](#rel-001), [REL-004](#rel-004) |
-| §6 | [EXEC-003](#exec-003), [THOR-001](#thor-001), [GFX-001](#gfx-001), [GFX-002](#gfx-002), [GFX-012](#gfx-012), [GFX-013](#gfx-013), [GFX-024](#gfx-024), [GFX-025](#gfx-025), [GFX-026](#gfx-026), [GFX-014](#gfx-014), [GFX-015](#gfx-015), [GFX-016](#gfx-016), [GFX-017](#gfx-017), [GFX-018](#gfx-018), [GFX-019](#gfx-019), [PERF-001](#perf-001), [EXEC-007](#exec-007), [PERF-002](#perf-002), [TEST-004](#test-004), [PERF-009](#perf-009), [PERF-003](#perf-003), [EXEC-008](#exec-008), [TEST-005](#test-005), [THOR-002](#thor-002), [PERF-004](#perf-004), [THOR-003](#thor-003), [GAME-009](#game-009), [FF-003](#ff-003), [PERF-005](#perf-005), [GFX-005](#gfx-005), [GFX-007](#gfx-007), [GFX-008](#gfx-008), [GFX-009](#gfx-009), [GFX-010](#gfx-010), [GFX-011](#gfx-011), [DISPLAY-004](#display-004), [PERF-006](#perf-006), [PERF-007](#perf-007), [TEST-006](#test-006), [QA-002](#qa-002), [PERF-008](#perf-008), [TEST-007](#test-007), [REL-003](#rel-003), [REL-004](#rel-004), [QA-003](#qa-003), [BAL-001](#bal-001), [BAL-002](#bal-002), [BAL-003](#bal-003), [BAL-004](#bal-004), [GFX-020](#gfx-020), [GFX-027](#gfx-027), [GFX-021](#gfx-021), [GFX-022](#gfx-022), [GFX-023](#gfx-023) |
+| §6 | [EXEC-003](#exec-003), [THOR-001](#thor-001), [GFX-001](#gfx-001), [GFX-002](#gfx-002), [GFX-012](#gfx-012), [GFX-013](#gfx-013), [GFX-024](#gfx-024), [GFX-025](#gfx-025), [GFX-026](#gfx-026), [GFX-014](#gfx-014), [GFX-015](#gfx-015), [GFX-016](#gfx-016), [GFX-017](#gfx-017), [GFX-018](#gfx-018), [GFX-019](#gfx-019), [PERF-001](#perf-001), [EXEC-007](#exec-007), [PERF-002](#perf-002), [TEST-004](#test-004), [PERF-009](#perf-009), [PERF-003](#perf-003), [EXEC-008](#exec-008), [TEST-005](#test-005), [THOR-002](#thor-002), [PERF-004](#perf-004), [THOR-003](#thor-003), [GAME-009](#game-009), [FF-003](#ff-003), [PERF-005](#perf-005), [GFX-005](#gfx-005), [GFX-007](#gfx-007), [GFX-008](#gfx-008), [GFX-009](#gfx-009), [GFX-010](#gfx-010), [GFX-011](#gfx-011), [DISPLAY-004](#display-004), [PERF-006](#perf-006), [PERF-007](#perf-007), [TEST-006](#test-006), [QA-002](#qa-002), [PERF-008](#perf-008), [TEST-007](#test-007), [REL-003](#rel-003), [REL-004](#rel-004), [QA-003](#qa-003), [BAL-001](#bal-001), [BAL-002](#bal-002), [BAL-003](#bal-003), [BAL-004](#bal-004), [GFX-020](#gfx-020), [GFX-027](#gfx-027), [GFX-021](#gfx-021), [GFX-022](#gfx-022), [GFX-023](#gfx-023), [BAL-005](#bal-005), [BAL-006](#bal-006), [BAL-007](#bal-007) |
 | §7 | [BUILD-001](#build-001), [ANDROID-001](#android-001), [THOR-001](#thor-001), [DISPLAY-001](#display-001), [GFX-001](#gfx-001), [SAVE-002](#save-002), [GFX-003](#gfx-003), [AUDIO-002](#audio-002), [DISPLAY-002](#display-002), [GAME-001](#game-001), [GAME-004](#game-004), [ANDROID-002](#android-002), [ANDROID-003](#android-003), [DISPLAY-003](#display-003), [INPUT-003](#input-003), [AUDIO-004](#audio-004), [THOR-002](#thor-002), [PERF-004](#perf-004), [THOR-003](#thor-003), [ANDROID-004](#android-004), [DISPLAY-004](#display-004), [INPUT-004](#input-004), [PERF-006](#perf-006), [PERF-008](#perf-008), [REL-001](#rel-001), [REL-002](#rel-002), [REL-005](#rel-005), [REL-003](#rel-003) |
 | §8 | [DISPLAY-001](#display-001), [INPUT-001](#input-001), [GFX-003](#gfx-003), [GFX-004](#gfx-004), [DISPLAY-002](#display-002), [INPUT-002](#input-002), [GAME-001](#game-001), [DISPLAY-003](#display-003), [INPUT-003](#input-003), [THOR-002](#thor-002), [THOR-003](#thor-003), [GFX-005](#gfx-005), [GFX-006](#gfx-006), [DISPLAY-004](#display-004), [UI-001](#ui-001), [UI-002](#ui-002), [UI-003](#ui-003), [INV-001](#inv-001), [MAP-001](#map-001), [GAME-011](#game-011), [QA-001](#qa-001), [QA-002](#qa-002) |
 | §9 | [GFX-001](#gfx-001), [GFX-002](#gfx-002), [GFX-012](#gfx-012), [GFX-013](#gfx-013), [GFX-024](#gfx-024), [GFX-025](#gfx-025), [GFX-026](#gfx-026), [GFX-014](#gfx-014), [GFX-015](#gfx-015), [GFX-016](#gfx-016), [GFX-017](#gfx-017), [GFX-018](#gfx-018), [GFX-019](#gfx-019), [GFX-003](#gfx-003), [GFX-004](#gfx-004), [DISPLAY-003](#display-003), [GFX-005](#gfx-005), [GFX-006](#gfx-006), [GFX-007](#gfx-007), [GFX-008](#gfx-008), [GFX-009](#gfx-009), [GFX-010](#gfx-010), [GFX-011](#gfx-011), [DISPLAY-004](#display-004), [QA-002](#qa-002), [PERF-008](#perf-008), [GFX-020](#gfx-020), [GFX-027](#gfx-027), [GFX-021](#gfx-021), [GFX-022](#gfx-022), [GFX-023](#gfx-023) |
@@ -1942,6 +1942,63 @@ Conserver un ensemble de passages positifs et négatifs du prologue à la repris
 - **Preuve attendue.** Liste de cas, verdicts par plateforme et tout écart reproductible.
 - **Résultats disponibles.** [docs/experiments/M05-desktop.md](../../docs/experiments/M05-desktop.md), [docs/experiments/M04-normal.md](../../docs/experiments/M04-normal.md), [docs/experiments/M05-progress.md](../../docs/experiments/M05-progress.md)
 - **Documentation à tenir à jour.** [docs/TESTING.md](../../docs/TESTING.md), [docs/planning/ACCEPTANCE_CRITERIA.md](../../docs/planning/ACCEPTANCE_CRITERIA.md)
+
+### BAL-005
+
+**P1 · DONE · Simulation et progression** — Rendre les quinze formes jouables dans un profil de partie indépendant
+
+Associer les fiches, courbes, apprentissages, évolutions et rencontres aux tables natives.
+
+- **But.** Rencontrer et recruter les cinq familles dont les quinze formes dans la Forêt Trompeuse, en conservant la Guilde et la Source.
+- **Dépendances.** [BAL-004](#bal-004), [GFX-020](#gfx-020)
+- **Prérequis.** Version C2SP vérifiée et profils de conception.
+- **Approche.** Préparer les données sur la vue de travail avant le démarrage et séparer les parties modifiées des originales.
+- **Fichiers connus.** [tools/balance/families.json](../../tools/balance/families.json), [crates/sky-nds/src/families.rs](../../crates/sky-nds/src/families.rs), [crates/sky-nds/src/families](../../crates/sky-nds/src/families), [crates/sky-nds/src/machine/tests/families.rs](../../crates/sky-nds/src/machine/tests/families.rs), [crates/sky-nds/src/selection](../../crates/sky-nds/src/selection), [crates/sky-nds/src/storage.rs](../../crates/sky-nds/src/storage.rs), [crates/sky-art/src](../../crates/sky-art/src), [apps/desktop-player/src/session.rs](../../apps/desktop-player/src/session.rs), [apps/android-player/src/roster.rs](../../apps/android-player/src/roster.rs), [tools/play-families.ps1](../../tools/play-families.ps1), [tools/android/player.ps1](../../tools/android/player.ps1), [tools/art/pack.ps1](../../tools/art/pack.ps1)
+- **Complexité XL et incertitude forte.** Écrasement de données, échec d’une évolution tardive ou mélange des profils.
+- **Performance.** Préparer les ressources une fois hors des boucles d'affichage.
+- **Critère.** Rendre les quinze fiches cohérentes aux niveaux 1 à 100, vérifier les rencontres, les règles de recrutement et d’évolution et une reprise sans altérer la source.
+- **Contrôle.** Relire les tables, vérifier les identités sur les deux genres, les étages protégés et les données de partie sur PC.
+- **Preuve attendue.** Quinze formes, 3 000 cas de niveau, 38 étages, offre acceptée et refusée, recrue conservée à la reprise, contrôles de la Source et des portraits sur PC.
+- **Résultats disponibles.** [docs/experiments/BAL-005-familles.md](../../docs/experiments/BAL-005-familles.md)
+- **Documentation à tenir à jour.** [docs/features/FAMILLES.md](../../docs/features/FAMILLES.md), [docs/PROJECT_STATUS.md](../../docs/PROJECT_STATUS.md), [docs/KNOWN_LIMITATIONS.md](../../docs/KNOWN_LIMITATIONS.md)
+
+### BAL-006
+
+**P1 · DONE · Combats** — Jouer les capacités signatures et les talents des nouvelles familles
+
+Ajouter les cinq coups et les deux talents manquants de la conception.
+
+- **But.** Conserver les choix de tour, les cibles et les coûts natifs du combat.
+- **Dépendances.** [BAL-004](#bal-004)
+- **Prérequis.** Contrat des nouvelles formes et relevé des capacités libres.
+- **Approche.** Limiter les effets aux actions confirmées du profil supplémentaire.
+- **Fichiers connus.** [crates/sky-nds/src/families/abilities.rs](../../crates/sky-nds/src/families/abilities.rs), [crates/sky-nds/src/families/signatures.rs](../../crates/sky-nds/src/families/signatures.rs), [crates/sky-nds/src/families/signatures/battle.rs](../../crates/sky-nds/src/families/signatures/battle.rs), [crates/sky-nds/src/machine/realtime/room.rs](../../crates/sky-nds/src/machine/realtime/room.rs), [crates/sky-nds/src/summary/details.rs](../../crates/sky-nds/src/summary/details.rs)
+- **Complexité L et incertitude forte.** Double consommation de PP, mauvais bénéficiaire ou effet répété à chaque image.
+- **Performance.** Traiter les actions aux seules frontières utiles.
+- **Critère.** Contrôler chaque capacité, chaque talent et les règles de non-cumul avec les valeurs de la conception.
+- **Contrôle.** Comparer les effets, les PP et les exclusions aux règles prévues, avec et sans le profil.
+- **Preuve attendue.** 23 actions en donjon, trois morsures, refus et reprises des effets d’étage sur PC.
+- **Résultats disponibles.** [docs/experiments/BAL-005-familles.md](../../docs/experiments/BAL-005-familles.md)
+- **Documentation à tenir à jour.** [docs/features/FAMILLES.md](../../docs/features/FAMILLES.md), [docs/PROJECT_STATUS.md](../../docs/PROJECT_STATUS.md), [docs/KNOWN_LIMITATIONS.md](../../docs/KNOWN_LIMITATIONS.md)
+
+### BAL-007
+
+**P1 · DONE · Scénario et équipes** — Proposer les cinq nouvelles bases comme héros et partenaires
+
+Enrichir le questionnaire français et les duos sans supprimer les choix actuels.
+
+- **But.** Relier les réponses au tempérament de chaque héros et proposer chaque famille comme partenaire compatible.
+- **Dépendances.** [BAL-004](#bal-004)
+- **Prérequis.** Tables et parcours français du prologue sur C2SP.
+- **Approche.** Conserver les écrans et commandes d’origine et tester plusieurs parcours avec les deux genres.
+- **Fichiers connus.** [crates/sky-nds/src/families/quiz.rs](../../crates/sky-nds/src/families/quiz.rs), [crates/sky-nds/src/families/quiz/questions.rs](../../crates/sky-nds/src/families/quiz/questions.rs), [crates/sky-nds/src/families/quiz/tests.rs](../../crates/sky-nds/src/families/quiz/tests.rs), [crates/sky-nds/src/machine/tests/families/story.rs](../../crates/sky-nds/src/machine/tests/families/story.rs), [apps/desktop-player/src/session/tests/families.rs](../../apps/desktop-player/src/session/tests/families.rs)
+- **Complexité XL et incertitude forte.** Choix inatteignable, portrait décalé, dépassement de liste ou blocage du prologue.
+- **Performance.** Préparer les questions avant la partie et garder les contrôles instantanés.
+- **Critère.** Garder tous les résultats d’origine accessibles et vérifier la présence des cinq familles à chaque rôle.
+- **Contrôle.** Vérifier le calcul, le texte affiché, la navigation et la reprise du scénario après le choix du duo.
+- **Preuve attendue.** 100 000 simulations, 882 listes de partenaires, cinq duos dans le premier donjon et reprise au chapitre 2 sur PC.
+- **Résultats disponibles.** [docs/experiments/BAL-005-familles.md](../../docs/experiments/BAL-005-familles.md)
+- **Documentation à tenir à jour.** [docs/features/FAMILLES.md](../../docs/features/FAMILLES.md), [docs/PROJECT_STATUS.md](../../docs/PROJECT_STATUS.md), [docs/KNOWN_LIMITATIONS.md](../../docs/KNOWN_LIMITATIONS.md)
 
 ## M06 · Version jouable de test sur Thor
 

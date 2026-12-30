@@ -345,6 +345,7 @@ fn idle_machine() -> crate::machine::Machine {
     let arm7 = idle(0x204, MAIN + 0x2000);
     crate::machine::Machine::new(Cartridge {
         bytes: bytes.into_boxed_slice(),
+        families: false,
         arm9,
         arm7,
         overlays: vec![],

@@ -68,6 +68,7 @@ pub(super) struct Intent {
     move_id: u16,
     pp: u8,
     shape: u8,
+    line_reach: u8,
 }
 
 fn tile(packed: u32) -> (i32, i32) {
@@ -100,7 +101,7 @@ impl Intent {
             2 => start != p && (p.0 - start.0).abs().max((p.1 - start.1).abs()) == 1,
             0 | 4 | 5 | 8 | 9 => {
                 let reach = match self.shape {
-                    5 => 10,
+                    5 => self.line_reach,
                     4 | 9 => 2,
                     _ => 1,
                 };
@@ -218,7 +219,7 @@ impl<'a> Room<'a> {
         (self.address - MAIN) as usize + INFO + STRIDE * index + 0x4a
     }
 
-    pub fn intent(&self, ram: &[u8], index: usize) -> Option<Intent> {
+    pub fn intent(&self, h: &Hardware, index: usize) -> Option<Intent> {
         let actor = self.member(index)?;
         let e = &self.data[ENTITY + index * SIZE..][..SIZE];
         let m = &self.data[INFO + index * STRIDE..][..STRIDE];
@@ -230,7 +231,8 @@ impl<'a> Room<'a> {
         let leader = self.floor()?.leader;
         let max_hp = half(self.data, INFO + STRIDE * leader + 0x12);
         let threshold = if max_hp <= 40 { 6 } else { 8 };
-        let (move_id, pp, shape) = crate::world::moves::heavy_attack(ram, m, slot, threshold)?;
+        let (move_id, pp, shape) =
+            crate::world::moves::heavy_attack(&h.mem.bytes, m, slot, threshold)?;
         Some(Intent {
             id: half(e, 0x26),
             origin: word(e, 4),
@@ -239,6 +241,11 @@ impl<'a> Room<'a> {
             move_id,
             pp,
             shape,
+            line_reach: if h.cart.has_families() && matches!(move_id, 413 | 415) {
+                4
+            } else {
+                10
+            },
         })
     }
 

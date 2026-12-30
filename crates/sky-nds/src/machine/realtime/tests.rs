@@ -165,7 +165,7 @@ fn stale_and_illegal_windups_are_never_replayed() {
     let mut m = scene();
     let intent = |m: &Machine| {
         let ram = &m.hw.mem.bytes;
-        Room::read(ram)?.intent(ram, 4)
+        Room::read(ram)?.intent(&m.hw, 4)
     };
     let before = intent(&m).unwrap();
     for (offset, value) in [
@@ -211,7 +211,7 @@ fn no_readiness_or_warning_can_cross_floors_or_focus_changes() {
     let mut c = Clock::default();
     c.prepare(&mut m, 0, false);
     let r = Room::read(&m.hw.mem.bytes).unwrap();
-    c.actors[4].intent = r.intent(&m.hw.mem.bytes, 4);
+    c.actors[4].intent = r.intent(&m.hw, 4);
     let start = c.charging().unwrap();
     for _ in 0..360 {
         c.prepare(&mut m, 0, true);
@@ -287,7 +287,7 @@ fn only_a_clear_and_visible_attack_lane_can_stop_a_follower() {
     mem.store::<4>(middle + 12, 0);
     let threatened = |x: &Machine| {
         let d = Room::read(&x.hw.mem.bytes).unwrap();
-        let threat = d.intent(&x.hw.mem.bytes, 4).unwrap();
+        let threat = d.intent(&x.hw, 4).unwrap();
         d.walks_into(&d.member(0).unwrap(), 4, threat)
     };
     assert!(threatened(&m));
@@ -305,5 +305,24 @@ fn only_a_clear_and_visible_attack_lane_can_stop_a_follower() {
         m.hw.mem.bytes[offset] = change;
         assert!(!threatened(&m));
         m.hw.mem.bytes[offset] = old;
+    }
+    // The projected warning and the ally's decision stop at the same
+    // distance as the two short projectiles, only on the expanded profile.
+    for i in 0..5 {
+        m.hw.mem.store::<2>(middle + 20 * i, 1);
+        m.hw.mem.store::<4>(middle + 20 * i + 12, 0);
+    }
+    for id in [413, 415, 310] {
+        let row = 0x18_0000 + 26 * id;
+        m.hw.mem.bytes.copy_within(DATA..DATA + 26, row);
+        m.hw.mem.store::<2>(row + 22, id as u32);
+        m.hw.mem.store::<2>(SLOT + 4, id as u32);
+        m.hw.mem.store::<4>(ENTITIES + 4, 13 | (7 << 16));
+        m.hw.cart.families = false;
+        assert!(threatened(&m));
+        m.hw.cart.families = true;
+        assert_eq!(threatened(&m), id == 310);
+        m.hw.mem.store::<4>(ENTITIES + 4, 12 | (7 << 16));
+        assert!(threatened(&m));
     }
 }
