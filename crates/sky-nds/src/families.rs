@@ -1,11 +1,10 @@
-//! Optional, isolated expansion of the supplied C2SP data. No disk writes.
+//! Prepare the supplied C2SP data for both players. No disk writes.
 //! Complete the entire mount before a machine or a save context can use it.
 use crate::{
     boot::{Cartridge, MAIN, RAM, half, invalid, word},
     memory::Memory,
 };
 use roster::{Form, roster};
-use sha2::{Digest, Sha256};
 use std::io;
 
 mod abilities;
@@ -24,19 +23,22 @@ mod species;
 pub(crate) use crate::machine::family_tests as tests;
 
 impl Cartridge {
-    /// Consume the verified buffer. A failed mount leaves no usable partial
-    /// image. Only the derived fingerprint can open this profile's saves.
-    pub fn with_families(mut self) -> io::Result<Self> {
+    /// Both players use this after cartridge verification. The game keeps
+    /// the original EEPROM layout and every existing species and move ID.
+    /// Keep the source fingerprint used by existing slots, trials and autos.
+    /// A failed mount cannot be handed to the slot selector.
+    pub fn for_player(mut self) -> io::Result<Self> {
         if self.families
             || self.arm9.target.start != MAIN
             || self.arm9.source.len() != 752952
             || self.overlays.len() != 36
             || self.arm9.source.end > self.bytes.len()
         {
-            return Err(invalid("unsupported family profile"));
+            return Err(invalid("unsupported player data"));
         }
         let forms = roster()?;
         quiz::verify(&self)?;
+        encounters::indices::verify(&self)?;
         let arm = &mut self.bytes[self.arm9.source.clone()];
         for (offset, marker) in [
             (0x14f0c, 0xe3500000),
@@ -47,7 +49,7 @@ impl Cartridge {
             (0x50578, 493),
         ] {
             if word(arm, offset) != marker {
-                return Err(invalid("family profile requires C2SP revision zero"));
+                return Err(invalid("player requires C2SP revision zero"));
             }
         }
         // The adventure log already stores two 1,184-bit sets indexed by
@@ -81,11 +83,6 @@ impl Cartridge {
         mount::rebuild(&mut self, b"FONT", b"kaomado.kao", |data| {
             faces::apply(data, &forms)
         })?;
-        let mut context = Sha256::new();
-        context.update(b"sky-families-v1\0");
-        context.update(self.fingerprint);
-        context.update(&self.bytes);
-        self.fingerprint = context.finalize().into();
         self.families = true;
         Ok(self)
     }
@@ -106,7 +103,12 @@ const CLAWS_INFO: u32 = 16789;
 pub(crate) fn boundary(pc: u32) -> bool {
     matches!(
         pc,
-        IS_REAL_MOVE | SPRING_CANDIDATE | ABILITY_NAME | ABILITY_INFO
+        IS_REAL_MOVE
+            | SPRING_CANDIDATE
+            | ABILITY_NAME
+            | ABILITY_INFO
+            | encounters::indices::READ
+            | encounters::indices::READY
     ) || quiz::boundary(pc)
         || signatures::boundary(pc)
         || abilities::boundary(pc)
@@ -176,6 +178,9 @@ impl Session {
                 if (u32::from(signatures::FIRST)..=u32::from(signatures::LAST)).contains(&r[0]) =>
             {
                 r[15] = 0x0201_4f80
+            }
+            encounters::indices::READ | encounters::indices::READY => {
+                encounters::indices::dispatch(mem, r);
             }
             SPRING_CANDIDATE => {
                 spring(mem, r);

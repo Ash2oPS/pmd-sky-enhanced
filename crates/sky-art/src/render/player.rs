@@ -9,12 +9,17 @@ use sky_nds::{
 use std::{path::Path, sync::Arc};
 
 pub fn player_menu(root: &Path, machine: &Machine) -> Menu {
+    player_menu_with_art(root, root, machine)
+}
+
+/// Windows keeps saves in a subdirectory of the shared art and settings root.
+pub fn player_menu_with_art(home: &Path, art_root: &Path, machine: &Machine) -> Menu {
     if !machine.has_families() {
-        return Menu::new(root, machine);
+        return Menu::new(home, machine);
     }
     let forms = Forms::from_machine(machine);
-    let manager = Manager::new(root, forms.clone());
-    Menu::new(root, machine).with_party_art(Box::new(Previews {
+    let manager = Manager::new(art_root, forms.clone());
+    Menu::new(home, machine).with_party_art(Box::new(Previews {
         manager,
         forms,
         seen: 0,

@@ -4,7 +4,7 @@
 
 ## Conditions éliminatoires
 
-Pour le [profil Familles](experiments/BAL-005-familles.md), vérifier la source avant de préparer les tables en mémoire. Isoler empreinte, répertoire de sauvegarde et packs. Une erreur de montage interdit d’ouvrir les parties. Garder les questions initiales, les résultats des deux genres et le filtrage par type. Les données propres à Illusion et Explonuit restent dans l’annexe de l’étage, liée à la génération chargée. Ne jamais associer une espèce à la place qu’elle occupe dans l’équipe.
+Pour les [quinze espèces et formes supplémentaires](experiments/BAL-008-parties.md), vérifier la cartouche avant de préparer les tables du jeu en mémoire. Les deux lecteurs gardent l’identité de sauvegarde de la source, le même catalogue et les index d’apparition antérieurs. Réserver les nouveaux index à la suite des anciens. Une erreur de montage interdit d’ouvrir les parties. Garder les questions initiales, les résultats des deux genres et le filtrage par type. Les données propres à Illusion et Explonuit restent dans l’annexe liée à la génération chargée.
 
 Pour les [crédits des visuels](experiments/GFX-027-credits.md), résoudre les noms lors de la conversion locale. Un artiste intervient sur les dessins conservés pour une catégorie donnée. Préserver la provenance complète et lire uniquement les éléments d’affichage dans le menu. Exclure les coordonnées et identifiants de compte du texte présenté.
 

@@ -1,6 +1,6 @@
 # État au 30 décembre 2026
 
-**[Cinq familles jouables](features/FAMILLES.md).** Sur Windows, lancer `./tools/play-families.ps1` pour ouvrir les parties séparées. Brindibou, Feunnec, Grenousse, Rocabot et Zorua sont accessibles comme héros et partenaires. Les 15 formes ont leur progression, leurs évolutions et leurs rencontres dans la Forêt Trompeuse. Les [essais sur PC](experiments/BAL-005-familles.md) distinguent les cinq débuts de partie, le chapitre 2 et les étages avancés préparés. Sans pack adapté, les dessins restent ceux d’autres espèces de la cartouche. La Thor reste à vérifier.
+**[Cinq familles dans le jeu normal](features/FAMILLES.md).** Le lecteur Windows et le lecteur Android chargent automatiquement les quinze formes et conservent les emplacements habituels. Les parties en cours permettent de les recruter. Seul le choix du duo initial passe par une nouvelle partie. Les [contrôles de compatibilité](experiments/BAL-008-parties.md) couvrent les anciennes générations et les reprises. L’APK Preview 0.1.0, code 17, est signé. La Thor est connectée. Le contrôle de déploiement attend l’accueil éveillé. Sans pack adapté, les dessins restent ceux d’autres espèces de la cartouche.
 
 **[Lecteur 0.1.0 et mises à jour](RELEASES.md).** La liste des sauvegardes ouvre les options par START ou F1. La publication volontaire et les réponses GitHub ont été simulées. Les comparaisons du menu Windows et du banc Android couvrent l’offre et le téléchargement. Aucune release publiée pour cette base.
 
@@ -30,7 +30,7 @@
 
 **Historique du 29 décembre, Preview 0.3.9-local, code 14.** L’[APK ARM64](experiments/M06-preview.md) est signé avec le même certificat que la 0.3.8 de la Thor. Lors du dernier contrôle de cette campagne, la console en veille conservait les versions 0.3.8 de Preview et 0.3.4 du lecteur principal.
 
-**Aperçu de l'équipe en donjon.** Le [lecteur Android testé sur PC](experiments/GFX-020-equipe.md) associe portraits et animations aux places de l'équipe. Le premier donjon a été rejoué avec des points de test. Cet essai historique de remplacement par place précède le [profil jouable](experiments/BAL-005-familles.md).
+**Aperçu de l'équipe en donjon.** Le [lecteur Android testé sur PC](experiments/GFX-020-equipe.md) associe portraits et animations aux places de l'équipe. Le premier donjon a été rejoué avec des points de test. Cet essai historique de remplacement par place précède leur [intégration en jeu](experiments/BAL-005-familles.md).
 
 **Rendu local sur PC.** Les [bassins et gouffres animés](experiments/EXP-0105-bassins.md) complètent les [corrections de lumière et de relief](experiments/EXP-0104-contours.md). Les contrôles hors écran couvrent l’eau du deuxième donjon et deux variantes de matière sur la même scène. La version installée sur la Thor reste inchangée.
 

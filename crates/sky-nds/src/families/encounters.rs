@@ -1,7 +1,9 @@
 //! Additional entries in C2SP's native BALANCE/mappa_s.bin. The cartridge
-//! loader owns the output. Neither the save nor the current dungeon is edited.
+//! loader owns the output. Saved row IDs remain stable across updates.
 use crate::boot::{half, invalid, word};
 use std::io;
+
+pub(super) mod indices;
 
 #[cfg(test)]
 mod tests;

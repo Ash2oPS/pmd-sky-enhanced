@@ -2,6 +2,7 @@
 //! real player slot, takes a snapshot, or prints any personal data.
 use super::*;
 use std::{env, fs, path::PathBuf};
+mod legacy;
 mod story;
 
 pub(crate) fn source() -> Cartridge {
@@ -12,7 +13,7 @@ pub(crate) fn source() -> Cartridge {
 }
 
 pub(crate) fn active() -> Machine {
-    let mut m = Machine::new(source().with_families().unwrap());
+    let mut m = Machine::new(source().for_player().unwrap());
     for _ in 0..900 {
         m.frame(0, None, false).unwrap();
     }
@@ -20,7 +21,7 @@ pub(crate) fn active() -> Machine {
 }
 
 pub(crate) fn in_dungeon() -> Machine {
-    let mut m = Machine::new(source().with_families().unwrap());
+    let mut m = Machine::new(source().for_player().unwrap());
     m.hw.families.as_mut().unwrap().native_quiz = true;
     advance_to(&mut m, 27401);
     m
@@ -122,8 +123,9 @@ fn private_opening_matches_before_the_quiz() {
         let original = source();
         let cart = source();
         let started = Instant::now();
-        let changed = cart.with_families().unwrap();
+        let changed = cart.for_player().unwrap();
         *mount = started.elapsed().as_micros();
+        assert_eq!(original.fingerprint, changed.fingerprint);
         if let Some(expected) = id {
             assert_eq!(changed.fingerprint, expected);
         }

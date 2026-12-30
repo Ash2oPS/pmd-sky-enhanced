@@ -1,6 +1,6 @@
 # BAL-004 · Reconstituer les profils de combat
 
-**Résultat sur PC, 29 décembre 2026.** [Les cinq fiches de famille](../features/FAMILLES.md) couvrent quinze formes. Les trois tables peuvent désormais être recréées à partir des [choix de conception](../../tools/balance/families.json) et du support local vérifié. Les exports restent des tableaux de travail. Le [profil Familles](BAL-005-familles.md) exploite maintenant les données de conception à la compilation.
+**Résultat sur PC, 29 décembre 2026.** [Les cinq fiches de famille](../features/FAMILLES.md) couvrent quinze formes. Les trois tables peuvent désormais être recréées à partir des [choix de conception](../../tools/balance/families.json) et du support local vérifié. Les exports restent des tableaux de travail. Le [jeu](BAL-005-familles.md) exploite maintenant les données de conception à la compilation.
 
 ## Ce que les indices permettent de retrouver
 

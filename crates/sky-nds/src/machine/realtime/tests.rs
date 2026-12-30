@@ -307,7 +307,7 @@ fn only_a_clear_and_visible_attack_lane_can_stop_a_follower() {
         m.hw.mem.bytes[offset] = old;
     }
     // The projected warning and the ally's decision stop at the same
-    // distance as the two short projectiles, only on the expanded profile.
+    // distance as the short projectiles when playing the extended data.
     for i in 0..5 {
         m.hw.mem.store::<2>(middle + 20 * i, 1);
         m.hw.mem.store::<4>(middle + 20 * i + 12, 0);

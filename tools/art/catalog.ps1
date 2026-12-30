@@ -4,8 +4,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$Tracker,
-    [Parameter(Mandatory)][string]$OutputPath,
-    [switch]$Families
+    [Parameter(Mandatory)][string]$OutputPath
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -32,28 +31,26 @@ foreach ($n in 1..25) { $others[201][[string][char](65+$n)] = 201+$n }
 $others[201]['Exclamation'] = 227
 $others[201]['Question'] = 228
 
-# Key the optional profile by real primary species. These are never a
-# laboratory assignment to a party position, and never an implicit form 0.
+# Both players use the same complete roster. Resolve each addition by
+# its primary species key, including every branch sharing a national ID.
 $extra = @{}
-if ($Families) {
-    $design = Get-Content -Raw -Encoding utf8 -LiteralPath "$PSScriptRoot/../balance/families.json" |
-        ConvertFrom-Json -AsHashtable
-    $primaryKeys = [Collections.Generic.HashSet[int]]::new()
-    foreach ($form in $design.families.forms) {
-        $number = [int]$form.dex
-        $primary = [int]$form.primary
-        if ($number -notin 493..1025 -or $primary -notin 537..551 -or !$primaryKeys.Add($primary)) {
-            throw 'Invalid additional species key.'
-        }
-        if (!$others.ContainsKey($number)) { $others[$number] = @{} }
-        if ($form.Contains('variant')) {
-            $others[$number].Add($form.variant, $primary)
-        } else {
-            $extra.Add($number, $primary)
-        }
+$design = Get-Content -Raw -Encoding utf8 -LiteralPath "$PSScriptRoot/../balance/families.json" |
+    ConvertFrom-Json -AsHashtable
+$primaryKeys = [Collections.Generic.HashSet[int]]::new()
+foreach ($form in $design.families.forms) {
+    $number = [int]$form.dex
+    $primary = [int]$form.primary
+    if ($number -notin 493..1025 -or $primary -notin 537..551 -or !$primaryKeys.Add($primary)) {
+        throw 'Invalid additional species key.'
     }
-    if ($primaryKeys.Count -ne 15 -or $extra.Count -ne 13) { throw 'Incomplete family roster.' }
+    if (!$others.ContainsKey($number)) { $others[$number] = @{} }
+    if ($form.Contains('variant')) {
+        $others[$number].Add($form.variant, $primary)
+    } else {
+        $extra.Add($number, $primary)
+    }
 }
+if ($primaryKeys.Count -ne 15 -or $extra.Count -ne 13) { throw 'Incomplete family roster.' }
 
 function Get-PrimaryRecord([int]$Number) {
     switch ($Number) {

@@ -53,7 +53,6 @@ pub fn start(path: &Path, release: &Release) -> io::Result<()> {
     Command::new(staged)
         .arg("--apply-release")
         .arg(old)
-        .args(env::args_os().skip(1))
         .spawn()?;
     drop(source);
     let _ = fs::remove_file(path);
@@ -67,11 +66,9 @@ pub fn apply() -> io::Result<()> {
     }
     let mut args = env::args_os().skip(2);
     let expected = args.next().ok_or(io::ErrorKind::InvalidInput)?;
-    let families = match (args.next(), args.next()) {
-        (None, None) => false,
-        (Some(flag), None) if flag == "--families" => true,
-        _ => return Err(io::ErrorKind::InvalidInput.into()),
-    };
+    if args.next().is_some() {
+        return Err(io::ErrorKind::InvalidInput.into());
+    }
     let exe = staged.with_file_name(BINARY);
     let mut guard = locked(&exe)?;
     if expected != digest(&guard)?.as_str() {
@@ -92,11 +89,7 @@ pub fn apply() -> io::Result<()> {
             Err(_) => thread::sleep(Duration::from_millis(100)),
         }
     }
-    let mut restart = Command::new(&exe);
-    if families {
-        restart.arg("--families");
-    }
-    if let Err(e) = restart.spawn() {
+    if let Err(e) = Command::new(&exe).spawn() {
         backup.persist(&exe).map_err(|e| e.error)?;
         return Err(e);
     }

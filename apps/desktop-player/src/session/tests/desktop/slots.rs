@@ -32,6 +32,16 @@ fn setup(key: &str, tail: &str) -> Result<(tempfile::TempDir, Machine)> {
     Ok((directory, Machine::new(game)))
 }
 
+// Simulate updating the executable after a real historical save. Both
+// generations must open byte for byte with the normal player.
+fn upgrade(previous: Machine) -> Result<Machine> {
+    let identity = previous.fingerprint();
+    let current = Machine::new(previous.into_cartridge().for_player()?);
+    assert_eq!(current.fingerprint(), identity);
+    assert!((537..=551).all(|id| current.art_identity(id).is_some()));
+    Ok(current)
+}
+
 fn steps(menu: &mut Menu, machine: &mut Machine, inputs: impl IntoIterator<Item = Input>) {
     for event in inputs {
         assert!(matches!(menu.handle(event, machine), Outcome::Stay));
@@ -128,7 +138,7 @@ fn private_switch_and_recover() -> Result<()> {
     replay(&mut m, store, "SKY_SECOND_INPUTS", 49397)?;
     assert!(m.save() == second.raw());
     check()?;
-    m = Machine::new(m.into_cartridge());
+    m = upgrade(m)?;
     assert_eq!(catalog.list()?.selected, Some(2));
     let mut menu = Menu::new(root, &m);
     drop(launch(&mut menu, &mut m, Confirm));
@@ -179,10 +189,11 @@ fn private_switch_and_recover() -> Result<()> {
 #[test]
 #[ignore = "explicit verified lab interruption and matching native resume"]
 fn private_interruption_is_consumed_only_by_play() -> Result<()> {
-    let (dir, mut m) = setup(
+    let (dir, previous) = setup(
         "SKY_CUT_SAVE",
         "qa-slot/profiles/local/saves/cut1/g00000000000000000001/save.sav",
     )?;
+    let mut m = upgrade(previous)?;
     let catalog = Catalog::new(dir.path(), m.fingerprint());
     let status = || {
         let entries = catalog.list().unwrap().entries;

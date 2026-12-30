@@ -7,7 +7,6 @@ mod packet;
 mod quick;
 #[cfg(test)]
 mod recruits;
-mod roster;
 mod saves;
 mod visuals;
 use jni_sys::{JNIEnv, jboolean, jclass, jint, jintArray, jlong, jshortArray, jstring};
@@ -76,17 +75,19 @@ fn open_at(root: &Path, profile: jint, select: bool) -> Result<jlong, i32> {
     if SESSION.with(|s| s.borrow().is_some()) {
         return Err(NOT_OPEN);
     }
-    let (game, home) = roster::select(root, cartridge::load(root, false)?)?;
+    let game = cartridge::load(root, false)?
+        .for_player()
+        .map_err(|_| ENGINE)?;
     let mut machine = Machine::with_audio_profile(game, audio_profile(profile)?);
     let handle = NEXT
         .try_update(Ordering::Relaxed, Ordering::Relaxed, |v| v.checked_add(1))
         .map_err(|_| NOT_OPEN)?;
     let session = if select {
-        Session::Selecting(Box::new(saves::Selector::new(handle, &home, machine)))
+        Session::Selecting(Box::new(saves::Selector::new(handle, root, machine)))
     } else {
         // Existing replay tools have no display or interactive selection.
-        let store = NativeStore::selected(&home, &mut machine).map_err(|_| STORAGE)?;
-        start(handle, &home, machine, store)
+        let store = NativeStore::selected(root, &mut machine).map_err(|_| STORAGE)?;
+        start(handle, root, machine, store)
     };
     SESSION.with(|s| *s.borrow_mut() = Some(session));
     Ok(handle)

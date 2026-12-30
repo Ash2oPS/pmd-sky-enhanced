@@ -1,6 +1,6 @@
 //! Exercise the real two-screen path with an offline test pack. This probe
 //! does not open a window or touch any of the player's save directories.
-use super::{Cartridge, Machine, Result, load_inputs};
+use super::{Machine, Result, load_inputs, player_cartridge};
 use sky_art::{
     Manager, Phase,
     render::{Bundle, Forms},
@@ -32,14 +32,12 @@ fn wait_for(manager: &Manager, wanted: Phase) {
 fn private_family_art_during_quiz_and_first_floor() -> Result<()> {
     let source = PathBuf::from(env::var_os("SKY_FAMILIES_SOURCE").unwrap());
     assert!(source.is_absolute());
-    let cart = Cartridge::open(
-        &source.join("game.nds"),
-        fs::read_to_string(source.join("game.sha256"))?.trim(),
-    )?
-    .with_families()?;
+    let cart = player_cartridge(&source)?;
     let mut m = Machine::new(cart);
     let forms = Forms::from_machine(&m);
     let dir = tempfile::tempdir()?;
+    let home = dir.path().join("desktop");
+    fs::create_dir(&home)?;
     let manager = Manager::new(dir.path(), forms.clone());
     wait_for(&manager, Phase::Idle);
     let pack = PathBuf::from(env::var_os("SKY_FAMILIES_MARKERS").unwrap());
@@ -63,7 +61,7 @@ fn private_family_art_during_quiz_and_first_floor() -> Result<()> {
     let mut replaced = 0;
     let mut motion = 0;
     let mut seen = std::collections::BTreeSet::new();
-    let catalog = sky_nds::storage::catalog::Catalog::new(dir.path(), m.fingerprint());
+    let catalog = sky_nds::storage::catalog::Catalog::new(&home, m.fingerprint());
     let mut slot = catalog.open(None, &mut m)?;
     let input = load_inputs("SKY_FAMILIES_ART_ROUTE", 30000, 4095)?;
     for (i, sample) in input.iter().take(27400).enumerate() {
@@ -109,7 +107,7 @@ fn private_family_art_during_quiz_and_first_floor() -> Result<()> {
     use sky_nds::selection::{BOTTOM_WIDTH, HEIGHT, TOP_WIDTH};
     let mut top = vec![0; TOP_WIDTH * HEIGHT];
     let mut bottom = vec![0; BOTTOM_WIDTH * HEIGHT];
-    let mut menu = sky_art::render::player_menu(dir.path(), &fresh);
+    let mut menu = sky_art::render::player_menu_with_art(&home, dir.path(), &fresh);
     for single in [false, true] {
         assert!(menu.draw(&fresh, single, 0, &mut top, &mut bottom));
         let ink = top.iter().filter(|&&p| p == 0xff3c0000).count();

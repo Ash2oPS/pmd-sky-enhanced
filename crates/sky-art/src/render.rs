@@ -7,7 +7,7 @@ mod motions;
 mod native;
 mod player;
 mod portraits;
-pub use player::player_menu;
+pub use player::{player_menu, player_menu_with_art};
 #[cfg(test)]
 mod tests;
 

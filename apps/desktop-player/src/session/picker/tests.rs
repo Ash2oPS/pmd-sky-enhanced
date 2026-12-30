@@ -26,7 +26,7 @@ fn private_windows_updates() -> Result<()> {
         Path::new(&env::var_os("SKY_MENU_IMAGE").ok_or("missing EU image")?),
         &env::var("SKY_MENU_SHA")?,
     )?);
-    let mut frame = Frame::new(dir.path(), &machine);
+    let mut frame = Frame::new(dir.path(), dir.path(), &machine);
     let mut inputs = InputState::default();
     let area = Arrangement::Single.fit(1920, 1080, false).first;
     let mut update = Update {
@@ -197,7 +197,7 @@ fn private_windows_sleep_and_pointer() -> Result<()> {
         &env::var("SKY_MENU_SHA")?,
     )?);
     fs::write(dir.path().join("trial.sav"), save.raw())?;
-    let mut frame = Frame::new(dir.path(), &m);
+    let mut frame = Frame::new(dir.path(), dir.path(), &m);
     assert!(frame.draw(&m));
     assert_eq!(frame.menu.sleep_ms(), Some([501, 585]));
     sleep_cycle(&mut frame);

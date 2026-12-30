@@ -54,7 +54,7 @@ fn questions_are_unique_and_fit_the_native_buffers() {
 #[test]
 #[ignore = "requires a verified C2SP cartridge"]
 fn private_native_partner_lists_fit_and_respect_both_types() {
-    let cart = source().with_families().unwrap();
+    let cart = source().for_player().unwrap();
     let code = &cart.bytes[cart.overlays[13].source.clone()];
     let table = nitro::file(&cart.bytes, b"BALANCE", b"monster.md").unwrap();
     let kind = |id: u16| {

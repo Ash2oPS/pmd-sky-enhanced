@@ -145,7 +145,7 @@ impl Overlay {
 
 pub struct Cartridge {
     pub(crate) bytes: Box<[u8]>,
-    /// Only the checked family mount enables the extra gameplay boundaries.
+    /// Only the fully verified player data enables gameplay hooks.
     pub(crate) families: bool,
     pub arm9: Segment,
     pub arm7: Segment,

@@ -28,9 +28,10 @@ fn refuse_collisions_controls_and_invalid_boundaries() {
 #[ignore = "requires a verified local C2SP source"]
 fn private_french_content_and_stable_native_order() {
     let original = source();
-    let mounted = source().with_families().unwrap();
+    let mounted = source().for_player().unwrap();
     assert!(mounted.has_families() && !original.has_families());
-    assert_ne!(original.fingerprint, mounted.fingerprint);
+    assert_eq!(original.fingerprint, mounted.fingerprint);
+    assert!(original.bytes != mounted.bytes);
     let report = sky_inspect::inspect(&mut std::io::Cursor::new(&mounted.bytes)).unwrap();
     assert_eq!(report.fat_entries, word(&mounted.bytes, 0x4c) as usize / 8);
     let table = |cart: &Cartridge, name: &[u8]| {
@@ -93,7 +94,7 @@ fn private_french_content_and_stable_native_order() {
             assert!(pixels.iter().any(|&v| v != 0));
         }
     }
-    assert!(m.into_cartridge().with_families().is_err());
+    assert!(m.into_cartridge().for_player().is_err());
     assert_eq!(original.fingerprint, source().fingerprint);
 }
 

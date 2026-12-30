@@ -73,7 +73,7 @@ fn members(m: &Machine, expected: [u16; 2]) -> [[u16; 11]; 2] {
 fn play(index: usize) {
     let pair = PAIRS[index];
     let root = tempfile::tempdir().unwrap();
-    let mut m = Machine::new(source().with_families().unwrap());
+    let mut m = Machine::new(source().for_player().unwrap());
     let mut slot = NativeStore::open(root.path(), "main", &mut m).unwrap();
     let route = path("SKY_FAMILIES_ROUTES").join(format!("{}.txt", pair[0] % 600));
     let mut prompts = Vec::new();
@@ -101,10 +101,13 @@ fn play(index: usize) {
     let before = suspend(&mut m, &mut slot, pair);
     drop(slot);
     drop(m);
-    let mut base = Machine::new(source());
-    assert!(NativeStore::open(root.path(), "main", &mut base).is_err());
-    drop(base);
-    let mut m = Machine::new(source().with_families().unwrap());
+    // A genuinely different source must still fail closed.
+    let mut different = source();
+    different.fingerprint[0] ^= 1;
+    let mut wrong = Machine::new(different.for_player().unwrap());
+    assert!(NativeStore::open(root.path(), "main", &mut wrong).is_err());
+    drop(wrong);
+    let mut m = Machine::new(source().for_player().unwrap());
     let mut slot = NativeStore::open(root.path(), "main", &mut m).unwrap();
     assert_eq!(slot.generation(), 1);
     for (keys, touch) in replay(&path("SKY_FAMILIES_RESUME"), 2651) {
@@ -121,7 +124,7 @@ fn play(index: usize) {
     );
 }
 
-fn suspend(m: &mut Machine, slot: &mut NativeStore, pair: [u16; 2]) -> [[u16; 11]; 2] {
+pub(super) fn suspend(m: &mut Machine, slot: &mut NativeStore, pair: [u16; 2]) -> [[u16; 11]; 2] {
     // Let pending attack and menu transitions finish before requesting the
     // normal interruption from the DS menu. Do not select anything for the AI.
     for _ in 0..300 {
@@ -165,7 +168,7 @@ fn suspend(m: &mut Machine, slot: &mut NativeStore, pair: [u16; 2]) -> [[u16; 11
 fn private_player_keeps_an_unused_illusion_across_auto_and_manual_saves() {
     use crate::{machine::autosave::dungeon, storage::catalog::Catalog};
     let root = tempfile::tempdir().unwrap();
-    let mut m = Machine::new(source().with_families().unwrap());
+    let mut m = Machine::new(source().for_player().unwrap());
     let catalog = Catalog::new(root.path(), m.fingerprint());
     let mut slot = catalog.open(None, &mut m).unwrap();
     let route = path("SKY_FAMILIES_ROUTES").join("550.txt");
@@ -260,7 +263,7 @@ fn private_guild_normal_save_and_cold_start() {
         .map(|n| n.parse::<usize>().unwrap())
         .peekable();
     let root = tempfile::tempdir().unwrap();
-    let mut m = Machine::new(source().with_families().unwrap());
+    let mut m = Machine::new(source().for_player().unwrap());
     let mut slot = NativeStore::open(root.path(), "main", &mut m).unwrap();
     let mut controls = shortcuts::Shortcuts::new(&m);
     let mut seen = 0u32;
@@ -308,7 +311,7 @@ fn private_guild_normal_save_and_cold_start() {
     let bytes = m.save().to_vec();
     drop(slot);
     drop(m);
-    let mut resumed = Machine::new(source().with_families().unwrap());
+    let mut resumed = Machine::new(source().for_player().unwrap());
     let mut slot = NativeStore::open(root.path(), "main", &mut resumed).unwrap();
     assert!(resumed.save() == bytes);
     for (k, t) in replay(&path("SKY_FAMILIES_RESUME"), 3050) {

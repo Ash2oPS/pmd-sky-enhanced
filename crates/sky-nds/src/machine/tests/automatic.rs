@@ -32,7 +32,7 @@ fn frames(machine: &mut Machine, store: &mut NativeStore, count: usize, keys: u1
 }
 
 #[derive(PartialEq, Eq)]
-struct Progress {
+pub(super) struct Progress {
     story: [u8; 16],
     bag: [u8; 300],
     money: [u32; 2],
@@ -41,7 +41,7 @@ struct Progress {
     place: u16,
     map: u16,
 }
-fn progress(machine: &Machine) -> Progress {
+pub(super) fn progress(machine: &Machine) -> Progress {
     let ram = &machine.hw.mem.bytes;
     assert_eq!(word(ram, 0xafad4), 13);
     let at = word(ram, 0x325800).checked_sub(MAIN).unwrap() as usize;

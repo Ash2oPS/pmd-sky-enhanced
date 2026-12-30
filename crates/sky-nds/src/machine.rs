@@ -388,7 +388,7 @@ impl Machine {
         crate::world::portrait::identity(&self.hw.cart.bytes, kind)
     }
 
-    /// Only the optional profile intentionally borrows these portraits.
+    /// The additional species use stand-ins from the supplied cartridge.
     /// An actual portrait of the selected form is preferable in fill mode.
     pub fn uses_portrait_standin(&self, kind: u16) -> bool {
         self.hw.cart.has_families() && matches!(kind, 537..=551 | 1137..=1151)

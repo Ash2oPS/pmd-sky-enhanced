@@ -81,10 +81,15 @@ fn enter(zone: u8, floor: u8, progress: u8) -> Machine {
     let count = (source.len() / 8 - 1 - usize::from(progress < 3)).min(16) as u32;
     assert_eq!(get(&m, d + 0x2c9e4, 2), count);
     assert_eq!(get(&m, d + 0x3e20, 4), count);
+    // Serialized keys retain every original row number. New forms get
+    // consecutive keys after them, even though their weights interleave.
+    let mut stable = source.as_chunks::<8>().0.to_vec();
+    assert_eq!(stable.pop(), Some([0; 8]));
+    stable.sort_by_key(|r| (537..=551).contains(&half(r, 6)));
     let mut extras = Vec::new();
     for i in 0..count {
         let n = get(&m, d + 0x2c9ea + i * 2, 2) as usize;
-        let record = &source[n * 8..n * 8 + 8];
+        let record = &stable[n];
         let at = d + 0x3974 + 8 * i;
         let id = get(&m, at + 6, 2);
         assert_eq!(id % 600, u32::from(half(record, 6)));

@@ -110,7 +110,7 @@ fn private_native_growth_for_both_banks_at_every_level() {
     const PACKET: u32 = 0x023d_1000;
     const CACHED_SPECIES: u32 = 0x022a_c26c;
     const CACHE: u32 = 0x022a_c270;
-    let cart = source().with_families().unwrap();
+    let cart = source().for_player().unwrap();
     let archive =
         crate::world::portrait::nitro::file(&cart.bytes, b"BALANCE", b"m_level.bin").unwrap();
     let blocks: Vec<_> = (FIRST..FIRST + SLOTS)

@@ -479,44 +479,33 @@ fn run(
     Ok(choose_again)
 }
 
-pub fn play() -> Result<()> {
-    if env::args_os()
-        .nth(1)
-        .is_some_and(|arg| arg == "--apply-release")
-    {
-        return Ok(update::apply()?);
-    }
-    let mut args = env::args_os().skip(1);
-    let families = match (args.next(), args.next()) {
-        (None, None) => false,
-        (Some(flag), None) if flag == "--families" => true,
-        _ => return Err("usage: sky-desktop [--families]".into()),
-    };
-    let root = storage_root()?;
+fn player_cartridge(root: &std::path::Path) -> Result<Cartridge> {
     let expected = fs::read_to_string(root.join("game.sha256"))?;
-    let game = Cartridge::open(&root.join("game.nds"), expected.trim())?;
-    let (game, home) = if families {
-        (game.with_families()?, root.join("desktop-families"))
-    } else {
-        (game, root.join("desktop"))
-    };
-    let mut machine = Machine::new(game);
+    Ok(Cartridge::open(&root.join("game.nds"), expected.trim())?.for_player()?)
+}
+
+pub fn play() -> Result<()> {
+    match env::args_os().nth(1) {
+        Some(flag) if flag == "--apply-release" => return Ok(update::apply()?),
+        Some(_) => return Err("usage: sky-desktop".into()),
+        None => {}
+    }
+    let root = storage_root()?;
+    let mut machine = Machine::new(player_cartridge(&root)?);
+    let home = root.join("desktop");
     fs::create_dir_all(&home)?;
     if !home.symlink_metadata()?.is_dir() {
         return Err("invalid player directory".into());
     }
     let updates = update::Updates::start(&root);
-    let art_root = if families { &home } else { &root };
     loop {
         let display = Displays::new(false)?;
         let Some(mut store) =
-            picker::choose(&display.primary, &home, &mut machine, &updates, art_root)?
+            picker::choose(&display.primary, &home, &mut machine, &updates, &root)?
         else {
             return Ok(());
         };
-        // A pack containing additional form keys is not valid for the
-        // original roster. Keep those installations independent too.
-        let result = run(display, &mut machine, &mut store, art_root);
+        let result = run(display, &mut machine, &mut store, &root);
         store.flush(&machine)?;
         drop(store);
         if !result? {

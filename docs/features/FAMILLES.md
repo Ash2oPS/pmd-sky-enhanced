@@ -2,15 +2,17 @@
 
 **Brindibou, Feunnec, Grenousse, Rocabot et Zorua** peuvent devenir le héros ou le partenaire. Leurs dix évolutions rejoignent les rencontres et l’équipe. Le [banc initial](../experiments/BAL-004-familles.md) a servi à reconstituer ces familles. Les [données de conception](../../tools/balance/families.json) et les [contrôles en jeu](../experiments/BAL-005-familles.md) détaillent les choix retenus.
 
-## Commencer une partie
+## Jouer dans sa partie habituelle
 
-- **Windows** — Depuis le dépôt préparé, lancer `./tools/play-families.ps1` avec PowerShell 7 ou `.\target\release\sky-desktop.exe --families`. Si nécessaire, compiler avec `cargo build --locked --release -p sky-desktop`. Créer une partie dans le sélecteur habituel. Relancer avec la même option pour retrouver ses sauvegardes.
-- **Retour au jeu d’origine** — Quitter le lecteur puis le lancer sans option. La cartouche reste en lecture seule. Les parties et packs de chaque mode ont leur propre dossier. Une partie d’origine reste disponible dans son mode et ne peut pas être convertie par ce raccourci.
-- **Android** — Sur une Preview compatible, installée et vérifiée avec le même APK local, lecteur fermé, utiliser `./tools/android/player.ps1 -Serial $serial -Preview -Roster Families`. Pour revenir, remplacer `Families` par `Original`. Ce réglage s’applique à la prochaine ouverture. L’essai sur Thor reste à faire.
+Sur Windows comme sur Thor, lancer le jeu normalement et choisir **Continuer**. Les nouvelles espèces font partie du jeu dès l’ouverture. Vous conservez le héros, le partenaire, les recrues, l’inventaire et la progression. Si vous aviez interrompu un donjon, l’étage en cours garde ses rencontres. Les nouveautés arrivent lors de la génération des prochains étages éligibles.
+
+Pour incarner une des cinq espèces dès le départ, choisir **Nouvelle partie** dans un autre emplacement. Le questionnaire se présente au début de l’aventure. Une partie déjà avancée peut recruter les nouvelles espèces sans recommencer.
+
+Sur PC, le [lecteur Windows](../BUILD.md) s’ouvre avec `target/release/sky-desktop.exe`. Sur Android, installer la mise à jour par-dessus la même application, avec son certificat d’origine. Conserver l’application existante et ses données. Deux applications Android portant des identifiants différents ont des sauvegardes distinctes.
 
 **Aspect provisoire.** En attendant les dessins des nouvelles formes, les sprites, portraits et animations de remplacement viennent de la cartouche fournie. On peut donc voir un autre Pokémon à la place du personnage dont le nom et les capacités sont affichés. Les indications de pose des fiches restent des intentions graphiques.
 
-Pour un dossier d’images fourni localement, préparer un [pack](../experiments/GFX-026-visuels.md) avec `./tools/art/pack.ps1 -Families -Source $source -SetName monpack`. Dans le mode Familles, ouvrir **Options Enhanced → Visuels Pokémon** avec F1 ou L3 + R3. Installer le fichier `.skypack` puis sélectionner les portraits et sprites du pack. Le réglage **Compléter** privilégie aussi le véritable portrait fourni pour une nouvelle forme. Les poses manquantes et les scènes non reconnues conservent leur dessin de remplacement.
+Pour un dossier d’images fourni localement, préparer un [pack](../experiments/GFX-026-visuels.md) avec `./tools/art/pack.ps1 -Source $source -SetName monpack`. Ouvrir **Options Enhanced → Visuels Pokémon** avec F1 ou L3 + R3. Installer le fichier `.skypack` puis sélectionner les portraits et sprites du pack. Le réglage **Compléter** privilégie aussi le véritable portrait fourni pour une nouvelle forme. Les poses manquantes et les scènes non reconnues conservent leur dessin de remplacement.
 
 ## Le questionnaire
 

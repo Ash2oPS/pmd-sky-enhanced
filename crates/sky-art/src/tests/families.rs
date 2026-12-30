@@ -25,7 +25,7 @@ fn exact_keys_across_native_genders_and_all_three_branches() {
             .trim(),
     )
     .unwrap();
-    let m = Machine::new(image.with_families().unwrap());
+    let m = Machine::new(image.for_player().unwrap());
     let forms = Forms::from_machine(&m);
     let dir = temp_dir();
     let manager = Manager::new(dir.path(), forms.clone());

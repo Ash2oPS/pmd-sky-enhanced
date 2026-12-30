@@ -32,9 +32,9 @@ struct Frame {
 }
 
 impl Frame {
-    fn new(home: &Path, machine: &Machine) -> Self {
+    fn new(home: &Path, art_root: &Path, machine: &Machine) -> Self {
         Self {
-            menu: sky_art::render::player_menu(home, machine),
+            menu: sky_art::render::player_menu_with_art(home, art_root, machine),
             single: false,
             draft: None,
             sleep: sleep::Animation::default(),
@@ -99,7 +99,7 @@ fn engine(
     updates: Option<&Updates>,
     settings: &Path,
 ) {
-    let mut frame = Box::new(Frame::new(home, machine));
+    let mut frame = Box::new(Frame::new(home, settings, machine));
     let path = settings.join("desktop-options.v1");
     let mut realtime = options::read(&path);
     let mut draft = realtime;

@@ -7462,7 +7462,7 @@
     },
     {
       "id": "BAL-005",
-      "title": "Rendre les quinze formes jouables dans un profil de partie indépendant",
+      "title": "Rendre les quinze formes jouables dans les donjons et les équipes",
       "description": "Associer les fiches, courbes, apprentissages, évolutions et rencontres aux tables natives.",
       "objective": "Rencontrer et recruter les cinq familles dont les quinze formes dans la Forêt Trompeuse, en conservant la Guilde et la Source.",
       "priority": "P1",
@@ -7474,7 +7474,7 @@
       ],
       "domain": "Simulation et progression",
       "prerequisites": "Version C2SP vérifiée et profils de conception.",
-      "approach": "Préparer les données sur la vue de travail avant le démarrage et séparer les parties modifiées des originales.",
+      "approach": "Préparer les données sur le support vérifié avant le démarrage. La livraison courante et les anciennes parties sont suivies par BAL-008.",
       "files": [
         "tools/balance/families.json",
         "crates/sky-nds/src/families.rs",
@@ -7484,10 +7484,9 @@
         "crates/sky-nds/src/storage.rs",
         "crates/sky-art/src",
         "apps/desktop-player/src/session.rs",
-        "apps/android-player/src/roster.rs",
-        "tools/play-families.ps1",
         "tools/android/player.ps1",
-        "tools/art/pack.ps1"
+        "tools/art/pack.ps1",
+        "apps/android-player/src/lib.rs"
       ],
       "complexity": "XL",
       "uncertainty": "high",
@@ -7536,7 +7535,7 @@
       "risks": "Double consommation de PP, mauvais bénéficiaire ou effet répété à chaque image.",
       "performance": "Traiter les actions aux seules frontières utiles.",
       "acceptance": "Contrôler chaque capacité, chaque talent et les règles de non-cumul avec les valeurs de la conception.",
-      "validation": "Comparer les effets, les PP et les exclusions aux règles prévues, avec et sans le profil.",
+      "validation": "Comparer les effets, les PP et les exclusions aux règles prévues, dans le lecteur et sur la référence du laboratoire.",
       "evidence": "23 actions en donjon, trois morsures, refus et reprises des effets d’étage sur PC.",
       "proofs": [
         "docs/experiments/BAL-005-familles.md"
@@ -7593,6 +7592,90 @@
         6
       ],
       "features": []
+    },
+    {
+      "id": "BAL-008",
+      "title": "Retrouver les quinze formes dans le jeu normal et les parties en cours",
+      "description": "Démarrer sur Windows et Android avec les nouvelles espèces et les sauvegardes habituelles.",
+      "objective": "Activer le questionnaire et les rencontres par défaut, sans commande, duplication ou conversion de partie.",
+      "priority": "P1",
+      "status": "DONE",
+      "milestone": "M07",
+      "dependencies": [
+        "BAL-005",
+        "BAL-006",
+        "BAL-007",
+        "SLOT-006"
+      ],
+      "domain": "Simulation et progression",
+      "prerequisites": "Vérification de la cartouche et compatibilité du format de partie existant.",
+      "approach": "Utiliser les données de jeu enrichies après contrôle de la cartouche, conserver son identité de sauvegarde et les répertoires habituels.",
+      "files": [
+        "crates/sky-nds/src/families.rs",
+        "crates/sky-nds/src/machine/tests/families",
+        "apps/desktop-player/src/session.rs",
+        "apps/android-player/src/lib.rs",
+        "tools/android/player.ps1",
+        "tools/art/catalog.ps1"
+      ],
+      "complexity": "L",
+      "uncertainty": "high",
+      "risks": "Une identité dérivée masque les parties en cours. Un mauvais paquet Android rend la progression inaccessible.",
+      "performance": "Une préparation par ouverture. Ne jamais convertir ni réécrire les anciennes générations au démarrage.",
+      "acceptance": "Les deux lecteurs montent automatiquement les quinze formes et conservent le contexte et le catalogue existants. Vérifier la reprise d’une ancienne partie sur PC et la compilation ARM64.",
+      "validation": "Tester les sauvegardes ordinaires, automatiques et interruptions antérieures. Vérifier les entrées PC et Android, le pack sans option et les limites matérielles séparément.",
+      "evidence": "Reprise des générations antérieures, contrôle de l’étage en cours et du nouveau tirage, ouverture Android sur PC, lecteur Windows et APK ARM64 signé.",
+      "proofs": [
+        "docs/experiments/BAL-008-parties.md"
+      ],
+      "docs": [
+        "docs/features/FAMILLES.md",
+        "docs/PROJECT_STATUS.md",
+        "docs/KNOWN_LIMITATIONS.md"
+      ],
+      "sections": [
+        3,
+        6
+      ],
+      "features": []
+    },
+    {
+      "id": "SLOT-007",
+      "title": "Mettre à jour la Thor en conservant la partie du joueur",
+      "description": "Installer le lecteur avec les quinze formes sur la console existante et vérifier les emplacements historiques.",
+      "objective": "Retrouver les nouvelles rencontres sans changer de partie ni remplacer les données existantes.",
+      "priority": "P1",
+      "status": "BLOCKED",
+      "milestone": "M07",
+      "dependencies": [
+        "BAL-008"
+      ],
+      "domain": "Hôte Android et Thor",
+      "prerequisites": "Thor autorisée disponible à l’accueil, paquet et certificat de l’application qui détient la progression vérifiés.",
+      "approach": "Contrôler d’abord les emplacements et l’identité de l’application. Utiliser uniquement une mise à jour compatible et vérifier les générations après installation.",
+      "files": [
+        "tools/android/player.ps1",
+        "apps/android-player/src/lib.rs"
+      ],
+      "complexity": "M",
+      "uncertainty": "medium",
+      "risks": "Confondre le lecteur historique et Preview. Interrompre une partie en cours.",
+      "performance": "Vérifier la reprise sur la console et distinguer l’installation des essais en jeu.",
+      "acceptance": "La version installée correspond au paquet vérifié et les générations de la partie existante sont conservées.",
+      "validation": "Contrôler identité, versions, intégrité des sauvegardes et accès au même emplacement sans consommer d’interruption volontaire.",
+      "evidence": "Vérification physique sur la Thor. Les bancs hôtes sont documentés dans BAL-008.",
+      "proofs": [],
+      "docs": [
+        "docs/features/FAMILLES.md",
+        "docs/PROJECT_STATUS.md",
+        "docs/KNOWN_LIMITATIONS.md"
+      ],
+      "sections": [
+        3,
+        6
+      ],
+      "features": [],
+      "blocker": "La Thor est connectée en veille. Attendre l’accueil éveillé des deux écrans avant de mettre Preview à jour et de vérifier la copie de la progression sans remplacer de partie."
     }
   ]
 }

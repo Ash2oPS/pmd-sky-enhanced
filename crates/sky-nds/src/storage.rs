@@ -40,7 +40,8 @@ impl From<StoreError> for Failure {
 }
 type Result<T> = std::result::Result<T, Failure>;
 
-/// Domain separation for the original unmodded EU cartridge and raw layout.
+/// Stable domain for this EU cartridge and raw save layout. Use the
+/// verified source identity, independent of in-memory player tables.
 pub fn context(fingerprint: [u8; 32]) -> [u8; 32] {
     Sha256::new()
         .chain_update(b"sky-player:1\0C2SP:0\0eeprom:131072\0mods:0\0")

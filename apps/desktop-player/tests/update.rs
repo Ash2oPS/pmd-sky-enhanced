@@ -17,12 +17,17 @@ fn replacing_a_player_requires_the_unchanged_previous_binary() -> io::Result<()>
     fs::copy(source, &staged)?;
     let launch = |digest: &str| {
         Command::new(&staged)
-            .args(["--apply-release", digest, "--families"])
+            .args(["--apply-release", digest])
             .output()
     };
     assert!(!launch("wrong")?.status.success());
+    let expected = format!("{:x}", Sha256::digest(b"original"));
+    let extra = Command::new(&staged)
+        .args(["--apply-release", &expected, "--unexpected"])
+        .output()?;
+    assert!(!extra.status.success());
     assert_eq!(fs::read(&old)?, b"original");
-    let result = launch(&format!("{:x}", Sha256::digest(b"original")))?;
+    let result = launch(&expected)?;
     assert!(
         result.status.success(),
         "{}",

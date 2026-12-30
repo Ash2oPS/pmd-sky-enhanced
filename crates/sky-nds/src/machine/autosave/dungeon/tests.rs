@@ -310,7 +310,7 @@ struct Actor {
     moves: [(u16, u8); 4],
 }
 
-struct Play {
+pub(in crate::machine) struct Play {
     terrain: Vec<u16>,
     actors: [Option<Actor>; 20],
     floor_items: Vec<(u32, [u8; 6])>,
@@ -321,7 +321,7 @@ struct Play {
 }
 
 impl Play {
-    fn observe(machine: &Machine) -> Self {
+    pub(in crate::machine) fn observe(machine: &Machine) -> Self {
         let ram = &machine.hw.mem.bytes;
         let d = Scene::read(machine).unwrap().data;
         let script = &ram[0x2ab9ec..][..1024];
@@ -362,7 +362,7 @@ impl Play {
         }
     }
 
-    fn compare(&self, machine: &Machine) {
+    pub(in crate::machine) fn compare(&self, machine: &Machine) {
         let now = Self::observe(machine);
         assert!(
             self.actors[..4] == now.actors[..4],

@@ -7,8 +7,7 @@ param(
     [Parameter(Mandatory)][ValidatePattern('\A[a-zA-Z0-9_-]{1,48}\z')][string]$SetName,
     [ValidateSet('Both','Portraits','Sprites')][string]$Content = 'Both',
     [string]$UpdateUrl,
-    [switch]$Modified,
-    [switch]$Families
+    [switch]$Modified
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -40,7 +39,7 @@ $work = New-Item -ItemType Directory -Path (Join-Path $target ('pack-' + [Guid]:
 $art = (New-Item -ItemType Directory -Path (Join-Path $work.FullName 'art')).FullName
 $stage = (New-Item -ItemType Directory -Path (Join-Path $work.FullName 'portable')).FullName
 $table = Join-Path $work.FullName 'catalog.tsv'
-& "$PSScriptRoot/catalog.ps1" -Tracker $tracker -OutputPath $table -Families:$Families
+& "$PSScriptRoot/catalog.ps1" -Tracker $tracker -OutputPath $table
 $jdk = $env:JAVA_HOME
 if (!$jdk -and $IsWindows) {
     $jdk = Get-ChildItem "$env:ProgramFiles/Unity/Hub/Editor/*/Editor/Data/PlaybackEngines/AndroidPlayer/OpenJDK" -Directory -ErrorAction SilentlyContinue |

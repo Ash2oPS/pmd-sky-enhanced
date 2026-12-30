@@ -384,7 +384,7 @@ mod tests {
     #[test]
     #[ignore = "requires a verified local image"]
     fn private_families_use_complete_sleep_pairs_only() {
-        let m = Machine::new(crate::families::tests::source().with_families().unwrap());
+        let m = Machine::new(crate::families::tests::source().for_player().unwrap());
         for kind in (537..=551).chain(1137..=1151) {
             for direction in [2, 6] {
                 let native = super::sleep(&m, kind, direction, None).expect("native sleep missing");

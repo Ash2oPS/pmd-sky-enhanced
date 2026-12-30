@@ -386,3 +386,71 @@ fn top_screen_has_exclusive_pixel_bounds() {
         assert_eq!(point(outside), Err(BAD_ARGUMENT));
     }
 }
+
+#[test]
+#[ignore = "requires a disposable imported C2SP root with one original main generation"]
+fn normal_player_opens_the_existing_party_with_all_extra_forms() {
+    use super::{
+        Java_org_skyfoundation_player_PlayerActivity_close as close, NativeStore, cartridge,
+    };
+    use std::{env, ptr::null_mut};
+
+    // The host JNI fixture contains an imported cartridge and a verified
+    // first save. Never open a personal application directory in this test.
+    let root = PathBuf::from(env::var_os("SKY_ANDROID_TEST_ROOT").expect("missing test root"))
+        .canonicalize()
+        .unwrap();
+    let target = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../target")
+        .canonicalize()
+        .unwrap();
+    assert!(root.starts_with(target));
+    let source = cartridge::load(&root, false).unwrap();
+    assert!(!source.has_families());
+    let id = source.fingerprint;
+    let expected = {
+        let mut machine = Machine::new(source);
+        let store = NativeStore::selected(&root, &mut machine).unwrap();
+        assert_eq!(store.generation(), 1);
+        machine.save().to_vec()
+    };
+
+    let check = |machine: &Machine, store: &NativeStore| {
+        assert!(machine.has_families() && machine.fingerprint() == id);
+        assert_eq!(store.generation(), 1);
+        assert!(machine.save() == expected);
+        let numbers = [
+            722, 723, 724, 653, 654, 655, 656, 657, 658, 744, 745, 745, 745, 570, 571,
+        ];
+        for (primary, national) in (537..=551).zip(numbers) {
+            for kind in [primary, primary + 600] {
+                let form = machine.art_identity(kind).unwrap();
+                assert_eq!((form.national, form.primary), (national, primary));
+            }
+        }
+    };
+    let handle = open_at(&root, 1, true).unwrap();
+    SESSION.with(|s| {
+        let mut slot = s.borrow_mut();
+        let Some(Session::Selecting(p)) = slot.as_mut() else {
+            panic!("missing selector")
+        };
+        assert_eq!(p.handle, handle);
+        assert!(p.root == root);
+        p.draw(false, 0).unwrap();
+        let Outcome::Play(store) = p.menu.handle(Input::Confirm, &mut p.machine) else {
+            panic!("existing playthrough unavailable")
+        };
+        check(&p.machine, &store);
+    });
+    close(null_mut(), null_mut(), handle);
+
+    let handle = open_at(&root, 1, false).unwrap();
+    player(handle, |p| {
+        check(&p.machine, &p.store);
+        Ok(())
+    })
+    .unwrap();
+    close(null_mut(), null_mut(), handle);
+    assert!(cartridge::load(&root, false).unwrap().fingerprint == id);
+}
