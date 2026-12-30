@@ -1,5 +1,7 @@
 # État au 30 décembre 2026
 
+**[Crédits des artistes](experiments/GFX-027-credits.md).** Les deux convertisseurs indexent les contributions retenues. Sur Windows et le banc Android, le lecteur affiche les noms publics et le nombre de contributions sans pseudonyme disponible. Quatre pages ont été vérifiées sur un pack de test.
+
 **[Visuels Pokémon](experiments/GFX-026-visuels.md).** Dans la pause, installer un pack local ou télécharger celui indiqué par un descripteur HTTPS fourni. Les portraits et sprites sont réglables séparément. Le mode **Compléter** préserve les expressions d’origine. Les tests Windows et Android sur hôte emploient des motifs de contrôle. [Preview 0.4.1](experiments/M06-preview.md), code 16, est compilée pour ARM64 et garde le certificat précédent. Aucun dessin distant fourni, aucune installation sur Thor pour cet essai.
 
 **[Temps réel tactique en donjon](experiments/QOL-005-temps-reel.md).** Ouvrir L3 + R3 ou F1 sur Windows. Le tour par tour reste le réglage initial. Sur PC, les essais traversent les quatre premiers étages, gagnent le combat de la plage, reprennent une interruption, puis vérifient séparément les six étages du donjon suivant. Les deux modes concordent avant la première échéance. Le rendu Android du menu correspond aux deux états validés. La campagne physique sur Thor reste ouverte.

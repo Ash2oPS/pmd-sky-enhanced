@@ -15,14 +15,18 @@ import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.BasicFileAttributes;
+import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.regex.Pattern;
 import java.util.zip.CRC32;
 import java.util.zip.DataFormatException;
@@ -248,22 +252,177 @@ public final class PackFaces {
         }
     }
 
-    static void provenance(FileChannel report, Path area, Row row, String kept) throws IOException {
-        byte[] raw;
-        try {
-            raw = read(area.resolve(row.folder).resolve("credits.txt"), CREDIT_LIMIT);
-            require(!utf8(raw).replace("\ufeff", "").isBlank(), "Empty credits.");
-        } catch (Refusal e) {
-            throw new Refusal("Credits at catalog row " + row.line + ". " + e.getMessage());
+    // The local SpriteCollab table is Name, Discord (or an alias), Contact.
+    // The last column is never a substitute for a missing display name.
+    // Keep this shared by both packers so icons and sheets use the same IDs.
+    static final class Credits {
+        private static final Pattern ID = Pattern.compile("(?:<@!?(\\d{1,22})>|@?!?(\\d{1,22}))");
+        private static final Pattern DATE = Pattern.compile("\\d{4}-\\d\\d-\\d\\d(?:[ T].*)?");
+        private static final Pattern LIST = Pattern.compile("[,;]|\\s+&\\s+|(?<=>)\\s*(?=<@)");
+        private static final Pattern LABEL = Pattern.compile(
+                "(?iu)^(?:artists?|authors?|credits?|artistes?|auteurs?|crédits?|by)\\s*[:=]\\s*");
+        private static final Pattern DOUBLE_NAME = Pattern.compile(
+                "[\\p{L}\\p{M}\\p{N}_-]+/[\\p{L}\\p{M}\\p{N}_-]+");
+        private static final Pattern PRIVATE = Pattern.compile(
+                "(?i)@|\\\\|://|www\\.|mailto:|discord\\.gg/|(?:^|\\s)(?:/|[a-z]:/|\\.\\.?/)"
+                + "|/\\.\\./|\\d{15,}|[\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}]");
+        private final FileChannel report;
+        private final Map<String, String> labels = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        private final Set<String> artists = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+        private final Set<String> unnamed = new HashSet<>();
+
+        Credits(Path root, FileChannel report) throws IOException {
+            this.report = report;
+            Path file = root.resolve("credit_names.txt");
+            if (inspect(file, false, true) == null) return;
+            String table = withoutBom(utf8(read(file, CREDIT_LIMIT)));
+            boolean reversed = false;
+            for (var it = table.lines().iterator(); it.hasNext();) {
+                String[] fields = it.next().split("\t", 3);
+                if (fields.length < 2) continue;
+                String first = fields[0].strip(), second = fields[1].strip();
+                if (first.equalsIgnoreCase("Name") && keyHeader(second)) {
+                    reversed = false;
+                    continue;
+                }
+                if (second.equalsIgnoreCase("Name") && keyHeader(first)) {
+                    reversed = true;
+                    continue;
+                }
+                boolean swap = reversed || (ID.matcher(first).matches() && !ID.matcher(second).matches());
+                String identifier = swap ? first : second;
+                if (identifier.isEmpty() || identifier.length() > 256) continue;
+                String display = safeName(swap ? second : first);
+                labels.merge(key(identifier), display, (old, value) -> old.isEmpty() ? value : old);
+                require(labels.size() <= LIMIT, "Too many artist keys.");
+            }
         }
-        note(report, "\nSource " + area.getFileName() + "/" + row.folder + "/. National " + row.national
-                + ", primary " + row.primary + ", rank " + row.rank + ".\nFiles" + kept
-                + "\nOriginal credits.txt (" + raw.length + " bytes)\n");
-        note(report, raw);
-        note(report, "\n");
+
+        private static boolean keyHeader(String field) {
+            return field.equalsIgnoreCase("Discord") || field.equalsIgnoreCase("Alias")
+                    || field.equalsIgnoreCase("ID");
+        }
+
+        private static String withoutBom(String text) {
+            return text.startsWith("\ufeff") ? text.substring(1) : text;
+        }
+
+        private static String key(String value) {
+            var id = ID.matcher(value);
+            if (id.matches()) return "@" + (id.group(1) == null ? id.group(2) : id.group(1));
+            return Normalizer.normalize(value, Normalizer.Form.NFC);
+        }
+
+        private static String safeName(String value) {
+            if (value.length() > 256) return "";
+            String name = Normalizer.normalize(value.strip(), Normalizer.Form.NFC)
+                    .replace("\\_", "_").replaceFirst("#[0-9]{4}$", "").strip();
+            if (name.length() >= 2 && ((name.startsWith("\"") && name.endsWith("\""))
+                    || (name.startsWith("<") && name.endsWith(">")))) {
+                name = name.substring(1, name.length() - 1).strip();
+            }
+            // Some published aliases use angle brackets, escaped underscores
+            // or two stage names separated by a slash. No path reaches the UI.
+            if (DOUBLE_NAME.matcher(name).matches()) name = name.replace("/", " · ");
+            if (name.isBlank() || ID.matcher(name).matches() || PRIVATE.matcher(name).find()
+                    || name.contains("/") || name.contains("<") || name.contains(">")
+                    || DATE.matcher(name).matches() || name.equalsIgnoreCase("Artist index v1")
+                    || name.equalsIgnoreCase("End artist index")) return "";
+            return name;
+        }
+
+        private void credit(String author, boolean current) throws Refusal {
+            if (author.length() > 1024) return;
+            String field = author.strip();
+            if (current && field.isEmpty()) unnamed.add("");
+            // A registered alias wins over list punctuation in that alias.
+            String[] keys = labels.containsKey(key(field)) ? new String[]{field} : LIST.split(field);
+            for (String token : keys) {
+                String raw = token.strip();
+                if (raw.length() > 256 || raw.isEmpty()) continue;
+                String id = key(raw);
+                String display = labels.get(id);
+                if (display == null) display = raw.contains("/") ? "" : safeName(raw);
+                if (!display.isEmpty()) {
+                    artists.add(display);
+                } else if (current || labels.containsKey(id) || raw.startsWith("<@")) {
+                    unnamed.add(id.toLowerCase(Locale.ROOT));
+                }
+            }
+            require(artists.size() + unnamed.size() <= LIMIT, "Too many contributor names.");
+        }
+
+        // The fifth PMDCollab column names changed expressions or animations.
+        // Exact matches distinguish flipped portraits and animation aliases.
+        private static boolean contributes(String scope, Set<String> retained) {
+            if (scope.isBlank()) return true;
+            for (String part : scope.split(",")) {
+                String name = part.strip().toLowerCase(Locale.ROOT);
+                if (name.equals("*") || name.equals("all") || name.equals("unspecified")) return true;
+                if (name.endsWith(".png")) name = name.substring(0, name.length() - 4);
+                for (String suffix : List.of("-anim", "-offsets", "-shadow")) {
+                    if (name.endsWith(suffix)) name = name.substring(0, name.length() - suffix.length());
+                }
+                if (retained.contains(name)) return true;
+            }
+            return false;
+        }
+
+        private void collect(String text, Set<String> retained) throws Refusal {
+            for (var it = withoutBom(text).lines().iterator(); it.hasNext();) {
+                String line = it.next();
+                if (line.isBlank()) continue;
+                String[] fields = line.split("\t", 6);
+                if (fields.length >= 3) {
+                    if (fields[2].strip().equalsIgnoreCase("CUR")
+                            && (fields.length < 5 || contributes(fields[4], retained))) {
+                        credit(fields[1], true);
+                    }
+                    // OLD entries and unknown schemas survive in the raw block only.
+                } else if (fields.length == 2 && DATE.matcher(fields[0].strip()).matches()) {
+                    credit(fields[1], true);
+                } else if (fields.length == 2 && (fields[0].equals("Artist") || fields[0].equals("Unnamed"))) {
+                    // A marker inside a supplied text block is never an index entry.
+                    continue;
+                } else {
+                    // Older folders may only have one display name per line,
+                    // optionally followed by a tab and a contact or year.
+                    credit(LABEL.matcher(fields[0].strip()).replaceFirst(""), false);
+                }
+            }
+        }
+
+        void notice(String text) throws IOException {
+            note(report, text);
+        }
+
+        void source(Path area, Row row, String kept, Set<String> retained) throws IOException {
+            byte[] raw;
+            try {
+                raw = read(area.resolve(row.folder).resolve("credits.txt"), CREDIT_LIMIT);
+                String text = utf8(raw);
+                require(!text.replace("\ufeff", "").isBlank(), "Empty credits.");
+                collect(text, retained);
+            } catch (Refusal e) {
+                throw new Refusal("Credits at catalog row " + row.line + ". " + e.getMessage());
+            }
+            note(report, "\nSource " + area.getFileName() + "/" + row.folder + "/. National " + row.national
+                    + ", primary " + row.primary + ", rank " + row.rank + ".\nFiles" + kept
+                    + "\nOriginal credits.txt (" + raw.length + " bytes)\n");
+            note(report, raw);
+            note(report, "\n");
+        }
+
+        void finish() throws IOException {
+            // Always append the terminal block, even if an old credit file was opaque.
+            note(report, "\nArtist index v1\n");
+            for (String artist : artists) note(report, "Artist\t" + artist + "\n");
+            if (!unnamed.isEmpty()) note(report, "Unnamed\t" + unnamed.size() + "\n");
+            note(report, "End artist index\n");
+        }
     }
 
-    private static void group(List<Row> rows, Path portraits, FileChannel pack, FileChannel report,
+    private static void group(List<Row> rows, Path portraits, FileChannel pack, Credits credits,
             Summary summary) throws IOException {
         // Stable ordering retains the declared preference within each rank.
         rows.sort(Comparator.comparingInt(Row::rank).reversed());
@@ -284,7 +443,7 @@ public final class PackFaces {
                     Row prior = first[row.rank][e];
                     if (prior != null) {
                         summary.ties++;
-                        note(report, "Tie for " + name(e) + " at rank " + row.rank + ". Catalog row "
+                        credits.notice("Tie for " + name(e) + " at rank " + row.rank + ". Catalog row "
                                 + prior.line + " precedes row " + row.line + ".\n");
                     } else {
                         first[row.rank][e] = row;
@@ -297,10 +456,15 @@ public final class PackFaces {
         }
         for (Row row : rows) {
             StringBuilder kept = new StringBuilder();
+            Set<String> retained = new HashSet<>();
             for (int e = 0; e < choices.length; e++) {
-                if (choices[e] != null && choices[e].source == row) kept.append(' ').append(name(e));
+                if (choices[e] != null && choices[e].source == row) {
+                    String file = name(e);
+                    kept.append(' ').append(file);
+                    retained.add(file.substring(0, file.length() - 4).toLowerCase(Locale.ROOT));
+                }
             }
-            if (!kept.isEmpty()) provenance(report, portraits, row, kept.toString());
+            if (!kept.isEmpty()) credits.source(portraits, row, kept.toString(), retained);
         }
         for (int e = 0; e < choices.length; e++) {
             Selected choice = choices[e];
@@ -378,8 +542,10 @@ public final class PackFaces {
             write(pack, ByteBuffer.wrap("SKYFACE1".getBytes(StandardCharsets.US_ASCII)));
             write(pack, ByteBuffer.allocate(4));
             attribution(report, "SKYFACE1 local portrait credits", "expressions", modified);
-            for (List<Row> rows : groups.values()) group(rows, portraits, pack, report, summary);
+            Credits credits = new Credits(root, report);
+            for (List<Row> rows : groups.values()) group(rows, portraits, pack, credits, summary);
             require(summary.count > 0, "No supported portraits found.");
+            credits.finish();
             require(pack.size() == 12L + (long) summary.count * RECORD, "Unexpected file size.");
             pack.position(8);
             write(pack, ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN)

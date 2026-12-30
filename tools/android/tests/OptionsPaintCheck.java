@@ -438,6 +438,9 @@ public final class OptionsPaintCheck {
             }
             finally { if (handle > 0) PlayerActivity.close(handle); }
             packBridge(scratch);
+            if (System.getenv("SKY_CREDIT_FIXTURE") != null) {
+                installedArtists(scratch, font, Path.of(System.getenv("SKY_CREDIT_FIXTURE")));
+            }
         } finally {
             try (Stream<Path> files = Files.walk(scratch)) {
                 for (Path child : files.sorted(Comparator.reverseOrder()).toList()) Files.delete(child);
@@ -469,6 +472,56 @@ public final class OptionsPaintCheck {
         verifyLetters(font);
         save("settings", gallery);
         packPages(font, upper);
+    }
+
+    // Both reports come from PackCreditsCheck --fixture. Exercise the actual
+    // JNI reader, paging and painter with the local game's font.
+    private void installedArtists(Path scratch, int[] font, Path fixture) throws Exception {
+        Path root = Files.createDirectory(scratch.resolve("artists"));
+        for (String file : new String[]{"game.nds", "game.sha256"}) {
+            Files.createLink(root.resolve(file), scratch.resolve("cartridge").resolve(file));
+        }
+        Path art = Files.createDirectory(root.resolve("art"));
+        for (String group : new String[]{"faces", "motions"}) {
+            for (String ext : new String[]{".sky", ".sky.credits.txt"}) {
+                Files.copy(fixture.resolve(group).resolve(group + ext), art.resolve(group + ext));
+            }
+        }
+        Files.writeString(art.resolve("team.tsv"), "1\t656\t543\n2\t745\t547\n",
+                StandardOpenOption.CREATE_NEW);
+        long handle = PlayerActivity.open(root.toString(), 1);
+        assertTrue(handle > 0);
+        try {
+            PlayerOptions options = new PlayerOptions(1, true, true, true, false);
+            PlayerVisuals book = options.art;
+            book.attach(handle, PlayerActivity::visuals);
+            assertTrue(book.hasFaces() && book.hasSprites());
+            book.press(true);
+            book.move(-1, 0);
+            assertEquals(PlayerVisuals.AUTHORS, book.row);
+            save("artists-access", draw(options, font));
+            book.press(true);
+            java.util.Set<String> names = new java.util.HashSet<>();
+            int pages = 0;
+            while (book.page == PlayerVisuals.CREDITS) {
+                assertEquals(5 * pages, book.first);
+                for (String line : book.lines) {
+                    assertFalse(line.contains("@") || line.contains("private-") || line.contains("\t"));
+                    names.add(line);
+                }
+                save("artists-" + pages++, draw(options, font));
+                book.press(true);
+            }
+            assertTrue(pages > 1);
+            assertEquals(PlayerVisuals.PACK, book.page);
+            for (String name : new String[]{"Alice", "Bob", "Éclat", "Iris", "Mia", "月",
+                    "Sans nom publié (2)"}) assertTrue(names.contains(name));
+            for (String name : new String[]{"Injected", "Unused", "Unselected", "Archived"})
+                assertFalse(names.contains(name));
+            System.out.println("Verified contributor names, two packs, pages=" + pages);
+        } finally {
+            PlayerActivity.close(handle);
+        }
     }
 
     // Keep actual activity geometry and painter. Only the manager snapshot

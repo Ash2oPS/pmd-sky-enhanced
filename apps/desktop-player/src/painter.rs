@@ -1,9 +1,10 @@
-//! Top-down, opaque client pixels. Only the cached shortcut strip needs GDI.
+//! Top-down, opaque client pixels. GDI is used only for cached host text.
 use sky_core::input::{Layout, Role, Viewport};
 use std::io;
 
 #[allow(unsafe_code)]
 mod footer;
+pub use footer::draw_options;
 pub mod moves;
 pub mod options;
 #[cfg(test)]

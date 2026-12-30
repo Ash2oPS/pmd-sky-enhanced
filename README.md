@@ -16,6 +16,7 @@ Ouvrir **Options Enhanced** avec **L3 + R3** ou **F1** sur Windows. Dans **Visue
 
 - **Portraits** propose **Origine**, **Compléter** pour ajouter uniquement les expressions manquantes et **Pack** pour privilégier les dessins installés.
 - **Sprites** propose **Origine** ou **Pack**, indépendamment des portraits.
+- **Crédits des artistes** affiche les noms publics des auteurs des portraits et des animations installés. Utiliser les flèches pour changer de page et **B** pour revenir. La [préparation des crédits](docs/experiments/GFX-027-credits.md) utilise l’annuaire fourni avec les dessins.
 - Confirmer avec **A** ou **Entrée**. Les deux réglages restent indépendants des sauvegardes. Remettre les deux sur **Origine** pour désactiver le pack sans le supprimer.
 
 Le [guide du pack](docs/experiments/GFX-026-visuels.md) décrit les sources, la préparation hors ligne, les mises à jour et les limites du rendu.

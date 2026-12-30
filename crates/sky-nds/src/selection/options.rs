@@ -71,6 +71,22 @@ pub struct Panel {
 }
 
 impl Panel {
+    /// Only the optional host text fallback for names outside the EU
+    /// alphabet may replace a row, and only while credits are visible.
+    pub fn credit_strip(&mut self, row: usize, pixels: &[u32]) -> bool {
+        const W: usize = 1008;
+        const H: usize = 72;
+        if self.sheet != Sheet::Credits || row >= 5 || pixels.len() != W * H {
+            return false;
+        }
+        let y = Sheet::Credits.lines()[row] + 25 - H / 2;
+        for (i, scan) in pixels.as_chunks::<W>().0.iter().enumerate() {
+            let start = (y + i) * BOTTOM_WIDTH + 116;
+            self.pixels[start..start + W].copy_from_slice(scan);
+        }
+        true
+    }
+
     pub fn new(machine: &Machine) -> Option<Self> {
         Some(Self {
             font: font(machine)?,

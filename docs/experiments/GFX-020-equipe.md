@@ -1,5 +1,7 @@
 # GFX-020 · Essayer les formes supplémentaires dans le premier donjon
 
+**Crédits des packs.** Pour [résoudre les pseudonymes publics](GFX-027-credits.md), garder `credit_names.txt` à la racine de la source, à côté de `portrait` et `sprite`. Les fichiers de crédits individuels restent nécessaires.
+
 **Résultat du 29 décembre 2026.** Le lecteur Android compilé sur Windows affiche des portraits et des animations de test sur les deux membres du groupe. Les [quinze formes](../features/FAMILLES.md) ont une clé visuelle distincte. L'essai porte sur des motifs synthétiques. Aucun dessin de ces personnages n'est fourni avec le projet. La cartouche, les statistiques, les noms et la progression restent ceux de la partie initiale.
 
 ## Préparer une équipe

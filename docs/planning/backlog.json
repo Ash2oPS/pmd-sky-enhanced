@@ -7236,6 +7236,47 @@
       "features": []
     },
     {
+      "id": "GFX-027",
+      "title": "Nommer les artistes des portraits et des animations installés",
+      "description": "Associer les crédits des éléments retenus à leurs pseudonymes publics pour le menu des visuels.",
+      "objective": "Retrouver les contributions de chaque artiste dans les packs du lecteur sans publier d’identifiant de compte ni de coordonnées.",
+      "priority": "P1",
+      "status": "DONE",
+      "milestone": "M00",
+      "dependencies": [
+        "GFX-026"
+      ],
+      "domain": "Rendu et composition",
+      "prerequisites": "Convertisseurs locaux, catalogue des noms et écran des crédits des options graphiques.",
+      "approach": "Lire l’annuaire local et les contributions actives, conserver les sources intactes, produire un index par catégorie et contrôler son rendu.",
+      "files": [
+        "tools/art",
+        "apps/desktop-player",
+        "crates/sky-nds/src/selection",
+        "tools/android/tests/OptionsPaintCheck.java"
+      ],
+      "complexity": "M",
+      "uncertainty": "medium",
+      "risks": "Homonymes, contributions remplacées, alias, nom absent ou non représentable par la police de la cartouche.",
+      "performance": "Résoudre les noms à la conversion. Rendre les textes à chaque changement de page, hors simulation.",
+      "acceptance": "Noms des contributions retenues sur les deux types de fichiers. Provenance et binaires conservés. Accès par les options graphiques et variantes historiques testées.",
+      "validation": "Contrôler les entrées retenues et exclues, les alias, le nom sans équivalent latin, les contacts, les absences et la pagination.",
+      "evidence": "Conversion de test puis navigation dans un pack installé en laboratoire, sans téléchargement ni installation sur appareil.",
+      "proofs": [
+        "docs/experiments/GFX-027-credits.md"
+      ],
+      "docs": [
+        "docs/architecture/UI.md",
+        "docs/experiments/GFX-020-equipe.md"
+      ],
+      "sections": [
+        6,
+        9,
+        11
+      ],
+      "features": []
+    },
+    {
       "id": "GFX-021",
       "title": "Vérifier les visuels fournis des quinze nouvelles formes",
       "description": "Contrôler les silhouettes, expressions et mouvements de chaque forme en donjon.",

@@ -3,6 +3,9 @@ use super::{BACKGROUND, FOOTER_HEIGHT};
 use std::{io, ptr};
 use windows_sys::{Win32::Graphics::Gdi::*, core::w};
 
+mod credits;
+pub use credits::draw_options;
+
 struct Object(HGDIOBJ);
 struct Context(HDC);
 impl Drop for Object {

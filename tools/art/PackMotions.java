@@ -74,7 +74,8 @@ public final class PackMotions {
             return 2;
         }
         try {
-            Path sprites = PackFaces.local(args[0]).resolve("sprite");
+            Path root = PackFaces.local(args[0]);
+            Path sprites = root.resolve("sprite");
             PackFaces.inspect(sprites, true, false);
             var groups = PackFaces.catalog(PackFaces.local(args[1]));
             Summary result = new Summary();
@@ -83,10 +84,12 @@ public final class PackMotions {
                 put(pack, ByteBuffer.allocate(4));
                 PackFaces.attribution(report, "SKYMOTN1 local sprite credits",
                         "motions and trimming fully transparent margins", flags.contains("--modified"));
+                var credits = new PackFaces.Credits(root, report);
                 for (var rows : groups.values()) {
-                    group(sprites, rows, pack, report, result, flags.contains("--team"));
+                    group(sprites, rows, pack, credits, result, flags.contains("--team"));
                 }
                 require(result.count > 0, "No supported animations found.");
+                credits.finish();
                 result.bytes = pack.position();
                 require(pack.size() == result.bytes, "Unexpected file size.");
                 pack.position(8);
@@ -297,7 +300,7 @@ public final class PackMotions {
     }
 
     private static void group(Path sprites, List<PackFaces.Row> rows, FileChannel pack,
-            FileChannel report, Summary result, boolean team) throws IOException {
+            PackFaces.Credits credits, Summary result, boolean team) throws IOException {
         rows.sort(Comparator.comparingInt(PackFaces.Row::rank).reversed());
         Map<Integer, Choice> winners = new TreeMap<>();
         Map<Integer, Integer> first = new HashMap<>();
@@ -313,7 +316,7 @@ public final class PackMotions {
                 Integer prior = first.putIfAbsent(44 * row.rank() + index, row.line());
                 if (prior != null) {
                     result.ties++;
-                    PackFaces.note(report, "Tie for index " + index + " at rank " + row.rank()
+                    credits.notice("Tie for index " + index + " at rank " + row.rank()
                             + ". Catalog row " + prior + " precedes row " + row.line() + ".\n");
                 }
                 // Validate lower-ranked input too. Never retain all sheets in memory.
@@ -328,14 +331,19 @@ public final class PackMotions {
         }
         for (var row : rows) {
             StringBuilder kept = new StringBuilder();
+            Set<String> retained = new HashSet<>();
             for (Choice chosen : winners.values()) {
                 if (chosen.row != row) continue;
+                // A CopyOf keeps both the animation declaration and the source sheet.
+                retained.add(chosen.animation.name.toLowerCase(Locale.ROOT));
+                retained.add(chosen.source.name.toLowerCase(Locale.ROOT));
+                retained.add("animdata.xml");
                 if (kept.isEmpty()) kept.append(" AnimData.xml");
                 kept.append("\nIndex ").append(chosen.animation.index).append(" (")
                         .append(chosen.animation.name).append(")");
                 for (String suffix : SUFFIX) kept.append(' ').append(chosen.source.name).append(suffix);
             }
-            if (!kept.isEmpty()) PackFaces.provenance(report, sprites, row, kept.toString());
+            if (!kept.isEmpty()) credits.source(sprites, row, kept.toString(), retained);
         }
         for (Choice chosen : winners.values()) {
             require(++result.count <= LIMIT, "More than 20000 animations.");

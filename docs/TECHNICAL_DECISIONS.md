@@ -4,6 +4,8 @@
 
 ## Conditions éliminatoires
 
+Pour les [crédits des visuels](experiments/GFX-027-credits.md), résoudre les noms lors de la conversion locale. Un artiste intervient sur les dessins conservés pour une catégorie donnée. Préserver la provenance complète et lire uniquement les éléments d’affichage dans le menu. Exclure les coordonnées et identifiants de compte du texte présenté.
+
 Pour le [temps réel des donjons](experiments/QOL-005-temps-reel.md), distinguer les occasions d’agir, la commande du joueur et la résolution de l’action. Une attente autonome rend la main aux autres acteurs sans choisir le repos du meneur. Ne pas simuler B + A en boucle. Garder les gestes, les menus, les collisions, les effets de combat et la sauvegarde sous le contrôle du programme. Une échéance de présentation ou une seconde de veille n’ajoute aucune occasion d’agir.
 
 Pour les [sauvegardes du lecteur](architecture/SAVE_SLOTS.md#catalogue-du-lecteur), séparer choix de partie et choix du jeu. Charger une génération vérifiée dans une machine vierge. Inventorier et afficher sans exécuter de pas. En cas de retour, attendre le menu d’origine et la fin des écritures. Toute copie doit conserver sa source. Un échec de lecture ne vaut jamais permission de recommencer à zéro.
