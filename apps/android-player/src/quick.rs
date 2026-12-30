@@ -1,4 +1,4 @@
-//! Right trigger input and the separately cached upper-screen overlay.
+//! Motion, trigger inputs and the separately cached upper-screen overlay.
 use super::{
     BAD_ARGUMENT, ENGINE, JNIEnv, MANAGED_EXCEPTION, Machine, guarded, jclass, jint, jintArray,
     jlong, player,
@@ -11,6 +11,10 @@ use sky_nds::{
 pub const ENABLE: jint = 16;
 pub const RESERVE: jint = 32;
 pub const REALTIME: jint = 64;
+// Alongside the presentation flags, only for live frames. Signed X/Y
+// bytes use screen coordinates. Keep the low byte and all DS keys intact.
+const DASH: jint = 1 << 24;
+pub const MOTION: jint = 0xffff << 8 | DASH;
 const HELD: jint = 1 << 12;
 const PRESS: jint = 1 << 13;
 const CANCEL: jint = 1 << 17;
@@ -35,6 +39,14 @@ impl Controls {
 }
 
 pub fn valid(keys: jint, flags: jint) -> bool {
+    if flags & MOTION != 0 {
+        let (x, y, _) = motion(flags);
+        // Signed bytes rounded independently can exceed radius 127 by
+        // less than one unit. Reject out-of-range or overdriven vectors.
+        if flags & REALTIME == 0 || i32::from(x).pow(2) + i32::from(y).pow(2) >= 128 * 128 {
+            return false;
+        }
+    }
     if flags & ENABLE == 0 {
         return flags & (RESERVE | REALTIME) == 0 && (0..4096).contains(&keys);
     }
@@ -47,6 +59,11 @@ pub fn valid(keys: jint, flags: jint) -> bool {
         && ((keys >> SLOT) & 7) <= 4
         && (keys & CANCEL == 0 || keys >> 12 == CANCEL >> 12)
 }
+
+pub fn motion(flags: jint) -> (i8, i8, bool) {
+    ((flags >> 8) as i8, (flags >> 16) as i8, flags & DASH != 0)
+}
+
 pub fn gesture(keys: jint) -> Gesture {
     Gesture {
         held: keys & HELD != 0,
@@ -125,6 +142,24 @@ unsafe extern "system" fn Java_org_skyfoundation_player_PlayerActivity_moves(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn analog_axes_and_dash_require_live_mode_and_keep_the_move_word() {
+        let axes = (0xa6 << 8) | (0x5a << 16) | DASH;
+        let keys = PRESS | HELD | (2 << SLOT) | 16;
+        assert_eq!(motion(axes), (-90, 90, true));
+        assert_eq!(motion(ENABLE | REALTIME | 3), (0, 0, false));
+        assert!(!valid(keys, ENABLE | 3 | axes));
+        for layout in [0, 3] {
+            let flags = ENABLE | REALTIME | layout;
+            assert!(valid(keys, flags | axes));
+            assert!(valid(keys, flags | 0x8100));
+            assert!(!valid(keys, flags | 0x7f7f00));
+            assert!(!valid(keys, flags | 0x8000));
+            assert!(!valid(keys, flags | 0x800000));
+            assert_eq!(gesture(keys).slot, Some(1));
+        }
+    }
+
     #[test]
     fn move_words_require_explicit_gameplay_and_valid_edges() {
         assert!(valid(4095, 0));

@@ -840,6 +840,7 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
                     if (shortcuts) {
                         keys |= diamond.sample(input.moves());
                         flags |= diamond.flags(keys, live);
+                        if (live) flags |= input.motion();
                     }
                     if (done || generation != epoch) return;
                     int frames = frame(handle, keys, PlayerInput.x(state), PlayerInput.y(state),

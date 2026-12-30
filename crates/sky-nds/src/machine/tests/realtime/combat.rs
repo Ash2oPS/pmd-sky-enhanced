@@ -39,7 +39,10 @@ fn battle(dodge: bool, hold: bool) -> (u16, u16, u16) {
         step(&mut m, &mut c, 0, BLANK);
     }
     if dodge {
-        step(&mut m, &mut c, 128, BLANK);
+        let id = half(floor(&m), ENTITY + 0x26);
+        let (x, y) = c.center(0, id).unwrap();
+        advance(&mut m, &mut c, 5, 128, BLANK);
+        assert_eq!(c.center(0, id), Some((x, y + 10)));
     }
     let mut released = None;
     let mut maximum = 0;
@@ -59,10 +62,14 @@ fn battle(dodge: bool, hold: bool) -> (u16, u16, u16) {
             println!(
                 "dodge={dodge} hold={hold} remaining={maximum} release={released:?} impact_cost_at={i} leader_hp={final_hp} ally_hp={partner_hp}"
             );
-            assert!(released.is_some() && maximum >= 22);
+            assert!(released.is_some() && maximum + usize::from(dodge) * 5 >= 22);
             assert_eq!(cost, 1);
             assert_eq!(m.revision(), rev);
-            assert_eq!(hero(d)[0] != before[0], dodge);
+            assert_eq!(
+                hero(d)[0],
+                before[0],
+                "the dodge must stay in the same cell"
+            );
             assert!(partner_hp >= ally);
             if dodge {
                 assert!(u32::from(final_hp) >= before[1]);

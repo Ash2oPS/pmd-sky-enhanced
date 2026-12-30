@@ -36,7 +36,7 @@ pub(super) fn resident(h: &Hardware, pc: u32) -> bool {
 pub(super) struct Floor {
     address: u32,
     place: u16,
-    leader: usize,
+    pub(super) leader: usize,
     id: u16,
 }
 
@@ -76,7 +76,7 @@ fn tile(packed: u32) -> (i32, i32) {
 }
 
 // Native screen coordinates, starting south then southeast.
-fn step((x, y): (i32, i32), facing: u8) -> (i32, i32) {
+pub(super) fn step((x, y): (i32, i32), facing: u8) -> (i32, i32) {
     const DIRECTIONS: [(i32, i32); 8] = [
         (0, 1),
         (1, 1),
@@ -215,6 +215,42 @@ impl<'a> Room<'a> {
         self.actor(self.address + (ENTITY + index * SIZE) as u32)
     }
 
+    pub fn location(&self, index: usize) -> (i32, i32) {
+        tile(word(self.data, ENTITY + index * SIZE + 4))
+    }
+
+    pub fn steering(&self, floor: Floor) -> bool {
+        let m = &self.data[INFO + floor.leader * STRIDE..];
+        // Never project an escape during a forced action, sleep, bind,
+        // confusion or fear. The native status handler keeps its input.
+        self.data[6..9] == [0; 3]
+            && m[0] & 0x23 == 0
+            && [0x14, 0x1b, 0x27, 0x5b].iter().all(|i| m[0xa9 + i] == 0)
+            && m[0x154] == 0
+            && m[0x170] == 0
+    }
+
+    pub fn ground(&self, p: (i32, i32)) -> bool {
+        cell_at(p).is_some_and(|at| half(self.data, at) & 3 == 1)
+    }
+
+    pub fn passable(&self, p: (i32, i32)) -> bool {
+        let Some(at) = cell_at(p) else { return false };
+        let occupant = word(self.data, at + 12);
+        self.ground(p)
+            && (occupant == 0
+                || self
+                    .actor(occupant)
+                    .is_some_and(|a| a.index < 4 && self.data[INFO + STRIDE * a.index + 6] == 0))
+    }
+
+    pub fn opponent(&self, p: (i32, i32), foe: usize, id: u16) -> bool {
+        let m = &self.data[INFO + STRIDE * foe..];
+        m[6..10] == [1, 0, 0, 0]
+            && m[0x100] == 0
+            && self.visible_from(p, foe, id, word(self.data, ENTITY + SIZE * foe + 4))
+    }
+
     pub fn action_offset(&self, index: usize) -> usize {
         (self.address - MAIN) as usize + INFO + STRIDE * index + 0x4a
     }
@@ -252,6 +288,10 @@ impl<'a> Room<'a> {
     // Use the ordinary room and corridor sight rules. A hidden foe must not
     // change the follower's route, even when its AI has selected an attack.
     fn seen_from(&self, p: (i32, i32), foe: usize, intent: Intent) -> bool {
+        self.visible_from(p, foe, intent.id, intent.origin)
+    }
+
+    fn visible_from(&self, p: (i32, i32), foe: usize, id: u16, origin: u32) -> bool {
         let enemy = &self.data[ENTITY + foe * SIZE..];
         let info = &self.data[INFO + foe * STRIDE..];
         if enemy[0x20] != 1
@@ -259,12 +299,12 @@ impl<'a> Room<'a> {
             || info[0xa9 + 0x46] != 0
             || info[0x170] != 0
             || (info[0x172] != 0 && info[0x174] != 0)
-            || !self.present(foe, intent.id)
-            || word(enemy, 4) != intent.origin
+            || !self.present(foe, id)
+            || word(enemy, 4) != origin
         {
             return false;
         }
-        let Some(cell) = cell_at(tile(intent.origin)) else {
+        let Some(cell) = cell_at(tile(origin)) else {
             return false;
         };
         let Some(from) = cell_at(p) else { return false };
@@ -274,7 +314,7 @@ impl<'a> Room<'a> {
             n @ 1..=4 => i32::from(n),
             _ => return false,
         };
-        let (x, y) = tile(intent.origin);
+        let (x, y) = tile(origin);
         same_room || (p.0 - x).abs().max((p.1 - y).abs()) <= range
     }
 
@@ -292,7 +332,7 @@ impl<'a> Room<'a> {
 
     // Keep an ordinary follower from stepping straight into a telegraphed
     // lane. Do not divert forced movement or stop a teammate escaping one.
-    pub fn walks_into(&self, actor: &Actor, foe: usize, intent: Intent) -> bool {
+    fn follower(&self, actor: &Actor) -> Option<u8> {
         let ally = &self.data[INFO + actor.index * STRIDE..];
         if actor.index >= 4
             || actor.leader
@@ -305,12 +345,59 @@ impl<'a> Room<'a> {
             || ally[0x154] != 0
             || ally[0x4c] >= 8
         {
-            return false;
+            return None;
         }
+        Some(ally[0x4c])
+    }
+
+    pub fn walks_into(&self, actor: &Actor, foe: usize, intent: Intent) -> bool {
+        let Some(facing) = self.follower(actor) else {
+            return false;
+        };
         let p = tile(word(self.data, ENTITY + actor.index * SIZE + 4));
         self.seen_from(p, foe, intent)
             && !intent.covers(p, self.data)
-            && intent.covers(step(p, ally[0x4c]), self.data)
+            && intent.covers(step(p, facing), self.data)
+    }
+
+    // Divert an ordinary follower only within the same room and onto
+    // unobstructed floor. Never choose a different exit, item or trap.
+    pub fn flank(
+        &self,
+        actor: &Actor,
+        leader: (i32, i32),
+        timers: &[super::Timer; ACTORS],
+    ) -> Option<u8> {
+        self.follower(actor)?;
+        let p = self.location(actor.index);
+        let area = self.data[cell_at(p)? + 7];
+        if area >= 32 {
+            return None;
+        }
+        let cost = |(x, y): (i32, i32)| (x - leader.0).pow(2) + (y - leader.1).pow(2);
+        [0, 2, 4, 6]
+            .into_iter()
+            .filter_map(|dir| {
+                let q = step(p, dir);
+                let at = cell_at(q)?;
+                if q == leader
+                    || !self.ground(q)
+                    || self.data[at + 7] != area
+                    || word(self.data, at + 12) != 0
+                    || word(self.data, at + 16) != 0
+                    || cost(q) > cost(p) + 1
+                    || timers.iter().enumerate().any(|(i, t)| {
+                        t.intent.is_some_and(|intent| {
+                            self.seen_from(p, i, intent) && intent.covers(q, self.data)
+                        })
+                    })
+                {
+                    return None;
+                }
+                Some((cost(q), dir))
+            })
+            .min()
+            .map(|(_, dir)| dir)
     }
     pub fn present(&self, index: usize, id: u16) -> bool {
         self.member(index).is_some_and(|p| p.id == id)

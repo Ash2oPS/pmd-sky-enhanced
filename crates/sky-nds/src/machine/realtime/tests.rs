@@ -291,6 +291,21 @@ fn only_a_clear_and_visible_attack_lane_can_stop_a_follower() {
         d.walks_into(&d.member(0).unwrap(), 4, threat)
     };
     assert!(threatened(&m));
+    // The safe flank is chosen only if it stays in the room and clear of
+    // occupants, floor items and every currently visible attack.
+    let side = BASE + 0x40e0 + (7 * 56 + 10) * 20;
+    let flank = |m: &Machine| {
+        let d = Room::read(&m.hw.mem.bytes).unwrap();
+        let mut timers = [Timer::default(); ACTORS];
+        timers[4].intent = d.intent(&m.hw, 4);
+        d.flank(&d.member(0).unwrap(), (10, 8), &timers)
+    };
+    m.hw.mem.store::<2>(side, 1);
+    assert_eq!(flank(&m), Some(6));
+    m.hw.mem.store::<4>(side + 16, 1);
+    assert_eq!(flank(&m), None);
+    m.hw.mem.store::<4>(side + 16, 0);
+    m.hw.mem.store::<2>(side, 0);
     for (offset, change) in [
         (middle, 0),
         (middle + 12, 1),

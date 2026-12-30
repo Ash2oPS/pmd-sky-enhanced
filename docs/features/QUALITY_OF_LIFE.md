@@ -1,6 +1,8 @@
 # Rythme des donjons, raccourcis de capacités, textes et cinématiques
 
-Le [temps réel](../experiments/QOL-005-temps-reel.md) est facultatif. En pause, choisir « Rythme en donjon » puis valider. La valeur demandée est mémorisée même hors donjon. Les dialogues, l’exploration en ville et les menus conservent leurs commandes. La préparation d’une attaque en ligne laisse au joueur le temps de changer de case. Son partenaire évite de s’avancer dans une trajectoire connue lorsqu’il peut attendre.
+Le [temps réel](../experiments/QOL-005-temps-reel.md) est facultatif. En pause, choisir « Rythme en donjon » puis valider. Le lecteur mémorise le choix. Les dialogues, la ville et les menus conservent leurs commandes.
+
+En [course libre](../experiments/QOL-006-course.md), incliner le stick gauche pour doser la vitesse et le relâcher pour s’arrêter. A permet de frapper en courant. La gâchette gauche ou C donne une courte ruée dans la direction du déplacement. La ruée ne rend pas invulnérable. Pour éviter une frappe annoncée, quitter sa trajectoire avant l’impact. Le partenaire peut contourner la zone dangereuse dans la même salle ou attendre. R2 ouvre toujours le losange.
 
 **Spécification fonctionnelle · §§11, 12, 18 à 20.** Le [losange des capacités](../experiments/QOL-004-losange.md) a été éprouvé dans le premier donjon et pendant la rencontre sur la plage. L’accélération de texte et le passage de scène restent à qualifier.
 

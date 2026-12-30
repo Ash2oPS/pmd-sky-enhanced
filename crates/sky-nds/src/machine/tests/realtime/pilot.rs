@@ -154,18 +154,21 @@ fn observe_route(run: Route, mut observe: impl FnMut(&Machine)) -> Machine {
             }
             let to_stairs = index(stairs).is_some() && stairs != (0, 0);
             let age = f - last_input;
-            if free && age >= 4 {
+            if free {
                 if let Some(q) = foe.filter(|q| distance(p, *q) == 1) {
                     let k = dir(p, q);
-                    if d[MON + 0x4c] as usize != k {
-                        input = 2048 | KEYS[k];
-                    } else if d[MON + MOVES + 6] > 0 {
-                        g = Gesture {
-                            slot: Some(0),
-                            ..OPEN
-                        };
-                    } else {
-                        input = 1;
+                    // Release the previous button before the next edge.
+                    if age >= 4 {
+                        if d[MON + 0x4c] as usize != k {
+                            input = 2048 | KEYS[k];
+                        } else if d[MON + MOVES + 6] > 0 {
+                            g = Gesture {
+                                slot: Some(0),
+                                ..OPEN
+                            };
+                        } else {
+                            input = 1;
+                        }
                     }
                 } else if to_stairs && p != stairs {
                     input = route(d, p, stairs).unwrap_or(1);
@@ -177,6 +180,16 @@ fn observe_route(run: Route, mut observe: impl FnMut(&Machine)) -> Machine {
                 if f - since > 670 && f % 260 < 12 {
                     input = KEYS[((f / 260) % 8) as usize];
                 }
+                // Aim at the next waypoint from the actual body position.
+                // In a bend, a single digital pulse no longer completes a step.
+                if let Some(k) = KEYS.iter().position(|key| *key == input)
+                    && let Some((x, y)) = c.center(0, half(d, ENTITY + 0x26))
+                {
+                    let (tx, ty) = stepdir(p, k);
+                    let (dx, dy) = (24 * tx + 12 - x, 24 * ty + 12 - y);
+                    let radius = (dx * dx + dy * dy).isqrt().max(1);
+                    c.set_motion((dx * 127 / radius) as i8, (dy * 127 / radius) as i8, false);
+                }
             } else if !free && age >= 31 && (modal || d[0x1a21c + 0x20] != 3) {
                 input = if f - since > 1600 && f % 320 < 60 {
                     2
@@ -184,7 +197,11 @@ fn observe_route(run: Route, mut observe: impl FnMut(&Machine)) -> Machine {
                     1
                 };
             }
-            assert!(f - since <= 6000, "stalled floor");
+            assert!(
+                f - since <= 6000,
+                "stalled at floor {} after {moves} moves and {skills} skills",
+                d[0x749]
+            );
         } else if place != 0 && f - start > 600 {
             if f - since > 2000 {
                 exited = true;

@@ -144,6 +144,8 @@ impl Moves {
             return Err("no current output".into());
         }
         let (sample, pad, guide) = inputs.sample_with_moves();
+        let (x, y, dash) = inputs.sample_motion();
+        self.controller.set_motion(x, y, dash);
         let gesture = self.combine(pad);
         self.controller.frame(
             machine,

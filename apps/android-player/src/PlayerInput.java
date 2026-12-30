@@ -15,14 +15,17 @@ final class PlayerInput {
     private static final int RIGHT = 16, LEFT = 32, UP = 64, DOWN = 128;
     // Extension to the 12 DS bits in the engine's key word, never in the touch word.
     private static final int HELD = 1 << 12, EDGE = 1 << 13, SLOT_SHIFT = 14, CANCEL = 1 << 17;
+    // Bits 8..23 of the JNI flags word are signed X and Y. Bit 24 is L2.
+    private static final int DASH = 1 << 24;
 
     private static final class Pad {
         int keys, hat, stick, pulse;
         int look, axisX = MotionEvent.AXIS_Z, axisY = MotionEvent.AXIS_RZ;
         boolean configured;
-        float flat;
-        InputDevice.MotionRange trigger, gas;
-        boolean r2Key, r2Axis;
+        float flat, dead = 7849f / 32767f;
+        InputDevice.MotionRange trigger, gas, leftTrigger, brake;
+        int motion;
+        boolean r2Key, r2Axis, l2Key, l2Axis, dashTap, blockDash, blockMotion;
         long faceTime;
         int face;
 
@@ -35,6 +38,14 @@ final class PlayerInput {
             if (d == null) return;
             trigger = d.getMotionRange(MotionEvent.AXIS_RTRIGGER);
             gas = d.getMotionRange(MotionEvent.AXIS_GAS);
+            leftTrigger = d.getMotionRange(MotionEvent.AXIS_LTRIGGER);
+            brake = d.getMotionRange(MotionEvent.AXIS_BRAKE);
+            InputDevice.MotionRange lx = d.getMotionRange(MotionEvent.AXIS_X);
+            InputDevice.MotionRange ly = d.getMotionRange(MotionEvent.AXIS_Y);
+            if (centered(lx) && centered(ly)) {
+                float zone = Math.max(lx.getFlat(), ly.getFlat());
+                if (Float.isFinite(zone)) dead = Math.max(dead, Math.min(.45f, zone));
+            }
             InputDevice.MotionRange x = d.getMotionRange(axisX), y = d.getMotionRange(axisY);
             // Some external pads declare centred RX/RY instead of Z/RZ.
             // Never use a one-sided trigger as an alternate stick.
@@ -60,6 +71,14 @@ final class PlayerInput {
         }
 
         boolean held() { return r2Key || r2Axis; }
+
+        void dash(boolean key, boolean axis) {
+            boolean previous = l2Key || l2Axis;
+            l2Key = key;
+            l2Axis = axis;
+            if (!key && !axis) blockDash = false;
+            else if (!previous && !blockDash) dashTap = true;
+        }
     }
 
     private final SparseArray<Pad> pads = new SparseArray<>();
@@ -70,12 +89,13 @@ final class PlayerInput {
     private volatile int look;
     private Pad owner;
     private long armedAt, releasedAt;
-    private int pendingMoves, sampledMoves;
+    private int pendingMoves, sampledMoves, sampledMotion;
 
     int look() { return look; }
 
     /** The engine reads this alongside the immediately preceding sample(). */
     synchronized int moves() { return sampledMoves; }
+    synchronized int motion() { return sampledMotion; }
 
     private void cancelMoves(Pad pad) {
         if (owner == null || owner != pad) return;
@@ -180,7 +200,7 @@ final class PlayerInput {
     synchronized void retainButtons() {
         for (int i = 0; i < pads.size(); ++i) {
             Pad pad = pads.valueAt(i);
-            int id = pads.keyAt(i), bits = pad.keys | (pad.r2Key ? HELD : 0);
+            int id = pads.keyAt(i), bits = pad.keys | (pad.r2Key ? HELD : 0) | (pad.l2Key ? DASH : 0);
             if (bits != 0) menuHeld.put(id, menuHeld.get(id) | bits);
         }
     }
@@ -198,7 +218,8 @@ final class PlayerInput {
     synchronized boolean menuButton(KeyEvent event, boolean modal) {
         if (!modal && menuHeld.size() == 0) return false;
         int code = event.getKeyCode();
-        int bit = code == KeyEvent.KEYCODE_BUTTON_R2 ? HELD : button(code);
+        int bit = code == KeyEvent.KEYCODE_BUTTON_R2 ? HELD
+                : code == KeyEvent.KEYCODE_BUTTON_L2 ? DASH : button(code);
         if (bit == 0) return false;
         int id = event.getDeviceId(), held = menuHeld.get(id);
         // A release may already be queued when the sheet opens. It can
@@ -219,10 +240,13 @@ final class PlayerInput {
     private void suspendAt(int i) {
         Pad pad = pads.valueAt(i);
         cancelMoves(pad);
-        if (!pad.r2Axis) pads.removeAt(i);
+        pad.blockMotion |= pad.motion != 0;
+        pad.blockDash = pad.l2Axis;
+        if (!pad.r2Axis && !pad.blockDash && !pad.blockMotion) pads.removeAt(i);
         else {
             pad.keys = pad.hat = pad.stick = pad.pulse = pad.look = pad.face = 0;
-            pad.r2Key = false;
+            pad.motion = 0;
+            pad.r2Key = pad.l2Key = pad.dashTap = false;
         }
     }
 
@@ -261,7 +285,8 @@ final class PlayerInput {
 
     synchronized boolean key(KeyEvent event) {
         int bit = button(event.getKeyCode());
-        if (bit == 0 && event.getKeyCode() != KeyEvent.KEYCODE_BUTTON_R2) return false;
+        boolean dash = event.getKeyCode() == KeyEvent.KEYCODE_BUTTON_L2;
+        if (bit == 0 && !dash && event.getKeyCode() != KeyEvent.KEYCODE_BUTTON_R2) return false;
         long time = event.getEventTime();
         if (!fresh(event)
                 || (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() != 0
@@ -269,6 +294,11 @@ final class PlayerInput {
         Pad pad = pad(event.getDeviceId());
         boolean pressed = event.getAction() == KeyEvent.ACTION_DOWN && !event.isCanceled();
         if (pressed) controller = event.getDeviceId();
+        if (dash) {
+            pad.dash(pressed, pad.l2Axis);
+            if (event.isCanceled()) pad.dashTap = false;
+            return true;
+        }
         if (bit == 0) {
             if (event.isCanceled()) cancelMoves(pad);
             trigger(pad, pressed, pad.r2Axis, time);
@@ -313,14 +343,29 @@ final class PlayerInput {
         return value >= (pad.r2Axis ? .45f : .65f);
     }
 
-    // R2 can change while a menu owns the controller. Track its physical
-    // level without arming a gesture or replaying an edge at resume.
+    private static boolean dashAxis(Pad pad, MotionEvent event, int history) {
+        float value = Math.max(pressure(event, MotionEvent.AXIS_LTRIGGER, history, pad.leftTrigger),
+                pressure(event, MotionEvent.AXIS_BRAKE, history, pad.brake));
+        return value >= (pad.l2Axis ? .45f : .65f);
+    }
+
+    private static int motionAxes(Pad pad, MotionEvent event) {
+        float x = event.getAxisValue(MotionEvent.AXIS_X), y = event.getAxisValue(MotionEvent.AXIS_Y);
+        float radius = (float) Math.sqrt(x * x + y * y);
+        if (!Float.isFinite(radius) || radius <= pad.dead) return 0;
+        float scale = 127f * Math.min(1f, (radius - pad.dead) / (1f - pad.dead)) / radius;
+        return ((Math.round(x * scale) & 255) << 8) | ((Math.round(y * scale) & 255) << 16);
+    }
+
+    // Track physical levels without arming a gesture on resume.
     synchronized void menuAxes(MotionEvent event) {
         if (event.getActionMasked() != MotionEvent.ACTION_MOVE) return;
         int id = event.getDeviceId();
         Pad pad = pad(id);
         if (!pad.configured) pad.configure(event.getDevice());
         pad.r2Axis = triggerAxis(pad, event, -1);
+        pad.l2Axis = pad.blockDash = dashAxis(pad, event, -1);
+        pad.blockMotion = motionAxes(pad, event) != 0;
     }
 
     synchronized boolean axes(MotionEvent event) {
@@ -343,6 +388,12 @@ final class PlayerInput {
         if ((hat != 0 && hat != pad.hat) || (stick != 0 && stick != pad.stick)) controller = id;
         pad.change(pad.keys, hat, stick);
         if (!pad.configured) pad.configure(event.getDevice());
+        int motion = motionAxes(pad, event);
+        if (motion == 0) pad.blockMotion = false;
+        if (!pad.blockMotion) {
+            if (motion != 0 && motion != pad.motion) controller = id;
+            pad.motion = motion;
+        }
         // Motion samples can be coalesced, including a complete quick press.
         int count = event.getHistorySize();
         for (int i = 0; i <= count; ++i) {
@@ -352,6 +403,9 @@ final class PlayerInput {
             boolean pressed = triggerAxis(pad, event, h);
             if (pressed && !pad.r2Axis) controller = id;
             trigger(pad, pad.r2Key, pressed, time);
+            boolean dash = dashAxis(pad, event, h);
+            if (dash && !pad.l2Axis) controller = id;
+            pad.dash(pad.l2Key, dash);
         }
         int next = pad.axisX < 0 ? 0 : PlayerCamera.stick(event.getAxisValue(pad.axisX),
                 event.getAxisValue(pad.axisY), pad.flat);
@@ -410,11 +464,21 @@ final class PlayerInput {
             c.virtualTap = c.tap = 0;
             if ((c.touch | c.virtualHeld) == 0) contacts[c.panel] = null;
         }
+        int best = 0, motion = 0, dash = 0;
         for (int i = 0; i < pads.size(); i++) {
             Pad pad = pads.valueAt(i);
             keys |= pad.keys | pad.hat | pad.stick | pad.pulse;
             pad.pulse = pad.face = 0;
+            int x = (byte) (pad.motion >> 8), y = (byte) (pad.motion >> 16);
+            int strength = x * x + y * y;
+            if (strength > best) {
+                motion = pad.motion;
+                best = strength;
+            }
+            if (!pad.blockDash && (pad.l2Axis || pad.l2Key || pad.dashTap)) dash = DASH;
+            pad.dashTap = false;
         }
+        sampledMotion = motion | dash;
         sampledMoves = pendingMoves;
         pendingMoves = 0;
         if (owner != null && owner.held()) sampledMoves |= HELD;

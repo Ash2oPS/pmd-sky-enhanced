@@ -5882,6 +5882,50 @@
       ]
     },
     {
+      "id": "QOL-006",
+      "title": "Piloter librement le meneur en temps réel",
+      "description": "Séparer la trajectoire, la ruée et les frappes des cases de l’étage dans le seul mode temps réel.",
+      "objective": "Changer immédiatement de direction, contourner un coup et frapper en courant sur les deux lecteurs.",
+      "priority": "P1",
+      "status": "REVIEW",
+      "milestone": "M11",
+      "dependencies": [
+        "QOL-005"
+      ],
+      "domain": "Ergonomie et commandes",
+      "prerequisites": "Course libre et ruée approuvées. Parcours de reprise et de combat de QOL-005.",
+      "approach": "Intégrer la vitesse analogique à chaque pas actif. Conserver les interactions de terrain du programme, vérifier les impacts et présenter les acteurs aux positions continues.",
+      "files": [
+        "crates/sky-nds",
+        "apps/android-player",
+        "apps/desktop-player",
+        "tools/android/tests"
+      ],
+      "complexity": "XL",
+      "uncertainty": "high",
+      "risks": "Écart entre position et impact, franchissement de mur, dérive du suivi, double dépense de PP et entrée résiduelle en menu.",
+      "performance": "Comparer les deux modes sur un parcours commun et vérifier un mouvement soutenu avec rendu.",
+      "acceptance": "Arrêt et virage entre deux centres, vitesse proportionnelle, ruée bornée, frappe mobile et évitement vérifiés en donjon. Les menus, la sauvegarde et le mode classique restent accessibles.",
+      "validation": "Contrôler directions, collisions, cibles, équipiers, raccourcis et changements de mode sur hôte, puis vérifier les commandes physiques sur Thor.",
+      "evidence": "Tests synthétiques et privés sur PC, rendu des deux dispositions, compilation des lecteurs et limites sur appareil.",
+      "proofs": [
+        "docs/experiments/QOL-006-course.md"
+      ],
+      "docs": [
+        "docs/architecture/INPUT.md",
+        "docs/architecture/SIMULATION.md",
+        "docs/features/QUALITY_OF_LIFE.md"
+      ],
+      "sections": [
+        11,
+        18,
+        20
+      ],
+      "features": [
+        "dungeon.realtime"
+      ]
+    },
+    {
       "id": "QOL-001",
       "title": "Déclencher les quatre capacités par raccourci",
       "description": "Étendre les contrôles du losange QOL-004 aux profils personnalisés, à la Thor et aux situations de jeu restantes.",

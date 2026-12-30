@@ -6,7 +6,7 @@ use crate::{
     memory::Memory,
 };
 
-pub(super) mod scene;
+pub(crate) mod scene;
 use scene::{Actor, Dungeon, Id, mapped};
 
 const GENERATE_FLOOR: u32 = 0x0233_b2bc;
@@ -235,6 +235,6 @@ impl Abilities {
 mod tests;
 
 #[cfg(test)]
-pub(super) fn scene_fixture() -> Memory {
+pub(crate) fn scene_fixture() -> Memory {
     tests::synthetic::fixture()
 }

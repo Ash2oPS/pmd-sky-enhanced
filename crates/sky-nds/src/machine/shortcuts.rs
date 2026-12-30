@@ -106,6 +106,7 @@ impl Layer {
 /// replay paths continue to use Machine::frame with the original DS sample.
 pub struct Shortcuts {
     catalog: Option<Catalog>,
+    motion: realtime::Stick,
     clock: Option<Box<realtime::Clock>>,
     armed: Option<Leader>,
     captured: u16,
@@ -130,6 +131,7 @@ impl Shortcuts {
     pub fn new(machine: &Machine) -> Self {
         Self {
             catalog: Catalog::new(&machine.hw.cart.bytes),
+            motion: realtime::Stick::default(),
             clock: None,
             armed: None,
             captured: 0,
@@ -145,9 +147,20 @@ impl Shortcuts {
         self.overlay
     }
 
+    /// One normalized sample, consumed once. Positive Y points down the screen.
+    /// Ordinary DS keys remain available to menus and to the classic mode.
+    pub fn set_motion(&mut self, x: i8, y: i8, dash: bool) {
+        self.motion = realtime::Stick { x, y, dash };
+    }
+
     #[cfg(test)]
     pub(super) fn charge(&self) -> Option<(u16, u64)> {
         self.clock.as_ref()?.charging()
+    }
+
+    #[cfg(test)]
+    pub(super) fn center(&self, index: usize, id: u16) -> Option<(i32, i32)> {
+        self.clock.as_ref()?.pixel(index, id)
     }
 
     /// Session preference, independent of the save slot and display layout.
@@ -165,6 +178,7 @@ impl Shortcuts {
 
     /// The caller also cancels its own key and pointer sources on focus loss.
     pub fn cancel(&mut self) {
+        self.motion = realtime::Stick::default();
         if let Some(clock) = &mut self.clock {
             clock.cancel();
         }
@@ -182,6 +196,7 @@ impl Shortcuts {
         gesture: Gesture,
         advance: impl FnOnce(&mut Machine, u16, Option<(u8, u8)>) -> Result<(), Stop>,
     ) -> Result<(), Stop> {
+        let stick = std::mem::take(&mut self.motion);
         let Some(mut clock) = self.clock.take() else {
             return self.step(machine, keys, point, gesture, advance);
         };
@@ -194,6 +209,13 @@ impl Shortcuts {
         let reopens = held && self.feedback == 0 && keys & FACES == 0 && gesture.slot.is_none();
         let paused =
             (self.armed.is_some() || gesture.pressed || reopens) && self.turn(machine).is_some();
+        let capture = gesture.cancelled
+            || gesture.pressed
+            || gesture.held
+            || gesture.slot.is_some()
+            || self.armed.is_some()
+            || point.is_some();
+        clock.sample(stick, capture);
         let keys = clock.prepare(machine, keys, paused);
         machine.a.clock = Some(clock);
         let frame = LiveStep(machine);

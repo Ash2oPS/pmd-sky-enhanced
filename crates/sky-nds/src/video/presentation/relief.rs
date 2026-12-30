@@ -31,6 +31,51 @@ pub(in crate::video) fn warning_sources(
     })
 }
 
+pub(in crate::video) fn motion_sources(
+    map: &crate::world::dungeon::Dungeon<'_>,
+    memory: &Memory,
+    contact: &mut super::Contact,
+) -> crate::video::motion::Sources {
+    let byte = |at| memory.byte(crate::video::memory::OBJ[0], at);
+    let mut sources = cast::identify_with(map, memory, |body, disk| {
+        if matches!(disk.attributes[2], 0x0dd4 | 0x0dd5)
+            && let Some(foot) = map.footing(body, disk, None, byte)
+            && foot.leader
+        {
+            contact.record(memory, body, disk, foot);
+        }
+    })
+    .map(|entry| {
+        entry
+            .filter(|s| matches!(s.layer, Layer::Body | Layer::Shadow) && s.id >> 63 == 1)
+            .map(|s| ((s.id >> 46) as u16, s.anchor))
+    });
+    // A spell may replace the ordinary body with up to five consecutive
+    // fragments. Translate its entire verified allocation as one pose.
+    let attrs =
+        std::array::from_fn(|i| std::array::from_fn(|n| super::half(&memory.oam, 8 * i + n * 2)));
+    // At attack start, OAM may still contain the last walking pose.
+    // Require unchanged resident texels and a proven handoff to the strike.
+    if let Some((body, disk, foot)) = contact.unchanged(memory)
+        && let Some((b, s)) = map.queued_attack(body, disk, foot, &attrs)
+        && sources[b].is_none()
+        && sources[s].is_none()
+    {
+        let identity = Some(((foot.id >> 46) as u16, (foot.x, foot.y)));
+        sources[b] = identity;
+        sources[s] = identity;
+    }
+    for member in 0..4 {
+        if let Some(strike) = map.strike(member, &attrs, byte) {
+            let foot = strike.foot;
+            let identity = Some(((foot.id >> 46) as u16, (foot.x, foot.y)));
+            sources[strike.body..strike.body + strike.count].fill(identity);
+            sources[strike.disk] = identity;
+        }
+    }
+    sources
+}
+
 pub(super) struct Relief {
     pub batch: Batch,
     samples: Vec<Sample>,
@@ -190,6 +235,13 @@ impl Relief {
                 brightness: profile.brightness,
             });
         self.cast = cast::identify(map, memory);
+        for (i, stamp) in self.cast.iter_mut().enumerate() {
+            if let Some(s) = stamp {
+                let (dx, dy) = memory.motion.offset(i);
+                s.anchor.0 += dx;
+                s.anchor.1 += dy;
+            }
+        }
         self.planes.prepare(memory);
         self.pending = true;
         self.consecutive = false;

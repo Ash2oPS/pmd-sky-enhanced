@@ -7,7 +7,7 @@ use crate::{
 use roster::{Form, roster};
 use std::io;
 
-mod abilities;
+pub(crate) mod abilities;
 mod encounters;
 mod faces;
 mod growth;

@@ -429,11 +429,17 @@ public final class ControllerCheck {
     }
 
     private static MotionEvent pressureEvent(int pad, float trigger, float gas, long time) {
+        return triggers(pad, trigger, gas, 0, 0, time);
+    }
+
+    private static MotionEvent triggers(int pad, float trigger, float gas, float left, float brake, long time) {
         MotionEvent.PointerProperties p = new MotionEvent.PointerProperties();
         p.id = 0;
         MotionEvent.PointerCoords c = new MotionEvent.PointerCoords();
         c.setAxisValue(MotionEvent.AXIS_RTRIGGER, trigger);
         c.setAxisValue(MotionEvent.AXIS_GAS, gas);
+        c.setAxisValue(MotionEvent.AXIS_LTRIGGER, left);
+        c.setAxisValue(MotionEvent.AXIS_BRAKE, brake);
         return MotionEvent.obtain(time, time, MotionEvent.ACTION_MOVE, 1,
                 new MotionEvent.PointerProperties[]{p}, new MotionEvent.PointerCoords[]{c},
                 0, 0, 1, 1, pad, 0, InputDevice.SOURCE_JOYSTICK, 0);
@@ -443,6 +449,78 @@ public final class ControllerCheck {
         MotionEvent e = pressureEvent(pad, trigger, gas, SystemClock.uptimeMillis());
         if (device != null) Shadow.<ShadowInputEvent>extract(e).setDevice(device);
         try { assertTrue(activity.dispatchGenericMotionEvent(e)); } finally { e.recycle(); }
+    }
+
+    private void analog(MotionEvent event) {
+        try { assertTrue(activity.dispatchGenericMotionEvent(event)); } finally { event.recycle(); }
+    }
+
+    @Test public void liveMovementKeepsAnalogAngleAndLeavesTheDsWordIntact() {
+        PlayerInput in = activity.input();
+        int source = InputDevice.SOURCE_JOYSTICK;
+        analog(event(7, source, MotionEvent.ACTION_MOVE, .1f, -.15f, 0, 0));
+        sample(0, 0);
+        assertEquals(0, in.motion());
+        analog(event(7, source, MotionEvent.ACTION_MOVE, .46f, -.22f, 0, 0));
+        sample(0, 0);
+        int slow = in.motion(), x = (byte) (slow >> 8), y = (byte) (slow >> 16);
+        assertTrue(y < 0 && x > -y && x < 64);
+        assertEquals(7, in.controller());
+        analog(event(8, source, MotionEvent.ACTION_MOVE, -1, 1, 0, 0));
+        sample(32 | 128, 0);
+        assertEquals(-90, (byte) (in.motion() >> 8));
+        assertEquals(90, (byte) (in.motion() >> 16));
+        reconnect(8);
+        sample(0, 0);
+        assertEquals(slow, in.motion());
+        open();
+        tap(1, KEYCODE_BUTTON_B);
+        analog(event(7, source, MotionEvent.ACTION_MOVE, .46f, -.22f, 0, 0));
+        sample(0, 0);
+        assertEquals(0, in.motion());
+        move(7, 0);
+        move(7, -1);
+        sample(64, 0);
+        assertEquals(-127, (byte) (in.motion() >> 16));
+        reconnect(7);
+        sample(0, 0);
+        assertEquals(0, in.motion());
+    }
+
+    @Test public void dashCoalescesL2AndBrakeWithoutChangingR2OrSurvivingPause() {
+        PlayerInput in = activity.input();
+        int dash = 1 << 24;
+        long start = SystemClock.uptimeMillis();
+        MotionEvent pulse = triggers(7, 0, 0, 1, 0, start);
+        pulse.addBatch(start + 1, new MotionEvent.PointerCoords[]{new MotionEvent.PointerCoords()}, 0);
+        analog(pulse);
+        sample(0, 0);
+        assertEquals(dash, in.motion());
+        sample(0, 0);
+        assertEquals(0, in.motion());
+        tap(7, KEYCODE_BUTTON_L2);
+        sample(0, 0);
+        assertEquals(dash, in.motion());
+        analog(triggers(7, .8f, 0, .65f, 0, start));
+        send(7, KEYCODE_BUTTON_L2, true);
+        sample(0, HELD | EDGE);
+        assertEquals(dash, in.motion());
+        send(7, KEYCODE_BUTTON_L2, false);
+        analog(triggers(7, 0, 0, 0, .45f, start));
+        sample(0, 0);
+        assertEquals(dash, in.motion());
+        open();
+        tap(1, KEYCODE_BUTTON_B);
+        analog(triggers(7, 0, 0, 0, 1, SystemClock.uptimeMillis()));
+        sample(0, 0);
+        assertEquals(0, in.motion());
+        move(7, 0);
+        analog(triggers(7, 0, 0, 0, 1, SystemClock.uptimeMillis()));
+        sample(0, 0);
+        assertEquals(dash, in.motion());
+        reconnect(7);
+        sample(0, 0);
+        assertEquals(0, in.motion());
     }
 
     @Test public void shortDigitalCombinationsKeepOneSlotAndTheOriginalDsSample() {

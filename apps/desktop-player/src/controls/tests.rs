@@ -18,6 +18,63 @@ fn setup() -> (Controls, Token) {
 }
 
 #[test]
+fn live_stick_keeps_angle_and_strength_without_changing_ds_keys() {
+    let (mut c, _) = setup();
+    c.pad(0, Some((0, 0, 7849)));
+    assert_eq!(c.sample_motion(), (0, 0, false));
+    c.pad(0, Some((0, 15000, 7000)));
+    let (x, y, dash) = c.sample_motion();
+    assert!(x > 0 && y < 0 && x > -y && x < 64 && !dash);
+    assert_eq!(c.sample().buttons, 0);
+    c.pad(1, Some((0, 0, 0)));
+    c.pad(1, Some((0, i16::MIN, i16::MAX)));
+    assert_eq!(c.sample_motion(), (-90, -90, false));
+    assert_eq!(c.sample().buttons, LEFT | UP);
+    c.pad(1, None);
+    assert_eq!(c.sample_motion(), (x, y, false));
+    c.pad(0, Some((0, 0, i16::MIN)));
+    assert_eq!(c.sample_motion(), (0, 127, false));
+    c.pad(0, None);
+    assert_eq!(c.sample_motion(), (0, 0, false));
+}
+
+#[test]
+fn dash_is_separate_from_start_and_rt_and_cannot_replay_after_focus_loss() {
+    let (mut c, t) = setup();
+    c.key(t, 0x2e << 16, true);
+    c.key(t, 0x2e << 16, false);
+    assert_eq!(c.sample().buttons, 0);
+    assert!(c.sample_motion().2);
+    assert!(!c.sample_motion().2);
+    c.key(t, 0x39 << 16, true);
+    assert_eq!(c.sample().buttons, 8);
+    assert!(!c.sample_motion().2);
+    c.key(t, 0x39 << 16, false);
+    for (pressure, active) in [(165, false), (166, true), (115, true), (114, false)] {
+        c.report(0, Some((0, 0, 0, 0, pressure)));
+        assert_eq!(c.sample_motion().2, active);
+        assert_eq!(c.sample_with_moves().1, Gesture::default());
+    }
+    c.report(0, Some((0, 12000, 0, 255, 255)));
+    assert!(c.sample_motion().2);
+    assert!(c.sample_with_moves().1.held);
+    c.key(t, 0x2e << 16, true);
+    c.focus(false);
+    c.focus(true);
+    c.key(t, (0x2e << 16) | (1 << 30), true);
+    for _ in 0..2 {
+        c.report(0, Some((0, 12000, 0, 0, 255)));
+        assert_eq!(c.sample_motion(), (0, 0, false));
+    }
+    c.pad(0, Some((0, 0, 0)));
+    c.report(0, Some((0, 32767, 0, 0, 255)));
+    assert_eq!(c.sample_motion(), (127, 0, true));
+    c.pad(0, None);
+    assert!(c.take_disconnect());
+    assert_eq!(c.sample_motion(), (0, 0, false));
+}
+
+#[test]
 fn options_chord_needs_two_fresh_clicks_on_the_same_pad() {
     let (mut c, _) = setup();
     c.pad(1, Some((0, 0, 0)));

@@ -92,11 +92,28 @@ impl Buttons {
 struct Pad {
     active: bool,
     trigger: bool,
+    motion_ready: bool,
+    dash_ready: bool,
+    motion: (i8, i8),
+    dash: bool,
     thumbs: bool,
     #[cfg(windows)]
     retry: u8,
     stick: u16,
     buttons: Buttons,
+}
+
+// XInput's recommended radial left-stick dead zone. Convert positive-up
+// to screen Y before quantizing, including the asymmetrical i16 minimum.
+fn motion_axes(x: i16, y: i16) -> (i8, i8) {
+    const DEAD: f32 = 7849.;
+    let (x, y) = (f32::from(x), -f32::from(y));
+    let radius = (x * x + y * y).sqrt();
+    if radius <= DEAD {
+        return (0, 0);
+    }
+    let scale = 127. * ((radius - DEAD) / (32767. - DEAD)).min(1.) / radius;
+    ((x * scale).round() as i8, (y * scale).round() as i8)
 }
 
 fn axis(v: i16, positive: u16, negative: u16, held: u16) -> u16 {
@@ -118,6 +135,8 @@ pub struct Controls {
     tokens: [Option<Token>; 2],
     down: u16,
     keyboard: Buttons,
+    dash_key: bool,
+    dash_tap: bool,
     chords: Chords,
     pads: [Pad; 4],
     active_pad: Option<usize>,
@@ -151,6 +170,8 @@ impl Controls {
         self.chords = Chords::default();
         self.down = 0;
         self.keyboard = Buttons::default();
+        self.dash_key = false;
+        self.dash_tap = false;
         self.pads = [Pad::default(); 4];
         self.unplugged = false;
         self.options = false;
@@ -182,6 +203,18 @@ impl Controls {
         }
         let scan = ((lparam >> 16) & 0x1ff) as u16;
         let repeat = lparam & (1 << 30) != 0;
+        // Physical C is free on both layouts. Space still means Start.
+        if scan == 0x2e {
+            if !pressed || !repeat {
+                if pressed && !self.dash_key {
+                    self.active_pad = None;
+                    self.chords.used(Source::Keys);
+                    self.dash_tap = true;
+                }
+                self.dash_key = pressed;
+            }
+            return true;
+        }
         if self.chords.key(scan, pressed, repeat) {
             if pressed && !repeat {
                 self.active_pad = None;
@@ -217,10 +250,14 @@ impl Controls {
     }
 
     pub fn pad_rt(&mut self, index: usize, state: Option<(u16, i16, i16, u8)>) {
+        self.report(index, state.map(|(bits, x, y, rt)| (bits, x, y, rt, 0)));
+    }
+
+    fn report(&mut self, index: usize, state: Option<(u16, i16, i16, u8, u8)>) {
         let Some(pad) = self.pads.get_mut(index) else {
             return;
         };
-        let Some((bits, x, y, pressure)) = state.filter(|_| self.focused) else {
+        let Some((bits, x, y, pressure, left)) = state.filter(|_| self.focused) else {
             self.chords.disconnect(index);
             if self.focused && self.active_pad == Some(index) {
                 self.unplugged = true;
@@ -240,6 +277,12 @@ impl Controls {
         // Match the Android thresholds on XInput's 0..=255 trigger range.
         let held = pressure >= if pad.trigger { 115 } else { 166 };
         let previous = std::mem::replace(&mut pad.trigger, held);
+        let motion = motion_axes(x, y);
+        let dash = left >= if pad.dash { 115 } else { 166 };
+        // A partly deflected stick may be neutral for DS buttons. Rearm
+        // the additional channels independently of the original controls.
+        pad.motion_ready |= motion == (0, 0);
+        pad.dash_ready |= left < 115;
         // A newly connected device must be neutral before it can confirm.
         if !pad.active {
             pad.active = next == 0 && !held && bits & THUMBS == 0;
@@ -250,9 +293,15 @@ impl Controls {
         pad.thumbs = thumbs;
         self.options |= pause;
         let edges = next & !pad.buttons.held;
-        if edges != 0 || held && !previous || pause {
+        let moved = pad.motion_ready && motion != (0, 0) && motion != pad.motion;
+        let dashed = pad.dash_ready && dash && !pad.dash;
+        if edges != 0 || held && !previous || pause || moved || dashed {
             self.active_pad = Some(index);
         }
+        if pad.motion_ready {
+            pad.motion = motion;
+        }
+        pad.dash = pad.dash_ready && dash;
         if edges != 0 {
             self.chords.used(Source::Pad(index));
         }
@@ -285,7 +334,7 @@ impl Controls {
                     continue;
                 }
                 let report = crate::xinput::state(i as u32);
-                self.pad_rt(i, report);
+                self.report(i, report);
                 if report.is_none() {
                     self.pads[i].retry = 59;
                 }
@@ -330,6 +379,23 @@ impl Controls {
 
     pub fn sample(&mut self) -> Sample {
         self.sample_with_moves().0
+    }
+
+    /// Sample alongside the DS word. Never combine X and Y across devices.
+    pub fn sample_motion(&mut self) -> (i8, i8, bool) {
+        let mut best = 0;
+        let mut axes = (0, 0);
+        let mut dash = std::mem::take(&mut self.dash_tap) || self.dash_key;
+        for pad in &self.pads {
+            let (x, y) = pad.motion;
+            let length = i32::from(x).pow(2) + i32::from(y).pow(2);
+            if length > best {
+                best = length;
+                axes = pad.motion;
+            }
+            dash |= pad.dash;
+        }
+        (axes.0, axes.1, dash)
     }
 
     /// Keep a shortcut and its ordinary DS sample on the same guest step.

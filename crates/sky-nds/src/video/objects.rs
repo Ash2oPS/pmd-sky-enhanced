@@ -104,7 +104,7 @@ pub(super) fn draw<const MIN_PRIORITY: u8>(
     mask: &mut [bool; WIDTH],
 ) -> u8 {
     let display = word(io, 0);
-    let oam = &memory.oam.as_chunks::<1024>().0[engine];
+    let oam = memory.motion.for_draw(&memory.oam, engine);
     // Trim only the disabled suffix. A double-size affine OBJ has both bits
     // set and still draws. Matrix parameters may live beyond the last OBJ.
     let entries = oam.as_chunks::<8>().0;

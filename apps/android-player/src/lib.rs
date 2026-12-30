@@ -296,6 +296,7 @@ unsafe extern "system" fn Java_org_skyfoundation_player_PlayerActivity_frame(
                     | quick::ENABLE
                     | quick::RESERVE
                     | quick::REALTIME
+                    | quick::MOTION
                     | saves::NOTICE)
                 != 0
             || (flags & (RELIEF | LOWER_MAP) != 0 && flags & 3 != 3)
@@ -350,6 +351,8 @@ unsafe extern "system" fn Java_org_skyfoundation_player_PlayerActivity_frame(
             let due = p.pacer.reserved_ns().ok_or(BAD_ARGUMENT)?;
             let live = flags & quick::REALTIME != 0;
             p.quick.moves.set_realtime(live);
+            let (x, y, dash) = quick::motion(flags);
+            p.quick.moves.set_motion(x, y, dash);
             p.visuals.refresh(&mut p.art, &mut p.stage);
             p.stage.observe_relief(flags & RELIEF != 0);
             p.stage

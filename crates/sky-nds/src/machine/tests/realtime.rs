@@ -9,6 +9,7 @@ use std::{env, path::PathBuf};
 mod combat;
 mod inputs;
 mod interruption;
+mod movement;
 mod parity;
 mod pilot;
 mod speed;

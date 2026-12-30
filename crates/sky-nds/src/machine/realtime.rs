@@ -1,5 +1,5 @@
-//! Optional dungeon scheduling. The cartridge still owns terrain, movement,
-//! tactics, item effects, combat, RNG, floor progression and native saves.
+//! Free dungeon motion and optional scheduling. The cartridge still owns
+//! occupancy, tactics, item effects, damage, RNG, floor progression and saves.
 #![forbid(unsafe_code)]
 
 use super::{Hardware, Machine, shortcuts};
@@ -9,6 +9,9 @@ use crate::{
 };
 
 mod dispatch;
+mod impact;
+mod motion;
+pub(super) use motion::Stick;
 mod room;
 #[cfg(test)]
 mod tests;
@@ -37,6 +40,8 @@ const PLAN: u32 = 0x0230_8d6c;
 const ENEMY_PLAN: u32 = 0x022e_cb40;
 const LOG_LOADED: u32 = 0x0234_c618;
 const LOG_PAUSE: u32 = 0x0234_c654;
+const WALK_FRAME: u32 = 0x0230_5be4;
+const SWING_TAIL: u32 = 0x0230_556c;
 const ACTORS: usize = 20;
 const WALK: u16 = 2;
 const MOVE: u16 = 21;
@@ -45,7 +50,16 @@ const ATTACK: u16 = 50;
 pub(super) fn boundary(pc: u32) -> bool {
     matches!(
         pc,
-        FRAME | AWAIT | DECIDED | ALLY | ENEMY | PLAN | EXECUTE | RECOVER | LOG_PAUSE
+        FRAME
+            | AWAIT
+            | DECIDED
+            | ALLY
+            | ENEMY
+            | PLAN
+            | EXECUTE
+            | RECOVER
+            | LOG_PAUSE
+            | impact::CHECK
     )
 }
 
@@ -56,9 +70,9 @@ pub(super) fn in_dungeon(machine: &Machine) -> bool {
 // Time is counted in active simulation frames, never in displayed frames or
 // wall-clock milliseconds. A blocking move animation consumes no reaction time.
 const ENTRY: u64 = 54;
-const STEP: u64 = 24;
+const STEP: u64 = 15;
 const REST: u64 = 36;
-const RECOVERY: u64 = 40;
+const RECOVERY: u64 = 36;
 const WINDUP: u64 = 33;
 
 #[derive(Clone, Copy, Default)]
@@ -91,6 +105,9 @@ fn delay(base: u64, speed: u8) -> u64 {
 
 #[derive(Default)]
 pub(super) struct Clock {
+    motion: motion::Motion,
+    sample: (Stick, bool),
+    folded: u8,
     floor: Option<Floor>,
     now: u64,
     heartbeat: u64,
@@ -110,6 +127,14 @@ pub(super) struct Clock {
 }
 
 impl Clock {
+    pub(super) fn sample(&mut self, stick: Stick, captured: bool) {
+        self.sample = (stick, captured);
+    }
+
+    pub(super) fn pixel(&self, index: usize, id: u16) -> Option<(i32, i32)> {
+        self.motion.pixel(index, id)
+    }
+
     #[cfg(test)]
     pub(super) fn charging(&self) -> Option<(u16, u64)> {
         let timer = self.actors.iter().find(|t| t.intent.is_some())?;
@@ -121,6 +146,7 @@ impl Clock {
     }
 
     pub(super) fn cancel(&mut self) {
+        self.motion.cancel();
         self.grace = 12;
         self.holding = false;
         self.waiting = false;
@@ -128,6 +154,7 @@ impl Clock {
     }
 
     pub(super) fn prepare(&mut self, machine: &mut Machine, keys: u16, paused: bool) -> u16 {
+        self.folded = 0;
         self.waiting = false;
         self.holding = false;
         let h = &mut machine.hw;
@@ -150,6 +177,7 @@ impl Clock {
         }
         if self.floor != Some(floor) {
             *self = Self {
+                sample: self.sample,
                 floor: Some(floor),
                 heartbeat: ENTRY,
                 ..Self::default()
@@ -170,7 +198,10 @@ impl Clock {
             }
         }
         if self.was_menu && !menu {
-            self.cancel();
+            // drive() already captured held axes in the menu. A new
+            // direction first seen after it closed must respond immediately.
+            self.grace = 12;
+            self.resting = false;
         }
         self.was_menu = menu;
         self.holding = paused && free && !menu;
@@ -205,6 +236,7 @@ impl Clock {
             }
         }
         let input = self.rest_input(keys, advancing, free, &room, floor);
+        let input = self.drive(&room, floor, input, advancing, free);
         let mut warnings = [Warning::default(); ACTORS];
         let mut count = 0;
         let mut incoming = None;
@@ -238,6 +270,18 @@ impl Clock {
                 }
             }
         }
+        // A looks up the occupant facing the leader during input, before
+        // EXECUTE. Turn only for an ordinary strike in motion, never R2.
+        if input == 1
+            && free
+            && !self.sample.1
+            && let Some(direction) = self.motion.aim(&room, floor)
+            && room::resident(h, DECIDED)
+        {
+            let at = room.action_offset(floor.leader);
+            h.mem.store::<1>(at + 2, u32::from(direction));
+        }
+        self.motion.present(h);
         machine.preview_warnings(&warnings[..count]);
         input
     }
@@ -287,6 +331,7 @@ impl Clock {
         let base = match actor.action {
             MOVE | ATTACK => 48,
             WALK if caller != ENEMY_ACTION => STEP,
+            WALK => 21,
             _ => 36,
         };
         let timer = &mut self.actors[actor.index];

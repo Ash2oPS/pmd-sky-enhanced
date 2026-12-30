@@ -212,6 +212,11 @@ impl DisplayList {
         self.ground_edges(scene, memory, &attrs, &matched, display);
         self.dungeon_edges(scene, memory, io, &attrs);
         self.dungeon_effects(scene, memory, io, &attrs);
+        if memory.motion.active()
+            && let Scene::Dungeon(map) = scene
+        {
+            self.project_motion(map, memory, display, &attrs);
+        }
         true
     }
 

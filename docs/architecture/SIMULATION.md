@@ -1,5 +1,7 @@
 # Simulation et ordre des effets
 
+La [course libre](../experiments/QOL-006-course.md) distingue le centre continu du corps et l’occupation de la carte. Les déplacements et les contacts sont évalués à chaque pas actif du contrôleur. Lors du franchissement d’une limite, le jeu reçoit une direction et arbitre la nouvelle occupation, les objets, pièges, échanges, escaliers et coûts. Le contrôle final de portée peut faire manquer une frappe déjà dirigée sur un adversaire. Les cibles, jets et débits de PP restent ceux du jeu. L’état continu ne fait partie ni de l’EEPROM ni du mode classique.
+
 Le [temps réel tactique](../experiments/QOL-005-temps-reel.md) ajoute des échéances indépendantes aux occasions d’action de l’étage européen. Seul un retour vérifié de l’attente du meneur autorise une décision autonome. Le contrôleur distingue la fin de cette attente et le début du prochain tour du meneur. Une bascule vers le mode classique pendant une animation termine cette distinction avant de retirer le dernier contrôle.
 
 L’ordre des effets d’une attaque reste celui du programme, y compris les débits tardifs. Un nouveau propriétaire de case, une autre apparition, un changement d’étage, de meneur ou de capacité invalide la préparation correspondante. Le mode, les délais et les indications de charge ne sont pas ajoutés aux octets de sauvegarde.

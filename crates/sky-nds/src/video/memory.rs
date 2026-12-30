@@ -21,6 +21,7 @@ pub(super) struct Memory {
     banks: [u8; 9],
     palette: [u8; 2048],
     pub oam: [u8; 2048],
+    pub motion: super::motion::Motion,
     sub_dirty: bool,
 }
 
@@ -41,6 +42,7 @@ impl Memory {
             banks: [0; 9],
             palette: [0; 2048],
             oam: [0; 2048],
+            motion: Default::default(),
             sub_dirty: false,
         }
     }
@@ -241,6 +243,9 @@ impl Memory {
             6 => self.put(Self::cpu_space(nine, addr), at, data),
             7 if nine => {
                 let slot = &mut self.oam[at & 2047];
+                if at & 1024 == 0 && *slot != data {
+                    self.motion.clear();
+                }
                 self.sub_dirty |= at & 1024 != 0 && *slot != data;
                 *slot = data;
             }

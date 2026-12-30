@@ -9,8 +9,9 @@ mod layout;
 mod map_layer;
 mod readout;
 mod relief;
-pub(super) use relief::warning_sources;
+pub(super) use relief::{motion_sources, warning_sources};
 mod sprites;
+pub(super) use sprites::lighting::Contact;
 mod stage;
 #[cfg(test)]
 mod tests;

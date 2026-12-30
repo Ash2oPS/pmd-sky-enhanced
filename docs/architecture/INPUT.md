@@ -1,5 +1,7 @@
 # Entrées, raccourcis et retour haptique
 
+En [course libre](../experiments/QOL-006-course.md), le stick gauche conserve ses deux composantes après une zone morte radiale. Les valeurs signées vont de −127 à 127, avec Y positif vers le bas. La croix et le clavier fournissent la direction à pleine vitesse quand le stick est neutre. L2, LT ou C donne une impulsion sur le front d’appui. Les boutons DS restent disponibles pour le mode classique, les menus et le choix d’orientation. Le stick droit garde sa fonction de caméra. Le lecteur transmet une seule mesure par pas et le contrôleur la consomme même hors donjon.
+
 Le [losange du meneur](../experiments/QOL-004-losange.md) capte R2 et le premier appui admissible du même périphérique. Le relâchement annule le choix. Les directions et boutons capturés doivent revenir au neutre avant de reprendre leur rôle ordinaire. Les fenêtres de décision gardent la priorité. Un refus ne se transforme jamais en attaque normale.
 
 La combinaison L3 et R3 ouvre les options. Les [quatre réglages initiaux](../experiments/M00-options-paint.md) sont complétés par [Rythme en donjon](../experiments/QOL-005-temps-reel.md). Les directions modifient une sélection temporaire. A applique le choix et B annule. Sous Windows, F1 et la barre d’aide ouvrent aussi le panneau. Le changement de rythme exige une nouvelle pression après la reprise.

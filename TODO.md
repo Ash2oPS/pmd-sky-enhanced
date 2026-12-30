@@ -8,6 +8,7 @@ Les tâches sont classées par priorité, jalon puis ordre technique du [registr
 
 - **P1 · M00** [GFX-022](docs/planning/BACKLOG.md#gfx-022) — Stabiliser la présentation adaptative pendant les scènes et les combats. Supprimer les ruptures reproduites des scènes qualifiées et vérifier les limites des contours, du relief et des menus sans altérer la simulation.
 - **P1 · M05** [PERF-009](docs/planning/BACKLOG.md#perf-009) — Réduire le coût du cœur commun sur le premier donjon. Réduire le temps du parcours mesuré sur PC avec les mêmes observations à chaque étape.
+- **P1 · M11** [QOL-006](docs/planning/BACKLOG.md#qol-006) — Piloter librement le meneur en temps réel. Arrêt et virage entre deux centres, vitesse proportionnelle, ruée bornée, frappe mobile et évitement vérifiés en donjon. Les menus, la sauvegarde et le mode classique restent accessibles.
 - **P1 · M13** [REL-005](docs/planning/BACKLOG.md#rel-005) — Proposer les versions publiées depuis le choix de partie. Seule une version stable strictement supérieure permet le téléchargement. L’installation reste volontaire.
 
 ## Blocages explicites

@@ -4,7 +4,7 @@ use super::{DisplayList, Dungeon, Footing, Fragment, MAX_PIECES, Memory, OBJ, SU
 
 type Pair = (Fragment, Fragment, Footing);
 
-pub(super) struct Contact {
+pub(in crate::video) struct Contact {
     ready: Option<Pair>,
     prior: Option<Pair>,
     rows: [u64; 128],
@@ -21,7 +21,7 @@ impl Default for Contact {
 }
 
 impl Contact {
-    pub(super) fn advance(&mut self, matched: bool) {
+    pub(in crate::video) fn advance(&mut self, matched: bool) {
         self.prior = self.ready.take().filter(|_| matched);
     }
 
@@ -39,7 +39,7 @@ impl Contact {
         Some((0..count).map(move |i| memory.tile_row(OBJ[0], start + 8 * i, true)))
     }
 
-    pub(super) fn record(
+    pub(in crate::video) fn record(
         &mut self,
         memory: &Memory,
         body: Fragment,
@@ -58,7 +58,7 @@ impl Contact {
         }
     }
 
-    fn unchanged(&self, memory: &Memory) -> Option<Pair> {
+    pub(in crate::video) fn unchanged(&self, memory: &Memory) -> Option<Pair> {
         let pair = self.prior?;
         Self::words(memory, pair.0)?
             .zip(self.rows.iter())

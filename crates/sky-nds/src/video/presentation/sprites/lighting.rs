@@ -10,6 +10,7 @@ use crate::{
 };
 
 mod latch;
+pub(in crate::video) use latch::Contact;
 #[cfg(test)]
 mod tests;
 
@@ -82,6 +83,23 @@ impl Lighting {
         }
         self.subjects.clear();
         self.live = false;
+    }
+
+    pub(super) fn project_motion(&mut self, pieces: &[Piece], memory: &Memory) {
+        for (slot, pose, _) in self.native.iter_mut().flatten() {
+            let (dx, dy) = memory.motion.offset(*slot);
+            pose.x += dx;
+            pose.y += dy;
+        }
+        // Keep the sampled animation clock in native coordinates for
+        // held_motion on the next step. Move only this frame's contact.
+        for s in &mut self.subjects {
+            if let Some(i) = find(pieces, s.shadow) {
+                let (dx, dy) = memory.motion.offset(i);
+                s.foot.x += dx;
+                s.foot.y += dy;
+            }
+        }
     }
 
     pub(super) fn track(

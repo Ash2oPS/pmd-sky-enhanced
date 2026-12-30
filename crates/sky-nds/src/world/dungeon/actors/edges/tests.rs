@@ -179,8 +179,8 @@ impl Fixture {
             put(&mut self.ram, LIST + 8 * slot + 2 * k, v);
         }
     }
-    fn map(&self) -> Option<Dungeon<'_>> {
-        let mut io = [0; 0x70];
+    fn io() -> [u8; 8192] {
+        let mut io = [0; 8192];
         put32(&mut io, 0, 0xc0211f18);
         for (at, v) in [
             (0x0c, 0x4002),
@@ -192,15 +192,19 @@ impl Fixture {
         ] {
             put(&mut io, at, v);
         }
-        Dungeon::probe(&self.ram, &io, |at| {
-            if at < 0x3000 {
-                return 0;
-            }
-            let n = (at - 0x3000) / 2;
-            let x = n % 32 + 32 * (n / 1024);
-            let y = (n / 32 + 11) % 32 + 21;
-            (1 + x % 3 + 3 * (y % 3)) as u16
-        })
+        io
+    }
+    fn bg(at: usize) -> u16 {
+        if at < 0x3000 {
+            return 0;
+        }
+        let n = (at - 0x3000) / 2;
+        let x = n % 32 + 32 * (n / 1024);
+        let y = (n / 32 + 11) % 32 + 21;
+        (1 + x % 3 + 3 * (y % 3)) as u16
+    }
+    fn map(&self) -> Option<Dungeon<'_>> {
+        Dungeon::probe(&self.ram, &Self::io(), Self::bg)
     }
     fn pairs(&self) -> Vec<(Fragment, Fragment)> {
         let mut result = Vec::new();
@@ -220,6 +224,74 @@ impl Fixture {
         }
         result
     }
+}
+
+#[test]
+fn continuous_motion_projects_only_the_live_pair_on_both_surfaces() {
+    use crate::video::{
+        Video,
+        presentation::{DisplayList, ONE, Surface},
+    };
+    let mut f = Fixture::new();
+    let mut video = Video::new();
+    let mut io = Fixture::io();
+    put(&mut io, 0x304, 3);
+    video.set_bank(0, 0x81);
+    video.set_bank(1, 0x82);
+    io[0x245] = 0x85;
+    video.set_bank(5, 0x80);
+    video.write8(true, 0x0689_0004, 224);
+    video.write8(true, 0x0689_0005, 3);
+    video.set_bank(5, io[0x245]);
+    let mut upload = |at: u32, bytes: &[u8]| {
+        for (i, &v) in bytes.iter().enumerate() {
+            video.write8(true, at + i as u32, v);
+        }
+    };
+    for (i, attrs) in f.attrs.iter().enumerate() {
+        for (j, value) in attrs.iter().enumerate() {
+            upload(0x0700_0000 + (8 * i + 2 * j) as u32, &value.to_le_bytes());
+        }
+    }
+    for at in (0x3000..0x4000).step_by(2) {
+        upload(0x0600_0000 + at as u32, &Fixture::bg(at).to_le_bytes());
+    }
+    upload(0x0500_0202, &[31, 0, 224, 3]);
+    upload(0x0640_0000 + 8 * 128, &[0x11; 128]);
+    upload(0x0640_0000 + 469 * 128, &[2; 128]);
+    let original = video.scanout_storage().2.to_vec();
+    let target = Surface::new(480, 240).unwrap();
+    let mut stage = DisplayList::new();
+    let mut wide = vec![0; target.pixel_count()];
+    let mut sample = |f: &Fixture, requested: &[(u16, i32, i32)], dx: i32, dy: i32| {
+        video.set_motion(requested, &f.ram, &io);
+        stage.prepare(&mut video, &f.ram, &io, 0, target);
+        for y in 0..192 {
+            video.render_line(y, &io);
+        }
+        video.end_visible();
+        stage.finish(&mut video);
+        assert!(stage.draw(target, ONE, &mut wide));
+        assert!(video.scanout_storage().2 == original);
+        let [left, top, ..] = stage.original_rect();
+        for (px, py, rgb) in [(128, 99, 0xffff_0000), (128, 110, 0xff00_ff00)] {
+            let (x, y) = (px + dx, py + dy);
+            assert_eq!(video.screens().1[(256 * y + x) as usize], rgb);
+            assert_eq!(wide[(480 * (top + y) + left + x) as usize], rgb);
+            if dx.abs() >= 16 {
+                assert_eq!(video.screens().1[(256 * py + px) as usize], 0xff00_0000);
+                assert_eq!(wide[(480 * (top + py) + left + px) as usize], 0xff00_0000);
+            }
+        }
+    };
+    sample(&f, &[], 0, 0);
+    sample(&f, &[(21, 318, 269)], 18, -7);
+    sample(&f, &[(21, 293, 279)], -7, 3);
+    sample(&f, &[], 0, 0);
+    sample(&f, &[(22, 318, 269)], 0, 0);
+    sample(&f, &[(21, 500, 273)], 0, 0);
+    f.ram[D + ENTITIES + 0x20] = 0;
+    sample(&f, &[(21, 318, 269)], 0, 0);
 }
 
 #[test]

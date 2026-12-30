@@ -16,6 +16,7 @@ mod memory;
 #[cfg(test)]
 #[path = "video/menu_layers.rs"]
 mod menu_layers;
+mod motion;
 #[path = "video/objects.rs"]
 mod objects;
 pub mod presentation;
@@ -56,6 +57,7 @@ pub struct Video {
     owners: Option<Box<[u8]>>,
     record: bool,
     warnings: warnings::Warnings,
+    motion_contact: Option<Box<presentation::Contact>>,
 }
 
 // Engine B in text mode has no affine state, geometry, capture or owner
@@ -113,6 +115,7 @@ impl Video {
             owners: None,
             record: false,
             warnings: warnings::Warnings::default(),
+            motion_contact: None,
         }
     }
 
@@ -165,6 +168,7 @@ impl Video {
     /// The bus clears DISPCAPCNT.31 only when the return value is true.
     pub fn end_visible(&mut self) -> bool {
         self.filled = 0;
+        self.memory.motion.finish();
         self.warnings.finish(&self.panels[1]);
         std::mem::take(&mut self.capture)
     }
@@ -196,6 +200,9 @@ impl Video {
         let swap = usize::from(power >> 15);
         let cap = word(regs, 0x64);
         self.capture = (self.capture || line == 0) && cap >> 31 != 0;
+        if self.capture || power & 0x8003 != 3 {
+            self.memory.motion.clear();
+        }
         if line == 0 && power & 4 != 0 {
             self.raster.render(&self.memory, regs);
         }

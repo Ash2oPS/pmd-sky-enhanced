@@ -75,8 +75,9 @@ impl Clock {
         pending: &mut PendingTurn,
     ) {
         let pc = r[15];
+        let animation = matches!((r[14], r[0]), (WALK_FRAME, 7) | (SWING_TAIL, 33));
         if !self.started
-            || (pc == FRAME && (r[14] != AWAIT || !self.waiting))
+            || (pc == FRAME && !animation && (r[14] != AWAIT || !self.waiting))
             || (pc == AWAIT && !self.holding)
         {
             return;
@@ -89,6 +90,27 @@ impl Clock {
             return;
         }
         match pc {
+            impact::CHECK => impact::check(self, h, &room, r),
+            FRAME if animation => {
+                // Keep each pixel step of the walking loop, but combine up to
+                // three waits. Only fold the fixed tail of an ordinary swing,
+                // never the damage checks, gameplay decisions or dialog waits.
+                let budget = if r[14] == WALK_FRAME { 2 } else { 4 };
+                if self.folded < budget
+                    && !self.was_menu
+                    && !self.holding
+                    && room::resident(h, r[14] - 4)
+                    && h.spi.backup_idle()
+                    && shortcuts::foreground(&h.mem.bytes).is_some()
+                    && (r[14] == WALK_FRAME
+                        || room
+                            .actor(floor.pointer())
+                            .is_some_and(|p| p.action == ATTACK))
+                {
+                    self.folded += 1;
+                    r[15] = r[14];
+                }
+            }
             LOG_PAUSE
                 if shortcuts::foreground(&h.mem.bytes) == Some(true)
                     && room::resident(h, LOG_LOADED)
@@ -169,6 +191,14 @@ impl Clock {
                                 t.intent.is_some_and(|p| room.walks_into(&actor, i, p))
                             });
                     if wait {
+                        if let Some(dir) =
+                            room.flank(&actor, room.location(floor.leader), &self.actors)
+                        {
+                            let at = room.action_offset(actor.index);
+                            h.mem.store::<1>(at + 2, u32::from(dir));
+                            self.on_action(actor, r[14]);
+                            return;
+                        }
                         // The ally chooses a normal wait. Keep the native
                         // resolver, including weather and end-of-action costs.
                         let at = room.action_offset(actor.index);

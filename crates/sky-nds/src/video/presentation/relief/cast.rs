@@ -53,6 +53,14 @@ fn same_frame(a: [u16; 3], b: [u16; 3]) -> bool {
 }
 
 pub(super) fn identify(map: &Dungeon<'_>, memory: &Memory) -> Cast {
+    identify_with(map, memory, |_, _| {})
+}
+
+pub(super) fn identify_with(
+    map: &Dungeon<'_>,
+    memory: &Memory,
+    mut pair: impl FnMut(Fragment, Fragment),
+) -> Cast {
     let attrs: [[u16; 3]; 128] =
         std::array::from_fn(|i| std::array::from_fn(|n| half(&memory.oam, 8 * i + n * 2)));
     let mut set = [None; 128];
@@ -78,6 +86,9 @@ pub(super) fn identify(map: &Dungeon<'_>, memory: &Memory) -> Cast {
                     4
                 };
             let anchor = (x, shadow.y + 4);
+            if side.is_none() {
+                pair(body, shadow);
+            }
             set[b] = Some(Stamp::new(Layer::Body, anchor, body.identity));
             set[s] = Some(Stamp::new(Layer::Shadow, anchor, shadow.identity));
             if let Some(i) = side.and_then(find) {

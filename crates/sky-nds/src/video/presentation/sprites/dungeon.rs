@@ -57,6 +57,48 @@ fn independent(body: Fragment, pose: Pose, attrs: &[[u16; 3]; MAX_PIECES]) -> bo
 }
 
 impl DisplayList {
+    // Identify and verify all sprites against the original OAM first. The
+    // atlas then receives exactly the object coordinates used by scanout.
+    pub(super) fn project_motion(
+        &mut self,
+        map: &Dungeon<'_>,
+        memory: &Memory,
+        display: u32,
+        attrs: &[[u16; 3]; MAX_PIECES],
+    ) {
+        for (i, &attr) in attrs.iter().enumerate() {
+            let (dx, dy) = memory.motion.offset(i);
+            if (dx, dy) == (0, 0) {
+                continue;
+            }
+            let mut piece = self.current[i];
+            let Some(mut pose) = piece.pose.filter(|p| p.id >> 63 == 1) else {
+                continue;
+            };
+            if piece.extra {
+                // Discard the old exterior. Its texels could now be
+                // covered by a different actor or by the native panel.
+                for v in 0..pose.h as usize {
+                    let at = (piece.src.1 + v) * self.width + piece.src.0;
+                    self.pixels[at..at + pose.w as usize].fill(0);
+                }
+                piece.visible = false;
+                piece.extra = false;
+            }
+            pose.x += dx;
+            pose.y += dy;
+            piece.pose = Some(pose);
+            if !inside(pose) {
+                self.complete_edges(&mut piece, pose, memory, display, attr);
+                self.clip_edge(map, &mut piece, pose);
+            }
+            self.current[i] = piece;
+        }
+        if let Some(light) = self.light.as_mut() {
+            light.project_motion(&*self.current, memory);
+        }
+    }
+
     pub(super) fn dungeon_edges(
         &mut self,
         scene: &Scene<'_>,
@@ -280,6 +322,14 @@ impl DisplayList {
             return Some(piece); // Filled later from the native owner tags.
         }
         self.complete_edges(&mut piece, pose, memory, display, fragment.attributes);
+        self.clip_edge(map, &mut piece, pose);
+        *cursor = (u + w, v);
+        Some(piece)
+    }
+
+    fn clip_edge(&mut self, map: &Dungeon<'_>, piece: &mut Piece, pose: Pose) {
+        let (u, v) = piece.src;
+        let (w, h) = (pose.w as usize, pose.h as usize);
         let (cx, cy) = map.camera();
         let mut visible = false;
         for row in 0..h {
@@ -298,8 +348,6 @@ impl DisplayList {
         }
         piece.visible = visible;
         piece.extra = visible;
-        *cursor = (u + w, v);
-        Some(piece)
     }
 }
 
