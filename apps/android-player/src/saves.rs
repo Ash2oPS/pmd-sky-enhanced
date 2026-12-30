@@ -7,7 +7,8 @@ use super::{
 use jni_sys::{JNIEnv, jboolean, jclass, jint, jintArray, jlong, jstring};
 use sky_nds::machine::Machine;
 use sky_nds::selection::{
-    BOTTOM_WIDTH, HEIGHT, Input, Menu, Outcome, SLEEP_HEIGHT, SLEEP_Y, TOP_WIDTH as WIDTH,
+    BOTTOM_WIDTH, HEIGHT, Input, Menu, Outcome, SLEEP_HEIGHT, SLEEP_Y, SMILE_DELAY_MS, SMILE_WORDS,
+    TOP_WIDTH as WIDTH, notice,
 };
 use std::panic::catch_unwind;
 use std::path::{Path, PathBuf};
@@ -15,12 +16,18 @@ use std::path::{Path, PathBuf};
 const TOP: usize = WIDTH * HEIGHT;
 const BOTTOM: usize = BOTTOM_WIDTH * HEIGHT;
 // Header: label length (-1 outside editing), 24 scalars, two durations in
-// milliseconds and a flag indicating an appended alternate sleeping pose.
+// milliseconds and a flag indicating an appended alternate sleeping pose,
+// then smile delay, x, y, width, height and a flag for new portrait data.
 const LABEL: usize = 25;
-const HEADER: usize = LABEL + 3;
+const FACES: usize = LABEL + 3;
+const HEADER: usize = FACES + 6;
 const SLEEP: usize = BOTTOM_WIDTH * SLEEP_HEIGHT;
-const CAPACITY: usize = HEADER + TOP + BOTTOM + SLEEP;
+const CAPACITY: usize = HEADER + TOP + BOTTOM + SLEEP + SMILE_WORDS;
 const _: () = assert!(SLEEP_Y == 196 && SLEEP_HEIGHT == 393);
+const _: () = assert!(1 + 224 * 13 + notice::TOTAL <= CAPACITY);
+
+/// Only interactive frames request the three trailing presentation words.
+pub(super) const NOTICE: jint = 128;
 
 pub(super) struct Selector {
     pub(super) handle: jlong,
@@ -29,6 +36,7 @@ pub(super) struct Selector {
     menu: Menu,
     frame: Vec<u32>,
     sleep_revision: u64,
+    portrait_revision: u64,
 }
 
 impl Selector {
@@ -40,6 +48,7 @@ impl Selector {
             machine,
             frame: vec![0; CAPACITY],
             sleep_revision: 0,
+            portrait_revision: 0,
         }
     }
 
@@ -75,6 +84,26 @@ impl Selector {
             self.sleep_revision = revision;
         } else {
             self.sleep_revision = 0;
+        }
+        // The selected portraits appear on the primary display, including
+        // in single-screen mode. Append them after any newly sent sleep pose.
+        if let Some(face) = self.menu.smile() {
+            header[FACES..FACES + 5].copy_from_slice(&[
+                SMILE_DELAY_MS,
+                face.x as u32,
+                face.y as u32,
+                face.width as u32,
+                face.height as u32,
+            ]);
+            if self.portrait_revision != face.revision {
+                header[FACES + 5] = 1;
+                let at = usize::from(header[LABEL + 2] != 0) * SLEEP;
+                poses[at..at + face.pixels.len()].copy_from_slice(face.pixels);
+                length += face.pixels.len();
+            }
+            self.portrait_revision = face.revision;
+        } else {
+            self.portrait_revision = 0;
         }
         Ok(&self.frame[..length])
     }
@@ -211,26 +240,25 @@ unsafe extern "system" fn Java_org_skyfoundation_player_PlayerActivity_choose(
                     }
                     Outcome::Play(store) => {
                         // The native DS display never requests a transcript.
-                        // Hand off only the verified menu font, even there.
-                        // PLAY reuses the start of the retiring UI buffer as
-                        // a count plus the packed rows, zero if unavailable.
+                        // Reuse the retiring UI buffer for the verified font
+                        // and the three fixed status images, even in DS mode.
                         let rows = p.menu.font_rows().map_or(&[][..], |v| v.as_slice());
                         p.frame[0] = rows.len() as u32;
                         for (to, &from) in p.frame[1..].iter_mut().zip(rows) {
                             *to = u32::from(from);
                         }
+                        let mut length = 1 + rows.len();
+                        if let Some(font) = p.menu.font_rows() {
+                            let end = length + notice::TOTAL;
+                            if !notice::paint(font, &mut p.frame[length..end]) {
+                                return Err(ENGINE);
+                            }
+                            length = end;
+                        }
                         // SAFETY: the live local array has CAPACITY elements
-                        // and the u32 prefix is at most 1 + 224 * 13 words.
+                        // and the u32 prefix fits by the compile-time bound.
                         // This engine thread retains no VM reference.
-                        unsafe {
-                            put(
-                                env,
-                                pixels,
-                                0,
-                                (1 + rows.len()) as jint,
-                                p.frame.as_ptr().cast(),
-                            )
-                        };
+                        unsafe { put(env, pixels, 0, length as jint, p.frame.as_ptr().cast()) };
                         check()?;
                         let Some(Session::Selecting(p)) = slot.take() else {
                             return Err(NOT_OPEN);

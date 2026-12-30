@@ -12,6 +12,10 @@ const HEADER: usize = 64;
 const ITEM: usize = 40;
 const GLYPH: usize = 7;
 const VERSION: i32 = 2;
+// Worst-case transcript, font, 20 window faces, 4 board faces and decor.
+// The optional 3-word receipt fits inside the existing v2 capacity.
+const BODY_LIMIT: usize = HEADER + 20 * ITEM + 2048 * GLYPH + 224 * 13 + 24 * FACE + DECOR_LEN;
+const _: () = assert!(BODY_LIMIT + 3 <= CAPACITY);
 
 pub struct Packet {
     pub commands: Box<[i32]>,
@@ -30,6 +34,25 @@ impl Default for Packet {
 }
 
 impl Packet {
+    /// Append the requested autosave receipt only after the last visual.
+    /// Unmodified readers keep the old packet length and PCM return value.
+    pub fn notice(&mut self, status: sky_nds::storage::AutoStatus, revision: u64) -> bool {
+        if !(HEADER..=BODY_LIMIT).contains(&self.len) {
+            return false;
+        }
+        let end = self.len + 3;
+        let Some(tail) = self.info.get_mut(self.len..end) else {
+            return false;
+        };
+        tail.copy_from_slice(&[
+            i32::from(sky_nds::selection::notice::code(status)),
+            revision as i32,
+            (revision >> 32) as i32,
+        ]);
+        self.len = end;
+        true
+    }
+
     pub fn info(&self) -> &[i32] {
         &self.info[..self.len]
     }
@@ -267,6 +290,39 @@ fn encode_windows(model: &Transcript, data: &mut [i32]) -> Option<usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn optional_receipt_fits_the_maximum_body_and_preserves_every_original_word() {
+        use sky_nds::storage::AutoStatus::{Failed, Idle, Saved, Saving};
+        let mut p = Packet::default();
+        assert_eq!(CAPACITY - BODY_LIMIT, 1_184);
+        assert!(!p.notice(Saved, 10));
+        for (n, status) in [Idle, Saving, Saved, Failed].into_iter().enumerate() {
+            assert!(p.encode(None, 0, 0));
+            let original = p.info().to_vec();
+            assert_eq!(original.len(), HEADER);
+            assert!(p.notice(status, 0xfedc_ba98_7654_3210));
+            assert_eq!(&p.info()[..HEADER], original.as_slice());
+            assert_eq!(
+                &p.info()[HEADER..],
+                &[n as i32, 0x7654_3210, 0xfedc_ba98u32 as i32]
+            );
+        }
+        p.len = BODY_LIMIT;
+        p.info[..BODY_LIMIT].fill(123);
+        assert!(p.notice(Saved, u64::MAX));
+        assert_eq!(p.info().len(), BODY_LIMIT + 3);
+        assert!(p.info()[..BODY_LIMIT].iter().all(|&x| x == 123));
+        assert_eq!(&p.info()[BODY_LIMIT..], &[2, -1, -1]);
+        assert!(!p.notice(Failed, 0));
+        p.clear();
+        assert!(p.info.iter().all(|&x| x == 0));
+        p.len = BODY_LIMIT + 1;
+        assert!(!p.notice(Saving, 0));
+        p.len = HEADER;
+        p.info = vec![0; HEADER + 2].into_boxed_slice();
+        assert!(!p.notice(Saved, 1));
+        assert_eq!(p.info().len(), HEADER);
+    }
     #[test]
     fn versioned_stamp_roundtrips_and_no_panel_metadata_survives_disabling() {
         let mut p = Packet::default();

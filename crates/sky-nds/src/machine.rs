@@ -15,7 +15,9 @@ use crate::{
     memory::Stamp,
 };
 use std::collections::VecDeque;
+pub(crate) mod autosave;
 mod realtime;
+mod resume;
 pub mod shortcuts;
 #[cfg(test)]
 mod tests;
@@ -249,6 +251,7 @@ pub struct Machine {
     hw: Hardware,
     failed: Option<Stop>,
     bus_quantum: u32,
+    resume: Option<resume::Requested>,
 }
 
 impl Machine {
@@ -262,6 +265,7 @@ impl Machine {
             hw: Hardware::new(cart, profile),
             failed: None,
             bus_quantum: 32,
+            resume: None,
         }
     }
     pub fn fingerprint(&self) -> [u8; 32] {
@@ -331,6 +335,14 @@ impl Machine {
     }
     pub fn peek<const NINE: bool>(&self, addr: u32, width: u8) -> Option<u32> {
         self.hw.mem.peek::<NINE>(addr, width)
+    }
+    /// Read the selected party only at an already identified save boundary.
+    pub(crate) fn party_table(&self) -> Option<&[u8]> {
+        let ram = &self.hw.mem.bytes;
+        if crate::boot::word(ram, 0xb138c) != 0x022a_c720 {
+            return None;
+        }
+        ram.get(0x2ac720..0x2ac720 + 0x99a8)
     }
     /// Read only the ARM9 graphics apertures, without causing a bus transfer.
     pub fn peek_video(&self, addr: u32) -> Option<u8> {
@@ -543,6 +555,7 @@ impl Machine {
             self.preview_warnings(&[]);
         }
         self.hw.sound.clear_samples();
+        let (pressed, render) = self.resume_input(pressed, touch, render);
         self.hw.buttons(pressed, touch.filter(|p| p.1 < 192));
         self.hw.render = render;
         let step = self.scan();

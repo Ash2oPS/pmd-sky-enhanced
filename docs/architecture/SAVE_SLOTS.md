@@ -1,5 +1,15 @@
 # Emplacements et historique de sauvegarde
 
+## Un point automatique par partie
+
+Le [lecteur](../experiments/SLOT-006-auto.md) garde la manuelle et l’auto sous le même verrou. Le dossier privé `profiles/local/automatic` contient au plus deux fichiers publiés par partie. Ils alternent à chaque publication. La lecture ne propose qu’un seul point automatique vérifié. Chaque fichier contient l’image native de 131 072 octets et un enregistrement borné lié au profil, à la partie, au contexte, au numéro d’auto et à la génération manuelle parente. L’empreinte porte aussi sur les informations d’équipe et de lieu. Le fichier provisoire est synchronisé et relu avant le remplacement. Une erreur laisse la copie valide précédente en place.
+
+L’ordre est déterminé par les générations. Une auto sans manuelle initiale réserve son numéro et suffit à rendre la partie visible. La dernière manuelle confirmée rend caduques les autos du parent précédent, même si l’horloge a reculé. Après une interruption volontaire consommée, le choix manuel peut reprendre la dernière génération normale vérifiée. Aucune interruption ne peut être dupliquée.
+
+La [file d’écriture](../../crates/sky-nds/src/storage/writer.rs) peut préparer un point et en attendre un autre. Une nouvelle auto peut remplacer la demande en attente. Une manuelle annule la demande obsolète et passe dans la même file, dans l’ordre des écritures. La suspension et la fermeture attendent les reçus. Le message de succès dépend de la confirmation du stockage. Une panne de l’auto est signalée sans retirer la possibilité de sauvegarder manuellement.
+
+Les nouveaux enregistrements manuels peuvent contenir une annexe facultative `details.json`. Elle décrit l’équipe présente au moment de l’écriture. L’historique antérieur reste lisible. Le [lecteur des membres](../../crates/sky-nds/src/summary/details.rs) recoupe les fiches de l’équipe active avec le registre des recrues. Une composition non vérifiable conserve le repli sur le duo connu.
+
 ## Catalogue du lecteur
 
 Le [sélecteur](../../crates/sky-nds/src/selection.rs) consulte le [catalogue](../../crates/sky-nds/src/storage/catalog.rs) de la cartouche vérifiée avant le premier pas. Sur le profil local, `main` conserve le numéro 1 et toutes ses générations. Chaque nouvelle partie reçoit un identifiant `adventure-N`. La liste montre trois lignes à la fois et garde l’ordre des numéros. Les libellés identiques affichent un numéro supplémentaire. Le nombre de parties dépend du stockage disponible.

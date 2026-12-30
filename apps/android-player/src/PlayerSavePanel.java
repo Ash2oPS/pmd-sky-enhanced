@@ -32,7 +32,11 @@ final class PlayerSavePanel extends FrameLayout {
     private final Paint paint = new Paint(0);
     private final Handler clock = new Handler(Looper.getMainLooper());
     private final Runnable tick = this::advancePose;
+    private final Runnable smileTick = this::showSmile;
     private PlayerSaves.Sleep sleep;
+    private PlayerSaves.Smile smile;
+    private boolean smiling;
+    private long smileDeadline, smileRemaining;
     private boolean visible, alternate;
     private long deadline, remaining;
     private Bitmap image;
@@ -56,7 +60,8 @@ final class PlayerSavePanel extends FrameLayout {
         host.addView(this, -1, -1);
     }
 
-    void present(Bitmap next, String name, boolean transition, PlayerSaves.Sleep animation) {
+    void present(Bitmap next, String name, boolean transition, PlayerSaves.Sleep animation,
+            PlayerSaves.Smile expression) {
         cancelTouch();
         if (image == null || transition) {
             animate().cancel();
@@ -68,6 +73,10 @@ final class PlayerSavePanel extends FrameLayout {
             clearSleep();
             sleep = animation;
         }
+        if (expression != smile) {
+            clearSmile();
+            smile = expression;
+        }
         if (name == null) closeEditor();
         else if (editor == null) edit(name);
         syncSleep();
@@ -77,6 +86,7 @@ final class PlayerSavePanel extends FrameLayout {
     void fadeOut(Runnable complete) {
         cancelTouch();
         clearSleep();
+        clearSmile();
         closeEditor();
         animate().cancel();
         if (!isAttachedToWindow()) {
@@ -89,6 +99,7 @@ final class PlayerSavePanel extends FrameLayout {
     void detach() {
         cancelTouch();
         clearSleep();
+        clearSmile();
         closeEditor();
         animate().cancel();
         if (getParent() != null) ((ViewGroup) getParent()).removeView(this);
@@ -115,9 +126,41 @@ final class PlayerSavePanel extends FrameLayout {
         alternate = false;
     }
 
+    private void clearSmile() {
+        if (smileDeadline != 0) clock.removeCallbacks(smileTick);
+        smileDeadline = smileRemaining = 0;
+        smile = null;
+        smiling = false;
+    }
+
+    private void syncSmile() {
+        if (smile == null || smiling) return;
+        if (!visible || dest.isEmpty() || !owner.ready()) {
+            if (smileDeadline != 0) {
+                clock.removeCallbacks(smileTick);
+                smileRemaining = Math.max(1, smileDeadline - SystemClock.uptimeMillis());
+                smileDeadline = 0;
+            }
+        } else if (smileDeadline == 0) {
+            long delay = smileRemaining > 0 ? smileRemaining : smile.ms;
+            smileRemaining = 0;
+            smileDeadline = SystemClock.uptimeMillis() + delay;
+            if (!clock.postAtTime(smileTick, smileDeadline)) smileDeadline = 0;
+        }
+    }
+
+    private void showSmile() {
+        if (smileDeadline == 0 || SystemClock.uptimeMillis() < smileDeadline) return;
+        smileDeadline = 0;
+        if (smile == null || !visible || dest.isEmpty() || !owner.ready()) return;
+        smiling = true;
+        invalidate();
+    }
+
     // At most one wakeup for the next visible pose. A pause preserves the
     // remaining time without charging background time to the animation.
     void syncSleep() {
+        syncSmile();
         if (sleep == null) return;
         if (!visible || dest.isEmpty() || !owner.ready()) {
             if (deadline != 0) {
@@ -184,6 +227,7 @@ final class PlayerSavePanel extends FrameLayout {
         if (alternate && sleep != null) {
             canvas.drawBitmap(sleep.alternate, (width - PlayerSaves.DETAIL) / 2, PlayerSaves.SLEEP_Y, paint);
         }
+        if (smiling && smile != null) canvas.drawBitmap(smile.faces, smile.x, smile.y, paint);
         canvas.restoreToCount(save);
     }
 

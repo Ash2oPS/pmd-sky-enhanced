@@ -9,6 +9,9 @@ use sky_saves::EEPROM_BYTES;
 
 mod rest;
 pub use rest::Rest;
+mod details;
+pub use details::SaveDetails;
+pub(crate) use details::live_party;
 
 #[cfg(test)]
 mod tests;
@@ -52,6 +55,9 @@ pub struct Summary {
     pub interruption: Interruption,
     pub team: Option<String>,
     pub members: [Option<Member>; 2],
+    /// Display order. Keep the two story characters separate for the rest scene.
+    pub party: [Option<Member>; 4],
+    pub floor: Option<i16>,
     pub play_minutes: Option<u32>,
     pub chapter: Option<u16>,
     /// False also covers unknown, unreviewed and special-episode phases.
@@ -70,6 +76,10 @@ pub struct Summary {
 }
 
 fn interruption(raw: &[u8]) -> Interruption {
+    classify(raw, false)
+}
+
+fn classify(raw: &[u8], automatic: bool) -> Interruption {
     if raw.len() != EEPROM_BYTES {
         return Interruption::Unknown;
     }
@@ -99,6 +109,18 @@ fn interruption(raw: &[u8]) -> Interruption {
         (2, 7, false, 0x7fff_ffff) if dungeon && page[0x2e..0xfc].iter().all(|&b| b == 0) => {
             Interruption::Active
         }
+        // The isolated allocator has no previous occupant. Only an automatic
+        // image may use zero padding, and both native floor records must agree.
+        (2, 7, false, 0)
+            if automatic
+                && dungeon
+                && word(page, 0x28) == 0x000f_1207
+                && page[0x2e..].iter().all(|&b| b == 0)
+                && quick[12..14] == page[0x2c..0x2e]
+                && word(quick, quick.len() - 4) == 0x2106_1522 =>
+        {
+            Interruption::Active
+        }
         (2, 8, false, 1)
             if dungeon && page[0xf0] == 3 && page[0x2e..0xf0].iter().all(|&b| b == 0) =>
         {
@@ -116,7 +138,17 @@ pub fn can_copy(raw: &[u8]) -> bool {
 
 #[must_use]
 pub fn read(raw: &[u8]) -> Summary {
-    let interruption = interruption(raw);
+    inspect(raw, interruption(raw))
+}
+
+/// Only a separately verified automatic record can have the neutral padding
+/// of the isolated allocator. Standard saves retain the original strict gate.
+#[must_use]
+pub fn read_auto(raw: &[u8]) -> Summary {
+    inspect(raw, classify(raw, true))
+}
+
+fn inspect(raw: &[u8], interruption: Interruption) -> Summary {
     if interruption == Interruption::Unknown {
         return Summary::default();
     }
@@ -163,6 +195,9 @@ pub fn read(raw: &[u8]) -> Summary {
     }
     match interruption {
         Interruption::Normal => {
+            if main {
+                result.party = details::saved_party(raw).unwrap_or_default();
+            }
             let map = half(script, 52);
             let place = half(script, 54);
             if (1..=470).contains(&map) && (187..=309).contains(&place) {
@@ -235,6 +270,15 @@ pub fn members(machine: &Machine, summary: &Summary) -> [Option<Member>; 2] {
     pair
 }
 
+#[must_use]
+pub fn party(machine: &Machine, summary: &Summary) -> [Option<Member>; 4] {
+    if summary.party.iter().any(Option::is_some) {
+        return summary.party.clone();
+    }
+    let [hero, partner] = members(machine, summary);
+    [partner, hero, None, None]
+}
+
 fn lineage(data: &[u8], change: &Evolution) -> bool {
     if data.len() != 8 + 1155 * 68 || !data.starts_with(b"MD\0\0") || word(data, 4) != 1155 {
         return false;
@@ -266,7 +310,7 @@ fn lineage(data: &[u8], change: &Evolution) -> bool {
     false
 }
 
-fn name(encoded: &[u8]) -> Option<String> {
+pub(crate) fn name(encoded: &[u8]) -> Option<String> {
     let length = encoded
         .iter()
         .position(|&b| b == 0)

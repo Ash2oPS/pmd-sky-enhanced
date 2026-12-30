@@ -25,6 +25,7 @@ struct Frame {
     single: bool,
     draft: Option<Draft>,
     sleep: sleep::Animation,
+    faces: sleep::Expressions,
     top: Vec<u32>,
     bottom: Vec<u32>,
 }
@@ -36,6 +37,7 @@ impl Frame {
             single: false,
             draft: None,
             sleep: sleep::Animation::default(),
+            faces: sleep::Expressions::default(),
             top: vec![0; TOP_WIDTH * HEIGHT],
             bottom: vec![0; BOTTOM_WIDTH * HEIGHT],
         }
@@ -65,6 +67,7 @@ impl Frame {
         }
         self.paint_name();
         self.sleep.prepare(&self.menu);
+        self.faces.prepare(&self.menu);
         true
     }
 
@@ -162,6 +165,18 @@ pub(super) fn choose(
     })
 }
 
+// Reuse the window's normal ramp for entering and leaving the version
+// sheet, with the same 78% lower bound as the Android selection overlay.
+fn ramp_value(start: u8, opening: bool, progress: u8) -> u8 {
+    let start = u16::from(start);
+    let step = u16::from(progress);
+    if opening {
+        (start + (255 - start) * step / 255) as u8
+    } else {
+        (start - start * step / 255) as u8
+    }
+}
+
 fn run(
     window: &Window,
     send: SyncSender<Request>,
@@ -175,6 +190,8 @@ fn run(
     let mut client: Option<Client> = None;
     let mut ready: Option<Box<Frame>> = None;
     let mut ramp = None;
+    let mut versions = false;
+    let mut from = 0;
     let mut last_alpha = 0;
     let mut leaving = None;
     let mut input = InputState::default();
@@ -184,11 +201,17 @@ fn run(
         if ready.is_none() && leaving.is_none() {
             match replies.try_recv() {
                 Ok(Reply::Drawn(frame)) => {
+                    if versions != frame.menu.choosing_version() {
+                        versions = frame.menu.choosing_version();
+                        from = last_alpha.min(199);
+                        ramp = Some(Instant::now());
+                    }
                     ready = Some(frame);
                     dirty = true
                 }
                 Ok(Reply::Exit(store)) => {
                     leaving = Some(store);
+                    from = last_alpha;
                     ramp = Some(Instant::now())
                 }
                 Err(TryRecvError::Disconnected) => {
@@ -269,10 +292,15 @@ fn run(
                     .map_err(|_| "selector worker closed")?;
                     input.cancel()
                 } else {
+                    let now = Instant::now();
+                    let active = window.active();
+                    dirty |= frame
+                        .faces
+                        .advance(&frame.menu, now, active, &mut frame.top);
                     dirty |= frame.sleep.advance(
                         &frame.menu,
-                        Instant::now(),
-                        window.active(),
+                        now,
+                        active,
                         frame.single,
                         &mut frame.top,
                         &mut frame.bottom,
@@ -294,11 +322,7 @@ fn run(
         }
         if let Some(start) = ramp {
             let alpha = opacity(start.elapsed());
-            let next = if leaving.is_some() {
-                255 - alpha
-            } else {
-                alpha
-            };
+            let next = ramp_value(from, leaving.is_none(), alpha);
             if next != last_alpha {
                 window.opacity(next);
                 last_alpha = next

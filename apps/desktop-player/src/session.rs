@@ -4,7 +4,7 @@ use sky_core::input::{Arrangement, Layout, Output, Pointer, Role, Token};
 use sky_desktop::{
     audio::Audio,
     controls::Controls,
-    painter::{FOOTER_HEIGHT, Painter},
+    painter::{FOOTER_HEIGHT, Painter, notice::Notice},
 };
 use sky_nds::{boot::Cartridge, machine::Machine, pacing::Pacer, storage::NativeStore};
 use std::{
@@ -79,6 +79,7 @@ struct Displays {
     views: [Option<View>; 2],
     inputs: Controls,
     moves: Option<moves::Moves>,
+    notice: Option<Notice>,
     options: Option<options::Options>,
     visible: bool,
 }
@@ -93,6 +94,7 @@ impl Displays {
             views: [None, None],
             inputs: Controls::default(),
             moves: None,
+            notice: None,
             options: None,
             visible,
         };
@@ -210,6 +212,9 @@ impl Displays {
         {
             if let (Some(w), Some(v)) = (window, view) {
                 v.painter.draw(v.layout, screens)?;
+                if let Some(notice) = &self.notice {
+                    notice.draw(&mut v.painter, now);
+                }
                 if let Some(menu) = &mut self.moves {
                     menu.draw(&mut v.painter, now);
                 }
@@ -324,6 +329,7 @@ fn run(
     display.visible = true;
     display.configure(Mode::Landscape, 2)?;
     display.prepare(machine, root)?;
+    display.notice = Notice::new(machine);
     display.draw(machine.screens())?;
     display.opacity(0);
     display.primary.show(true);
@@ -439,6 +445,9 @@ fn run(
                     return Err("unexpected frame reservation".into());
                 }
                 store.after_frame(machine)?;
+                if let Some(notice) = &mut display.notice {
+                    notice.update(store.auto_revision(), store.auto_status(), Instant::now());
+                }
                 if let Some(out) = &mut audio {
                     out.submit(machine.samples());
                 }

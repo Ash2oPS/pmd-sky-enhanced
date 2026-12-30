@@ -5,6 +5,19 @@ use sky_core::input::Phase;
 use sky_nds::selection::{SLEEP_HEIGHT, SLEEP_Y};
 use std::time::Duration;
 
+#[test]
+fn sheet_ramp_uses_the_host_clock_without_a_flash_on_immediate_confirmation() {
+    let step = |ms| opacity(Duration::from_millis(ms));
+    let at_open = ramp_value(199, true, step(0));
+    let midway = ramp_value(199, true, step(55));
+    assert_eq!(at_open, 199);
+    assert!((200..255).contains(&midway));
+    assert_eq!(ramp_value(199, true, step(110)), 255);
+    assert_eq!(ramp_value(midway, false, step(0)), midway);
+    assert!(ramp_value(midway, false, step(55)) < midway);
+    assert_eq!(ramp_value(midway, false, step(110)), 0);
+}
+
 fn sleep_cycle(frame: &mut Frame) {
     let start = Instant::now();
     let top = frame.top.clone();
@@ -58,6 +71,32 @@ fn sleep_cycle(frame: &mut Frame) {
     assert!(top == frame.top && bottom == frame.bottom);
 }
 
+fn portrait_change(frame: &mut Frame, machine: &Machine) {
+    let start = Instant::now();
+    let before = frame.top.clone();
+    let lower = frame.bottom.clone();
+    let step = |f: &mut Frame, ms| {
+        f.faces
+            .advance(&f.menu, start + Duration::from_millis(ms), true, &mut f.top)
+    };
+    assert!(!step(frame, 0));
+    assert!(!step(frame, 551));
+    assert!(frame.top == before);
+    assert!(step(frame, 552));
+    let pose = frame.menu.smile().unwrap();
+    let mut expected = before.clone();
+    for (dy, src) in pose.pixels.chunks_exact(pose.width).enumerate() {
+        let at = (pose.y + dy) * TOP_WIDTH + pose.x;
+        expected[at..at + pose.width].copy_from_slice(src);
+    }
+    assert!(expected != before && frame.top == expected && frame.bottom == lower);
+    assert!(!step(frame, 1104));
+    assert!(frame.top == expected);
+    assert!(frame.draw(machine));
+    assert!(step(frame, 1105));
+    assert!(frame.top == expected);
+}
+
 #[test]
 #[ignore = "verified EU image and normal prologue save on a new temporary profile"]
 fn private_windows_sleep_and_pointer() -> Result<()> {
@@ -88,6 +127,7 @@ fn private_windows_sleep_and_pointer() -> Result<()> {
     assert!(frame.draw(&m));
     assert_eq!(frame.menu.sleep_ms(), Some([501, 585]));
     sleep_cycle(&mut frame);
+    portrait_change(&mut frame, &m);
     frame.single = true;
     assert!(frame.draw(&m));
     assert!(frame.menu.sleep_ms().is_none());

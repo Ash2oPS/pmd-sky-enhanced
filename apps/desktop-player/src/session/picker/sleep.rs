@@ -1,7 +1,60 @@
-//! This clock only switches two presentation images. It must not simulate
-//! missing time while the player is in another window.
-use sky_nds::selection::{BOTTOM_WIDTH, Menu, SLEEP_HEIGHT, SLEEP_Y, TOP_WIDTH};
+//! Presentation-only clocks. Time while the player is in another window
+//! never counts towards a portrait change or a new sleeping pose.
+use sky_nds::selection::{BOTTOM_WIDTH, Menu, SLEEP_HEIGHT, SLEEP_Y, SMILE_DELAY_MS, TOP_WIDTH};
 use std::time::{Duration, Instant};
+
+#[derive(Default)]
+pub(super) struct Expressions {
+    stamp: u64,
+    previous: Option<Instant>,
+    elapsed: Duration,
+    painted: bool,
+}
+
+impl Expressions {
+    pub fn prepare(&mut self, menu: &Menu) {
+        let stamp = menu.smile().map_or(0, |p| p.revision);
+        if self.stamp != stamp {
+            *self = Self {
+                stamp,
+                ..Self::default()
+            };
+        }
+        // A redraw of the same selection uses a neutral base. Reapply the
+        // existing expression on the next active pass without restarting it.
+        self.painted = false;
+    }
+
+    fn ready(&mut self, now: Instant, active: bool) -> bool {
+        if self.painted || self.stamp == 0 {
+            return false;
+        }
+        let previous = self.previous.take();
+        if !active {
+            return false;
+        }
+        self.previous = Some(now);
+        if let Some(t) = previous {
+            self.elapsed += now.saturating_duration_since(t);
+        }
+        self.elapsed >= Duration::from_millis(u64::from(SMILE_DELAY_MS))
+    }
+
+    pub fn advance(&mut self, menu: &Menu, now: Instant, active: bool, top: &mut [u32]) -> bool {
+        if !self.ready(now, active) {
+            return false;
+        }
+        let Some(pose) = menu.smile().filter(|p| p.revision == self.stamp) else {
+            return false;
+        };
+        for (i, pixels) in pose.pixels.chunks_exact(pose.width).enumerate() {
+            let at = (pose.y + i) * TOP_WIDTH + pose.x;
+            top[at..at + pose.width].copy_from_slice(pixels);
+        }
+        self.painted = true;
+        true
+    }
+}
 
 #[derive(Default)]
 struct Clock {
@@ -90,6 +143,23 @@ impl Animation {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn portrait_delay_excludes_unfocused_time_and_does_not_repeat() {
+        let now = Instant::now();
+        let mut face = Expressions {
+            stamp: 1,
+            ..Default::default()
+        };
+        let t = |ms| now + Duration::from_millis(ms);
+        assert!(!face.ready(t(0), true));
+        assert!(!face.ready(t(200), true));
+        assert!(!face.ready(t(201), false));
+        assert!(!face.ready(t(8000), true));
+        assert!(!face.ready(t(8351), true));
+        assert!(face.ready(t(8352), true));
+        face.painted = true;
+        assert!(!face.ready(t(20000), true));
+    }
     #[test]
     fn native_sleep_only_advances_while_focused() {
         let mut clock = Clock::default();

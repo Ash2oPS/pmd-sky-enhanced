@@ -89,7 +89,7 @@ fn validate_details(id: &str, details: &SlotDetails) -> Result<()> {
     Ok(())
 }
 
-fn exists(path: &Path, directory: bool) -> Result<bool> {
+pub(super) fn exists(path: &Path, directory: bool) -> Result<bool> {
     match check_path(path, directory) {
         Ok(()) => Ok(true),
         Err(StoreError::Io(e)) if e.kind() == io::ErrorKind::NotFound => Ok(false),
@@ -207,7 +207,10 @@ impl Directory {
                 return Ok(false);
             }
         }
-        Ok(true)
+        Ok(!super::automatic::present(
+            &self.dir(super::automatic::FOLDER),
+            id,
+        )?)
     }
 
     pub fn existing(&self, id: &str) -> Result<Slot> {
@@ -272,7 +275,9 @@ impl DirectoryLock<'_> {
         }
         // A branch origin is attached before its first publication. Edits
         // to an established playthrough cannot add, replace or erase it.
-        if original.parent != details.parent && !slot.history()?.is_empty() {
+        if original.parent != details.parent
+            && (!slot.history()?.is_empty() || slot.has_automatic()?)
+        {
             return Err(StoreError::Corrupt);
         }
         // Existing sessions enter through a read-only inventory. Complete
@@ -320,6 +325,8 @@ pub struct Inspection {
     pub sha256: String,
     pub saved_at: Option<u64>,
     pub image: Option<SaveImage>,
+    /// Optional, validated display annex from this exact generation.
+    pub details: Option<Vec<u8>>,
 }
 
 impl Slot {
@@ -345,10 +352,14 @@ impl Slot {
             Err(StoreError::Corrupt) => None,
             Err(e) => return Err(e),
         };
+        let details = image
+            .as_ref()
+            .and_then(|_| self.read_details(&path, generation, &sha256).ok());
         Ok(Inspection {
             sha256,
             saved_at,
             image,
+            details,
         })
     }
 }

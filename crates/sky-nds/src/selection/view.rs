@@ -5,9 +5,11 @@ mod details;
 mod dialogs;
 #[cfg(test)]
 mod tests;
+mod versions;
 use super::{
     Action, BOTTOM_WIDTH, HEIGHT, Menu, Page, ROWS, TOP_WIDTH, Target, interrupted,
     paint::{Canvas, DANGER, GOOD, ICE, MUTED, SELECTED, SUN, WHITE},
+    portraits::Row,
 };
 use crate::{
     machine::Machine,
@@ -18,6 +20,18 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 fn info(entry: &Entry) -> Option<&Summary> {
     entry.head.as_ref()?.summary.as_ref()
+}
+
+fn latest(entry: &Entry) -> Option<&Summary> {
+    entry.latest()?.summary.as_ref()
+}
+
+fn preview(entry: &Entry, manual: bool) -> Option<&Version> {
+    if manual {
+        entry.manual()
+    } else {
+        entry.latest()
+    }
 }
 
 fn location(machine: &Machine, s: &Summary) -> Option<String> {
@@ -41,6 +55,14 @@ fn subtitle(machine: &Machine, entry: &Entry) -> (String, u32) {
         State::Damaged => ("Sauvegarde abîmée", DANGER),
         State::Unavailable => ("Lecture impossible", DANGER),
         State::Incompatible => ("Profil différent", DANGER),
+        State::Ready if entry.automatic.is_some() => {
+            return (
+                latest(entry)
+                    .and_then(|s| location(machine, s))
+                    .unwrap_or_else(|| "Lieu inconnu".into()),
+                MUTED,
+            );
+        }
         State::Ready if interrupted(entry) => ("Interrompue en donjon", SUN),
         State::Ready if info(entry).is_some_and(|s| s.interruption == Interruption::Consumed) => {
             ("Interruption utilisée", MUTED)
@@ -60,8 +82,8 @@ fn subtitle(machine: &Machine, entry: &Entry) -> (String, u32) {
 
 fn verb(entry: &Entry) -> &'static str {
     match entry.state {
-        State::Ready if interrupted(entry) => "Reprendre",
-        State::Ready => "Ouvrir",
+        State::Ready if entry.needs_choice() => "Ouvrir",
+        State::Ready => "Reprendre",
         State::Damaged => "Vérifier",
         _ => "Détails",
     }
@@ -76,10 +98,15 @@ struct View<'a> {
 struct Heading<'a> {
     canvas: Canvas<'a>,
     targets: &'a mut Vec<Target>,
+    focused: Option<Row>,
 }
 type Command<'a> = (&'a str, &'a str, Option<Action>);
 
 impl Menu {
+    fn preview_manual(&self) -> bool {
+        self.page() == Page::Versions && self.choice() == 1
+    }
+
     /// Hosts without a system text editor can paint the draft over the
     /// same field, keeping search/cursor state entirely out of save data.
     pub fn draw_name(&self, top: &mut [u32], value: &str, caret: usize, selected: bool) -> bool {
@@ -150,7 +177,13 @@ impl Menu {
         } else {
             self.active.get(self.index)
         };
-        self.art.select(machine, detail.and_then(info));
+        let manual = self.preview_manual();
+        self.art.select(
+            machine,
+            detail
+                .and_then(|e| preview(e, manual))
+                .and_then(|v| v.summary.as_ref()),
+        );
         self.single = single;
         let Some(font) = self.art.font.as_deref() else {
             return false;
@@ -159,6 +192,7 @@ impl Menu {
         let mut heading = Heading {
             canvas: Canvas::new(top, TOP_WIDTH, font),
             targets: &mut targets,
+            focused: None,
         };
         let view = View {
             machine,
@@ -170,6 +204,7 @@ impl Menu {
             let mut canvas = Canvas::new(bottom, BOTTOM_WIDTH, font);
             view.details(&mut canvas, detail, self.page() == Page::Manage);
         }
+        self.portraits.prepare(machine, font, heading.focused);
         self.targets = targets;
         true
     }
@@ -277,6 +312,7 @@ impl View<'_> {
         h.canvas.darken();
         match page {
             Page::Manage | Page::Archives => self.management(h),
+            Page::Versions => self.versions(h),
             Page::Dialog(kind) => self.dialog(h, kind),
             Page::Rename => self.rename(h),
             _ => {}
@@ -293,7 +329,11 @@ impl View<'_> {
         } else {
             &menu.art.night
         };
-        if let Some(bg) = map {
+        if let Some(bg) = map
+            && menu.wide
+        {
+            c.backdrop(bg, 3, 934, 0, HEIGHT)
+        } else if let Some(bg) = map {
             c.backdrop(bg, 4, 578, -36, HEIGHT)
         } else {
             c.tile()
@@ -329,44 +369,53 @@ impl View<'_> {
             return;
         };
         let y = if n == 1 { 184 } else { 42 };
-        c.panel(44, y, 1120, 196 + n.min(ROWS) as i32 * 208);
+        let width = if menu.wide { 1344 } else { 1120 };
+        c.panel(44, y, width, 196 + n.min(ROWS) as i32 * 208);
         c.left("Sauvegardes", 118, y + 88, 8, SUN, 680);
         c.right(
             &format!("{} / {}", menu.index + 1, n),
-            1086,
+            width - 34,
             y + 88,
             6,
             ICE,
             308,
         );
-        c.rule(102, y + 153, 1004);
+        c.rule(102, y + 153, width - 116);
         let scroll = n > ROWS;
         for (i, entry) in menu.active.iter().enumerate().skip(menu.first).take(ROWS) {
-            self.row(h, entry, i, y + 272 + (i - menu.first) as i32 * 208, scroll)
+            self.row(h, entry, i, y + 272 + (i - menu.first) as i32 * 208, width)
         }
         if scroll {
             let start = menu.first;
             let thumb = ((466 * 3 + n / 2) / n).max(42);
             let offset = ((466 - thumb) * start + (n - ROWS) / 2) / (n - ROWS);
-            h.canvas.fill(1104, y + 244, 12, 466, 0x505364);
+            let x = width - 10;
+            h.canvas.fill(x - 6, y + 244, 12, 466, 0x505364);
             h.canvas
-                .fill(1101, y + 244 + offset as i32, 18, thumb as i32, 0x407bbc);
+                .fill(x - 9, y + 244 + offset as i32, 18, thumb as i32, 0x407bbc);
             h.canvas
-                .fill(1105, y + 244 + offset as i32, 10, thumb as i32, 0xa5eaff);
+                .fill(x - 5, y + 244 + offset as i32, 10, thumb as i32, 0xa5eaff);
             if start > 0 {
-                h.canvas.arrow(1110, y + 205, -1);
-                h.hit([1068, y + 151, 89, 319], Action::Page(-3))
+                h.canvas.arrow(x, y + 205, -1);
+                h.hit([x - 42, y + 151, 89, 319], Action::Page(-3))
             }
             if start + ROWS < n {
-                h.canvas.arrow(1110, y + 753, 1);
-                h.hit([1068, y + 470, 89, 317], Action::Page(3))
+                h.canvas.arrow(x, y + 753, 1);
+                h.hit([x - 42, y + 470, 89, 317], Action::Page(3))
             }
         }
         if menu.single {
-            h.canvas.frame([1206, 693, 661, 144], false, 3);
-            h.canvas.key("R", 1280, 765, 5);
-            h.canvas.left("Voir la fiche", 1350, 765, 6, WHITE, 480);
-            h.hit([1206, 693, 661, 144], Action::Details);
+            let (base, label) = if menu.wide {
+                (1420, "Fiche")
+            } else {
+                (1206, "Voir la fiche")
+            };
+            let rect = [base, 693, 1867 - base, 144];
+            h.canvas.frame(rect, false, 3);
+            h.canvas.key("R", base + 74, 765, 5);
+            h.canvas
+                .left(label, base + 144, 765, 6, WHITE, rect[2] - 177);
+            h.hit(rect, Action::Details);
         }
         let open = ("A", verb(item), Some(Action::Open));
         let back = ("B", "Quitter", Some(Action::Back));
@@ -389,32 +438,33 @@ impl View<'_> {
         ]);
     }
 
-    fn row(&self, h: &mut Heading<'_>, entry: &Entry, i: usize, cy: i32, scroll: bool) {
+    fn row(&self, h: &mut Heading<'_>, entry: &Entry, i: usize, cy: i32, width: i32) {
         let c = &mut h.canvas;
+        let scroll = self.menu.active.len() > ROWS;
         let focus = i == self.menu.index;
         if focus {
-            c.fill(82, cy - 99, if scroll { 1010 } else { 1044 }, 198, SELECTED);
+            c.fill(
+                82,
+                cy - 99,
+                width - if scroll { 110 } else { 76 },
+                198,
+                SELECTED,
+            );
             c.cursor(103, cy);
         } else if i != self.menu.first && i - 1 != self.menu.index {
-            c.rule(110, cy - 107, 988)
+            c.rule(110, cy - 107, width - 132)
         }
-        // Keep the portraits and labels in the same order as the script's
-        // two beds (partner left, hero right). Never reorder the roster.
-        let members = info(entry)
-            .or_else(|| entry.recovery.as_ref()?.summary.as_ref())
-            .map(|s| summary::members(self.machine, s))
-            .unwrap_or_default();
-        let mut pixels = [0; 1600];
-        for (j, m) in members.iter().rev().enumerate() {
-            let loaded = m
-                .as_ref()
-                .is_some_and(|m| self.machine.portrait(m.kind, 0, &mut pixels));
-            c.portrait(loaded.then_some(&pixels), 170 + 180 * j as i32, cy, focus);
+        let summary = latest(entry).or_else(|| entry.recovery.as_ref()?.summary.as_ref());
+        let row = Row::new(self.machine, summary, entry.number, 170, cy, self.menu.wide);
+        row.draw(self.machine, c, focus);
+        if focus && self.menu.page() == Page::List && entry.state == State::Ready {
+            h.focused = Some(row);
         }
-        let time = duration(entry.head.as_ref()).unwrap_or_default();
+        let time = duration(entry.latest()).unwrap_or_default();
         let (about, hint) = subtitle(self.machine, entry);
-        let right = if scroll { 1068 } else { 1096 };
-        let max = right - 542;
+        let right = width - if scroll { 52 } else { 24 };
+        let tx = if self.menu.wide { 738 } else { 542 };
+        let max = right - tx;
         let room = if time.is_empty() {
             max
         } else {
@@ -424,28 +474,32 @@ impl View<'_> {
         let badge = number(entry);
         let title = if focus { SUN } else { WHITE };
         if c.units(&entry.name) * 5 > room {
-            c.left(&entry.name, 542, cy - 57, 5, title, max);
-            c.left(&about, 542, cy + 4, 5, hint, max);
-            c.left(&time, 542, cy + 61, 5, ICE, 240);
+            c.left(&entry.name, tx, cy - 57, 5, title, max);
+            versions::subtitle(c, entry, &about, hint, tx, cy + 4, max);
+            c.left(&time, tx, cy + 61, 5, ICE, 240);
             if twin {
                 c.right(&badge, right, cy + 61, 4, MUTED, 240)
             }
         } else {
-            c.left(&entry.name, 542, cy - 40, 7, title, room);
+            c.left(&entry.name, tx, cy - 40, 7, title, room);
             c.right(&time, right, cy - 39, 5, ICE, 244);
-            let reserve = if twin { c.units(&badge) * 4 + 20 } else { 0 };
-            c.left(&about, 542, cy + 44, 5, hint, max - reserve);
+            let reserve = if twin {
+                (c.units(&badge) * 4).min(210) + 20
+            } else {
+                0
+            };
+            versions::subtitle(c, entry, &about, hint, tx, cy + 44, max - reserve);
             if twin {
                 c.right(&badge, right, cy + 44, 4, MUTED, 210)
             }
         }
         h.hit(
-            [82, cy - 101, if scroll { 1020 } else { 1045 }, 202],
+            [82, cy - 101, width - if scroll { 100 } else { 75 }, 202],
             Action::Select(i),
         );
     }
 }
 
 fn known(e: &Entry) -> bool {
-    e.state == State::Ready && info(e).is_some_and(|s| s.interruption != Interruption::Unknown)
+    e.state == State::Ready && latest(e).is_some_and(|s| s.interruption != Interruption::Unknown)
 }

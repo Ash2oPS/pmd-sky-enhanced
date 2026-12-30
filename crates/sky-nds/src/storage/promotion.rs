@@ -38,6 +38,9 @@ pub fn promote_trial(root: &Path, fingerprint: [u8; 32], expected: u64) -> Resul
         return Err(Failure::InvalidNativeData);
     }
     let mut main = Slot::open(root, "local", "main", id)?;
+    if main.has_automatic()? {
+        return Err(Failure::WrongSession);
+    }
     match main.history()?.as_slice() {
         [] => {
             if main.commit(&image)? != 1 {
@@ -151,6 +154,24 @@ mod tests {
         assert!(promote_trial(root, GAME, 3).is_err());
         assert!(root.join("trial.sav").exists());
         assert!(slot(root, "main").history().unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_private_auto_before_the_first_normal_save_already_owns_main() {
+        let d = prepared();
+        let root = d.path();
+        slot(root, "main")
+            .commit_automatic(&sample(17), &[7], 0)
+            .unwrap();
+        assert!(matches!(
+            promote_trial(root, GAME, 2),
+            Err(Failure::WrongSession)
+        ));
+        assert!(root.join("trial.sav").exists());
+        let main = slot(root, "main");
+        assert!(main.history().unwrap().is_empty());
+        assert!(main.automatic().unwrap().unwrap().image.raw() == sample(17).raw());
+        assert_eq!(slot(root, "trial").history().unwrap(), [2, 1]);
     }
 
     #[test]

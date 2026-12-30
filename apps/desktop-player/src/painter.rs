@@ -6,6 +6,7 @@ use std::io;
 mod footer;
 pub use footer::draw_options;
 pub mod moves;
+pub mod notice;
 pub mod options;
 #[cfg(test)]
 mod tests;

@@ -15,9 +15,12 @@ import java.util.concurrent.locks.LockSupport;
  * No lock, I/O, native drawing or bitmap conversion on the UI thread. */
 final class PlayerSaves {
     static final int WIDTH = 1920, DETAIL = 1240, HEIGHT = 1080;
-    static final int FIRST_MS = 25, SECOND_MS = 26, NEW_POSE = 27, HEADER = 28;
+    static final int FIRST_MS = 25, SECOND_MS = 26, NEW_POSE = 27;
+    static final int SMILE_MS = 28, SMILE_X = 29, SMILE_Y = 30, SMILE_WIDTH = 31,
+            SMILE_HEIGHT = 32, NEW_SMILE = 33, HEADER = 34;
     static final int SLEEP_Y = 196, SLEEP_HEIGHT = 393, SLEEP_WORDS = DETAIL * SLEEP_HEIGHT;
-    static final int CAPACITY = HEADER + (WIDTH + DETAIL) * HEIGHT + SLEEP_WORDS;
+    static final int SMILE_WORDS = 546 * 132;
+    static final int CAPACITY = HEADER + (WIDTH + DETAIL) * HEIGHT + SLEEP_WORDS + SMILE_WORDS;
     static final int DRAW = 0, UP = 1, DOWN = 2, LEFT = 3, RIGHT = 4, CONFIRM = 5, BACK = 6,
             MANAGE = 7, NEW = 8, DETAILS = 9, TAP = 10, SCROLL = 11, RENAME = 12, REFRESH = 13;
     static final int STAY = 0, PLAY = 1, QUIT = 2, MISS = 3;
@@ -38,10 +41,31 @@ final class PlayerSaves {
         }
     }
 
+    static final class Smile {
+        final int ms, x, y;
+        final Bitmap faces;
+
+        Smile(int[] pixels, boolean single) {
+            ms = pixels[SMILE_MS];
+            x = pixels[SMILE_X];
+            y = pixels[SMILE_Y];
+            int w = pixels[SMILE_WIDTH], h = pixels[SMILE_HEIGHT];
+            if (ms <= 0 || w < 1 || h < 1 || x < 0 || y < 0 || w > WIDTH - x
+                    || h > HEIGHT - y || w * h > SMILE_WORDS)
+                throw new IllegalStateException("Invalid portrait bounds");
+            int offset = HEADER + (single ? WIDTH : WIDTH + DETAIL) * HEIGHT
+                    + (pixels[NEW_POSE] == 1 ? SLEEP_WORDS : 0);
+            faces = Bitmap.createBitmap(pixels, offset, w, w, h, Bitmap.Config.ARGB_8888);
+            faces.setDensity(Bitmap.DENSITY_NONE);
+            faces.prepareToDraw();
+        }
+    }
+
     static final class Picture {
         private Bitmap top, bottom;
         private String name;
         private Sleep sleep;
+        private Smile smile;
 
         private static Bitmap copy(Bitmap image, int width, int[] pixels, int offset) {
             if (image == null) {
@@ -54,7 +78,7 @@ final class PlayerSaves {
             return image;
         }
 
-        void read(int[] pixels, boolean single, Sleep cached) {
+        void read(int[] pixels, boolean single, Sleep cached, Smile previous) {
             if (pixels[0] < -1 || pixels[0] >= FIRST_MS)
                 throw new IllegalStateException("Invalid label length");
             name = pixels[0] < 0 ? null : new String(pixels, 1, pixels[0]);
@@ -65,6 +89,14 @@ final class PlayerSaves {
                 if (pixels[NEW_POSE] == 1) sleep = new Sleep(pixels, single);
                 else if (cached != null && cached.firstMs == pixels[FIRST_MS]
                         && cached.secondMs == pixels[SECOND_MS]) sleep = cached;
+            }
+            smile = null;
+            if (pixels[SMILE_MS] > 0) {
+                if (pixels[NEW_SMILE] == 1) smile = new Smile(pixels, single);
+                else if (previous != null && previous.ms == pixels[SMILE_MS]
+                        && previous.x == pixels[SMILE_X] && previous.y == pixels[SMILE_Y]
+                        && previous.faces.getWidth() == pixels[SMILE_WIDTH]
+                        && previous.faces.getHeight() == pixels[SMILE_HEIGHT]) smile = previous;
             }
         }
     }
@@ -91,7 +123,9 @@ final class PlayerSaves {
     private final AtomicReference<Request> pending = new AtomicReference<>();
     private int[] pixels; // Engine thread only. No copies while the menu is idle.
     private int[] menuFont;
+    private PlayerNotice.Art noticeArt;
     private Sleep cached;
+    private Smile cachedSmile;
     private final PlayerSavePanel top;
     private PlayerSavePanel bottom;
     private Picture front, spare = new Picture();
@@ -105,8 +139,9 @@ final class PlayerSaves {
     }
 
     int[] menuFont() { return menuFont; }
+    PlayerNotice.Art noticeArt() { return noticeArt; }
 
-    // PLAY carries a single immutable font. A DS session does not request
+    // PLAY carries a single immutable font and status art. DS does not request
     // projected frames and would never see the usual in-game transcript.
     static int[] readFont(int[] words) {
         int count = words[0];
@@ -129,12 +164,17 @@ final class PlayerSaves {
         if (status == STAY) {
             // Even a superseded request may carry a new pose. Keep its
             // immutable pixels ready for the subsequent layout revision.
-            r.picture.read(pixels, r.single, cached);
+            r.picture.read(pixels, r.single, cached, cachedSmile);
             cached = r.picture.sleep;
+            cachedSmile = r.picture.smile;
         } else if (status != MISS) {
-            if (status == PLAY) menuFont = readFont(pixels);
+            if (status == PLAY) {
+                menuFont = readFont(pixels);
+                if (menuFont != null) noticeArt = new PlayerNotice.Art(pixels, menuFont.length + 1);
+            }
             pixels = null;
             cached = null;
+            cachedSmile = null;
         }
         owner.runOnUiThread(() -> complete(r, status));
         return true;
@@ -241,8 +281,8 @@ final class PlayerSaves {
         boolean animate = request.code >= CONFIRM && request.code != SCROLL
                 && (request.code != TAP || request.first / WIDTH >= 896
                     || front.name != null || top.editing());
-        top.present(front.top, front.name, animate, bottom == null ? front.sleep : null);
-        if (bottom != null) bottom.present(front.bottom, null, animate, front.sleep);
+        top.present(front.top, front.name, animate, bottom == null ? front.sleep : null, front.smile);
+        if (bottom != null) bottom.present(front.bottom, null, animate, front.sleep, null);
     }
 
     boolean ready() {

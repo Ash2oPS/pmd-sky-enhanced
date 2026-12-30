@@ -40,7 +40,7 @@ fn published_errors_keep_generation_and_kind_without_paths() {
     let mut slot = Slot::open(temp.path(), "p", "s", CONTEXT).unwrap();
     slot.commit(&raw(1)).unwrap();
     let error = slot
-        .publish(&raw(2), 1, |step| {
+        .publish(&raw(2), 1, &[], |step| {
             if step == Step::Published {
                 return Err(io::Error::new(io::ErrorKind::StorageFull, SENTINEL));
             }
@@ -432,7 +432,7 @@ fn out_of_space_errors_distinguish_publication() {
         let temp = tempfile::tempdir().unwrap();
         let mut slot = Slot::open(temp.path(), "p", "s", CONTEXT).unwrap();
         slot.commit(&raw(1)).unwrap();
-        let result = slot.publish(&image, 1, |point| {
+        let result = slot.publish(&image, 1, &[], |point| {
             if point == step {
                 Err(io::ErrorKind::StorageFull.into())
             } else {
@@ -461,7 +461,7 @@ fn detect_partial_file_before_publication() {
     let mut slot = Slot::open(temp.path(), "p", "s", CONTEXT).unwrap();
     slot.commit(&raw(1)).unwrap();
     let dir = slot.dir.clone();
-    let result = slot.publish(&raw(2), 1, |point| {
+    let result = slot.publish(&raw(2), 1, &[], |point| {
         if point == Step::Created(META) {
             let stage = fs::read_dir(&dir)?
                 .filter_map(|e| e.ok())
@@ -496,7 +496,7 @@ fn abrupt_process_exit() {
         let mut slot = Slot::open(&root, "p", "s", CONTEXT).unwrap();
         let head = slot.history().unwrap().first().copied().unwrap_or_default();
         let at = STEPS[index.parse::<usize>().unwrap()];
-        slot.publish(&image, head, |point| {
+        slot.publish(&image, head, &[], |point| {
             if point == at {
                 // Skip Rust destructors, leaving any pending files and the open lock.
                 std::process::exit(STOP);

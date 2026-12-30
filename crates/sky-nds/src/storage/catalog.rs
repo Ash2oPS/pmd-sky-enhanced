@@ -3,7 +3,7 @@
 //! Disk access belongs on the host's worker, never in the menu's draw loop.
 
 use super::{Failure, context};
-use crate::summary::Summary;
+use crate::summary::{Interruption, Summary};
 use sky_saves::{Branch, Directory, SlotDetails, StoreError};
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
@@ -97,7 +97,9 @@ pub struct Version {
 struct Selection {
     directory: [u8; 32],
     revision: u64,
-    head: Branch,
+    slot: String,
+    head: Option<Branch>,
+    automatic: Option<[u8; 32]>,
     recovery: Option<Branch>,
 }
 
@@ -107,7 +109,10 @@ pub struct Entry {
     pub name: String,
     pub archived: bool,
     pub state: State,
+    /// The latest native publication, including voluntary interruptions.
     pub head: Option<Version>,
+    /// A separately verified automatic point from this exact native head.
+    pub automatic: Option<Version>,
     /// The newest earlier, verified normal save, never a quicksave.
     pub recovery: Option<Version>,
     pub parent: Option<u64>,
@@ -118,11 +123,32 @@ pub struct Entry {
 }
 
 impl Entry {
+    /// A consumed voluntary interruption is never a manual choice. Keep its
+    /// native head intact while offering the previous verified normal image.
+    pub fn manual(&self) -> Option<&Version> {
+        let head = self.head.as_ref()?;
+        match head.summary.as_ref()?.interruption {
+            Interruption::Normal => Some(head),
+            Interruption::Consumed if self.automatic.is_some() => {
+                self.recovery.as_ref().filter(|v| v.can_copy)
+            }
+            _ => None,
+        }
+    }
+
+    pub fn needs_choice(&self) -> bool {
+        self.automatic.is_some() && self.manual().is_some()
+    }
+
+    pub fn latest(&self) -> Option<&Version> {
+        self.automatic.as_ref().or(self.head.as_ref())
+    }
+
     /// Editing the label requires a known identity, even when the native
     /// payload is damaged. The lab route has no management actions.
     pub fn can_manage(&self) -> bool {
         match &self.selection {
-            Some(s) => s.head.slot != TRIAL && matches!(self.state, State::Ready | State::Damaged),
+            Some(s) => s.slot != TRIAL && matches!(self.state, State::Ready | State::Damaged),
             None => self.state == State::Ready || self.recovery.is_some(),
         }
     }
@@ -141,6 +167,7 @@ impl Entry {
             archived: false,
             state,
             head,
+            automatic: None,
             recovery,
             parent: None,
             last_used: None,

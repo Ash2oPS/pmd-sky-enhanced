@@ -70,11 +70,23 @@ impl<'a> Canvas<'a> {
     }
 
     pub fn backdrop(&mut self, image: &Image, scale: i32, x: i32, y: i32, limit: usize) {
+        self.backdrop_rows(image, scale, x, y, 0..limit);
+    }
+
+    pub fn backdrop_rows(
+        &mut self,
+        image: &Image,
+        scale: i32,
+        x: i32,
+        y: i32,
+        rows: std::ops::Range<usize>,
+    ) {
         let s = scale as usize;
-        let height = limit.min(HEIGHT);
+        let height = rows.end.min(HEIGHT);
+        let start = rows.start.min(height) as i32;
         for (row, src) in image.pixels.chunks_exact(image.width).enumerate() {
-            let first = (row as i32 * scale + y).clamp(0, height as i32) as usize;
-            let end = ((row + 1) as i32 * scale + y).clamp(0, height as i32) as usize;
+            let first = (row as i32 * scale + y).clamp(start, height as i32) as usize;
+            let end = ((row + 1) as i32 * scale + y).clamp(start, height as i32) as usize;
             if first == end {
                 continue;
             }
@@ -254,24 +266,39 @@ impl<'a> Canvas<'a> {
         self.center(key, cx, cy, s, 0x151826, 80);
     }
 
-    pub fn portrait(&mut self, face: Option<&[u32; 1600]>, x: i32, cy: i32, selected: bool) {
-        self.fill(x - 6, cy - 86, 172, 172, 0x080d19);
+    pub fn portrait(
+        &mut self,
+        face: Option<&[u32; 1600]>,
+        x: i32,
+        cy: i32,
+        scale: i32,
+        selected: bool,
+    ) {
+        let size = 40 * scale;
+        let top = cy - size / 2;
+        self.fill(x - 6, top - 6, size + 12, size + 12, 0x080d19);
         self.fill(
             x - 3,
-            cy - 83,
-            166,
-            166,
+            top - 3,
+            size + 6,
+            size + 6,
             if selected { 0xaabde8 } else { 0x686f8c },
         );
-        self.fill(x, cy - 80, 160, 160, 0x191e2a);
+        self.fill(x, top, size, size, 0x191e2a);
         let Some(face) = face else {
-            self.center("?", x + 80, cy, 7, MUTED, 150);
+            self.center("?", x + size / 2, cy, 7, MUTED, size - 10);
             return;
         };
         for (n, row) in face.as_chunks::<40>().0.iter().enumerate() {
             for (p, &pixel) in row.iter().enumerate() {
                 if pixel >> 24 != 0 {
-                    self.fill(x + p as i32 * 4, cy - 80 + n as i32 * 4, 4, 4, pixel);
+                    self.fill(
+                        x + p as i32 * scale,
+                        top + n as i32 * scale,
+                        scale,
+                        scale,
+                        pixel,
+                    );
                 }
             }
         }

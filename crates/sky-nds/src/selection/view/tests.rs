@@ -1,6 +1,7 @@
 //! Opt-in presentation checks. In-memory examples are display data and
 //! cannot be selected as player saves. Output only to a new private report.
 use super::*;
+mod autosave;
 mod sleep;
 use crate::{
     boot::Cartridge,

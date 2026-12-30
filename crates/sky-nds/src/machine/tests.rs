@@ -3,6 +3,7 @@
 use super::*;
 use crate::boot::{MAIN, Segment};
 
+mod automatic;
 mod balance;
 mod block_dispatch;
 mod boot_blocks;

@@ -1,17 +1,20 @@
 //! A session may only publish completed writes from its private cartridge.
 //! The simulation never lends RAM to another thread. Only immutable, validated
 //! 128 KiB images cross this channel. Shutdown waits for publication receipts.
-use crate::machine::Machine;
+use crate::machine::{Machine, autosave::Tracker};
+use crate::summary::SaveDetails;
 use sha2::{Digest, Sha256};
 use sky_saves::{
     ChecksumProfile, ChecksumReport, EEPROM_BYTES, RegionChecksum, SaveImage, Slot, StoreError,
 };
 use std::io::Read;
 use std::path::Path;
-use std::sync::mpsc::{self, Receiver, SyncSender, TryRecvError};
-use std::thread::{self, JoinHandle};
 
+mod automatic;
 pub mod catalog;
+pub use automatic::AutoStatus;
+mod writer;
+use writer::Writer;
 mod promotion;
 pub use promotion::{promote_trial, verify_promotion};
 
@@ -128,108 +131,18 @@ pub fn seed_trial(root: &Path, path: &Path, fingerprint: [u8; 32]) -> Result<u64
     Ok(head)
 }
 
-struct Request {
-    image: SaveImage,
-    revision: u64,
-}
-struct Receipt {
-    generation: u64,
-    revision: u64,
-}
-struct Writer {
-    send: Option<SyncSender<Request>>,
-    receive: Receiver<Result<Receipt>>,
-    join: Option<JoinHandle<()>>,
-    pending: usize,
-    failed: bool,
-    generation: u64,
-    confirmed: u64,
-}
-
-impl Writer {
-    fn new(mut slot: Slot, generation: u64, revision: u64) -> Result<Self> {
-        let (send, queue) = mpsc::sync_channel::<Request>(1);
-        let (done, receive) = mpsc::channel();
-        let join = thread::Builder::new()
-            .name("sky-save".into())
-            .spawn(move || {
-                for request in queue {
-                    let result = slot.commit(&request.image).map(|generation| Receipt {
-                        generation,
-                        revision: request.revision,
-                    });
-                    let success = result.is_ok();
-                    if done.send(result.map_err(Failure::Storage)).is_err() || !success {
-                        break;
-                    }
-                }
-            })
-            .map_err(|_| Failure::Worker)?;
-        Ok(Self {
-            send: Some(send),
-            receive,
-            join: Some(join),
-            pending: 0,
-            failed: false,
-            generation,
-            confirmed: revision,
-        })
-    }
-    fn check(&mut self, wait: bool) -> Result<()> {
-        if self.failed {
-            return Err(Failure::Worker);
-        }
-        while self.pending != 0 {
-            let reply = if wait {
-                self.receive.recv().unwrap_or(Err(Failure::Worker))
-            } else {
-                match self.receive.try_recv() {
-                    Ok(x) => x,
-                    Err(TryRecvError::Empty) => return Ok(()),
-                    Err(TryRecvError::Disconnected) => Err(Failure::Worker),
-                }
-            };
-            self.pending -= 1;
-            match reply {
-                Ok(receipt) if Some(receipt.generation) == self.generation.checked_add(1) => {
-                    self.generation = receipt.generation;
-                    self.confirmed = receipt.revision;
-                }
-                Ok(_) => {
-                    self.failed = true;
-                    return Err(Failure::WrongSession);
-                }
-                Err(e) => {
-                    self.failed = true;
-                    return Err(e);
-                }
-            }
-        }
-        Ok(())
-    }
-    fn publish(&mut self, image: SaveImage, revision: u64) -> Result<()> {
-        // Backpressure is allowed only at this completed native save boundary.
-        self.check(self.pending >= 2)?;
-        self.send
-            .as_ref()
-            .ok_or(Failure::Worker)?
-            .send(Request { image, revision })
-            .map_err(|_| Failure::Worker)?;
-        self.pending += 1;
-        Ok(())
-    }
-}
-impl Drop for Writer {
-    fn drop(&mut self) {
-        drop(self.send.take());
-        if let Some(worker) = self.join.take() {
-            let _ = worker.join();
-        }
-    }
+enum Initial {
+    Head,
+    EarlierManual(SaveImage),
+    Automatic(SaveImage, SaveDetails),
 }
 
 pub struct NativeStore {
-    writer: Writer,
+    // Both are allocated once at slot selection. Do not copy the queued
+    // request and two party descriptions through every menu outcome.
+    writer: Box<Writer>,
+    automatic: Box<automatic::Session>,
+    tracker: Option<Box<Tracker>>,
     fingerprint: [u8; 32],
     current: u64,
     submitted: u64,
@@ -279,33 +192,60 @@ impl NativeStore {
     // Start the worker before loading the machine: an error must leave the
     // unstepped machine available to the menu for another selection.
     fn from_locked(slot: Slot, machine: &mut Machine) -> Result<Self> {
+        Self::start(slot, machine, false, Initial::Head)
+    }
+
+    fn start(slot: Slot, machine: &mut Machine, player: bool, source: Initial) -> Result<Self> {
         let fingerprint = machine.fingerprint();
         let generation = slot.history()?.first().copied().unwrap_or(0);
-        let image = (generation != 0)
-            .then(|| slot.load(generation))
-            .transpose()?;
+        let (image, initial) = match source {
+            Initial::Automatic(image, details) => (Some(image), Some(details)),
+            // Continue publishing from the actual head even when the chosen
+            // normal image predates a consumed voluntary interruption.
+            Initial::EarlierManual(image) => (Some(image), None),
+            Initial::Head if generation != 0 => (Some(slot.load(generation)?), None),
+            Initial::Head if slot.has_automatic()? => return Err(Failure::WrongSession),
+            Initial::Head => (None, None),
+        };
+        let automatic = automatic::Session::new(player, initial, image.as_ref());
         let mut writer = Writer::new(slot, generation, 0)?;
-        if let Some(image) = image
-            && (!acceptable(&image, context(fingerprint)) || !machine.load_save(image.raw()))
+        if let Some(image) = image.as_ref()
+            && (!acceptable(image, context(fingerprint)) || !machine.load_save(image.raw()))
         {
             return Err(Failure::InvalidNativeData);
         }
         let current = machine.revision();
         writer.confirmed = current;
-        Ok(Self {
-            writer,
+        let mut store = Self {
+            writer: Box::new(writer),
+            automatic: Box::new(automatic),
+            tracker: None,
             fingerprint,
             current,
             submitted: current,
             quick: quick_region(machine.save()),
             last_change: 0,
-        })
+        };
+        if player {
+            use crate::summary::{Interruption, read};
+            if image.is_some()
+                && (store.initial_auto().is_some()
+                    || matches!(
+                        read(machine.save()).interruption,
+                        Interruption::Normal | Interruption::Active
+                    ))
+            {
+                machine.request_resume();
+            }
+            store.tracker = Some(Box::new(Tracker::new(machine, store.initial_auto())));
+        }
+        Ok(store)
     }
     pub fn generation(&self) -> u64 {
         self.writer.generation
     }
     pub fn dirty(&self) -> bool {
-        self.current != self.writer.confirmed
+        self.current != self.writer.confirmed || self.writer.pending != 0
     }
     fn update(&mut self, m: &Machine, wait: bool) -> Result<()> {
         self.writer.check(false)?;
@@ -314,6 +254,12 @@ impl NativeStore {
             || m.frames() < self.last_change
         {
             return Err(Failure::WrongSession);
+        }
+        // A direct flush can be the first observation of a completed native
+        // write. Gather its details before deciding whether to publish.
+        if let Some(mut tracker) = self.tracker.take() {
+            tracker.observe(m, self);
+            self.tracker = Some(tracker);
         }
         if m.revision() != self.current {
             self.current = m.revision();
@@ -334,7 +280,14 @@ impl NativeStore {
                 self.last_change = m.frames();
                 return Ok(());
             }
-            self.writer.publish(image, self.current)?;
+            if self.automatic.control_only(&image, m.completed_write()) {
+                // Only the private session consumes an automatic interruption.
+                // No native generation or change to the reusable point.
+                self.writer.confirmed = self.current;
+            } else {
+                let details = self.automatic.native_write(&image);
+                self.writer.publish(image, self.current, details)?;
+            }
             self.submitted = self.current;
             self.quick = quick_region(m.save());
         }
@@ -443,7 +396,7 @@ mod tests {
             for n in 1..=4 {
                 let img = sample(n);
                 assert!(acceptable(&img, id));
-                writer.publish(img, u64::from(n) * 50).unwrap();
+                writer.publish(img, u64::from(n) * 50, Vec::new()).unwrap();
             }
             writer.check(true).unwrap();
             assert_eq!((writer.generation, writer.confirmed), (4, 200));

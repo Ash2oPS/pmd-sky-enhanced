@@ -103,7 +103,7 @@ pub fn hit(
     (mode != Mode::Hint).then_some(Target::Dismiss)
 }
 
-fn blend(dst: &mut u32, src: u32, alpha: u8) {
+pub(super) fn blend(dst: &mut u32, src: u32, alpha: u8) {
     let a = ((src >> 24) * u32::from(alpha) + 127) / 255;
     if a == 255 {
         *dst = src;

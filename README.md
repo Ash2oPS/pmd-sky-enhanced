@@ -34,17 +34,19 @@ Le [contrôle en jeu](docs/experiments/QOL-005-temps-reel.md) détaille les essa
 
 ## Sauvegardes sur Windows et Android
 
-Au lancement, la dernière partie jouée est sélectionnée. Les flèches haut et bas changent de ligne. Gauche et droite changent de page. Au toucher, choisir une ligne puis valider en bas de l’écran. La fiche montre les informations vérifiées et le duo au repos à l’étape actuelle de l’histoire.
+Au lancement, la dernière partie jouée est sélectionnée. Haut et bas changent de ligne. Gauche et droite changent de page. Au toucher, choisir une ligne puis valider en bas de l’écran. Les portraits montrent jusqu’à quatre membres de l’équipe au moment de la sauvegarde. Après une demi-seconde, ceux qui disposent d’un sourire changent d’expression.
+
+Chaque partie garde sa propre [sauvegarde automatique](docs/experiments/SLOT-006-auto.md). Elle se fait à l’arrivée sur un étage ou une carte jouable, une fois les scènes terminées. Attendre **Sauvegardé** avant de quitter. Une auto peut être rechargée plusieurs fois. Sauvegarder manuellement dans le jeu écrit toujours dans la partie ouverte.
 
 | Dans le sélecteur | Effet |
 |---|---|
-| A ou Entrée | Ouvrir la partie, puis suivre le menu du jeu |
+| A ou Entrée | Reprendre directement la dernière manuelle ou l’unique sauvegarde. Quand l’auto est plus récente, choisir **Automatique** ou **Manuelle** puis valider |
 | Y | Commencer une nouvelle partie indépendante. Elle apparaît dans la liste à la première sauvegarde |
 | X | Renommer la fiche, dupliquer une partie, consulter la version précédente ou accéder aux archives |
 | R sur un seul écran | Consulter la fiche, puis le profil |
 | B ou Échap | Revenir ou quitter le sélecteur |
 
-En jeu, sauvegarder normalement. Pour revenir à la liste, attendre le menu principal du jeu puis utiliser Retour sur Android ou Échap sur Windows. Une interruption en donjon reste à usage unique. L’[historique](docs/architecture/SAVE_SLOTS.md) permet de retrouver une sauvegarde normale dans une autre partie. L’archivage se défait sous **X → Archives**.
+Une commande pendant le démarrage rend la main au menu d’origine. Pour revenir à la liste, attendre le menu principal du jeu puis utiliser Retour sur Android ou Échap sur Windows. La commande volontaire **Repos → Interrompre** reste à usage unique. L’[historique](docs/architecture/SAVE_SLOTS.md) permet de retrouver une sauvegarde normale dans une autre partie. L’archivage se défait sous **X → Archives**.
 
 ## Commandes Windows en jeu
 

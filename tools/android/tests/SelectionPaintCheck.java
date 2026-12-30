@@ -194,6 +194,7 @@ public final class SelectionPaintCheck {
             assertSame(saves.menuFont(), face);
             assertEquals(224 * 13, face.length);
             assertTrue(face[('R' - 32) * 13] > 0);
+            SelectionNoticeCheck.verify(getField(owner, "notice"), saves.noticeArt());
 
             long now = SystemClock.uptimeMillis();
             KeyEvent left = new KeyEvent(now, now, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BUTTON_THUMBL,
@@ -241,6 +242,31 @@ public final class SelectionPaintCheck {
         Handler clock = getField(panel, "clock");
         Runnable tick = getField(panel, "tick");
         return clock.hasCallbacks(tick);
+    }
+
+    private static void happyPortraits(PlayerSavePanel panel) throws Exception {
+        int[] before = raster(panel, WIDTH, HEIGHT);
+        panel.onVisibilityAggregated(true);
+        Smile pose = getField(panel, "smile");
+        assertNotNull(pose);
+        assertEquals(552, pose.ms);
+        long remaining = (long) getField(panel, "smileDeadline") - SystemClock.uptimeMillis();
+        assertTrue(remaining > 0 && remaining <= pose.ms);
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(remaining - 1));
+        assertFalse((boolean) getField(panel, "smiling"));
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(1));
+        int[] after = raster(panel, WIDTH, HEIGHT);
+        assertTrue((boolean) getField(panel, "smiling"));
+        assertFalse(Arrays.equals(before, after));
+        int[] expected = before.clone();
+        pose.faces.getPixels(expected, pose.y * WIDTH + pose.x, WIDTH,
+                0, 0, pose.faces.getWidth(), pose.faces.getHeight());
+        assertEquals("portrait escaped the row", -1, Arrays.mismatch(expected, after));
+        capture(before, WIDTH, HEIGHT, "neutral");
+        capture(after, WIDTH, HEIGHT, "smiles");
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(pose.ms * 3L));
+        assertArrayEquals(after, raster(panel, WIDTH, HEIGHT));
+        panel.onVisibilityAggregated(false);
     }
 
     private static int[] poses(PlayerSavePanel panel, int width, String name) throws Exception {
@@ -325,6 +351,7 @@ public final class SelectionPaintCheck {
             owner.onWindowFocusChanged(true);
             await(saves::ready);
             assertNull(getField(top, "sleep"));
+            happyPortraits(top);
             press(owner, KeyEvent.KEYCODE_BUTTON_R1);
             await(saves::ready);
             int[] mono = poses(top, WIDTH, "sleep-mono");
@@ -344,6 +371,7 @@ public final class SelectionPaintCheck {
             press(owner, KeyEvent.KEYCODE_DPAD_DOWN);
             await(saves::ready);
             assertNull(getField(bottom, "sleep"));
+            assertNull(getField(top, "smile"));
             assertFalse(scheduled(bottom));
             press(owner, KeyEvent.KEYCODE_BUTTON_A);
             await(saves::ready);

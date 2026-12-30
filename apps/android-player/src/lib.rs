@@ -287,7 +287,14 @@ unsafe extern "system" fn Java_org_skyfoundation_player_PlayerActivity_frame(
     guarded(|| {
         if env.is_null()
             || !quick::valid(keys, flags)
-            || flags & !(3 | RELIEF | LOWER_MAP | quick::ENABLE | quick::RESERVE | quick::REALTIME)
+            || flags
+                & !(3
+                    | RELIEF
+                    | LOWER_MAP
+                    | quick::ENABLE
+                    | quick::RESERVE
+                    | quick::REALTIME
+                    | saves::NOTICE)
                 != 0
             || (flags & (RELIEF | LOWER_MAP) != 0 && flags & 3 != 3)
         {
@@ -423,6 +430,13 @@ unsafe extern "system" fn Java_org_skyfoundation_player_PlayerActivity_frame(
                     unsafe { image(env, map, 0, values.len() as jint, values.as_ptr().cast()) };
                     check()?;
                 }
+            }
+            if flags & saves::NOTICE != 0
+                && !p
+                    .packet
+                    .notice(p.store.auto_status(), p.store.auto_revision())
+            {
+                return Err(ENGINE);
             }
             let data = p.packet.info();
             // SAFETY: Packet::info borrows at most CAPACITY initialized jint words.

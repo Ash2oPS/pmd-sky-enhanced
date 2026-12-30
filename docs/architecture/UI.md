@@ -2,6 +2,8 @@
 
 Dans **Options Enhanced → Visuels Pokémon → Crédits des artistes**, le [lecteur des crédits](../experiments/GFX-027-credits.md) affiche les contributions des packs installés. Les flèches et le toucher parcourent les pages. Le jeu reste en pause. Les noms que la police de la cartouche ne sait pas dessiner passent par la police de l’hôte.
 
+Le [sélecteur de reprise](../experiments/SLOT-006-auto.md) propose deux choix uniquement si une auto plus récente coexiste avec une manuelle vérifiée. La version sélectionnée pilote l’heure, le lieu, l’étage, la durée de jeu, les noms et les niveaux. Une ligne montre un à quatre portraits. L’expression joyeuse s’affiche après 552 ms de sélection continue. Un déplacement du curseur rend immédiatement les portraits précédents à leur état neutre. La scène de repos conserve les deux protagonistes de l’histoire.
+
 Les six lignes des options tiennent dans le panneau validé à 1 240 × 1 080. La dernière ouvre [Visuels Pokémon](../experiments/GFX-026-visuels.md). Elle distingue la sélection d’un fichier, la progression, les choix de rendu et les crédits. On peut quitter les options pendant un téléchargement. Revenir aux dessins natifs garde le pack sur l’appareil.
 
 La [cinquième ligne](../experiments/QOL-005-temps-reel.md) conserve le choix du rythme. Les flèches laissent la place à « Tour par tour ». La zone d’aide indique qui agit lorsque le meneur s’arrête. Windows montre les paramètres fixes du lecteur sans flèches et propose le même choix de rythme sur le panneau d’informations, même inversé ou détaché. Les fondus reprennent les durées du losange.

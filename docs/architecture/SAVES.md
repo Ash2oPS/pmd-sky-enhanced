@@ -1,5 +1,11 @@
 # Sauvegarde native et transport
 
+## Sauvegarde automatique du lecteur
+
+Le [suivi des entrées jouables](../../crates/sky-nds/src/machine/autosave.rs) confie les données nécessaires aux routines d’écriture du programme européen. Le [bus de sérialisation](../../crates/sky-nds/src/machine/autosave/serializer.rs) travaille sur le fil du stockage. Il dispose d’une pile privée, de pages bornées et d’une destination locale distincte de la mémoire persistante de la session. Aucun registre de processeur, état graphique, périphérique ou état instantané du moteur ne peut être rechargé depuis le point publié.
+
+L’auto en donjon réutilise la représentation native de l’étage. Seule la session ouverte consomme sa copie de la page de contrôle. Le fichier automatique reste réutilisable. La commande volontaire d’interruption passe toujours par le flux natif à usage unique. Les deux chaînes sont [vérifiées séparément](../experiments/SLOT-006-auto.md). L’export d’une manuelle n’inclut pas les fichiers de l’auto.
+
 Les deux lecteurs [choisissent une partie avant la session](SAVE_SLOTS.md#catalogue-du-lecteur). Le jeu conserve ses propres commandes et ses points de sauvegarde. L’identité de la partie demeure fixe tant que la session possède son verrou. Une nouvelle partie utilise une mémoire vierge. L’aperçu animé de l’équipe utilise les ressources déjà vérifiées sans faire progresser le jeu.
 
 Lors des [deux sauvegardes normales](../experiments/M04-normal.md), un contrôle valide en mémoire peut encore précéder un échec de stockage. Attendre la confirmation du rédacteur avant de déclarer la génération disponible. Vérifier la réouverture dans un processus neuf.

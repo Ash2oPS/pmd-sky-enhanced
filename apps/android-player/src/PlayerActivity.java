@@ -58,6 +58,7 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
     private InputManager devices;
     private PlayerSurface primary;
     private PlayerMoves diamond;
+    private PlayerNotice notice;
     private volatile PlayerSurface secondary;
     private Presentation presentation;
     private boolean resumed;
@@ -105,6 +106,8 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
                 -2, -2, android.view.Gravity.END | android.view.Gravity.BOTTOM));
         diamond = new PlayerMoves(this);
         root.addView(diamond, -1, -1);
+        notice = new PlayerNotice(this);
+        root.addView(notice, -1, -1);
         setContentView(root);
         fullscreen(getWindow(), smooth);
         if (Build.VERSION.SDK_INT >= 33) {
@@ -220,6 +223,7 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
             }
         }
         running = next;
+        if (!running && notice != null) notice.clear();
         if (diamond != null) diamond.reset();
         primary.cancelTouch();
         if (secondary != null) secondary.cancelTouch();
@@ -281,6 +285,7 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
 
     private void showSaves() {
         menuFont = null;
+        notice.install(null);
         saves = new PlayerSaves(this, primary, engine);
         saves.layout(secondary);
     }
@@ -290,7 +295,10 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
         if (!play) {
             engine.shutdown();
             finishAndRemoveTask();
-        } else menuFont = source.menuFont();
+        } else {
+            menuFont = source.menuFont();
+            notice.install(source.noticeArt());
+        }
         source.detach();
         input.clear();
         clicks.clear();
@@ -668,6 +676,7 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
         private volatile PlayerAudio output;
         private final long origin = System.nanoTime();
         private long serial;
+        private long lastNotice;
         private final short[] samples = new short[2048];
 
         Engine() { super("SkyEngine"); }
@@ -734,6 +743,7 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
                     }
                     if (handle == 0) {
                         System.loadLibrary("sky_player");
+                        lastNotice = 0;
                         handle = openMenu(getFilesDir().getAbsolutePath(), audioProfile);
                         if (handle == 0) {
                             fail("open failed");
@@ -815,7 +825,7 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
                     }
                     if (done || generation != epoch) return;
                     int frames = frame(handle, keys, PlayerInput.x(state), PlayerInput.y(state),
-                            w, h, flags, target.panels, samples, target.atlas, target.commands,
+                            w, h, flags | PlayerNotice.REQUEST, target.panels, samples, target.atlas, target.commands,
                             target.map, target.data);
                     if (frames < 0 || frames > samples.length / 2) {
                         fail("frame failed");
@@ -823,7 +833,15 @@ public final class PlayerActivity extends Activity implements DisplayManager.Dis
                     }
                     if (done || generation != epoch) return;
                     audio.submit(samples, frames);
-                    target.finish(epoch, ++serial, origin, w, h);
+                    target.finish(epoch, ++serial, origin, w, h, true);
+                    if (target.noticeRevision != lastNotice) {
+                        lastNotice = target.noticeRevision;
+                        int signal = target.noticeStatus;
+                        main.post(() -> {
+                            if (!done && generation == epoch && running && saves == null)
+                                notice.show(signal);
+                        });
+                    }
                     if (shortcuts && !diamond.publish(handle)) {
                         fail("move overlay rejected");
                         return;

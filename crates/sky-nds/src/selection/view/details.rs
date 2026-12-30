@@ -1,7 +1,7 @@
 use super::super::paint::DIVIDER;
 use super::{
-    Canvas, DANGER, Entry, GOOD, HEIGHT, ICE, MUTED, SUN, State, View, WHITE, duration, info,
-    interrupted, known, location, number, summary,
+    Canvas, DANGER, Entry, GOOD, HEIGHT, ICE, MUTED, SUN, State, View, WHITE, duration,
+    interrupted, known, location, number, preview, summary,
 };
 
 impl View<'_> {
@@ -15,14 +15,29 @@ impl View<'_> {
             if self.menu.unavailable.is_none() {
                 c.panel(52, 668, 1136, 340);
                 c.center("Ta première partie", 620, 762, 7, SUN, 1040);
-                c.center("Commence une partie, puis", 620, 865, 6, WHITE, 1000);
-                c.center("sauvegarde dans le jeu.", 620, 946, 6, WHITE, 1000);
+                c.center("Ta partie sera sauvegardée", 620, 865, 6, WHITE, 1000);
+                c.center("dès le premier étage.", 620, 946, 6, WHITE, 1000);
             }
             return;
         };
-        let details = info(entry);
+        let manual = self.menu.preview_manual();
+        let auto = entry.automatic.is_some() && !manual;
+        let version = preview(entry, manual);
+        let details = version.and_then(|v| v.summary.as_ref());
+        let prologue = auto
+            && details.is_some_and(|s| s.rest == Some(summary::Rest::Beach) && s.team.is_none());
         if !known(entry) {
             c.tile()
+        } else if prologue && let (Some(bg), Some(rest)) = (&art.beach, &art.sleeping) {
+            use crate::selection::{SLEEP_HEIGHT, SLEEP_Y};
+            c.backdrop(bg, 4, -970, -88, HEIGHT);
+            c.backdrop_rows(
+                &rest.frames[0],
+                rest.scale,
+                0,
+                0,
+                SLEEP_Y..SLEEP_Y + SLEEP_HEIGHT,
+            );
         } else if let Some(rest) = &art.sleeping {
             c.backdrop(&rest.frames[0], rest.scale, 0, 0, 610);
         } else {
@@ -51,9 +66,11 @@ impl View<'_> {
             }
             return;
         }
-        let active = interrupted(entry);
+        let active = !auto && interrupted(entry);
         let caption = if active {
             "Interruption en donjon".to_owned()
+        } else if prologue {
+            "Prologue".to_owned()
         } else if s.special_episode == Some(true) {
             "Épisode spécial".into()
         } else if s.postgame {
@@ -64,34 +81,52 @@ impl View<'_> {
             location(self.machine, s).unwrap_or_else(|| "Partie sauvegardée".into())
         };
         c.left(&caption, 112, 666, 6, if active { SUN } else { WHITE }, 738);
-        if let Some(time) = duration(entry.head.as_ref()) {
+        if let Some(time) = duration(version) {
             c.right(&time, 1126, 666, 6, ICE, 265)
         }
         c.rule(110, 721, 1018);
-        for (i, member) in summary::members(self.machine, s).iter().rev().enumerate() {
-            let x = 118 + 550 * i as i32;
-            if let Some(m) = member {
-                let text = m
-                    .name
-                    .clone()
-                    .or_else(|| summary::species(self.machine, m.kind))
-                    .unwrap_or_else(|| "Inconnu".into());
-                c.left(&text, x, 797, 5, WHITE, 308);
-                c.right(&format!("N. {}", m.level), x + 454, 797, 5, ICE, 137)
+        let party = summary::party(self.machine, s);
+        let count = party.iter().flatten().count();
+        let dense = count > 2;
+        for (i, m) in party.iter().flatten().enumerate() {
+            let x = 118 + 550 * (i as i32 % 2);
+            let y = if dense {
+                770 + 64 * (i as i32 / 2)
             } else {
-                c.left("Inconnu", x, 797, 5, MUTED, 415)
+                797
+            };
+            let text = m
+                .name
+                .clone()
+                .or_else(|| summary::species(self.machine, m.kind))
+                .unwrap_or_else(|| "Inconnu".into());
+            c.left(&text, x, y, 5, WHITE, 310);
+            c.right(&format!("N. {}", m.level), x + 454, y, 5, ICE, 137);
+        }
+        if count == 0 {
+            c.center("Équipe inconnue", 620, 797, 5, MUTED, 980);
+        } else if count > 1 {
+            if dense {
+                c.fill(618, 744, 4, 114, DIVIDER);
+            } else {
+                c.fill(618, 754, 4, 85, DIVIDER);
             }
         }
-        c.fill(618, 754, 4, 85, DIVIDER);
-        c.rule(110, 858, 1018);
+        c.rule(110, if dense { 876 } else { 858 }, 1018);
+        let y = if dense { 952 } else { 944 };
         if active {
-            c.center("Une seule reprise possible.", 620, 947, 6, SUN, 1000);
+            c.center("Une seule reprise possible.", 620, y + 3, 6, SUN, 1000);
         } else {
-            c.left("Sauvegarde", 112, 944, 5, MUTED, 330);
-            let date = self
-                .date
-                .format(entry.head.as_ref().and_then(|v| v.saved_at));
-            c.right(&date, 1126, 944, 5, WHITE, 670);
+            let (label, color) = if auto {
+                ("Automatique", GOOD)
+            } else if s.interruption == summary::Interruption::Consumed {
+                ("Interruption", MUTED)
+            } else {
+                ("Manuelle", MUTED)
+            };
+            c.left(label, 112, y, 5, color, 330);
+            let date = self.date.format(version.and_then(|v| v.saved_at));
+            c.right(&date, 1126, y, 5, WHITE, 670);
         }
     }
 

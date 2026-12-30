@@ -87,7 +87,7 @@ impl View<'_> {
             (true, _, true) => "Remets la partie dans la liste.",
             (true, _, false) => "Cette partie est indisponible.",
             (_, 0, _) => "Seul le nom de la fiche change.",
-            (_, 1, true) => "Crée une partie indépendante.",
+            (_, 1, true) => "Copie la sauvegarde manuelle.",
             (_, 1, false) => "Sauvegarde normale requise.",
             (_, 2, true) => "Consulte une version précédente.",
             (_, 2, false) => "Aucune version normale vérifiée.",
@@ -195,7 +195,12 @@ impl View<'_> {
             return error(Error::Stale);
         };
         let name = format!("{}   {}", entry.name, number(entry));
-        let current = duration(entry.head.as_ref()).unwrap_or_default();
+        let current = duration(if kind == Dialog::Archive {
+            entry.latest()
+        } else {
+            entry.head.as_ref()
+        })
+        .unwrap_or_default();
         match kind {
             Dialog::Resume => {
                 let place = info(entry).and_then(|s| location(self.machine, s));

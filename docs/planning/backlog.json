@@ -4289,6 +4289,49 @@
       "features": []
     },
     {
+      "id": "SLOT-006",
+      "title": "Reprendre une sauvegarde automatique propre à chaque partie",
+      "description": "Enregistrer l’entrée jouable d’un étage ou d’une carte et conserver la sauvegarde manuelle du même emplacement.",
+      "objective": "Reprendre plusieurs fois une auto. Ouvrir directement la dernière manuelle ou choisir quand l’auto est plus récente. Afficher l’équipe enregistrée et ses sourires.",
+      "priority": "P1",
+      "status": "DONE",
+      "milestone": "M07",
+      "dependencies": [
+        "SLOT-005"
+      ],
+      "domain": "Sauvegardes et slots",
+      "prerequisites": "Maquette interactive validée le 30 décembre. Cartouche européenne contrôlée et profils isolés.",
+      "approach": "Faire produire les données par le programme, sans état machine persistant. Publier à part avec l’identité de la génération manuelle. Rendre jusqu’à quatre membres dans le sélecteur commun.",
+      "files": [
+        "crates/sky-nds/src",
+        "crates/sky-saves/src",
+        "apps/android-player/src",
+        "apps/desktop-player/src",
+        "tools/android/tests"
+      ],
+      "complexity": "XL",
+      "uncertainty": "high",
+      "risks": "Reprise à un autre endroit, duplication d’une récompense, écrasement de la manuelle, version périmée ou faux succès.",
+      "performance": "Mesurer la préparation et la publication sans entrée-sortie bloquante dans le rendu.",
+      "acceptance": "Reprises à froid répétées du même point sur hôte, indépendance de deux slots, manuelle préservée et sélecteur conforme. Qualifier la console séparément.",
+      "validation": "Comparer la progression et les effets avant et après rechargement, essayer coupure, défilement, changement rapide de choix et panne. Comparer les panneaux à leur résolution réelle.",
+      "evidence": "Relevé de reprise, essais de stockage et comparaisons des écrans sur hôte. Limites explicites sur appareil.",
+      "proofs": [
+        "docs/experiments/SLOT-006-auto.md"
+      ],
+      "docs": [
+        "docs/architecture/SAVE_SLOTS.md",
+        "docs/architecture/SAVES.md",
+        "docs/architecture/UI.md"
+      ],
+      "sections": [
+        10,
+        13,
+        20
+      ],
+      "features": []
+    },
+    {
       "id": "SLOT-002",
       "title": "Gérer les emplacements du joueur",
       "description": "Créer, choisir, renommer, dupliquer et supprimer après confirmation, sans quota arbitraire.",

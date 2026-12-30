@@ -9,6 +9,7 @@ use std::fs::{self, File, Metadata, TryLockError};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 
+pub(crate) mod automatic;
 pub(crate) mod directory;
 #[cfg(test)]
 mod tests;
@@ -218,6 +219,12 @@ impl Slot {
     /// External bytes have no recorded context. Their initial association with
     /// this slot requires independent validation by the caller.
     pub fn commit(&mut self, image: &SaveImage) -> Result<u64> {
+        self.commit_with_details(image, &[])
+    }
+
+    /// Optional display data is bound to this exact slot, generation and
+    /// image. Its absence never prevents opening a valid native generation.
+    pub fn commit_with_details(&mut self, image: &SaveImage, details: &[u8]) -> Result<u64> {
         if image
             .origin_context
             .is_some_and(|origin| origin != self.context)
@@ -228,7 +235,7 @@ impl Slot {
         if head != 0 {
             self.load(head)?;
         }
-        self.publish(image, head, |_| Ok(()))
+        self.publish(image, head, details, |_| Ok(()))
     }
 
     /// Restore an explicitly selected, verified generation as a new head.
@@ -248,7 +255,8 @@ impl Slot {
             Ok(_) | Err(StoreError::Corrupt) => (),
             Err(error) => return Err(error),
         }
-        self.publish(&image, head, |_| Ok(()))
+        let details = self.inspect(generation)?.details.unwrap_or_default();
+        self.publish(&image, head, &details, |_| Ok(()))
     }
 
     fn read_image(&self, dir: &Path, generation: u64) -> Result<SaveImage> {
@@ -308,6 +316,7 @@ impl Slot {
         &mut self,
         image: &SaveImage,
         head: u64,
+        details: &[u8],
         mut check: impl FnMut(Step) -> io::Result<()>,
     ) -> Result<u64> {
         let generation = head.checked_add(1).ok_or(StoreError::GenerationExhausted)?;
@@ -326,10 +335,12 @@ impl Slot {
             sha256: digest(image.original()),
         };
         let json = serde_json::to_vec(&metadata).map_err(io::Error::other)?;
+        let attached = self.attach(generation, &metadata.sha256, details)?;
         for (name, data) in [
             (RAW, image.raw()),
             (TAIL, &image.original()[EEPROM_BYTES..]),
             (META, json.as_slice()),
+            (automatic::DETAILS, attached.as_slice()),
         ] {
             if data.is_empty() {
                 continue;
@@ -342,7 +353,10 @@ impl Slot {
             check(Step::Synced(name))?;
         }
         let verified = self.read_image(stage.path(), generation)?;
-        if verified.original() != image.original() {
+        if verified.original() != image.original()
+            || (!details.is_empty()
+                && self.read_details(stage.path(), generation, &metadata.sha256)? != details)
+        {
             return Err(StoreError::Corrupt);
         }
         check(Step::Verified)?;

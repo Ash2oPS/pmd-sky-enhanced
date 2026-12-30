@@ -1,6 +1,7 @@
 # Windows-only activity and optional JNI checks. No APK, device or player data.
 param([string]$Image, [string]$ExpectedSha256, [string]$Reference,
-    [string]$FirstInputs, [string]$ResumeInputs, [switch]$Capture)
+    [string]$FirstInputs, [string]$ResumeInputs, [switch]$Capture, [string]$NoticeFrame,
+    [string]$AutoInputs)
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path "$PSScriptRoot/../../..").Path
 $runtime = & "$PSScriptRoot/import-flow.ps1" -PrepareOnly
@@ -21,6 +22,16 @@ if (!$Image -or !$Reference -or !$FirstInputs -or !$ResumeInputs -or $ExpectedSh
         (Get-FileHash -LiteralPath $Image).Hash -ne $ExpectedSha256) {throw 'Missing private input or source mismatch'}
 $source = Join-Path $Reference 'target/evidence/qa-slot/profiles/local/saves/normal1/g00000000000000000001'
 $files = @($Image,$FirstInputs,$ResumeInputs,"$source/save.sav","$source/metadata.json")
+if ($AutoInputs) {
+    $auto = (Resolve-Path -LiteralPath $AutoInputs).Path
+    $files += $auto
+    $options += "-Dsky.selection.auto=$auto"
+}
+if ($NoticeFrame) {
+    $frame = (Resolve-Path -LiteralPath $NoticeFrame).Path
+    $files += $frame
+    $options += "-Dsky.selection.frame=$frame"
+}
 $before = (Get-FileHash -LiteralPath $files).Hash
 & cargo build --manifest-path "$root/Cargo.toml" --jobs 2 --locked --offline --release -p sky-player --lib --target-dir "$work/native"
 if ($LASTEXITCODE) {throw 'Host library failed'}

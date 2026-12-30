@@ -28,12 +28,15 @@ final class PlayerFrame {
     final int[] font = new int[224 * 13];
     final int[] data = new int[16384 + 224 * 13 + 24 * FACE + DECOR];
     long epoch, serial, due;
+    long noticeRevision;
+    int noticeStatus;
     int width, height, readers;
     boolean continuous, paired, delayed, moveOverlay;
     private boolean reliefMotion;
     private int used;
 
     void recycle() {
+        noticeRevision = noticeStatus = 0;
         moveOverlay = false;
         reliefWords = 0;
         reliefMotion = false;
@@ -43,6 +46,10 @@ final class PlayerFrame {
     }
 
     void finish(long generation, long id, long origin, int w, int h) {
+        finish(generation, id, origin, w, h, false);
+    }
+
+    void finish(long generation, long id, long origin, int w, int h, boolean notice) {
         if (data[0] != VERSION || data[4] < 0 || data[4] > 1024 || data[5] < 0 || data[5] > 1024
                 || data[6] < 0 || data[6] > commands.length / WORDS
                 || data[7] < ORIGINAL || data[7] > DUNGEON
@@ -103,6 +110,17 @@ final class PlayerFrame {
                     || data[p + 8] < 0 || data[p + 8] > 216 || data[p + 9] < 0 || data[p + 9] > 152)
                 throw new IllegalStateException("Invalid portrait");
             end += FACE;
+        }
+        noticeRevision = noticeStatus = 0;
+        if (notice) {
+            // Same strict v2 bound as packet.rs. Check before reading any
+            // of the optional three words, including on an original DS view.
+            int limit = HEADER + 20 * WINDOW + 2048 * GLYPH + font.length + 24 * FACE + DECOR;
+            if (end > limit || end > data.length - 3 || data[end] < 0 || data[end] > 3)
+                throw new IllegalStateException("Invalid autosave notice");
+            noticeStatus = data[end];
+            noticeRevision = ((long) data[end + 2] << 32) | (data[end + 1] & 0xffffffffL);
+            end += 3;
         }
         if (data[42] != 0) System.arraycopy(data, data[42], font, 0, font.length);
         // Never patch guest memory. Both panels and atlas are borrowed copies

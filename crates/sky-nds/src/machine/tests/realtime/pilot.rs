@@ -65,7 +65,7 @@ enum Route {
     Second,
 }
 
-fn enter(route: Route) -> (Machine, Shortcuts) {
+fn enter(route: Route, observe: &mut impl FnMut(&Machine)) -> (Machine, Shortcuts) {
     let mut m = if route == Route::Resumed {
         resumed()
     } else {
@@ -89,12 +89,17 @@ fn enter(route: Route) -> (Machine, Shortcuts) {
     for (keys, touch) in replay(&path(source), frames) {
         c.frame(&mut m, keys, touch, BLANK, |m, k, t| m.frame(k, t, false))
             .unwrap();
+        observe(&m);
     }
     (m, c)
 }
 
 fn play(run: Route) {
-    let (mut m, mut c) = enter(run);
+    observe_route(run, |_| {});
+}
+
+fn observe_route(run: Route, mut observe: impl FnMut(&Machine)) -> Machine {
+    let (mut m, mut c) = enter(run, &mut observe);
     let start = m.frames();
     let revision = m.revision();
     let mut last_input = 0;
@@ -109,6 +114,7 @@ fn play(run: Route) {
     let mut exited = false;
     let mut headings = 0u8;
     for _ in 0..25000 {
+        observe(&m);
         let f = m.frames() + 1;
         let mut input = 0;
         let mut g = BLANK;
@@ -225,6 +231,7 @@ fn play(run: Route) {
     }
     assert_eq!(m.revision(), revision);
     assert!(m.save_idle());
+    m
 }
 
 #[test]
@@ -241,4 +248,12 @@ fn native_resume_and_arena() {
 #[ignore = "local C2SP cartridge, first normal save and second mission inputs"]
 fn second_mission() {
     play(Route::Second)
+}
+
+#[test]
+#[ignore = "local C2SP cartridge, first normal save, second mission and resume inputs"]
+fn private_realtime_floor_autosaves() {
+    let mut checks = crate::machine::autosave::dungeon::tests::Campaign::default();
+    let end = observe_route(Route::Second, |machine| checks.observe(machine));
+    checks.verify(end.into_cartridge(), 6);
 }

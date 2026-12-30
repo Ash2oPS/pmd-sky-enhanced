@@ -4,6 +4,7 @@ use crate::summary::Interruption;
 use sky_saves::{EEPROM_BYTES, SaveImage, Slot};
 use std::fs;
 
+mod automatic;
 mod selection;
 
 const CONTROL: usize = super::super::CONTROL;
@@ -53,6 +54,8 @@ fn interrupted(kind: Interruption) -> SaveImage {
     checksum(&mut bytes[..0xb65c]);
     bytes.copy_within(..0xb65c, 0xc800);
     bytes[0x19004..0x19011].copy_from_slice(b"EXAMPLE_TITLE");
+    bytes[0x1900c..0x1900e].copy_from_slice(&[1, 2]);
+    bytes[0x1e7fc..0x1e800].copy_from_slice(&0x2106_1522u32.to_le_bytes());
     checksum(&mut bytes[0x19000..0x1e800]);
     bytes[CONTROL + 0x28] = if kind == Interruption::Consumed { 8 } else { 7 };
     bytes[CONTROL + 0x2c..CONTROL + 0x2e].copy_from_slice(&[1, 2]);

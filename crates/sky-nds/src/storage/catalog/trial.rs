@@ -55,11 +55,13 @@ impl Catalog {
         entry.selection = Some(Selection {
             directory: directory.identity(),
             revision: 0,
-            head: Branch {
+            slot: TRIAL.into(),
+            head: Some(Branch {
                 slot: TRIAL.into(),
                 generation: version.generation,
                 sha256,
-            },
+            }),
+            automatic: None,
             recovery: None,
         });
         entry.head = Some(version);
@@ -94,11 +96,7 @@ impl Catalog {
         entry: &Entry,
         machine: &mut Machine,
     ) -> Result<NativeStore> {
-        if entry
-            .selection
-            .as_ref()
-            .is_none_or(|s| s.head.slot != TRIAL)
-        {
+        if entry.selection.as_ref().is_none_or(|s| s.slot != TRIAL) {
             return Err(Error::Stale);
         }
         let mut slot = Slot::open(&self.root, PROFILE, TRIAL, context(self.fingerprint))?;

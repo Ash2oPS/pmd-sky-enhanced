@@ -2,9 +2,12 @@
 //! unstepped machine and delivers discrete gestures on the engine thread.
 //! No simulation, clock, game audio or save writer starts during browsing.
 mod art;
+pub mod notice;
 pub mod options;
 mod paint;
+mod portraits;
 mod view;
+pub use portraits::{SMILE_DELAY_MS, SMILE_WORDS, Smile};
 
 use crate::{
     machine::Machine,
@@ -67,12 +70,20 @@ enum Dialog {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Page {
     List,
+    Versions,
     Manage,
     Archives,
     Details,
     Profile,
     Rename,
     Dialog(Dialog),
+}
+
+#[derive(Clone, Copy)]
+enum Source {
+    New,
+    Manual,
+    Automatic,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -99,6 +110,8 @@ pub struct Menu {
     art: Art,
     active: Vec<Entry>,
     archived: Vec<Entry>,
+    wide: bool,
+    portraits: portraits::Cache,
     duplicates: BTreeSet<u64>,
     trial: bool,
     unavailable: Option<Error>,
@@ -115,6 +128,18 @@ impl Menu {
     /// handing control to the game, including in the native DS layout.
     pub fn font_rows(&self) -> Option<&[u16; 224 * 13]> {
         self.art.font.as_deref()
+    }
+
+    /// Alternate pixels for the focused row only, independent of the two
+    /// looping sleep poses. A new revision starts a new one-shot timer.
+    pub fn smile(&self) -> Option<Smile<'_>> {
+        self.portraits.smile()
+    }
+
+    /// Only an opening or closing edge starts the version sheet transition.
+    /// Moving between its two choices must keep the surface fully visible.
+    pub fn choosing_version(&self) -> bool {
+        self.page() == Page::Versions
     }
 
     /// Two native sleep steps. The UI schedules only these presentation
@@ -160,6 +185,8 @@ impl Menu {
             art: Art::load(machine),
             active: Vec::new(),
             archived: Vec::new(),
+            wide: false,
+            portraits: portraits::Cache::default(),
             duplicates: BTreeSet::new(),
             trial: false,
             unavailable: None,
@@ -179,6 +206,7 @@ impl Menu {
         self.invalid_name = false;
         self.unavailable = None;
         self.targets.clear();
+        self.portraits.reset();
         match self.catalog.list() {
             Ok(list) => {
                 self.trial = list.trial;
@@ -197,6 +225,7 @@ impl Menu {
                 self.unavailable = Some(error);
                 self.active.clear();
                 self.archived.clear();
+                self.wide = false;
                 self.duplicates.clear();
                 self.select(0);
             }
@@ -206,6 +235,14 @@ impl Menu {
     // Disambiguate names once on inventory change, never by scanning and
     // allocating lowercase strings across the list for every cursor step.
     fn index_names(&mut self) {
+        // Keep the text column and backdrop fixed while paging the list.
+        self.wide = self.active.iter().any(|entry| {
+            entry
+                .latest()
+                .or(entry.recovery.as_ref())
+                .and_then(|v| v.summary.as_ref())
+                .is_some_and(|s| s.party.iter().flatten().count() > 2)
+        });
         let mut first = BTreeMap::new();
         self.duplicates.clear();
         for item in &self.active {
@@ -264,7 +301,7 @@ impl Menu {
             Page::Manage => 5,
             Page::Archives => self.archived.len(),
             Page::Dialog(Dialog::Error(_)) | Page::Details | Page::Profile | Page::Rename => return,
-            Page::Dialog(_) => 2,
+            Page::Dialog(_) | Page::Versions => 2,
         };
         if let Some((_, focus)) = self.pages.last_mut() {
             *focus = focus
@@ -316,7 +353,10 @@ impl Menu {
             Input::Left => Some(Action::Page(-(ROWS as i32))),
             Input::Right => Some(Action::Page(ROWS as i32)),
             Input::Scroll(by)
-                if matches!(self.page(), Page::List | Page::Manage | Page::Archives) =>
+                if matches!(
+                    self.page(),
+                    Page::List | Page::Versions | Page::Manage | Page::Archives
+                ) =>
             {
                 Some(Action::Page(by.clamp(-3, 3)))
             }
@@ -376,7 +416,7 @@ impl Menu {
                 _ => {}
             },
             Action::New if self.page() == Page::List && !self.trial => {
-                return self.launch(machine, true);
+                return self.launch(machine, Source::New);
             }
             Action::Manage if self.page() == Page::List && !self.trial => {
                 if self.selected().is_some_and(Entry::can_manage) {
@@ -387,6 +427,12 @@ impl Menu {
             }
             Action::Open => return self.choose(self.choice(), machine),
             Action::Choose(n) => {
+                if let Some((Page::Versions, focus)) = self.pages.last_mut() {
+                    // A touch changes only the preview. Require the separate
+                    // confirmation, even when the most recent row is touched.
+                    *focus = n.min(1);
+                    return Outcome::Stay;
+                }
                 if let Some((Page::Manage, focus)) = self.pages.last_mut() {
                     *focus = n;
                 }
@@ -397,12 +443,14 @@ impl Menu {
         Outcome::Stay
     }
 
-    fn launch(&mut self, machine: &mut Machine, new: bool) -> Outcome {
-        let item = if new { None } else { self.selected() };
-        if item.is_none() && (!new || self.trial) {
-            return Outcome::Stay;
-        }
-        match self.catalog.open(item, machine) {
+    fn launch(&mut self, machine: &mut Machine, source: Source) -> Outcome {
+        let opened = match (source, self.selected()) {
+            (Source::New, _) if !self.trial => self.catalog.open(None, machine),
+            (Source::Manual, Some(row)) => self.catalog.open(Some(row), machine),
+            (Source::Automatic, Some(row)) => self.catalog.open_auto(row, machine),
+            _ => return Outcome::Stay,
+        };
+        match opened {
             Ok(store) => Outcome::Play(store),
             Err(error) => {
                 self.fail(error);
@@ -430,11 +478,15 @@ impl Menu {
         match self.page() {
             Page::List => {
                 let Some(entry) = self.selected() else {
-                    return self.launch(machine, true);
+                    return self.launch(machine, Source::New);
                 };
                 match entry.state {
+                    State::Ready if entry.needs_choice() => self.push(Page::Versions),
+                    State::Ready if entry.automatic.is_some() => {
+                        return self.launch(machine, Source::Automatic);
+                    }
                     State::Ready if interrupted(entry) => self.push(Page::Dialog(Dialog::Resume)),
-                    State::Ready => return self.launch(machine, false),
+                    State::Ready => return self.launch(machine, Source::Manual),
                     State::Damaged if entry.recovery.is_some() && !self.trial => {
                         self.push(Page::Dialog(Dialog::Restore))
                     }
@@ -447,6 +499,14 @@ impl Menu {
                         self.push(Page::Dialog(Dialog::Error(Error::Unavailable)))
                     }
                 }
+            }
+            Page::Versions => {
+                let source = if n == 0 {
+                    Source::Automatic
+                } else {
+                    Source::Manual
+                };
+                return self.launch(machine, source);
             }
             Page::Details | Page::Profile => return self.back(),
             Page::Rename => {}
@@ -479,7 +539,7 @@ impl Menu {
                     return self.back();
                 };
                 match d {
-                    Dialog::Resume => return self.launch(machine, false),
+                    Dialog::Resume => return self.launch(machine, Source::Manual),
                     Dialog::Archive => self.finish(self.catalog.archive(entry, true)),
                     Dialog::Restore => self.finish(self.catalog.recover(entry)),
                     Dialog::Error(_) => {}
@@ -495,7 +555,7 @@ impl Menu {
         };
         match n {
             0 | 3 => e.can_manage(),
-            1 => e.state == State::Ready && e.head.as_ref().is_some_and(|v| v.can_copy),
+            1 => e.state == State::Ready && e.manual().is_some_and(|v| v.can_copy),
             2 => {
                 e.recovery.is_some()
                     && !interrupted(e)

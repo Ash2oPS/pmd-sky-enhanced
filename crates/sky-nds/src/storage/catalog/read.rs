@@ -2,9 +2,9 @@ use super::{
     Branch, Catalog, Directory, Entry, Error, List, Result, Selection, SlotDetails, State, Version,
     context, details, number,
 };
-use crate::storage::acceptable;
-use crate::summary::{self, Interruption};
-use sky_saves::{SaveImage, Slot};
+use crate::storage::{acceptable, automatic};
+use crate::summary::{self, Interruption, SaveDetails};
+use sky_saves::{Automatic, SaveImage, Slot};
 use std::cmp::Reverse;
 
 impl Entry {
@@ -18,6 +18,7 @@ impl Entry {
             archived: record.archived,
             state: State::Ready,
             head: None,
+            automatic: None,
             recovery: None,
             parent: record.parent.as_ref().and_then(|p| super::number(&p.slot)),
             last_used: record.last_used,
@@ -47,11 +48,32 @@ impl Version {
             summary: Some(summary),
         }
     }
+
+    fn with_details(mut self, bytes: Option<&[u8]>) -> Self {
+        if let Some(details) = bytes.and_then(SaveDetails::decode)
+            && let Some(summary) = self.summary.as_mut()
+        {
+            details.apply(summary);
+        }
+        self
+    }
+
+    fn automatic(point: &Automatic, details: &SaveDetails) -> Self {
+        let mut summary = summary::read_auto(point.image.raw());
+        details.apply(&mut summary);
+        Self {
+            generation: point.sequence,
+            saved_at: point.saved_at,
+            summary: Some(summary),
+            can_copy: false,
+        }
+    }
 }
 
 impl Catalog {
     /// Read the inventory without starting a guest, acquiring an active
-    /// session or consuming an interruption. Only one image is held at a time.
+    /// session or consuming an interruption. Reading the two automatic banks
+    /// and the native history is bounded independently of their row count.
     pub fn list(&self) -> Result<List> {
         let directory = self.directory()?;
         if self.trial_mode()? {
@@ -98,36 +120,34 @@ impl Catalog {
         record: &SlotDetails,
     ) -> Result<Option<Entry>> {
         let history = slot.history()?;
-        let Some((&head, older)) = history.split_first() else {
-            return Ok(None);
-        };
-        // Establish identity *before* considering a damaged payload eligible
-        // for explicit recovery. A broken or newer manifest fails closed.
-        let latest = slot.inspect(head)?;
         let mut selection = Selection {
             directory: directory.identity(),
             revision: record.revision,
-            head: Branch {
-                slot: super::id(n),
-                generation: head,
-                sha256: latest.sha256,
-            },
+            slot: super::id(n),
+            head: None,
+            automatic: None,
             recovery: None,
         };
         let mut entry = Entry::initial(n, record);
         let identity = context(self.fingerprint);
-        match latest.image {
-            Some(image) if acceptable(&image, identity) => {
-                let version = Version::verified(&image, head, latest.saved_at);
-                if record.name.is_none()
-                    && let Some(team) = version.summary.as_ref().and_then(|v| v.team.as_deref())
-                    && super::valid_name(team)
-                {
-                    entry.name = team.into();
+        if let Some(&head) = history.first() {
+            // A broken or newer native manifest fails closed, even if an
+            // automatic record claims to descend from that generation.
+            let latest = slot.inspect(head)?;
+            selection.head = Some(Branch {
+                slot: super::id(n),
+                generation: head,
+                sha256: latest.sha256,
+            });
+            match latest.image {
+                Some(image) if acceptable(&image, identity) => {
+                    entry.head = Some(
+                        Version::verified(&image, head, latest.saved_at)
+                            .with_details(latest.details.as_deref()),
+                    );
                 }
-                entry.head = Some(version);
+                _ => entry.state = State::Damaged,
             }
-            _ => entry.state = State::Damaged,
         }
         let restricted = entry
             .head
@@ -136,8 +156,29 @@ impl Catalog {
             .is_some_and(|s| {
                 matches!(s.interruption, Interruption::Active | Interruption::Unknown)
             });
+        if !restricted && entry.state == State::Ready {
+            match self.current_auto(slot, &selection) {
+                Ok(Some((point, details))) => {
+                    entry.automatic = Some(Version::automatic(&point, &details));
+                    selection.automatic = Some(point.sha256);
+                }
+                Ok(None) if history.is_empty() => return Ok(None),
+                Err(error) if history.is_empty() => return Err(error),
+                // A faulty or older auto must never hide a healthy manual save.
+                _ => (),
+            }
+        }
+        if record.name.is_none()
+            && let Some(team) = entry
+                .latest()
+                .and_then(|v| v.summary.as_ref())
+                .and_then(|v| v.team.as_deref())
+            && super::valid_name(team)
+        {
+            entry.name = team.into();
+        }
         if !restricted && !entry.archived {
-            for &generation in older {
+            for &generation in history.iter().skip(1) {
                 // Older unreadable data must not prevent opening a healthy
                 // head. Never offer an image of uncertain origin or status.
                 let Ok(prior) = slot.inspect(generation) else {
@@ -152,11 +193,39 @@ impl Catalog {
                     generation,
                     sha256: prior.sha256,
                 });
-                entry.recovery = Some(Version::verified(&image, generation, prior.saved_at));
+                entry.recovery = Some(
+                    Version::verified(&image, generation, prior.saved_at)
+                        .with_details(prior.details.as_deref()),
+                );
                 break;
             }
         }
         entry.selection = Some(selection);
         Ok(Some(entry))
+    }
+
+    pub(super) fn current_auto(
+        &self,
+        slot: &Slot,
+        selection: &Selection,
+    ) -> Result<Option<(Automatic, SaveDetails)>> {
+        let Some(point) = slot.automatic()? else {
+            return Ok(None);
+        };
+        let (generation, hash) = selection
+            .head
+            .as_ref()
+            .map_or((0, ""), |b| (b.generation, b.sha256.as_str()));
+        if point.parent < generation {
+            return Ok(None);
+        }
+        if point.parent != generation || point.parent_sha256 != hash {
+            return Err(Error::Incompatible);
+        }
+        let details = SaveDetails::decode(&point.details).ok_or(Error::Damaged)?;
+        if !automatic::verified(&point.image, &details, self.fingerprint) {
+            return Err(Error::Damaged);
+        }
+        Ok(Some((point, details)))
     }
 }

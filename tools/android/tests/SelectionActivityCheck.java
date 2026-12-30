@@ -98,7 +98,7 @@ public final class SelectionActivityCheck {
         if (status == STAY) {
             PIXELS[0] = name == null ? -1 : name.length();
             if (name != null) for (int i = 0; i < name.length(); i++) PIXELS[i + 1] = name.charAt(i);
-            request.picture.read(PIXELS, request.single, null);
+            request.picture.read(PIXELS, request.single, null, null);
         }
         callInstanceMethod(saves, "complete", ClassParameter.from(Request.class, request),
                 ClassParameter.from(int.class, status));
@@ -390,7 +390,7 @@ public final class SelectionActivityCheck {
             assertTrue(panel.isAttachedToWindow());
             assertEquals("no black flash during loading", 0f, panel.getAlpha(), 0f);
             assertEquals(125, panel.animate().getDuration());
-            panel.present(Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888), null, true, null);
+            panel.present(Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888), null, true, null, null);
             assertEquals(0f, panel.getAlpha(), 0f);
             org.robolectric.shadows.ShadowLooper clock = org.robolectric.Shadows.shadowOf(Looper.getMainLooper());
             for (int n = 0; n < 5; n++) clock.idleFor(Duration.ofMillis(16));
@@ -423,6 +423,96 @@ public final class SelectionActivityCheck {
     }
 
     private static boolean alternate(PlayerSavePanel panel) { return getField(panel, "alternate"); }
+
+    private static boolean smiling(PlayerSavePanel panel) { return getField(panel, "smiling"); }
+
+    @Test public void receiptFollowsTheLargestTranscriptWithoutOverlappingPortraits() {
+        PlayerFrame f = new PlayerFrame();
+        int[] data = f.data;
+        data[0] = PlayerFrame.VERSION;
+        data[16] = 1;
+        data[19] = 20;
+        for (int extra = 0; extra <= 1; ++extra) {
+            int end = PlayerFrame.HEADER + 20 * PlayerFrame.WINDOW;
+            for (int i = 0; i < 20; ++i) {
+                int at = PlayerFrame.HEADER + i * PlayerFrame.WINDOW;
+                data[at + 2] = 9;
+                data[at + 10] = data[at + 11] = 40;
+                data[at + 27] = end;
+                data[at + 28] = i < 4 ? 512 : i == 4 ? extra : 0;
+                end += data[at + 28] * PlayerFrame.GLYPH;
+            }
+            data[42] = end;
+            end += f.font.length;
+            data[53] = end;
+            end += 4 * PlayerFrame.FACE;
+            data[58] = end;
+            data[59] = 1;
+            end += PlayerFrame.DECOR;
+            for (int i = 0; i < 20; ++i) {
+                data[PlayerFrame.HEADER + i * PlayerFrame.WINDOW + 34] = end;
+                end += PlayerFrame.FACE;
+            }
+            data[end] = PlayerNotice.SAVED;
+            data[end + 1] = 0x76543210;
+            data[end + 2] = 0xfedcba98;
+            if (extra == 0) {
+                assertEquals(1184, data.length - end);
+                f.finish(1, 1, 0, 0, 0);
+                assertEquals(0, f.noticeStatus);
+                assertEquals(0L, f.noticeRevision);
+                f.finish(1, 1, 0, 0, 0, true);
+                assertEquals(PlayerNotice.SAVED, f.noticeStatus);
+                assertEquals(0xfedcba9876543210L, f.noticeRevision);
+                data[end] = 4;
+                assertThrows(IllegalStateException.class, () -> f.finish(1, 1, 0, 0, 0, true));
+            } else {
+                assertThrows(IllegalStateException.class, () -> f.finish(1, 1, 0, 0, 0, true));
+            }
+        }
+        f.recycle();
+        assertEquals(0L, f.noticeRevision);
+        assertEquals(0, f.noticeStatus);
+    }
+
+    private void portraits(Request r) {
+        PIXELS[SMILE_MS] = 552;
+        PIXELS[SMILE_X] = 165;
+        PIXELS[SMILE_Y] = 248;
+        PIXELS[SMILE_WIDTH] = 546;
+        PIXELS[SMILE_HEIGHT] = 132;
+        PIXELS[NEW_SMILE] = 1;
+        try { reply(r, STAY, null); }
+        finally { java.util.Arrays.fill(PIXELS, SMILE_MS, HEADER, 0); }
+    }
+
+    @Test public void happyPortraitWaitsForOneSelectionAndIgnoresBackgroundTime() {
+        top.onVisibilityAggregated(true);
+        key(KEYCODE_DPAD_DOWN);
+        portraits(take(DOWN));
+        waitForFrames(400);
+        key(KEYCODE_DPAD_UP);
+        portraits(take(UP));
+        waitForFrames(200);
+        assertFalse(smiling(top));
+        focus(false);
+        waitForFrames(5000);
+        assertFalse(smiling(top));
+        focus(true);
+        waitForFrames(351);
+        assertFalse(smiling(top));
+        touch(top, MotionEvent.ACTION_DOWN, 300, 360);
+        waitForFrames(1);
+        assertTrue(smiling(top));
+        waitForFrames(1200);
+        assertTrue(smiling(top));
+        touch(top, MotionEvent.ACTION_UP, 300, 360);
+        reply(take(TAP), STAY, null);
+        assertFalse(smiling(top));
+        assertNull(getField(top, "smile"));
+        assertNull(pending.get());
+        assertEquals(0L, (long) getField(engine, "serial"));
+    }
 
     private void animate(Request r) {
         PIXELS[FIRST_MS] = 250;
@@ -523,7 +613,7 @@ public final class SelectionActivityCheck {
             Sleep sleep;
             try { sleep = new Sleep(PIXELS, false); }
             finally { PIXELS[FIRST_MS] = PIXELS[SECOND_MS] = 0; }
-            panel.present(Bitmap.createBitmap(DETAIL, HEIGHT, Bitmap.Config.ARGB_8888), null, false, sleep);
+            panel.present(Bitmap.createBitmap(DETAIL, HEIGHT, Bitmap.Config.ARGB_8888), null, false, sleep, null);
             assertTrue(scheduled(panel));
             panel.setVisibility(View.INVISIBLE);
             assertFalse(scheduled(panel));

@@ -2,6 +2,8 @@
 
 Pour les [crédits des artistes](experiments/GFX-027-credits.md), un identifiant sans pseudonyme public ne permet pas de retrouver un nom hors ligne. Les packs plus anciens doivent être reconstruits avec leur annuaire pour profiter de la résolution complète. Les écritures non latines dépendent des polices de l’hôte.
 
+Les [autos par partie](experiments/SLOT-006-auto.md) ont été rejouées sur les premiers donjons et deux salles de la guilde. Les scènes sans contrôle, menus et transferts incomplets ne déclenchent pas de publication. Les lieux atypiques, les épisodes spéciaux, les parties tardives et une coupure d’alimentation sur Thor restent à éprouver. Les anciennes fiches sans composition vérifiable gardent le duo connu. Un personnage sans expression joyeuse conserve son propre portrait neutre.
+
 Les [visuels de remplacement](experiments/GFX-026-visuels.md) demandent un pack compatible fourni séparément. Les contrôles portent sur des marqueurs de forme et un serveur HTTPS local. Les animations non reconnues conservent leurs dessins natifs, notamment hors marche et repos en ville. Les crédits et les anciennes générations restent sur disque. Les sélecteurs système réels, la consommation mémoire et la cadence sur la Thor restent à vérifier.
 
 Le [temps réel tactique](experiments/QOL-005-temps-reel.md) reste sur la grille. Les acteurs ont des délais distincts. L’exécution native peut terminer une animation avant de redonner la main. Le signal orange est réservé aux coups et aux silhouettes reconnus. Une attaque de salle n’est pas nécessairement évitable par déplacement. Les deux premiers donjons et l’arène de la plage ont été joués sur hôte. Les épisodes tardifs, toutes les combinaisons de statuts et le ressenti sur Thor restent à vérifier.
